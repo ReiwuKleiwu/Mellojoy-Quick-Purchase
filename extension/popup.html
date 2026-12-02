@@ -15,8 +15,8 @@
     </header>
     <section class="status-card">
       <div class="status-line"><span id="statusDot" class="dot"></span><strong id="statusText">停止中</strong></div>
-      <p id="statusDetail" class="muted">毎日11:55に日本公式ショップの監視を自動開始します。</p>
-      <button id="toggleMonitor" class="primary">監視を開始</button>
+      <p id="statusDetail" class="muted">商品設定は保存されますが、Botは毎日あらためて起動確定が必要です。</p>
+      <button id="toggleMonitor" class="primary">本日のBot作動を確定して監視予約</button>
       <div class="purchase-session">
         <strong>購入処理：</strong><span id="purchaseStatus">待機中</span>
         <button id="markOrderComplete" type="button" disabled>注文完了を記録</button>
@@ -25,7 +25,7 @@
     </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
-      <p class="hint">シリーズを検索して選び、その下のドロップダウンから種類・味を指定します。複数種類のシリーズはバリエーション選択が必須です。</p>
+      <p class="hint">商品設定は翌日以降も保存されます。希望商品を変更すると、その日の起動確定は自動解除されます。</p>
       <div id="prioritySlots" class="priority-slots"></div>
     </section>
     <section class="communication-section">
@@ -49,7 +49,7 @@
       <div id="discoveredList" class="candidate-list"></div>
       <p class="hint">購入監視とは別に、コード・商品名・ページURLだけを軽量保存します。詳しい情報収集は購入処理後に行います。</p>
     </section>
-    <footer>購入確定・決済は必ず公式サイト上でご自身で確認してください。</footer>
+    <footer>Botの起動確定は毎日必要です。翌日に自動で再起動することはありません。注文・決済の認証は公式サイトの通常手順に従います。</footer>
   </main>
   <script src="popup.js"></script>
 </body>
