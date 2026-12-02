@@ -44,7 +44,7 @@ async function saveCandidates(candidates) {
 
 async function load() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -53,10 +53,12 @@ async function load() {
     ? "11:55から監視準備。購入処理を商品情報収集より優先します。"
     : "開始すると日本公式ショップの商品出現を監視します。";
   $("#statusDot").classList.toggle("on", Boolean(state.enabled));
-  $("#toggleMonitor").textContent = state.enabled ? "監視を停止" : "監視を開始";
+  $("#toggleMonitor").textContent = state.enabled ? "11:55の自動監視予約を解除" : "11:55の自動監視を予約";
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
+  renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
+  renderCommunication(state.communicationLogs || []);
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
@@ -165,14 +167,82 @@ async function moveCandidate(code, direction) {
   await saveCandidates(ordered.map((entry, priority) => ({ ...entry.item, priority })));
 }
 
-$("#toggleMonitor").addEventListener("click", async () => {
+
+function renderPrioritySlots(candidates, slots) {
+  const datalist = $("#priorityOptions");
+  datalist.replaceChildren();
+  for (const item of candidates) {
+    const option = document.createElement("option");
+    option.value = item.code;
+    option.label = item.code + " · " + item.name;
+    datalist.append(option);
+  }
+  document.querySelectorAll(".priority-input").forEach(input => {
+    input.value = slots[Number(input.dataset.slot)] || "";
+  });
+}
+function renderCommunication(logs) {
+  const panel = $("#communicationLog");
+  panel.replaceChildren();
+  const recent = logs.slice(-30).reverse();
+  if (!recent.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "監視開始後、送受信ログがここに表示されます。";
+    panel.append(empty);
+    $("#communicationSummary").textContent = "通信待機中";
+    return;
+  }
+  const latest = recent[0];
+  const roundTrips = logs.filter(item => item.direction === "応答" && Number.isFinite(item.ms)).slice(-10);
+  const average = roundTrips.length ? Math.round(roundTrips.reduce((sum, item) => sum + item.ms, 0) / roundTrips.length) : null;
+  $("#communicationSummary").textContent = "最終通信 " + new Date(latest.at).toLocaleTimeString("ja-JP") +
+    (average === null ? "" : " ／ 直近応答平均 " + average + "ms");
+  for (const item of recent) {
+    const row = document.createElement("div");
+    row.className = "communication-entry " + (item.direction === "応答" ? "response" : "request");
+    const time = document.createElement("time");
+    time.textContent = new Date(item.at).toLocaleTimeString("ja-JP");
+    const label = document.createElement("strong");
+    label.textContent = item.direction + (item.ms !== undefined ? " · " + item.ms + "ms" : "");
+    const detail = document.createElement("span");
+    detail.textContent = item.message || "";
+    row.append(time, label, detail);
+    panel.append(row);
+  }
+}
+document.querySelectorAll(".priority-input").forEach(input => {
+  input.addEventListener("change", async () => {
+    const slot = Number(input.dataset.slot);
+    const code = input.value.trim().toUpperCase();
+    const { candidates = [], prioritySlots = ["", "", ""] } = await chrome.storage.local.get(["candidates", "prioritySlots"]);
+    if (code && !candidates.some(item => item.code === code)) {
+      input.setCustomValidity("候補一覧にある商品コードを選択してください。");
+      input.reportValidity();
+      return;
+    }
+    input.setCustomValidity("");
+    const next = [...prioritySlots];
+    next[slot] = code;
+    if (code && next.filter(value => value === code).length > 1) {
+      input.setCustomValidity("同じ商品を複数の希望枠に指定できません。");
+      input.reportValidity();
+      return;
+    }
+    await chrome.storage.local.set({ prioritySlots: next });
+    load();
+  });
+});
+$("#clearLogs").addEventListener("click", async () => {
+  await chrome.storage.local.set({ communicationLogs: [] });
+  load();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession)) load();
+});
+\n$("#toggleMonitor").addEventListener("click", async () => {
   const { enabled } = await chrome.storage.local.get("enabled");
   const nextEnabled = !enabled;
-  await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "監視準備中" : "停止中" });
-  if (nextEnabled) {
-    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
-    if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
-  }
+  await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "11:55の自動監視予約済み" : "停止中" });
   load();
 });
 
