@@ -142,7 +142,7 @@
   });
   const observer = new MutationObserver(scheduleScan);
   observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  if (/\\/checkout(?:\\/|$)/.test(location.pathname)) {
+  if (/\/checkout(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
   }
   scheduleScan();
