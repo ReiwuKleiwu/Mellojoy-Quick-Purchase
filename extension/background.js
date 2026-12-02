@@ -22,9 +22,11 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
   }
   const clock = japanClock();
   if (immediateIfInWindow && clock >= "11:55" && clock <= "12:10") {
+    await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
     if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
     else if (tabs[0].id) await chrome.tabs.reload(tabs[0].id);
+    await notify("Mellojoy監視を開始", "日本公式ショップの商品確認を開始しました。");
     chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
     return;
   }
