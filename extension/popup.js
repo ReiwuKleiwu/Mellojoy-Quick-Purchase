@@ -239,7 +239,8 @@ $("#clearLogs").addEventListener("click", async () => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession)) load();
 });
-\n$("#toggleMonitor").addEventListener("click", async () => {
+
+$("#toggleMonitor").addEventListener("click", async () => {
   const { enabled } = await chrome.storage.local.get("enabled");
   const nextEnabled = !enabled;
   await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "11:55の自動監視予約済み" : "停止中" });
