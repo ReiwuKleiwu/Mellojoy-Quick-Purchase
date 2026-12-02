@@ -128,7 +128,7 @@ async function load() {
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
-    ? "11:55から商品一覧を5秒間隔で再確認し、ページ内の変化は即時検知します。商品ページでも購入可能になるまで再確認します。"
+    ? "11:55からページ内の変化を毎秒確認し、商品一覧・購入待ち商品ページは15秒間隔で再読み込みします。"
     : "自動監視を予約すると、毎日11:55から日本公式ショップの確認を開始します。";
   $("#statusDot").classList.toggle("on", Boolean(state.enabled));
   $("#toggleMonitor").textContent = state.enabled ? "11:55の自動監視予約を解除" : "11:55の自動監視を予約";
