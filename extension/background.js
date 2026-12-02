@@ -21,10 +21,14 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
     return;
   }
   const clock = japanClock();
-  const when = immediateIfInWindow && clock >= "11:55" && clock <= "12:10"
-    ? Date.now() + 1000
-    : nextJapanStartEpoch();
-  chrome.alarms.create("mellojoy-daily-start", { when });
+  if (immediateIfInWindow && clock >= "11:55" && clock <= "12:10") {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
+    if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
+    else if (tabs[0].id) await chrome.tabs.reload(tabs[0].id);
+    chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
+    return;
+  }
+  chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
 }
 async function notify(title, message) {
   try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
@@ -62,6 +66,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
   const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
   if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
+  else if (tabs[0].id) await chrome.tabs.reload(tabs[0].id);
   await notify("Mellojoy監視を自動開始", "日本時間11:55から、日本公式ショップの商品確認を開始しました。");
   chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
 });
@@ -218,6 +223,10 @@ async function handleDetections(message, sender) {
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SCHEDULE_DAILY_START") {
+    scheduleDailyStart(true).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (message?.type === "PRODUCT_DETECTIONS") {
     const started = Number(message.sentAt) || Date.now();
     addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
