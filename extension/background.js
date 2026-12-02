@@ -79,6 +79,7 @@ async function handleDetections(message, sender) {
     if (productPage?.state === "available") {
       const readyCandidate = {
         ...candidate,
+        parentCode: parentOf(candidate),
         variantName: candidate.variantName || productPage.variantName || ""
       };
       const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
@@ -126,7 +127,7 @@ async function handleDetections(message, sender) {
           if (match.page.state === "available") {
             await chrome.tabs.sendMessage(sender.tab.id, {
               type: "START_PURCHASE",
-              candidate: { ...match.candidate, variantName: session.variantName },
+              candidate: { ...match.candidate, parentCode: parentOf(match.candidate), variantName: session.variantName },
               detected: match.page
             });
           }
