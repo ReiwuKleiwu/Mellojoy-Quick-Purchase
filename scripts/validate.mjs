@@ -31,6 +31,8 @@ assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
 assert.ok(contentScript.includes("}, 1000);"), "11:55以降の毎秒検知を行うこと");
 assert.ok(contentScript.includes(">= 15000"), "商品一覧・商品ページの再読み込み間隔を15秒にすること");
+assert.ok(popupScript.includes("15秒間隔で再読み込み"), "ポップアップの監視説明が実装と一致すること");
+assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
@@ -47,5 +49,31 @@ assert.ok(background.includes("SCHEDULE_DAILY_START") && popupScript.includes("S
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
+
+
+const expectedNewProducts = {
+  "A036": ["トーストスティック、集合！", "ムースクリーム"],
+  "Z078-1": ["ふわふわ肉球ミルクパフ", "ねっとりヨーグルト"],
+  "Z078-2": ["ふわふわ肉球ミルクパフ", "ムースクリーム"],
+  "Z078-3": ["ふわふわ肉球ミルクパフ", "もちもちもち"],
+  "Z092-1": ["ドカン！やきいも", "もちもちもち"],
+  "Z053-1": ["大満足焼き餅", "ムースクリーム"],
+  "Z024-4": ["クリームワッフル さんかく", "未分類"],
+  "Z024-5": ["クリームワッフル まる", "未分類"],
+  "Z024-6": ["クリームワッフル スクエア", "未分類"]
+};
+for (const [code, [name, texture]] of Object.entries(expectedNewProducts)) {
+  const item = catalog.find(entry => entry.code === code);
+  assert.ok(item, `追加商品が台帳に存在すること: ${code}`);
+  assert.equal(item.name, name, `商品名が一致すること: ${code}`);
+  assert.equal(item.texture, texture, `触感・形状ラベルが一致すること: ${code}`);
+  assert.equal(item.enabledForPurchase, false, `追加商品は初期購入OFF: ${code}`);
+}
+for (const code of ["Z078-1", "Z078-2", "Z078-3"]) {
+  assert.equal(catalog.find(item => item.code === code).parentCode, "Z078", `${code}の親シリーズコード`);
+}
+for (const code of ["Z024-4", "Z024-5", "Z024-6"]) {
+  assert.equal(catalog.find(item => item.code === code).parentCode, "Z024", `${code}の親シリーズコード`);
+}
 
 console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / シリーズ・バリエーション / 公式サムネイル / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
