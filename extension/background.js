@@ -39,7 +39,8 @@ async function handleDetections(message, sender) {
     if (index < 0) { discoveries.unshift({ ...item, firstSeenAt: Date.now(), lastSeenAt: Date.now() }); changed = true; }
     else if (discoveries[index].state !== item.state) { discoveries[index] = { ...discoveries[index], ...item, lastSeenAt: Date.now() }; changed = true; }
   }
-  if (changed) await chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) });
+  // Discovery bookkeeping is deliberately fire-and-forget; it must not delay purchase routing.
+  if (changed) chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) }).catch(() => {});
   const relevant = message.items.filter(item => registered.has(item.code));
   const fresh = relevant.filter(item => !lastDetections[item.code] || lastDetections[item.code].url !== item.url || lastDetections[item.code].state !== item.state);
   if (fresh.length) {
