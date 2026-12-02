@@ -22,11 +22,16 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
 });
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 }));
-async function addCommunicationLog(entry) {
-  const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
-  communicationLogs.push({ ...entry, at: Date.now() });
-  await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
-}\nchrome.alarms.onAlarm.addListener(async alarm => {
+let communicationLogQueue = Promise.resolve();
+function addCommunicationLog(entry) {
+  communicationLogQueue = communicationLogQueue.then(async () => {
+    const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
+    communicationLogs.push({ ...entry, at: Date.now() });
+    await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
+  });
+  return communicationLogQueue;
+}
+chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-minute-check") return;
   const { enabled, monitorStart, lastAutoStartDate } = await chrome.storage.local.get(["enabled", "monitorStart", "lastAutoStartDate"]);
   const today = japanDate();
