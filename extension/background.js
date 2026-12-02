@@ -250,10 +250,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CART_PAGE_LOADED") {
-    (async () => {
+    const task = purchaseQueue.then(async () => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
       if (!purchaseSession || purchaseSession.status !== "adding-to-cart" || purchaseSession.tabId !== sender.tab?.id) return;
-      if (sender.tab?.url && !/^https:\/\/www\\.mellojoyjapan\\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
+      if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
       const bodyText = String(message.bodyText || "");
       const body = normalizeMatchText(bodyText);
@@ -281,19 +281,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
       catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
-    })().then(() => sendResponse({ ok: true })).catch(error => {
+    });
+    purchaseQueue = task.catch(() => {});
+    task.then(() => sendResponse({ ok: true })).catch(error => {
       console.error("Mellojoy cart verification error", error);
       sendResponse({ ok: false });
     });
     return true;
   }
   if (message?.type === "PURCHASE_RESULT") {
-    (async () => {
+    const task = purchaseQueue.then(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
       if (message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening") return;
-      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\\.mellojoyjapan\\.com\/checkouts?(?:\/|$)/.test(sender.tab.url)) return;
+      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:\/|$)/.test(sender.tab.url)) return;
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
       await chrome.storage.local.set({
@@ -307,7 +309,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
       } else await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
-    })().then(() => sendResponse({ ok: true })).catch(error => {
+    });
+    purchaseQueue = task.catch(() => {});
+    task.then(() => sendResponse({ ok: true })).catch(error => {
       console.error("Mellojoy purchase result error", error);
       sendResponse({ ok: false });
     });
