@@ -27,6 +27,11 @@
       </form>
       <p class="hint">未確認の商品は検知候補として登録できますが、自動購入対象にはなりません。</p>
     </section>
+    <section class="discovery-section">
+      <div class="section-head"><h2>新しく見つかった商品</h2><span id="discoveryCount" class="count">0件</span></div>
+      <div id="discoveredList" class="candidate-list"></div>
+      <p class="hint">購入監視とは別に、コード・商品名・ページURLだけを軽量保存します。詳しい情報収集は購入処理後に行います。</p>
+    </section>
     <footer>購入確定・決済は必ず公式サイト上でご自身で確認してください。</footer>
   </main>
   <script src="popup.js"></script>
