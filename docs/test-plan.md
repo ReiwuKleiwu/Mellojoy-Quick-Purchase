@@ -10,7 +10,7 @@ GitHub Actionsで次を実行する。
 
 ## 実施済みのソース検査
 - [x] Manifest V3・Service Worker・公式ショップ権限
-- [x] 商品台帳88件、コード重複なし
+- [x] 商品台帳件数はスクリプトで動的検証、コード重複なし
 - [x] 初期状態で購入ONの商品が0件
 - [x] background.js / content.js / popup.js の構文検査
 - [x] ポップアップの購入状態・ロック解除・候補一覧の要素ID照合
