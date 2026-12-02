@@ -181,7 +181,16 @@ function buildProductGroups(candidates) {
     }
     group.variants.sort((a,b) => a.code.localeCompare(b.code, "ja"));
   }
-  return [...groups.values()].sort((a,b) => a.name.localeCompare(b.name, "ja"));
+  const textureOrder = ["クリーミークリーム", "ムースクリーム", "ぱんぱんパンケーキ", "もちもちもち", "ねっとりヨーグルト", "その他", "未分類", "要確認", "複数"];
+  const textureRank = texture => {
+    const index = textureOrder.indexOf(texture);
+    return index < 0 ? textureOrder.length : index;
+  };
+  return [...groups.values()].sort((a,b) => {
+    const aRank = Math.min(...a.variants.map(item => textureRank(item.texture)));
+    const bRank = Math.min(...b.variants.map(item => textureRank(item.texture)));
+    return aRank - bRank || a.name.localeCompare(b.name, "ja") || a.code.localeCompare(b.code, "ja");
+  });
 }
 function normalizePrioritySlots(slots, candidates) {
   return Array.from({length:3}, (_, index) => {
@@ -208,6 +217,10 @@ function renderPrioritySlots(candidates, slots) {
     search.className = "priority-search";
     search.type = "search";
     search.placeholder = "シリーズ名・コードで検索";
+    const suggestions = document.createElement("div");
+    suggestions.className = "priority-suggestions";
+    suggestions.hidden = true;
+    suggestions.setAttribute("role", "listbox");
     const groupSelect = document.createElement("select");
     groupSelect.className = "priority-group";
     const renderGroupOptions = (filter = "", selectedCode = "") => {
@@ -227,11 +240,58 @@ function renderPrioritySlots(candidates, slots) {
       groupSelect.value = selectedCode;
     };
     renderGroupOptions("", slot.groupCode);
+    const renderSuggestions = () => {
+      const query = search.value.trim().toLocaleLowerCase("ja");
+      suggestions.replaceChildren();
+      if (!query) { suggestions.hidden = true; return; }
+      const matches = groups.filter(item => {
+        const haystack = [item.code, item.name, ...item.variants.flatMap(variant =>
+          [variant.code, variant.name, variant.texture, variant.variantName || ""])]
+          .join(" ").toLocaleLowerCase("ja");
+        return haystack.includes(query);
+      }).slice(0, 8);
+      if (!matches.length) {
+        const empty = document.createElement("div");
+        empty.className = "priority-suggestion-empty";
+        empty.textContent = "一致する商品がありません";
+        suggestions.append(empty);
+      } else {
+        for (const item of matches) {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.className = "priority-suggestion";
+          option.setAttribute("role", "option");
+          const name = document.createElement("strong");
+          name.textContent = item.name;
+          const meta = document.createElement("small");
+          meta.textContent = item.code + " · " + [...new Set(item.variants.map(variant => variant.texture))].join(" / ");
+          option.append(name, meta);
+          option.addEventListener("mousedown", event => event.preventDefault());
+          option.addEventListener("click", () => {
+            search.value = item.name;
+            groupSelect.value = item.code;
+            suggestions.hidden = true;
+            groupSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          suggestions.append(option);
+        }
+      }
+      suggestions.hidden = false;
+    };
     search.addEventListener("input", () => {
       const selected = groupSelect.value;
       const matchingSelected = groups.some(item => item.code === selected &&
         (item.code + " " + item.name).toLocaleLowerCase("ja").includes(search.value.trim().toLocaleLowerCase("ja")));
       renderGroupOptions(search.value, matchingSelected ? selected : "");
+      renderSuggestions();
+    });
+    search.addEventListener("focus", renderSuggestions);
+    search.addEventListener("keydown", event => {
+      if (event.key === "Escape") suggestions.hidden = true;
+      if (event.key === "Enter" && !suggestions.hidden) {
+        const first = suggestions.querySelector(".priority-suggestion");
+        if (first) { event.preventDefault(); first.click(); }
+      }
     });
     const variantLabel = document.createElement("label");
     variantLabel.textContent = "バリエーション";
@@ -288,7 +348,7 @@ function renderPrioritySlots(candidates, slots) {
       await chrome.storage.local.set({ prioritySlots: next });
       load();
     });
-    wrap.append(title, search, groupSelect, variantLabel, variant, preview);
+    wrap.append(title, search, suggestions, groupSelect, variantLabel, variant, preview);
     host.append(wrap);
   });
 }
