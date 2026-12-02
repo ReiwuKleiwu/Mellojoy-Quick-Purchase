@@ -333,21 +333,7 @@ $("#toggleMonitor").addEventListener("click", async () => {
   const { enabled } = await chrome.storage.local.get("enabled");
   const nextEnabled = !enabled;
   await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "11:55の自動監視予約済み" : "停止中" });
-  if (nextEnabled) {
-    const clock = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-    }).format(new Date());
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
-    }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    const target = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 2, 55);
-    const when = clock >= "11:55" && clock <= "12:10" ? Date.now() + 1000 :
-      (target > Date.now() ? target : target + 24 * 60 * 60 * 1000);
-    chrome.alarms.create("mellojoy-daily-start", { when });
-  } else {
-    chrome.alarms.clear("mellojoy-daily-start");
-  }
+  await chrome.runtime.sendMessage({ type: "SCHEDULE_DAILY_START" });
   load();
 });
 
