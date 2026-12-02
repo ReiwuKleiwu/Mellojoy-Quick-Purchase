@@ -1,0 +1,576 @@
+[
+  {
+    "code": "A028",
+    "name": "キングオブバーガースクィーズ",
+    "texture": "クリーミークリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001",
+    "name": "贅沢スフレ（親シリーズ）",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z072-5",
+    "name": "ミディアム贅沢スフレ（旧候補）",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z072-8",
+    "name": "いちごスフレ（旧候補）",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z072-10",
+    "name": "抹茶スフレ",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A034",
+    "name": "トーストつみつみシリーズ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A036",
+    "name": "トーストスティック",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A037",
+    "name": "メロイアの暮らしの図鑑",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A040",
+    "name": "もこもこ山の野菜＆フルーツパーティー",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z002-1",
+    "name": "バタースクイーズ",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z024",
+    "name": "クリームワッフル",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z048-10",
+    "name": "いちごショートケーキホール",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z048-8",
+    "name": "いちごショートケーキ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z053-1",
+    "name": "大満足焼き餅",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z063-4",
+    "name": "レインボーウエハース",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z066-4",
+    "name": "ふわふわマシュマロ",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z068-4",
+    "name": "クリームクラウドミルフィーユ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z071-7",
+    "name": "浴衣羊",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z071-8",
+    "name": "ムースクリーム 浴衣",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z071-9",
+    "name": "うさぎ桜餅",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074",
+    "name": "クッキークラブ（親シリーズ）",
+    "texture": "複数",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z081",
+    "name": "あわあわコンビ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z094",
+    "name": "クリスマスジンジャーブレッドシリーズ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A041",
+    "name": "オー！ドーナツ",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z079-3",
+    "name": "アイス特濃牛乳",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z079-4",
+    "name": "アイスプレミアム抹茶",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A043",
+    "name": "メロジョイの日",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z067-2",
+    "name": "こんがり焼き餅（旧候補コード）",
+    "texture": "ぱんぱんパンケーキ",
+    "status": "コード不一致",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A026",
+    "name": "クリームまみれ大福シリーズ",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z056-2",
+    "name": "クリームミルフィーユ",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z060-1",
+    "name": "ダブルブレッド極厚仕立て",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z063-2",
+    "name": "レインボーウエハース",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z076-2",
+    "name": "柴犬おしり",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z095-1",
+    "name": "クリスマスイブの大変身！",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z095-2",
+    "name": "クリスマスストッキングのクリームわん",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A038",
+    "name": "空色の鯉物語",
+    "texture": "ねっとりヨーグルト",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z019-2",
+    "name": "お餅",
+    "texture": "ねっとりヨーグルト",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z028-4",
+    "name": "チーズベア",
+    "texture": "ねっとりヨーグルト",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050",
+    "name": "フルーツマーケット（親シリーズ）",
+    "texture": "複数",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z078-1",
+    "name": "ふわふわ肉球ミルクパフ",
+    "texture": "ねっとりヨーグルト",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z080-1",
+    "name": "クリームわん",
+    "texture": "ねっとりヨーグルト",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A030",
+    "name": "ピザのお届け",
+    "texture": "その他",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A032",
+    "name": "にぎにぎおにぎり",
+    "texture": "その他",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A035",
+    "name": "ミニランド",
+    "texture": "その他",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-1",
+    "name": "贅沢スフレ ノーマル",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-2",
+    "name": "贅沢スフレ いちご",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-3",
+    "name": "贅沢スフレ まっちゃ",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-4",
+    "name": "贅沢スフレ シーソルト",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-5",
+    "name": "贅沢スフレ タロいも",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z001-6",
+    "name": "贅沢スフレ チョコレート",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z027-5",
+    "name": "ミディアムサイズ メロジョイ贅沢スフレ",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z027-8",
+    "name": "ミディアムサイズ メロジョイいちごスフレ",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z059-2",
+    "name": "キャラメルクッキー",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z058",
+    "name": "メロロマンス バレンタイン限定（親シリーズ）",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z058-1",
+    "name": "メロロマンス コクハク",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z058-2",
+    "name": "メロロマンス タイセツ",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z058-3",
+    "name": "メロロマンス ヒカレアウ",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z058-4",
+    "name": "メロロマンス ボットウ",
+    "texture": "要確認",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "A029",
+    "name": "カップケーキ（仮）",
+    "texture": "要確認",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z091",
+    "name": "ハッピー・メロウィーン（親シリーズ）",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z091-1",
+    "name": "ミイラモーモーピギー",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z091-2",
+    "name": "ゴーストクリームパピー",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z091-3",
+    "name": "パンプキンビボビー",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z090-1",
+    "name": "メロジョイプリンケーキ",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-1",
+    "name": "フルーツマーケット ベイビーバナナ",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-2",
+    "name": "フルーツマーケット メロンにゃん",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-3",
+    "name": "フルーツマーケット ホットドリアン",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-4",
+    "name": "フルーツマーケット スイートオレンジ",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-5",
+    "name": "フルーツマーケット スイートオレンジ",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-6",
+    "name": "フルーツマーケット ベイビーバナナ",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z050-7",
+    "name": "フルーツマーケット ホットドリアン",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-1",
+    "name": "クッキークラブ バニラ・スワール",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-2",
+    "name": "クッキークラブ スウィーティー・ハート",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-3",
+    "name": "クッキークラブ おひげわんこ",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-4",
+    "name": "クッキークラブ クリーム・ブロッサム",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-5",
+    "name": "クッキークラブ クリーム・ブロッサム",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-6",
+    "name": "クッキークラブ バニラ・スワール",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-7",
+    "name": "クッキークラブ おひげわんこ",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-8",
+    "name": "クッキークラブ バニラ・スワール",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-9",
+    "name": "クッキークラブ クリーム・ブロッサム",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-10",
+    "name": "クッキークラブ スウィーティー・ハート",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z074-11",
+    "name": "クッキークラブ おひげわんこ",
+    "texture": "ねっとりヨーグルト",
+    "status": "要確認",
+    "enabledForPurchase": false
+  }
+]
