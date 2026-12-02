@@ -63,8 +63,8 @@ async function load() {
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
-    ? "毎日11:55に監視ページを開き、15秒間隔で商品一覧を確認します。"
-    : "自動監視を予約すると、毎日11:55に監視を開始します。";
+    ? "11:55から商品一覧を5秒間隔で再確認し、ページ内の変化は即時検知します。商品ページでも購入可能になるまで再確認します。"
+    : "自動監視を予約すると、毎日11:55から日本公式ショップの確認を開始します。";
   $("#statusDot").classList.toggle("on", Boolean(state.enabled));
   $("#toggleMonitor").textContent = state.enabled ? "11:55の自動監視予約を解除" : "11:55の自動監視を予約";
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
@@ -118,42 +118,13 @@ async function load() {
     down.disabled = position === ordered.length - 1;
     down.addEventListener("click", () => moveCandidate(item.code, 1));
 
-    const verified = document.createElement("button");
-    verified.type = "button";
-    verified.textContent = item.status === "確認済み" ? "確認済み" : "公式確認";
-    verified.title = "日本公式サイトで商品コードとバリエーションを確認した場合のみ押してください";
-    verified.disabled = item.status === "コード不一致";
-    verified.className = item.status === "確認済み" ? "verified" : "";
-    verified.addEventListener("click", async () => {
-      const latest = await chrome.storage.local.get("candidates");
-      const next = (latest.candidates || []).map(x => x.code === item.code
-        ? { ...x, status: x.status === "確認済み" ? "要確認" : "確認済み", enabledForPurchase: false }
-        : x);
-      saveCandidates(next);
-    });
-
-    const enable = document.createElement("button");
-    enable.type = "button";
-    enable.textContent = item.enabledForPurchase ? "購入ON" : "購入OFF";
-    enable.className = item.enabledForPurchase ? "purchase-on" : "";
-    enable.disabled = item.status !== "確認済み" ||
-      Boolean((item.parentCode || item.name.includes("親シリーズ")) && !item.variantName);
-    enable.title = "公式確認済みの候補だけ購入対象にできます";
-    enable.addEventListener("click", async () => {
-      const latest = await chrome.storage.local.get("candidates");
-      const next = (latest.candidates || []).map(x => x.code === item.code
-        ? { ...x, enabledForPurchase: !x.enabledForPurchase }
-        : x);
-      saveCandidates(next);
-    });
-
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
     remove.addEventListener("click", async () => {
       const latest = await chrome.storage.local.get("candidates");
       saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
     });
-    actions.append(up, down, verified, enable, remove);
+    actions.append(up, down, remove);
     row.append(thumb, info, actions);
     $("#candidateList").append(row);
   }
