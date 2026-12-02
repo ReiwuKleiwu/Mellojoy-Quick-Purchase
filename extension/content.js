@@ -38,7 +38,7 @@
       const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
       const area = form?.closest("section") || form || document.querySelector(".product__info-container") || h1?.closest("section") || h1?.parentElement;
       const text = area?.innerText || heading;
-      const codes = [...new Set((heading + " " + text).match(CODE_RE) || [])];
+      const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(location.pathname)).match(CODE_RE) || [])];
       const stock = stockState(area, text);
       for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, ...stock, isProductPage: true });
     }
@@ -69,15 +69,44 @@
       const pageText = (heading + " " + (scope.innerText || "")).toUpperCase();
       const pageCodes = pageText.match(CODE_RE) || [];
       if (!pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase())) throw new Error("商品コードが商品ページ内で完全一致しません");
+      if (candidate.parentCode && candidate.code !== candidate.parentCode && !candidate.variantName) {
+        throw new Error("親シリーズ商品のため、購入するバリエーション名が必要です");
+      }
       if (candidate.variantName) {
-        const selects = [...form.querySelectorAll("select")].map(s => s.selectedOptions?.[0]?.textContent?.trim() || "");
-        const radios = [...form.querySelectorAll('input[type="radio"]:checked')].map(input => {
-          const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
-          return label?.textContent?.trim() || input.value;
-        });
-        if (!(selects.concat(radios).join(" ").toLowerCase().includes(candidate.variantName.toLowerCase()))) {
-          throw new Error("指定バリエーション「" + candidate.variantName + "」が選択状態と一致しません");
+        const wanted = candidate.variantName.trim().toLowerCase();
+        let selected = false;
+        for (const select of form.querySelectorAll("select")) {
+          const option = [...select.options].find(opt => opt.textContent.trim().toLowerCase() === wanted ||
+            opt.textContent.trim().toLowerCase().includes(wanted));
+          if (option) {
+            select.value = option.value;
+            select.dispatchEvent(new Event("input", { bubbles: true }));
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+            selected = true;
+            break;
+          }
         }
+        if (!selected) {
+          for (const input of form.querySelectorAll('input[type="radio"]')) {
+            const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+            const labelText = (label?.textContent || input.value || "").trim().toLowerCase();
+            if (labelText === wanted || labelText.includes(wanted)) {
+              input.click();
+              selected = true;
+              break;
+            }
+          }
+        }
+        if (!selected) throw new Error("指定バリエーション「" + candidate.variantName + "」を商品ページで特定できません");
+        await new Promise(resolve => setTimeout(resolve, 250));
+        const chosenText = [
+          ...[...form.querySelectorAll("select")].map(s => s.selectedOptions?.[0]?.textContent?.trim() || ""),
+          ...[...form.querySelectorAll('input[type="radio"]:checked')].map(input => {
+            const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+            return label?.textContent?.trim() || input.value;
+          })
+        ].join(" ").toLowerCase();
+        if (!chosenText.includes(wanted)) throw new Error("バリエーションの選択状態を確認できません");
       }
       if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
       const add = [...form.querySelectorAll('button, input[type="submit"], [role="button"]')]
