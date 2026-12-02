@@ -53,6 +53,8 @@ chrome.runtime.onStartup.addListener(async () => {
   await scheduleDailyStart(true);
 });
 let communicationLogQueue = Promise.resolve();
+// 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
+let detectionQueue = Promise.resolve();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
@@ -234,16 +236,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_DETECTIONS") {
     const started = Number(message.sentAt) || Date.now();
     addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
-    handleDetections(message, sender)
-      .then(() => {
-        const ms = Date.now() - started;
-        addCommunicationLog({ direction: "応答", message: "バックグラウンド処理完了", ms }).catch(() => {});
-        sendResponse({ ok: true, receivedAt: Date.now(), ms });
-      })
-      .catch(error => {
-        console.error("Mellojoy detection error", error);
-        sendResponse({ ok: false });
-      });
+    const task = detectionQueue.then(() => handleDetections(message, sender));
+    detectionQueue = task.catch(() => {});
+    task.then(() => {
+      const ms = Date.now() - started;
+      addCommunicationLog({ direction: "応答", message: "バックグラウンド処理完了", ms }).catch(() => {});
+      sendResponse({ ok: true, receivedAt: Date.now(), ms });
+    }).catch(error => {
+      console.error("Mellojoy detection error", error);
+      sendResponse({ ok: false });
+    });
     return true;
   }
   if (message?.type === "CART_PAGE_LOADED") {
@@ -251,13 +253,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
       if (!purchaseSession || purchaseSession.status !== "adding-to-cart" || purchaseSession.tabId !== sender.tab?.id) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
-      const body = String(message.bodyText || "").toLowerCase();
-      const hasName = candidate?.name && body.includes(candidate.name.toLowerCase());
-      const hasVariant = candidate?.variantName && body.includes(candidate.variantName.toLowerCase());
-      const hasCode = body.includes(purchaseSession.code.toLowerCase()) ||
-        (candidate?.parentCode && body.includes(candidate.parentCode.toLowerCase()));
-      if (!hasName && !(hasVariant && hasCode)) {
-        const stopped = { ...purchaseSession, status: "stopped", reason: "カート画面で対象商品を確認できません" };
+      const bodyText = String(message.bodyText || "");
+      const body = normalizeMatchText(bodyText);
+      const wantedName = normalizeMatchText(candidate?.name);
+      const wantedVariant = normalizeMatchText(candidate?.variantName);
+      const visibleCodes = bodyText.match(/\\b(?:A|Z)\\d{3}(?:-\\d{1,2})?\\b/g) || [];
+      const parentCode = candidate?.parentCode || "";
+      const conflictingVariant = Boolean(parentCode && visibleCodes.some(code =>
+        code.startsWith(parentCode + "-") && code !== purchaseSession.code
+      ));
+      const hasName = Boolean(wantedName && body.includes(wantedName));
+      const hasVariant = !wantedVariant || body.includes(wantedVariant);
+      const hasExactCode = visibleCodes.includes(purchaseSession.code);
+      const hasParentCode = Boolean(parentCode && visibleCodes.includes(parentCode));
+      const hasAnyFamilyCode = visibleCodes.some(code => code === parentCode || code.startsWith(parentCode + "-"));
+      const codeConsistent = !conflictingVariant && (!hasAnyFamilyCode || hasExactCode || hasParentCode);
+      if (!hasName || !hasVariant || !codeConsistent) {
+        const stopped = { ...purchaseSession, status: "stopped", reason: "カート内の商品名・バリエーション・SKUを確認できません" };
         await chrome.storage.local.set({ purchaseSession: stopped, status: "購入処理を要確認" });
         await notify("カート内容を確認できません", "誤操作防止のためチェックアウトへ進まず停止しました。");
         return;
@@ -278,6 +290,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
+      if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
+      if (message.status === "checkout-ready" && !["checkout-opening", "adding-to-cart"].includes(purchaseSession.status)) return;
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
       await chrome.storage.local.set({
