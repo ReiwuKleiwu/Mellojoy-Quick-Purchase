@@ -1,30 +1,28 @@
 (() => {
   if (window.__mellojoyQuickPurchaseLoaded) return;
   window.__mellojoyQuickPurchaseLoaded = true;
-
   const CODE_RE = /\b(?:A\d{3}|Z\d{3}(?:-\d{1,2})?)\b/g;
   const SOLD_OUT = /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i;
   const ADD_LABEL = /カートに追加|add\s*to\s*cart|購入する/i;
-  let scanQueued = false;
-  let lastSignature = "";
-
+  const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
+  const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
+  let scanQueued = false, lastSignature = "", purchaseBusy = false;
+  function visible(element) {
+    if (!element) return false;
+    const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
+    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  }
+  function buttonText(element) { return (element.innerText || element.value || element.getAttribute("aria-label") || "").trim(); }
   function stockState(scope, text) {
     if (SOLD_OUT.test(text)) return { available: false, state: "sold-out" };
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
-    const addButton = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])]
-      .find(button => ADD_LABEL.test(
-        (button.innerText || button.value || button.getAttribute("aria-label") || "").trim()
-      ));
-    if (addButton && !addButton.disabled && addButton.getAttribute("aria-disabled") !== "true") {
-      return { available: true, state: "available" };
-    }
-    return { available: false, state: "unknown" };
+    const add = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])]
+      .find(button => ADD_LABEL.test(buttonText(button)) && !button.disabled && button.getAttribute("aria-disabled") !== "true");
+    return add ? { available: true, state: "available" } : { available: false, state: "unknown" };
   }
-
   function collect() {
     const found = new Map();
-    const links = [...document.querySelectorAll('a[href*="/products/"]')];
-    for (const link of links) {
+    for (const link of document.querySelectorAll('a[href*="/products/"]')) {
       const href = new URL(link.href, location.href);
       if (href.origin !== location.origin) continue;
       const card = link.closest('[class*="card"], [class*="product"], li, article') || link.parentElement;
@@ -32,51 +30,81 @@
       const codes = [...new Set(text.match(CODE_RE) || [])];
       if (!codes.length) continue;
       const stock = stockState(card, text);
-      for (const code of codes) {
-        found.set(code, {
-          code, name: text.replace(/\s+/g, " ").slice(0, 100),
-          url: href.href, ...stock
-        });
-      }
+      for (const code of codes) found.set(code, { code, name: text.replace(/\s+/g, " ").slice(0, 100), url: href.href, ...stock, isProductPage: false });
     }
-
     if (/\/products\//.test(location.pathname)) {
-      const headingElement = document.querySelector("h1");
-      const heading = headingElement?.innerText || document.title;
-      const codes = [...new Set(heading.match(CODE_RE) || [])];
-      if (codes.length) {
-        const productArea =
-          document.querySelector('form[action*="/cart/add"]') ||
-          document.querySelector("[data-product-form]") ||
-          document.querySelector(".product__info-container") ||
-          headingElement?.closest("section") ||
-          headingElement?.parentElement;
-        const productText = productArea?.innerText || heading;
-        const stock = stockState(productArea, productText);
-        for (const code of codes) {
-          found.set(code, {
-            code, name: heading.trim().slice(0, 100),
-            url: location.href, ...stock
-          });
-        }
-      }
+      const h1 = document.querySelector("h1");
+      const heading = h1?.innerText || document.title;
+      const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
+      const area = form?.closest("section") || form || document.querySelector(".product__info-container") || h1?.closest("section") || h1?.parentElement;
+      const text = area?.innerText || heading;
+      const codes = [...new Set((heading + " " + text).match(CODE_RE) || [])];
+      const stock = stockState(area, text);
+      for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, ...stock, isProductPage: true });
     }
     return [...found.values()];
   }
-
   function scheduleScan() {
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(() => {
       scanQueued = false;
       const items = collect();
-      const signature = items.map(x => [x.code, x.url, x.state].join("|")).sort().join(";");
+      const signature = items.map(x => [x.code, x.url, x.state, x.isProductPage].join("|")).sort().join(";");
       if (!signature || signature === lastSignature) return;
       lastSignature = signature;
       chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items }).catch(() => {});
     });
   }
-
+  async function startPurchase(candidate) {
+    if (purchaseBusy) return;
+    purchaseBusy = true;
+    try {
+      if (location.origin !== "https://www.mellojoyjapan.com" || !/\/products\//.test(location.pathname)) throw new Error("日本公式の商品ページではありません");
+      const h1 = document.querySelector("h1"), heading = h1?.innerText || document.title;
+      const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
+      if (!form) throw new Error("商品購入フォームを確認できません");
+      const scope = form.closest("section") || form;
+      const pageText = (heading + " " + (scope.innerText || "")).toUpperCase();
+      if (!pageText.includes(candidate.code.toUpperCase())) throw new Error("商品コードが商品ページ内で一致しません");
+      if (candidate.variantName) {
+        const selects = [...form.querySelectorAll("select")].map(s => s.selectedOptions?.[0]?.textContent?.trim() || "");
+        const radios = [...form.querySelectorAll('input[type="radio"]:checked')].map(input => {
+          const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+          return label?.textContent?.trim() || input.value;
+        });
+        if (!(selects.concat(radios).join(" ").toLowerCase().includes(candidate.variantName.toLowerCase()))) {
+          throw new Error("指定バリエーション「" + candidate.variantName + "」が選択状態と一致しません");
+        }
+      }
+      if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
+      const add = [...form.querySelectorAll('button, input[type="submit"], [role="button"]')]
+        .find(el => ADD_LABEL.test(buttonText(el)) && visible(el) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+      if (!add) throw new Error("有効なカート追加ボタンが見つかりません");
+      add.click();
+      const until = Date.now() + 7000;
+      let confirmed = false;
+      while (Date.now() < until) {
+        const body = document.body?.innerText || "";
+        const count = document.querySelector('[aria-label*="カート"] [data-cart-count], [data-cart-count]');
+        if (CART_SUCCESS.test(body) || (count && Number(count.textContent) > 0)) { confirmed = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "cart-added" });
+    } catch (error) {
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
+    } finally { purchaseBusy = false; }
+  }
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.type === "START_PURCHASE") startPurchase(message.candidate);
+    if (message?.type === "GO_TO_CHECKOUT" && location.origin === "https://www.mellojoyjapan.com") {
+      const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
+        .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+      if (button) button.click();
+      else location.assign("https://www.mellojoyjapan.com/checkout");
+    }
+  });
   const observer = new MutationObserver(scheduleScan);
   observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   scheduleScan();
