@@ -266,8 +266,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const hasVariant = !wantedVariant || body.includes(wantedVariant);
       const hasExactCode = visibleCodes.includes(purchaseSession.code);
       const hasParentCode = Boolean(parentCode && visibleCodes.includes(parentCode));
-      const hasAnyFamilyCode = visibleCodes.some(code => code === parentCode || code.startsWith(parentCode + "-"));
-      const codeConsistent = !conflictingVariant && (!hasAnyFamilyCode || hasExactCode || hasParentCode);
+      const codeConsistent = !conflictingVariant && (!visibleCodes.length || hasExactCode || hasParentCode);
       if (!hasName || !hasVariant || !codeConsistent) {
         const stopped = { ...purchaseSession, status: "stopped", reason: "カート内の商品名・バリエーション・SKUを確認できません" };
         await chrome.storage.local.set({ purchaseSession: stopped, status: "購入処理を要確認" });
