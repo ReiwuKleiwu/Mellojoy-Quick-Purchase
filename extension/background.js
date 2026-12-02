@@ -64,8 +64,10 @@ async function handleDetections(message, sender) {
     await notify(fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知", fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n"));
   }
   if (!sender.tab?.id) return;
+  const selectedCodes = prioritySlots.filter(Boolean);
   const eligible = candidates.map((item, index) => ({ ...item, __registrationOrder: index }))
-    .filter(item => item.enabledForPurchase === true && item.status === "確認済み")
+    .filter(item => item.enabledForPurchase === true && item.status === "確認済み" &&
+      (!selectedCodes.length || selectedCodes.includes(item.code)))
     .sort((a, b) => {
       const ai = prioritySlots.indexOf(a.code), bi = prioritySlots.indexOf(b.code);
       const ar = ai >= 0 ? ai : 1000 + (a.priority ?? a.__registrationOrder);
