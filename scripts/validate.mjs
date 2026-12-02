@@ -23,9 +23,14 @@ for (const item of catalog) {
 }
 
 assert.ok(background.includes('"opening-product"'), "商品一覧から詳細ページへ進む状態があること");
-assert.ok(background.includes("enabledForPurchase === true"), "購入ON候補だけが処理対象であること");
+assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
+assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
+assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
+assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
+assert.ok(contentScript.includes("}, 5000);"), "商品一覧・商品ページの再確認間隔を5秒にすること");
+assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(popupScript.includes('["checkout-ready", "checkout-opening"].includes(session.status)'), "注文完了記録がチェックアウト確認後に限定されること");
@@ -33,7 +38,8 @@ assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを親コード単位でグループ化すること");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
 assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
-assert.ok(background.includes("hasPrioritySelection"), "選択した希望シリーズ・バリエーションだけを購入候補にすること");
+assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
+assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
