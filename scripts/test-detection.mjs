@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
 
-async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00" }) {
+async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
   const state = {
     enabled: true,
+    dailyConfirmedDate,
     monitorStart: "11:55",
     candidates,
     prioritySlots,
@@ -340,3 +341,21 @@ console.log("送信元・重複通知テストOK: 偽カート通知 / 偽checko
 
 
 console.log("境界・安全テストOK: 優先順位入替 / 第2希望 / 空枠 / 無効SKU / 11:55前 / 商品ページ一致・不一致 / 在庫不明 / 早すぎるcheckout通知 / 状態遷移競合");
+
+const previousDayConfirmation = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  dailyConfirmedDate: "2026-12-01",
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(previousDayConfirmation.tabUpdates.length, 0, "前日の起動確定は翌日に引き継がない");
+assert.equal(previousDayConfirmation.state.purchaseSession.status, "idle", "前日の確定状態では翌日の購入処理を開始しない");
+
+const preStartWindow = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  clock: "11:54",
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(preStartWindow.tabUpdates.length, 0, "11:55より前は確定済みでも商品処理を開始しない");
+console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機");
