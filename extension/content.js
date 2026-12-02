@@ -56,7 +56,7 @@
       chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items }).catch(() => {});
     });
   }
-  async function startPurchase(candidate) {
+  async function startPurchase(candidate, detected) {
     if (purchaseBusy) return;
     purchaseBusy = true;
     try {
@@ -68,7 +68,10 @@
       const scope = form.closest("section") || form;
       const pageText = (heading + " " + (scope.innerText || "")).toUpperCase();
       const pageCodes = pageText.match(CODE_RE) || [];
-      if (!pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase())) throw new Error("商品コードが商品ページ内で完全一致しません");
+      const exactCodeFound = pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase());
+      const parentCodeFound = candidate.parentCode && pageCodes.some(code => code.toUpperCase() === candidate.parentCode.toUpperCase());
+      if (!exactCodeFound && !parentCodeFound) throw new Error("商品コードが商品ページ内で完全一致しません");
+      if (parentCodeFound && !candidate.variantName) throw new Error("親シリーズから購入するためのバリエーション指定がありません");
       if (candidate.parentCode && candidate.code !== candidate.parentCode && !candidate.variantName) {
         throw new Error("親シリーズ商品のため、購入するバリエーション名が必要です");
       }
@@ -129,7 +132,7 @@
     } finally { purchaseBusy = false; }
   }
   chrome.runtime.onMessage.addListener(message => {
-    if (message?.type === "START_PURCHASE") startPurchase(message.candidate);
+    if (message?.type === "START_PURCHASE") startPurchase(message.candidate, message.detected);
     if (message?.type === "GO_TO_CHECKOUT" && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
