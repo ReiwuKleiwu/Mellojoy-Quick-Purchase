@@ -55,6 +55,7 @@ chrome.runtime.onStartup.addListener(async () => {
 let communicationLogQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
+let purchaseQueue = Promise.resolve();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
@@ -252,11 +253,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
       if (!purchaseSession || purchaseSession.status !== "adding-to-cart" || purchaseSession.tabId !== sender.tab?.id) return;
+      if (sender.tab?.url && !/^https:\/\/www\\.mellojoyjapan\\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
       const bodyText = String(message.bodyText || "");
       const body = normalizeMatchText(bodyText);
       const wantedName = normalizeMatchText(candidate?.name);
-      const wantedVariant = normalizeMatchText(candidate?.variantName);
+      const wantedVariant = normalizeMatchText(candidate?.variantName || purchaseSession.variantName);
       const visibleCodes = bodyText.match(/\b(?:A|Z)\d{3}(?:-\d{1,2})?\b/g) || [];
       const parentCode = candidate?.parentCode || "";
       const conflictingVariant = Boolean(parentCode && visibleCodes.some(code =>
@@ -290,7 +292,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
-      if (message.status === "checkout-ready" && !["checkout-opening", "adding-to-cart"].includes(purchaseSession.status)) return;
+      if (message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening") return;
+      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\\.mellojoyjapan\\.com\/checkouts?(?:\/|$)/.test(sender.tab.url)) return;
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
       await chrome.storage.local.set({
