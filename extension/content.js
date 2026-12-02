@@ -81,11 +81,22 @@
     }
     return [...found.values()];
   }
-  function scheduleScan() {
+  function japanClock() {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).format(new Date());
+  }
+  async function scheduleScan() {
     if (scanQueued) return;
     scanQueued = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
       scanQueued = false;
+      const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
+      const clock = japanClock();
+      const session = state.purchaseSession || { status: "idle" };
+      const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+      const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
+      if (!withinWindow && !purchaseInProgress) return;
       const items = collect();
       const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
       if (!signature || signature === lastSignature) return;
@@ -201,17 +212,22 @@
   }
   scheduleScan();
   if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
+    let lastReloadAt = Date.now();
     setInterval(async () => {
       const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
-      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+      const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
       const productPageWaiting = /^\/products\//.test(location.pathname) && session.status === "opening-product";
-      const withinReplenishmentWindow = clock >= (state.monitorStart || "11:55") && clock <= "12:10";
-      if (state.enabled && withinReplenishmentWindow &&
-          ((collectionPage && session.status === "idle") || productPageWaiting)) {
+      const withinReplenishmentWindow = state.enabled &&
+        clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+      if (!withinReplenishmentWindow) return;
+      scheduleScan();
+      const shouldReload = (collectionPage && session.status === "idle") || productPageWaiting;
+      if (shouldReload && Date.now() - lastReloadAt >= 15000) {
+        lastReloadAt = Date.now();
         location.reload();
       }
-    }, 5000);
+    }, 1000);
   }
 })();
