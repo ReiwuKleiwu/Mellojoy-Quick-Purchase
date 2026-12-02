@@ -90,18 +90,21 @@
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(async () => {
-      scanQueued = false;
-      const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
-      const clock = japanClock();
-      const session = state.purchaseSession || { status: "idle" };
-      const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
-      const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
-      if (!withinWindow && !purchaseInProgress) return;
-      const items = collect();
-      const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
-      if (!signature || signature === lastSignature) return;
-      lastSignature = signature;
-      chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
+      try {
+        const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
+        const clock = japanClock();
+        const session = state.purchaseSession || { status: "idle" };
+        const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+        const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
+        if (!withinWindow && !purchaseInProgress) return;
+        const items = collect();
+        const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
+        if (!signature || signature === lastSignature) return;
+        lastSignature = signature;
+        chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
+      } finally {
+        scanQueued = false;
+      }
     });
   }
   async function startPurchase(candidate, detected) {
