@@ -52,6 +52,8 @@ assert.ok(background.includes("カート内の商品名・バリエーション�
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
 assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
+assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
+assert.ok(contentScript.includes("選択されたバリエーションが希望商品と一致しません"), "選択後のバリエーションを再確認すること");
 assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
 assert.ok(background.includes("SCHEDULE_DAILY_START") && popupScript.includes("SCHEDULE_DAILY_START"), "ポップアップから開始予約をバックグラウンドへ依頼すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
