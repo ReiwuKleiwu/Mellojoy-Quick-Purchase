@@ -172,6 +172,13 @@
         }
       } else if (wanted && hasVariantControls) {
         throw new Error("指定バリエーションを商品ページで確認できません");
+      } else if (wanted) {
+        const normalizedPage = (heading + " " + (scope.innerText || "")).normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        const normalizedWanted = wanted.normalize("NFKC").replace(/[\\s　·・‐‑–—]+/g, "");
+        const detectedVariant = String(detected?.variantName || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        if (!normalizedPage.includes(normalizedWanted) && !detectedVariant.includes(normalizedWanted)) {
+          throw new Error("希望バリエーション名を商品ページで確認できません");
+        }
       }
       if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
       const add = [...form.querySelectorAll('button, input[type="submit"], [role="button"]')]
