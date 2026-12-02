@@ -50,8 +50,8 @@ async function load() {
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
-    ? "11:55から監視準備。購入処理を商品情報収集より優先します。"
-    : "開始すると日本公式ショップの商品出現を監視します。";
+    ? "毎日11:55に監視ページを開き、15秒間隔で商品一覧を確認します。"
+    : "自動監視を予約すると、毎日11:55に監視を開始します。";
   $("#statusDot").classList.toggle("on", Boolean(state.enabled));
   $("#toggleMonitor").textContent = state.enabled ? "11:55の自動監視予約を解除" : "11:55の自動監視を予約";
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
@@ -173,12 +173,13 @@ function renderPrioritySlots(candidates, slots) {
   datalist.replaceChildren();
   for (const item of candidates) {
     const option = document.createElement("option");
-    option.value = item.code;
-    option.label = item.code + " · " + item.name;
+    option.value = item.code + " · " + item.name;
     datalist.append(option);
   }
   document.querySelectorAll(".priority-input").forEach(input => {
-    input.value = slots[Number(input.dataset.slot)] || "";
+    const code = slots[Number(input.dataset.slot)] || "";
+    const selected = candidates.find(item => item.code === code);
+    input.value = selected ? selected.code + " · " + selected.name : code;
   });
 }
 function renderCommunication(logs) {
@@ -213,7 +214,7 @@ function renderCommunication(logs) {
 document.querySelectorAll(".priority-input").forEach(input => {
   input.addEventListener("change", async () => {
     const slot = Number(input.dataset.slot);
-    const code = input.value.trim().toUpperCase();
+    const code = input.value.trim().split(" · ")[0].trim().toUpperCase();
     const { candidates = [], prioritySlots = ["", "", ""] } = await chrome.storage.local.get(["candidates", "prioritySlots"]);
     if (code && !candidates.some(item => item.code === code)) {
       input.setCustomValidity("候補一覧にある商品コードを選択してください。");
