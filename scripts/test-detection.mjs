@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
 
-async function detect({ candidates, prioritySlots, items }) {
+async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" } }) {
   const state = {
     enabled: true,
     monitorStart: "11:55",
@@ -12,10 +12,11 @@ async function detect({ candidates, prioritySlots, items }) {
     prioritySlots,
     lastDetections: {},
     discoveredProducts: [],
-    purchaseSession: { status: "idle" },
+    purchaseSession,
     communicationLogs: []
   };
   const tabUpdates = [];
+  const tabMessages = [];
   const listeners = {};
   const chrome = {
     runtime: {
@@ -45,7 +46,7 @@ async function detect({ candidates, prioritySlots, items }) {
       create: async () => ({ id: 99 }),
       reload: async () => {},
       update: async (id, change) => { tabUpdates.push({ id, ...change }); },
-      sendMessage: async () => {}
+      sendMessage: async (id, message) => { tabMessages.push({ id, message }); }
     },
     notifications: { create: async () => "notification-id" }
   };
@@ -75,7 +76,7 @@ async function detect({ candidates, prioritySlots, items }) {
     assert.equal(keepAlive, true, "商品検知メッセージは非同期応答を維持する");
   });
   assert.equal(response?.ok, true, "商品検知処理が正常終了する");
-  return { state, tabUpdates };
+  return { state, tabUpdates, tabMessages, listeners };
 }
 
 const variants = [
@@ -143,3 +144,68 @@ assert.equal(soldOut.tabUpdates.length, 0, "売り切れ商品では商品ペー
 assert.equal(soldOut.state.purchaseSession.status, "idle", "売り切れ商品では購入セッションを開始しない");
 
 console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位 / 売り切れ除外");
+
+
+const bothVariants = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: [
+    { code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one", state: "available", isProductPage: false },
+    { code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }
+  ]
+});
+assert.equal(bothVariants.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/products/variant-three", "複数商品が同時に出た場合は希望順位を優先する");
+
+const alreadyRunning = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", tabId: 7 },
+  items: [{ code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one", state: "available", isProductPage: false }]
+});
+assert.equal(alreadyRunning.tabUpdates.length, 0, "購入処理中は別商品への二重遷移をしない");
+assert.equal(alreadyRunning.tabMessages.length, 0, "購入処理中は二重の購入開始通知を送らない");
+
+async function dispatch(harness, type, payload, tabUrl = "https://www.mellojoyjapan.com/cart") {
+  let response;
+  await new Promise(resolve => {
+    const keepAlive = harness.listeners.message(
+      { type, ...payload },
+      { tab: { id: 7, url: tabUrl } },
+      value => { response = value; resolve(); }
+    );
+    assert.equal(keepAlive, true, type + "は非同期応答を維持する");
+  });
+  return response;
+}
+
+const wrongCart = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+});
+await dispatch(wrongCart, "CART_PAGE_LOADED", {
+  bodyText: "ふわふわ肉球ミルクパフ ねっとりヨーグルト Z078-1"
+});
+assert.equal(wrongCart.state.purchaseSession.status, "stopped", "カート内の別SKUはチェックアウトへ進めない");
+assert.equal(wrongCart.tabMessages.length, 0, "別SKUのカートではチェックアウト指示を送らない");
+
+const correctCart = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+});
+await dispatch(correctCart, "CART_PAGE_LOADED", {
+  bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3"
+});
+assert.equal(correctCart.state.purchaseSession.status, "checkout-opening", "正しい商品・触感・SKUならチェックアウトへ進む");
+assert.equal(correctCart.tabMessages[0]?.message.type, "GO_TO_CHECKOUT", "正しいカート内容のときだけチェックアウト指示を送る");
+
+const duplicateCartResult = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "checkout-opening", code: "Z078-3", tabId: 7 }
+});
+await dispatch(duplicateCartResult, "PURCHASE_RESULT", { status: "cart-added" }, "https://www.mellojoyjapan.com/products/paw-puff");
+assert.equal(duplicateCartResult.tabMessages.length, 0, "重複したカート追加通知では二度目のチェックアウト指示を送らない");
+
+console.log("購入安全テストOK: 希望順位 / 処理中の二重開始防止 / 別SKUカート停止 / 正しいカート確認 / 重複結果防止");
