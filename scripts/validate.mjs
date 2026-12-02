@@ -50,6 +50,11 @@ assert.ok(background.includes("if (page.code) return page.code === candidate.cod
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("カート内の商品名・バリエーション・SKUを確認できません"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
+assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
+assert.ok(background.includes('message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening"'), "カート確認前のcheckout通知を拒否すること");
+assert.ok(background.includes("/cart(?:\\/|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
+assert.ok(background.includes("/checkouts?(?:\\/|$)/.test(sender.tab.url)"), "checkout通知の送信元URLを確認すること");
+assert.ok(background.includes("candidate?.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
 assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
 assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
