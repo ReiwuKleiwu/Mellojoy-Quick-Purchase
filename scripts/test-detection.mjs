@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
 
-async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" } }) {
+async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00" }) {
   const state = {
     enabled: true,
     monitorStart: "11:55",
@@ -52,7 +52,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   };
   class FakeDateTimeFormat {
     constructor(locale, options = {}) { this.options = options; }
-    format() { return this.options.hour ? "12:00" : "2026-12-02"; }
+    format() { return this.options.hour ? clock : "2026-12-02"; }
     formatToParts() {
       return [
         { type: "year", value: "2026" },
@@ -219,3 +219,87 @@ await dispatch(duplicateCartResult, "PURCHASE_RESULT", { status: "cart-added" },
 assert.equal(duplicateCartResult.tabMessages.length, 0, "重複したカート追加通知では二度目のチェックアウト指示を送らない");
 
 console.log("購入安全テストOK: 希望順位 / 処理中の二重開始防止 / 別SKUカート停止 / 正しいカート確認 / 重複結果防止");
+
+
+const secondChoice = await detect({
+  candidates: variants,
+  prioritySlots: [{ groupCode: "Z078", variantCode: "Z078-1" }, { groupCode: "Z078", variantCode: "Z078-3" }, { groupCode: "", variantCode: "" }],
+  items: [
+    { code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one", state: "available", isProductPage: false },
+    { code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }
+  ]
+});
+assert.equal(secondChoice.state.purchaseSession.code, "Z078-1", "希望順位を入れ替えた場合は新しい第1希望を優先する");
+
+const onlySecondChoice = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: [{ code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one", state: "available", isProductPage: false }]
+});
+assert.equal(onlySecondChoice.state.purchaseSession.code, "Z078-1", "第1希望がない場合は在庫のある第2希望を選択する");
+
+const emptyPriorities = await detect({
+  candidates: variants,
+  prioritySlots: [{ groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(emptyPriorities.state.purchaseSession.status, "idle", "希望枠が空なら自動で商品を選択しない");
+
+const invalidCandidate = await detect({
+  candidates: [{ ...variants[1], status: "コード不一致" }],
+  prioritySlots: [{ groupCode: "Z078", variantCode: "Z078-3" }],
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(invalidCandidate.state.purchaseSession.status, "idle", "コード不一致として登録された商品は購入候補から除外する");
+
+const beforeStart = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  clock: "11:54",
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(beforeStart.state.purchaseSession.status, "idle", "11:55より前は商品検知・購入開始をしない");
+
+const exactProductPage = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: true, variantName: "もちもちもち" }]
+});
+assert.equal(exactProductPage.state.purchaseSession.status, "adding-to-cart", "商品ページ上で希望SKUが一致し在庫ありなら購入判定へ進む");
+assert.equal(exactProductPage.tabMessages[0]?.message.type, "START_PURCHASE", "商品ページで最終照合を開始する");
+
+const wrongProductPage = await detect({
+  candidates: variants,
+  prioritySlots: [slots[0], { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
+  items: [{ code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one", state: "available", isProductPage: true }]
+});
+assert.equal(wrongProductPage.state.purchaseSession.status, "idle", "商品ページの別SKUでは購入処理を開始しない");
+
+const unknownStockProductPage = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "unknown", isProductPage: true }]
+});
+assert.equal(unknownStockProductPage.state.purchaseSession.status, "opening-product", "在庫不明ならカート投入せず商品ページで待機する");
+
+const prematureCheckout = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", tabId: 7 }
+});
+await dispatch(prematureCheckout, "PURCHASE_RESULT", { status: "checkout-ready" }, "https://www.mellojoyjapan.com/checkouts/test");
+assert.equal(prematureCheckout.state.purchaseSession.status, "adding-to-cart", "カート照合前のチェックアウト通知では状態を進めない");
+
+const transitionRace = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+});
+await Promise.all([
+  dispatch(transitionRace, "CART_PAGE_LOADED", { bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3" }),
+  dispatch(transitionRace, "PURCHASE_RESULT", { status: "cart-added" }, "https://www.mellojoyjapan.com/products/paw-puff")
+]);
+assert.equal(transitionRace.state.purchaseSession.status, "checkout-opening", "同時のカート確認通知でも状態遷移は一度だけ");
+assert.equal(transitionRace.tabMessages.filter(item => item.message.type === "GO_TO_CHECKOUT").length, 1, "カート画面遷移が競合してもチェックアウト指示は一度だけ");
+
+console.log("境界・安全テストOK: 優先順位入替 / 第2希望 / 空枠 / 無効SKU / 11:55前 / 商品ページ一致・不一致 / 在庫不明 / 早すぎるcheckout通知 / 状態遷移競合");
