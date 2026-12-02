@@ -60,7 +60,11 @@ assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワー�
 assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
 assert.ok(contentScript.includes("選択されたバリエーションが希望商品と一致しません"), "選択後のバリエーションを再確認すること");
 assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
-assert.ok(background.includes("SCHEDULE_DAILY_START") && popupScript.includes("SCHEDULE_DAILY_START"), "ポップアップから開始予約をバックグラウンドへ依頼すること");
+assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
+assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");
+assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が変わったら起動確定を失効させること");
+assert.ok(popupScript.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
+assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
