@@ -49,9 +49,12 @@ async function handleDetections(message, sender) {
   const discoveries = [...discoveredProducts];
   const imageByCode = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
   const imageByParent = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
+  const variantNameByCode = new Map(message.items.filter(item => item.variantName).map(item => [item.code, item.variantName]));
   const enrichedCandidates = candidates.map(item => {
     const imageUrl = imageByCode.get(item.code) || imageByParent.get(item.parentCode) || item.imageUrl;
-    return imageUrl && imageUrl !== item.imageUrl ? { ...item, imageUrl } : item;
+    const variantName = item.variantName || variantNameByCode.get(item.code) || "";
+    return (imageUrl && imageUrl !== item.imageUrl) || (variantName && variantName !== item.variantName)
+      ? { ...item, imageUrl, variantName } : item;
   });
   if (enrichedCandidates.some((item, index) => item !== candidates[index])) {
     chrome.storage.local.set({ candidates: enrichedCandidates }).catch(() => {});
