@@ -10,10 +10,14 @@ async function ensureSeedCatalog() {
   }));
   const existing = state.candidates || [];
   if (!state.candidatesSeeded) {
-    const merged = seed.map(item => ({
-      ...item,
-      ...(existing.find(old => old.code === item.code) || {})
-    }));
+    const merged = seed.map(item => {
+      const old = existing.find(candidate => candidate.code === item.code) || {};
+      return {
+        ...item, ...old,
+        parentCode: old.parentCode || item.parentCode,
+        variantName: old.variantName || item.variantName || ""
+      };
+    });
     await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
     return;
   }
