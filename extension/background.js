@@ -1,8 +1,8 @@
 const DEFAULTS = {
   enabled: false, monitorStart: "11:55", replenishTime: "12:00",
-  lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, status: "停止中"
+  lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", status: "停止中"
 };
-function japanClock() {
+function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }\nfunction japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 }
 async function notify(title, message) {
@@ -20,12 +20,16 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
   chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
 });
-chrome.alarms.onAlarm.addListener(async alarm => {
+chrome.runtime.onStartup.addListener(() => chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 }));
+async function addCommunicationLog(entry) {\n  const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");\n  communicationLogs.push({ ...entry, at: Date.now() });\n  await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });\n}\nchrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-minute-check") return;
-  const { enabled, monitorStart, status } = await chrome.storage.local.get(["enabled", "monitorStart", "status"]);
-  if (!enabled || japanClock() < monitorStart || status === "監視中") return;
-  await chrome.storage.local.set({ status: "監視中" });
-  await notify("Mellojoy監視を開始", "日本公式ショップの商品出現を監視します。");
+  const { enabled, monitorStart, lastAutoStartDate } = await chrome.storage.local.get(["enabled", "monitorStart", "lastAutoStartDate"]);
+  const today = japanDate();
+  if (!enabled || japanClock() < monitorStart || lastAutoStartDate === today) return;
+  await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: today });
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
+  if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
+  await notify("Mellojoy監視を自動開始", "11:55になったため、日本公式ショップの監視を開始しました。");
 });
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates", "discoveredProducts", "purchaseSession"]);
@@ -52,7 +56,12 @@ async function handleDetections(message, sender) {
   if (!sender.tab?.id) return;
   const eligible = candidates.map((item, index) => ({ ...item, __registrationOrder: index }))
     .filter(item => item.enabledForPurchase === true && item.status === "確認済み")
-    .sort((a, b) => (a.priority ?? a.__registrationOrder) - (b.priority ?? b.__registrationOrder));
+    .sort((a, b) => {
+      const ai = prioritySlots.indexOf(a.code), bi = prioritySlots.indexOf(b.code);
+      const ar = ai >= 0 ? ai : 1000 + (a.priority ?? a.__registrationOrder);
+      const br = bi >= 0 ? bi : 1000 + (b.priority ?? b.__registrationOrder);
+      return ar - br;
+    });
 
   const candidateFor = page => eligible.find(item =>
     item.code === page.code ||
@@ -105,8 +114,14 @@ async function handleDetections(message, sender) {
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_DETECTIONS") {
+    const started = Number(message.sentAt) || Date.now();
+    addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
     handleDetections(message, sender)
-      .then(() => sendResponse({ ok: true }))
+      .then(() => {
+        const ms = Date.now() - started;
+        addCommunicationLog({ direction: "応答", message: "バックグラウンド処理完了", ms }).catch(() => {});
+        sendResponse({ ok: true, receivedAt: Date.now(), ms });
+      })
       .catch(error => {
         console.error("Mellojoy detection error", error);
         sendResponse({ ok: false });
