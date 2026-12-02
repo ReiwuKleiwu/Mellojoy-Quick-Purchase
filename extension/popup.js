@@ -1,10 +1,21 @@
 const $ = selector => document.querySelector(selector);
 const CODE_PATTERN = /^(A\d{3}|Z\d{3}(?:-\d{1,2})?)$/i;
 
+async function ensureSeedCatalog() {
+  const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
+  if (state.candidatesSeeded) return;
+  const response = await fetch(chrome.runtime.getURL("catalog.json"));
+  const seed = await response.json();
+  const existing = state.candidates || [];
+  const merged = [...seed, ...existing.filter(item => !seed.some(seedItem => seedItem.code === item.code))];
+  await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
+}
+
 async function load() {
+  await ensureSeedCatalog();
   const state = await chrome.storage.local.get(["enabled", "status", "candidates"]);
   const candidates = state.candidates || [];
-  $("#statusText").textContent = state.enabled ? "監視準備中／監視中" : "停止中";
+  $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
     ? "11:55から監視準備。商品情報収集より購入監視を優先します。"
     : "開始すると日本公式ショップの商品出現を監視します。";
@@ -16,9 +27,9 @@ async function load() {
     const row = document.createElement("div");
     row.className = "candidate";
     const label = document.createElement("div");
-    label.textContent = item.code;
+    label.textContent = item.code + " · " + item.name;
     const detail = document.createElement("small");
-    detail.textContent = item.name || "商品名未登録・コード照合待ち";
+    detail.textContent = item.texture + " ／ " + item.status;
     label.append(detail);
     const remove = document.createElement("button");
     remove.className = "remove";
@@ -52,7 +63,7 @@ $("#addForm").addEventListener("submit", async event => {
   $("#productCode").setCustomValidity("");
   const { candidates = [] } = await chrome.storage.local.get("candidates");
   if (!candidates.some(item => item.code === code)) {
-    candidates.push({ code, name: "", status: "未確認", enabledForPurchase: false });
+    candidates.push({ code, name: "名称未登録", texture: "未分類", status: "未確認", enabledForPurchase: false });
     await chrome.storage.local.set({ candidates });
   }
   $("#productCode").value = "";
