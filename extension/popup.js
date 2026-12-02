@@ -379,14 +379,14 @@ function renderPrioritySlots(candidates, slots) {
       const chosen = groups.find(item => item.code === groupSelect.value);
       const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
       const next = normalizePrioritySlots(prioritySlots, candidates);
-      if (chosen && next.some((item, i) => i !== index && item.groupCode === chosen.code)) {
-        groupSelect.setCustomValidity("同じシリーズを複数の希望枠に指定できません。");
+      groupSelect.setCustomValidity("");
+      const autoVariant = chosen?.variants.length === 1 ? chosen.variants[0].code : "";
+      if (autoVariant && next.some((item, i) => i !== index && item.variantCode === autoVariant)) {
+        groupSelect.setCustomValidity("同じSKUコードの商品は複数の希望枠に指定できません。");
         groupSelect.reportValidity();
         groupSelect.value = slot.groupCode;
         return;
       }
-      groupSelect.setCustomValidity("");
-      const autoVariant = chosen?.variants.length === 1 ? chosen.variants[0].code : "";
       next[index] = { groupCode: chosen?.code || "", variantCode: autoVariant };
       await chrome.storage.local.set({ prioritySlots: next });
       load();
@@ -394,6 +394,13 @@ function renderPrioritySlots(candidates, slots) {
     variant.addEventListener("change", async () => {
       const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
       const next = normalizePrioritySlots(prioritySlots, candidates);
+      if (variant.value && next.some((item, i) => i !== index && item.variantCode === variant.value)) {
+        variant.setCustomValidity("同じSKUコードの商品は複数の希望枠に指定できません。");
+        variant.reportValidity();
+        variant.value = slot.variantCode || "";
+        return;
+      }
+      variant.setCustomValidity("");
       next[index] = { groupCode: groupSelect.value, variantCode: variant.value };
       await chrome.storage.local.set({ prioritySlots: next });
       load();
