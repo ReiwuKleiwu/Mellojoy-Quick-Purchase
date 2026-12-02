@@ -112,7 +112,7 @@ async function load() {
     enable.type = "button";
     enable.textContent = item.enabledForPurchase ? "購入ON" : "購入OFF";
     enable.className = item.enabledForPurchase ? "purchase-on" : "";
-    enable.disabled = item.status !== "確認済み";
+    enable.disabled = item.status !== "確認済み" || Boolean(item.parentCode && !item.variantName);
     enable.title = "公式確認済みの候補だけ購入対象にできます";
     enable.addEventListener("click", async () => {
       const latest = await chrome.storage.local.get("candidates");
