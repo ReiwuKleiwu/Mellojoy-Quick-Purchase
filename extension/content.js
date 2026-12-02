@@ -53,7 +53,7 @@
       const signature = items.map(x => [x.code, x.url, x.state, x.isProductPage].join("|")).sort().join(";");
       if (!signature || signature === lastSignature) return;
       lastSignature = signature;
-      chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items }).catch(() => {});
+      chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
     });
   }
   async function startPurchase(candidate, detected) {
