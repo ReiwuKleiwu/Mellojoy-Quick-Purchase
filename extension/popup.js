@@ -162,19 +162,7 @@ async function load() {
     const detail = document.createElement("small");
     detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
     info.append(title, detail);
-    const variant = document.createElement("input");
-    variant.className = "variant-name";
-    variant.type = "text";
-    variant.placeholder = item.parentCode ? "購入する種類・味（例：いちご）" : "バリエーション名（必要な場合）";
-    variant.value = item.variantName || "";
-    variant.setAttribute("aria-label", item.code + " のバリエーション名");
-    variant.addEventListener("change", async () => {
-      const latest = await chrome.storage.local.get("candidates");
-      const next = (latest.candidates || []).map(x => x.code === item.code ? { ...x, variantName: variant.value.trim(), enabledForPurchase: false } : x);
-      saveCandidates(next);
-    });
-    info.append(variant);
-
+    // 商品カタログは参照専用。バリエーション名などの自由入力欄は表示しない。
     const actions = document.createElement("div");
     actions.className = "candidate-actions";
     const remove = document.createElement("button");
