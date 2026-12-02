@@ -14,7 +14,7 @@ assert.ok(Array.isArray(catalog) && catalog.length > 0, "商品台帳が空で�
 
 const seen = new Set();
 for (const item of catalog) {
-  assert.match(item.code, /^(?:A|Z)\\d{3}(?:-\\d{1,2})?$/, `不正な商品コード: ${item.code}`);
+  assert.match(item.code, /^(?:A|Z)\d{3}(?:-\d{1,2})?$/, `不正な商品コード: ${item.code}`);
   assert.ok(item.name, `商品名が空: ${item.code}`);
   assert.ok(item.status, `確認ステータスが空: ${item.code}`);
   assert.equal(item.enabledForPurchase, false, `初期状態で自動購入対象になっている: ${item.code}`);
