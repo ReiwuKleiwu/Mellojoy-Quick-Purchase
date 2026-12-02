@@ -179,7 +179,7 @@ function buildProductGroups(candidates) {
       const single = candidates.find(item => item.code === group.code);
       if (single) group.variants.push(single);
     }
-    group.variants.sort((a,b) => a.code.localeCompare(b.code, "ja"));
+    group.variants.sort((a,b) => a.code.localeCompare(b.code, "ja", { numeric: true }));
   }
   const textureOrder = ["クリーミークリーム", "ムースクリーム", "ぱんぱんパンケーキ", "もちもちもち", "ねっとりヨーグルト", "その他", "未分類", "要確認", "複数"];
   const textureRank = texture => {
