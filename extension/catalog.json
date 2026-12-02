@@ -596,5 +596,58 @@
     "status": "要確認",
     "enabledForPurchase": false,
     "variantName": "〖Z074-11〗ねっとりヨーグルト - おひげわんこ"
+  },
+  {
+    "code": "A039",
+    "name": "メロジョイ 極み・鮨",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "A039 ムースクリーム"
+  },
+  {
+    "code": "A089-1",
+    "name": "チョコレコード",
+    "parentCode": "A089",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false,
+    "variantName": "A089-1 ムースクリーム"
+  },
+  {
+    "code": "A089-2",
+    "name": "チョコレコード",
+    "parentCode": "A089",
+    "texture": "もちもちもち",
+    "status": "要確認",
+    "enabledForPurchase": false,
+    "variantName": "A089-2 もちもちもち"
+  },
+  {
+    "code": "Z084-1",
+    "name": "スウォールマウス",
+    "parentCode": "Z084",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z084-1 もちもちもち"
+  },
+  {
+    "code": "Z087-1",
+    "name": "モメンドウフ",
+    "parentCode": "Z087",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false,
+    "variantName": "Z087-1 クリーミークリーム"
+  },
+  {
+    "code": "Z087-2",
+    "name": "モメンドウフ",
+    "parentCode": "Z087",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false,
+    "variantName": "Z087-2 ムースクリーム"
   }
 ]
