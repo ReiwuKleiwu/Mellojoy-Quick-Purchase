@@ -13,3 +13,5 @@
 .candidate-actions .verified{background:#eef6f0;border-color:#cfe4d5;color:#286341}
 .candidate-actions .purchase-on{background:#222;color:#fff;border-color:#222}
 .candidate-actions .remove{font-size:14px;padding:1px 4px}
+
+.variant-name{display:block;width:100%;max-width:190px;margin-top:5px;padding:5px 6px;border:1px solid #e3e3df;border-radius:5px;font-size:10px;background:#fff}
