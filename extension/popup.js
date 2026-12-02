@@ -140,10 +140,10 @@ async function load() {
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
-  const ordered = candidates.map((item, index) => ({ item, index }))
-    .sort((a, b) => (a.item.priority ?? a.index) - (b.item.priority ?? b.index));
+  const ordered = [...candidates]
+    .sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" }));
   for (let position = 0; position < ordered.length; position++) {
-    const { item } = ordered[position];
+    const item = ordered[position];
     const row = document.createElement("div");
     row.className = "candidate candidate-expanded";
     const thumb = document.createElement("img");
@@ -174,22 +174,13 @@ async function load() {
 
     const actions = document.createElement("div");
     actions.className = "candidate-actions";
-    const up = document.createElement("button");
-    up.type = "button"; up.textContent = "↑"; up.title = "優先順位を上げる";
-    up.disabled = position === 0;
-    up.addEventListener("click", () => moveCandidate(item.code, -1));
-    const down = document.createElement("button");
-    down.type = "button"; down.textContent = "↓"; down.title = "優先順位を下げる";
-    down.disabled = position === ordered.length - 1;
-    down.addEventListener("click", () => moveCandidate(item.code, 1));
-
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
     remove.addEventListener("click", async () => {
       const latest = await chrome.storage.local.get("candidates");
       saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
     });
-    actions.append(up, down, remove);
+    actions.append(remove);
     row.append(thumb, info, actions);
     $("#candidateList").append(row);
   }
@@ -246,16 +237,10 @@ function buildProductGroups(candidates) {
     }
     group.variants.sort((a,b) => a.code.localeCompare(b.code, "ja", { numeric: true }));
   }
-  const textureOrder = ["クリーミークリーム", "ムースクリーム", "ぱんぱんパンケーキ", "もちもちもち", "ねっとりヨーグルト", "その他", "未分類", "要確認", "複数"];
-  const textureRank = texture => {
-    const index = textureOrder.indexOf(texture);
-    return index < 0 ? textureOrder.length : index;
-  };
-  return [...groups.values()].sort((a,b) => {
-    const aRank = Math.min(...a.variants.map(item => textureRank(item.texture)));
-    const bRank = Math.min(...b.variants.map(item => textureRank(item.texture)));
-    return aRank - bRank || a.name.localeCompare(b.name, "ja") || a.code.localeCompare(b.code, "ja");
-  });
+  // シリーズ選択は商品コードのアルファベット・数字順（A039 → A089 → Z080 → Z080-1）。
+  return [...groups.values()].sort((a, b) =>
+    String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" })
+  );
 }
 function normalizePrioritySlots(slots, candidates) {
   return Array.from({length:3}, (_, index) => {
