@@ -60,6 +60,7 @@
     if (purchaseBusy) return;
     purchaseBusy = true;
     try {
+      if (candidate.enabledForPurchase !== true || candidate.status !== "確認済み") throw new Error("購入対象として有効化されていない候補です");
       if (location.origin !== "https://www.mellojoyjapan.com" || !/\/products\//.test(location.pathname)) throw new Error("日本公式の商品ページではありません");
       const h1 = document.querySelector("h1"), heading = h1?.innerText || document.title;
       const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
