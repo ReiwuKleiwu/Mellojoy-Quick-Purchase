@@ -85,7 +85,7 @@ async function load() {
     thumb.className = "candidate-thumb";
     thumb.alt = "";
     thumb.loading = "lazy";
-    thumb.src = item.imageUrl || "";
+    if (item.imageUrl) thumb.src = item.imageUrl;
     thumb.hidden = !item.imageUrl;
     const info = document.createElement("div");
     info.className = "candidate-info";
