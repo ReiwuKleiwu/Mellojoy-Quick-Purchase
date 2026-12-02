@@ -90,7 +90,7 @@ const slots = [
 
 const wrongVariant = await detect({
   candidates: variants,
-  prioritySlots: slots,
+  prioritySlots: [slots[0], { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
   items: [{
     code: "Z078-1", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-one",
     state: "available", isProductPage: false
