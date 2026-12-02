@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - name: Validate manifest and product catalog
         run: node scripts/validate.mjs
-      - name: Check JavaScript syntax
+      - name: Test product detection scenarios\n        run: node scripts/test-detection.mjs\n      - name: Check JavaScript syntax
         run: |
           node --check extension/background.js
           node --check extension/content.js
