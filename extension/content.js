@@ -71,8 +71,12 @@
         for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: heading.trim().slice(0, 100), url: location.href, imageUrl,
+        code, name: (heading + " " + text).replace(/\\s+/g, " ").trim().slice(0, 180), url: location.href, imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
+      });
+      if (!codes.length) found.set("product:" + location.pathname, {
+        code: "", name: (heading + " " + text).replace(/\\s+/g, " ").trim().slice(0, 180),
+        url: location.href, imageUrl, ...stock, isProductPage: true
       });
     }
     return [...found.values()];
@@ -101,13 +105,13 @@
       const scope = form.closest("section") || form;
       const pageText = (heading + " " + (scope.innerText || "")).toUpperCase();
       const pageCodes = pageText.match(CODE_RE) || [];
-      const exactCodeFound = pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase());
-      const parentCodeFound = candidate.parentCode && pageCodes.some(code => code.toUpperCase() === candidate.parentCode.toUpperCase());
+      const exactCodeFound = pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase()) ||
+        detected?.code?.toUpperCase() === candidate.code.toUpperCase();
+      const parentCodeFound = candidate.parentCode && (
+        pageCodes.some(code => code.toUpperCase() === candidate.parentCode.toUpperCase()) ||
+        detected?.code?.toUpperCase() === candidate.parentCode.toUpperCase()
+      );
       if (!exactCodeFound && !parentCodeFound) throw new Error("商品コードが商品ページ内で完全一致しません");
-      if (parentCodeFound && !candidate.variantName) throw new Error("親シリーズから購入するためのバリエーション指定がありません");
-      if ((candidate.parentCode || candidate.name.includes("親シリーズ")) && !candidate.variantName) {
-        throw new Error("親シリーズ商品のため、購入するバリエーション名が必要です");
-      }
       const wanted = String(candidate.variantName || detected?.variantName || "").trim().toLowerCase();
       const wantedCode = candidate.code.toLowerCase();
       let selected = false;
