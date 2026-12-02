@@ -2,7 +2,6 @@ const DEFAULTS = {
   enabled: false,
   monitorStart: "11:55",
   replenishTime: "12:00",
-  candidates: [],
   lastDetections: {},
   status: "停止中"
 };
@@ -26,8 +25,8 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   }).format(new Date());
   if (now >= monitorStart && status !== "監視中") {
     await chrome.storage.local.set({ status: "監視中" });
-    await chrome.notifications.create("mellojoy-monitor-start", {
-      type: "basic", iconUrl: "icon.png", title: "MeloJoy監視を開始",
+    chrome.notifications.create("mellojoy-monitor-start", {
+      type: "basic", iconUrl: "icon.svg", title: "MeloJoy監視を開始",
       message: "日本公式ショップの商品出現を監視します。"
     }).catch(() => {});
   }
@@ -36,15 +35,24 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_DETECTIONS") {
     (async () => {
-      const { enabled, lastDetections = {} } = await chrome.storage.local.get(["enabled", "lastDetections"]);
+      const { enabled, lastDetections = {}, candidates = [] } =
+        await chrome.storage.local.get(["enabled", "lastDetections", "candidates"]);
       if (!enabled) return;
-      const fresh = message.items.filter(item => !lastDetections[item.code] || lastDetections[item.code].url !== item.url);
+      const registered = new Set(candidates.map(item => item.code));
+      const relevant = message.items.filter(item => registered.has(item.code));
+      const fresh = relevant.filter(item =>
+        !lastDetections[item.code] ||
+        lastDetections[item.code].url !== item.url ||
+        lastDetections[item.code].available !== item.available
+      );
       if (fresh.length) {
         const next = { ...lastDetections };
-        for (const item of fresh) next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available };
+        for (const item of fresh) next[item.code] = {
+          url: item.url, seenAt: Date.now(), available: item.available, state: item.state
+        };
         await chrome.storage.local.set({ lastDetections: next });
-        await chrome.notifications.create({
-          type: "basic", iconUrl: "icon.png",
+        chrome.notifications.create({
+          type: "basic", iconUrl: "icon.svg",
           title: fresh.some(item => item.available) ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知",
           message: fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n")
         }).catch(() => {});
