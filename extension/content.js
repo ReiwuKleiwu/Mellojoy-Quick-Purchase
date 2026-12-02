@@ -24,11 +24,13 @@
     } catch { return ""; }
   }
   function stockState(scope, text) {
+    const buttons = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])];
+    const add = buttons.find(button => ADD_LABEL.test(buttonText(button)) &&
+      visible(button) && !button.disabled && button.getAttribute("aria-disabled") !== "true");
+    if (add) return { available: true, state: "available" };
     if (SOLD_OUT.test(text)) return { available: false, state: "sold-out" };
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
-    const add = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])]
-      .find(button => ADD_LABEL.test(buttonText(button)) && !button.disabled && button.getAttribute("aria-disabled") !== "true");
-    return add ? { available: true, state: "available" } : { available: false, state: "unknown" };
+    return { available: false, state: "unknown" };
   }
   function collect() {
     const found = new Map();
@@ -38,10 +40,15 @@
       const card = link.closest('[class*="card"], [class*="product"], li, article') || link.parentElement;
       const text = (card?.innerText || link.innerText || link.getAttribute("aria-label") || "").trim();
       const codes = [...new Set(text.match(CODE_RE) || [])];
-      if (!codes.length) continue;
       const stock = stockState(card, text);
       const imageUrl = officialImageUrl(card?.querySelector("img"));
-      for (const code of codes) found.set(code, { code, name: text.replace(/\s+/g, " ").slice(0, 100), url: href.href, imageUrl, ...stock, isProductPage: false });
+      const cardName = text.replace(/\s+/g, " ").slice(0, 160);
+      if (!codes.length) found.set("url:" + href.pathname, {
+        code: "", name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+      });
+      for (const code of codes) found.set(code, {
+        code, name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+      });
     }
     if (/\/products\//.test(location.pathname)) {
       const h1 = document.querySelector("h1");
@@ -76,7 +83,7 @@
     requestAnimationFrame(() => {
       scanQueued = false;
       const items = collect();
-      const signature = items.map(x => [x.code, x.url, x.state, x.isProductPage, x.imageUrl].join("|")).sort().join(";");
+      const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
       if (!signature || signature === lastSignature) return;
       lastSignature = signature;
       chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
@@ -86,7 +93,7 @@
     if (purchaseBusy) return;
     purchaseBusy = true;
     try {
-      if (candidate.enabledForPurchase !== true || candidate.status !== "確認済み") throw new Error("購入対象として有効化されていない候補です");
+      if (!candidate?.code || candidate.status === "コード不一致") throw new Error("希望商品コードを特定できません");
       if (location.origin !== "https://www.mellojoyjapan.com" || !/\/products\//.test(location.pathname)) throw new Error("日本公式の商品ページではありません");
       const h1 = document.querySelector("h1"), heading = h1?.innerText || document.title;
       const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
@@ -101,41 +108,49 @@
       if ((candidate.parentCode || candidate.name.includes("親シリーズ")) && !candidate.variantName) {
         throw new Error("親シリーズ商品のため、購入するバリエーション名が必要です");
       }
-      if (candidate.variantName) {
-        const wanted = candidate.variantName.trim().toLowerCase();
-        let selected = false;
-        for (const select of form.querySelectorAll("select")) {
-          const option = [...select.options].find(opt => opt.textContent.trim().toLowerCase() === wanted ||
-            opt.textContent.trim().toLowerCase().includes(wanted));
-          if (option) {
-            select.value = option.value;
-            select.dispatchEvent(new Event("input", { bubbles: true }));
-            select.dispatchEvent(new Event("change", { bubbles: true }));
+      const wanted = String(candidate.variantName || detected?.variantName || "").trim().toLowerCase();
+      const wantedCode = candidate.code.toLowerCase();
+      let selected = false;
+      for (const select of form.querySelectorAll("select")) {
+        const options = [...select.options].filter(option => !option.disabled);
+        const option = options.find(opt => opt.textContent.trim().toLowerCase().includes(wantedCode)) ||
+          (wanted ? options.find(opt => opt.textContent.trim().toLowerCase().includes(wanted)) : null);
+        if (option) {
+          select.value = option.value;
+          select.dispatchEvent(new Event("input", { bubbles: true }));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          selected = true;
+          break;
+        }
+      }
+      if (!selected) {
+        for (const input of form.querySelectorAll('input[type="radio"]')) {
+          const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+          const labelText = (label?.textContent || input.value || "").trim().toLowerCase();
+          if (labelText.includes(wantedCode) || (wanted && labelText.includes(wanted))) {
+            input.click();
             selected = true;
             break;
           }
         }
-        if (!selected) {
-          for (const input of form.querySelectorAll('input[type="radio"]')) {
-            const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
-            const labelText = (label?.textContent || input.value || "").trim().toLowerCase();
-            if (labelText === wanted || labelText.includes(wanted)) {
-              input.click();
-              selected = true;
-              break;
-            }
-          }
-        }
-        if (!selected) throw new Error("指定バリエーション「" + candidate.variantName + "」を商品ページで特定できません");
-        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      if (candidate.parentCode && !selected) {
+        throw new Error("希望バリエーションの選択肢を商品ページで特定できません");
+      }
+      if (selected) {
+        await new Promise(resolve => setTimeout(resolve, 180));
         const chosenText = [
-          ...[...form.querySelectorAll("select")].map(s => s.selectedOptions?.[0]?.textContent?.trim() || ""),
+          ...[...form.querySelectorAll("select")].map(sel => sel.selectedOptions?.[0]?.textContent?.trim() || ""),
           ...[...form.querySelectorAll('input[type="radio"]:checked')].map(input => {
             const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
             return label?.textContent?.trim() || input.value;
           })
         ].join(" ").toLowerCase();
-        if (!chosenText.includes(wanted)) throw new Error("バリエーションの選択状態を確認できません");
+        if (!chosenText.includes(wantedCode) && !(wanted && chosenText.includes(wanted))) {
+          throw new Error("選択されたバリエーションが希望商品と一致しません");
+        }
+      } else if (wanted) {
+        throw new Error("指定バリエーションを商品ページで確認できません");
       }
       if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
       const add = [...form.querySelectorAll('button, input[type="submit"], [role="button"]')]
@@ -178,14 +193,18 @@
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
   }
   scheduleScan();
-  if (/^\/collections(?:\/|$)/.test(location.pathname)) {
+  if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
     setInterval(async () => {
       const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
       const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
-      if (state.enabled && clock >= (state.monitorStart || "11:55") &&
-          (!state.purchaseSession || state.purchaseSession.status === "idle")) {
+      const session = state.purchaseSession || { status: "idle" };
+      const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
+      const productPageWaiting = /^\/products\//.test(location.pathname) && session.status === "opening-product";
+      const withinReplenishmentWindow = clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+      if (state.enabled && withinReplenishmentWindow &&
+          ((collectionPage && session.status === "idle") || productPageWaiting)) {
         location.reload();
       }
-    }, 15000);
+    }, 5000);
   }
 })();
