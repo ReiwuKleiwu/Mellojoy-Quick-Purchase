@@ -113,6 +113,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     return true;
   }
+  if (message?.type === "CART_PAGE_LOADED") {
+    (async () => {
+      const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
+      if (!purchaseSession || purchaseSession.status !== "adding-to-cart" || purchaseSession.tabId !== sender.tab?.id) return;
+      const candidate = candidates.find(item => item.code === purchaseSession.code);
+      const body = String(message.bodyText || "").toLowerCase();
+      const hasName = candidate?.name && body.includes(candidate.name.toLowerCase());
+      const hasVariant = candidate?.variantName && body.includes(candidate.variantName.toLowerCase());
+      const hasCode = body.includes(purchaseSession.code.toLowerCase()) ||
+        (candidate?.parentCode && body.includes(candidate.parentCode.toLowerCase()));
+      if (!hasName && !(hasVariant && hasCode)) {
+        const stopped = { ...purchaseSession, status: "stopped", reason: "カート画面で対象商品を確認できません" };
+        await chrome.storage.local.set({ purchaseSession: stopped, status: "購入処理を要確認" });
+        await notify("カート内容を確認できません", "誤操作防止のためチェックアウトへ進まず停止しました。");
+        return;
+      }
+      await chrome.storage.local.set({
+        purchaseSession: { ...purchaseSession, status: "checkout-opening", updatedAt: Date.now() },
+        status: "チェックアウトへ移動中"
+      });
+      try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
+      catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
+    })().then(() => sendResponse({ ok: true })).catch(error => {
+      console.error("Mellojoy cart verification error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
   if (message?.type === "PURCHASE_RESULT") {
     (async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
