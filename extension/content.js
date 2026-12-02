@@ -138,7 +138,10 @@
           }
         }
       }
-      if (candidate.parentCode && !selected) {
+      const hasVariantControls =
+        form.querySelectorAll("select option").length > 1 ||
+        form.querySelectorAll('input[type="radio"]').length > 1;
+      if (candidate.parentCode && hasVariantControls && !selected) {
         throw new Error("希望バリエーションの選択肢を商品ページで特定できません");
       }
       if (selected) {
@@ -153,7 +156,7 @@
         if (!chosenText.includes(wantedCode) && !(wanted && chosenText.includes(wanted))) {
           throw new Error("選択されたバリエーションが希望商品と一致しません");
         }
-      } else if (wanted) {
+      } else if (wanted && hasVariantControls) {
         throw new Error("指定バリエーションを商品ページで確認できません");
       }
       if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
