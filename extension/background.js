@@ -42,7 +42,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   await notify("Mellojoy監視を自動開始", "11:55になったため、日本公式ショップの監視を開始しました。");
 });
 async function handleDetections(message, sender) {
-  const state = await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates", "discoveredProducts", "purchaseSession"]);
+  const state = await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots"]);
   const { enabled, monitorStart, candidates = [], lastDetections = {}, discoveredProducts = [], purchaseSession = { status: "idle" }, prioritySlots = [] } = state;
   if (!enabled || japanClock() < monitorStart) return;
   const registered = new Set(candidates.map(item => item.code));
