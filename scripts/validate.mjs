@@ -40,6 +40,8 @@ assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエー
 assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
+assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
+assert.ok(background.includes("SCHEDULE_DAILY_START") && popupScript.includes("SCHEDULE_DAILY_START"), "ポップアップから開始予約をバックグラウンドへ依頼すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
