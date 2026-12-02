@@ -71,11 +71,11 @@
         for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: (heading + " " + text).replace(/\\s+/g, " ").trim().slice(0, 180), url: location.href, imageUrl,
+        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
       });
       if (!codes.length) found.set("product:" + location.pathname, {
-        code: "", name: (heading + " " + text).replace(/\\s+/g, " ").trim().slice(0, 180),
+        code: "", name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
         url: location.href, imageUrl, ...stock, isProductPage: true
       });
     }
