@@ -25,6 +25,7 @@ async function ensureSeedCatalog() {
 function sessionLabel(session = {}) {
   const labels = {
     idle: "待機中",
+    "opening-product": "商品ページへ移動中",
     "adding-to-cart": "カート投入を確認中",
     "cart-added": "カート追加済み",
     "checkout-opening": "チェックアウトへ移動中",
