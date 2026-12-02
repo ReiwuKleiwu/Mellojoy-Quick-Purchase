@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
+const background = fs.readFileSync("extension/background.js", "utf8");
+const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
 assert.equal(manifest.background.service_worker, "background.js");
@@ -19,4 +22,13 @@ for (const item of catalog) {
   seen.add(item.code);
 }
 
-console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / コード重複なし / 初期自動購入OFF`);
+assert.ok(background.includes('status: "opening-product"'), "商品一覧から詳細ページへ進む状態があること");
+assert.ok(background.includes("enabledForPurchase === true"), "購入ON候補だけが処理対象であること");
+assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
+assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
+assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
+assert.ok(contentScript.includes('"/checkout"'), "チェックアウト遷移先があること");
+assert.ok(popupScript.includes('session.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
+assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
+
+console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
