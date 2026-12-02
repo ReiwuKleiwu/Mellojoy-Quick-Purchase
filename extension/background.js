@@ -53,7 +53,13 @@ async function handleDetections(message, sender) {
   if (!pages.length) return;
   const eligible = candidates.filter(item => item.enabledForPurchase === true && item.status === "確認済み")
     .sort((a, b) => (a.priority ?? 9999) - (b.priority ?? 9999));
-  const match = pages.map(page => ({ page, candidate: eligible.find(item => item.code === page.code) })).find(x => x.candidate);
+  const match = pages.map(page => ({
+    page,
+    candidate: eligible.find(item =>
+      item.code === page.code ||
+      (item.parentCode === page.code && Boolean(item.variantName))
+    )
+  })).find(x => x.candidate);
   if (!match) return;
   const session = { status: "adding-to-cart", code: match.candidate.code, name: match.candidate.name, url: match.page.url, tabId: sender.tab.id, startedAt: Date.now() };
   await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
