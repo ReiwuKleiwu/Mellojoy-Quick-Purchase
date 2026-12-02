@@ -1,0 +1,58 @@
+const DEFAULTS = {
+  enabled: false,
+  monitorStart: "11:55",
+  replenishTime: "12:00",
+  candidates: [],
+  lastDetections: {},
+  status: "停止中"
+};
+
+chrome.runtime.onInstalled.addListener(async () => {
+  const current = await chrome.storage.local.get(Object.keys(DEFAULTS));
+  const missing = {};
+  for (const [key, value] of Object.entries(DEFAULTS)) {
+    if (current[key] === undefined) missing[key] = value;
+  }
+  if (Object.keys(missing).length) await chrome.storage.local.set(missing);
+  chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
+});
+
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name !== "mellojoy-minute-check") return;
+  const { enabled, monitorStart, status } = await chrome.storage.local.get(["enabled", "monitorStart", "status"]);
+  if (!enabled) return;
+  const now = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date());
+  if (now >= monitorStart && status !== "監視中") {
+    await chrome.storage.local.set({ status: "監視中" });
+    await chrome.notifications.create("mellojoy-monitor-start", {
+      type: "basic", iconUrl: "icon.png", title: "MeloJoy監視を開始",
+      message: "日本公式ショップの商品出現を監視します。"
+    }).catch(() => {});
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "PRODUCT_DETECTIONS") {
+    (async () => {
+      const { enabled, lastDetections = {} } = await chrome.storage.local.get(["enabled", "lastDetections"]);
+      if (!enabled) return;
+      const fresh = message.items.filter(item => !lastDetections[item.code] || lastDetections[item.code].url !== item.url);
+      if (fresh.length) {
+        const next = { ...lastDetections };
+        for (const item of fresh) next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available };
+        await chrome.storage.local.set({ lastDetections: next });
+        await chrome.notifications.create({
+          type: "basic", iconUrl: "icon.png",
+          title: fresh.some(item => item.available) ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知",
+          message: fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n")
+        }).catch(() => {});
+      }
+    })();
+  }
+  if (message?.type === "GET_STATE") {
+    chrome.storage.local.get(null).then(sendResponse);
+    return true;
+  }
+});
