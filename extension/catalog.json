@@ -312,42 +312,48 @@
     "name": "贅沢スフレ ノーマル",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-1〗贅沢スフレ-クリーミークリーム"
   },
   {
     "code": "Z001-2",
     "name": "贅沢スフレ いちご",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-2〗いちごスフレ-クリーミークリーム"
   },
   {
     "code": "Z001-3",
     "name": "贅沢スフレ まっちゃ",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-3〗抹茶スフレ-クリーミークリーム"
   },
   {
     "code": "Z001-4",
     "name": "贅沢スフレ シーソルト",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-4〗シーソルト-クリーミークリーム"
   },
   {
     "code": "Z001-5",
     "name": "贅沢スフレ タロいも",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-5〗タロ芋-クリーミークリーム"
   },
   {
     "code": "Z001-6",
     "name": "贅沢スフレ チョコレート",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z001-6〗チョコレート-クリーミークリーム"
   },
   {
     "code": "Z027-5",
@@ -452,125 +458,143 @@
     "name": "フルーツマーケット ベイビーバナナ",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-1〗ねっとりヨーグルト-ベイビーバナナ"
   },
   {
     "code": "Z050-2",
     "name": "フルーツマーケット メロンにゃん",
     "texture": "ムースクリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-2〗ムースクリーム-メロンにゃん"
   },
   {
     "code": "Z050-3",
     "name": "フルーツマーケット ホットドリアン",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-3〗ねっとりヨーグルト-ホットドリアン"
   },
   {
     "code": "Z050-4",
     "name": "フルーツマーケット スイートオレンジ",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-4〗ねっとりヨーグルト-スイートオレンジ"
   },
   {
     "code": "Z050-5",
     "name": "フルーツマーケット スイートオレンジ",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-5〗もちもちもち-スイートオレンジ"
   },
   {
     "code": "Z050-6",
     "name": "フルーツマーケット ベイビーバナナ",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-6〗もちもちもち-ベイビーバナナ"
   },
   {
     "code": "Z050-7",
     "name": "フルーツマーケット ホットドリアン",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z050-7〗もちもちもち-ホットドリアン"
   },
   {
     "code": "Z074-1",
     "name": "クッキークラブ バニラ・スワール",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-1〗もちもちもち - バニラ・スワール"
   },
   {
     "code": "Z074-2",
     "name": "クッキークラブ スウィーティー・ハート",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-2〗もちもちもち - スウィーティー・ハート"
   },
   {
     "code": "Z074-3",
     "name": "クッキークラブ おひげわんこ",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-3〗もちもちもち - おひげわんこ"
   },
   {
     "code": "Z074-4",
     "name": "クッキークラブ クリーム・ブロッサム",
     "texture": "もちもちもち",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-4〗もちもちもち - クリーム・ブロッサム"
   },
   {
     "code": "Z074-5",
     "name": "クッキークラブ クリーム・ブロッサム",
     "texture": "ムースクリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-5〗ムースクリーム - クリーム・ブロッサム"
   },
   {
     "code": "Z074-6",
     "name": "クッキークラブ バニラ・スワール",
     "texture": "ムースクリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-6〗ムースクリーム - バニラ・スワール"
   },
   {
     "code": "Z074-7",
     "name": "クッキークラブ おひげわんこ",
     "texture": "ムースクリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-7〗ムースクリーム - おひげわんこ"
   },
   {
     "code": "Z074-8",
     "name": "クッキークラブ バニラ・スワール",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-8〗ねっとりヨーグルト - バニラ・スワール"
   },
   {
     "code": "Z074-9",
     "name": "クッキークラブ クリーム・ブロッサム",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-9〗ねっとりヨーグルト - クリーム・ブロッサム"
   },
   {
     "code": "Z074-10",
     "name": "クッキークラブ スウィーティー・ハート",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-10〗ねっとりヨーグルト - スウィーティー・ハート"
   },
   {
     "code": "Z074-11",
     "name": "クッキークラブ おひげわんこ",
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "〖Z074-11〗ねっとりヨーグルト - おひげわんこ"
   }
 ]
