@@ -3,9 +3,20 @@ const CODE_PATTERN = /^(A\d{3}|Z\d{3}(?:-\d{1,2})?)$/i;
 
 async function ensureSeedCatalog() {
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
-  if (state.candidatesSeeded) return;
+  if (state.candidatesSeeded) {
+    const existing = state.candidates || [];
+    const normalized = existing.map(item => ({
+      ...item,
+      parentCode: item.parentCode || (item.code.includes("-") ? item.code.split("-")[0] : undefined)
+    }));
+    if (JSON.stringify(existing) !== JSON.stringify(normalized)) await chrome.storage.local.set({ candidates: normalized });
+    return;
+  }
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
-  const seed = await response.json();
+  const seed = (await response.json()).map(item => ({
+    ...item,
+    parentCode: item.code.includes("-") ? item.code.split("-")[0] : undefined
+  }));
   const existing = state.candidates || [];
   const merged = [...seed, ...existing.filter(item => !seed.some(seedItem => seedItem.code === item.code))];
   await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
@@ -59,6 +70,18 @@ async function load() {
     const detail = document.createElement("small");
     detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
     info.append(title, detail);
+    const variant = document.createElement("input");
+    variant.className = "variant-name";
+    variant.type = "text";
+    variant.placeholder = item.parentCode ? "購入する種類・味（例：いちご）" : "バリエーション名（必要な場合）";
+    variant.value = item.variantName || "";
+    variant.setAttribute("aria-label", item.code + " のバリエーション名");
+    variant.addEventListener("change", async () => {
+      const latest = await chrome.storage.local.get("candidates");
+      const next = (latest.candidates || []).map(x => x.code === item.code ? { ...x, variantName: variant.value.trim(), enabledForPurchase: false } : x);
+      saveCandidates(next);
+    });
+    info.append(variant);
 
     const actions = document.createElement("div");
     actions.className = "candidate-actions";
