@@ -56,7 +56,7 @@ async function load() {
   $("#toggleMonitor").textContent = state.enabled ? "監視を停止" : "監視を開始";
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
-  $("#markOrderComplete").disabled = session.status !== "checkout-ready";
+  $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
