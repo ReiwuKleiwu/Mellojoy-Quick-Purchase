@@ -198,8 +198,11 @@
         const hasWrongVariantCode = Boolean(candidate.parentCode && cartCodes.some(code =>
           code.startsWith(candidate.parentCode + "-") && code !== candidate.code
         ));
+        const hasExpectedCartCode = cartCodes.includes(candidate.code) ||
+          Boolean(candidate.parentCode && cartCodes.includes(candidate.parentCode));
+        const cartCodeMatches = !cartCodes.length || hasExpectedCartCode;
         const cartIdentityMatches = Boolean(wantedName && normalizedCart.includes(wantedName)) &&
-          (!wantedVariant || normalizedCart.includes(wantedVariant)) && !hasWrongVariantCode;
+          (!wantedVariant || normalizedCart.includes(wantedVariant)) && !hasWrongVariantCode && cartCodeMatches;
         if ((CART_SUCCESS.test(confirmationText) || (count && Number(count.textContent) > 0)) && cartIdentityMatches) {
           confirmed = true;
           break;
