@@ -13,8 +13,9 @@ async function ensureSeedCatalog() {
 
 async function load() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts"]);
   const candidates = state.candidates || [];
+  const discoveries = state.discoveredProducts || [];
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
     ? "11:55から監視準備。商品情報収集より購入監視を優先します。"
@@ -43,6 +44,25 @@ async function load() {
     });
     row.append(label, remove);
     $("#candidateList").append(row);
+  }
+  $("#discoveryCount").textContent = discoveries.length + "件";
+  $("#discoveredList").replaceChildren();
+  for (const item of discoveries.slice(0, 12)) {
+    const row = document.createElement("div");
+    row.className = "candidate";
+    const link = document.createElement("a");
+    link.className = "discovery-link";
+    link.href = item.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = item.code + " · " + item.name;
+    const detail = document.createElement("small");
+    detail.className = "discovery-state";
+    detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
+      item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
+    link.append(detail);
+    row.append(link);
+    $("#discoveredList").append(row);
   }
 }
 
