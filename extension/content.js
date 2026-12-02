@@ -72,7 +72,7 @@
       const parentCodeFound = candidate.parentCode && pageCodes.some(code => code.toUpperCase() === candidate.parentCode.toUpperCase());
       if (!exactCodeFound && !parentCodeFound) throw new Error("商品コードが商品ページ内で完全一致しません");
       if (parentCodeFound && !candidate.variantName) throw new Error("親シリーズから購入するためのバリエーション指定がありません");
-      if (candidate.parentCode && candidate.code !== candidate.parentCode && !candidate.variantName) {
+      if ((candidate.parentCode || candidate.name.includes("親シリーズ")) && !candidate.variantName) {
         throw new Error("親シリーズ商品のため、購入するバリエーション名が必要です");
       }
       if (candidate.variantName) {
