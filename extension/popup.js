@@ -50,6 +50,76 @@ async function saveCandidates(candidates) {
   load();
 }
 
+async function fetchOfficialThumbnails() {
+  const button = $("#fetchThumbnails");
+  const status = $("#thumbnailStatus");
+  button.disabled = true;
+  button.textContent = "公式画像を取得中…";
+  status.textContent = "日本公式ショップの商品一覧を確認しています。少し待ってね。";
+  try {
+    const { candidates = [] } = await chrome.storage.local.get("candidates");
+    const imageByCode = new Map();
+    const seen = new Set();
+    let pagesRead = 0;
+    for (let page = 1; page <= 10; page++) {
+      const response = await fetch("https://www.mellojoyjapan.com/collections/all?page=" + page, { credentials: "omit" });
+      if (!response.ok) throw new Error("公式商品一覧を読み込めませんでした（HTTP " + response.status + "）。");
+      const source = await response.text();
+      const doc = new DOMParser().parseFromString(source, "text/html");
+      const links = [...doc.querySelectorAll('a[href*="/products/"]')];
+      let pageProducts = 0;
+      for (const link of links) {
+        const href = new URL(link.getAttribute("href"), "https://www.mellojoyjapan.com").href;
+        if (seen.has(href)) continue;
+        let card = link;
+        for (let depth = 0; depth < 6 && card; depth++, card = card.parentElement) {
+          if (card.querySelector("img")) break;
+        }
+        const img = card?.querySelector("img");
+        if (!img) continue;
+        seen.add(href);
+        pageProducts++;
+        const text = [card.textContent || "", img.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
+        const codes = [...text.matchAll(/(?:A\d{3}|Z\d{3}(?:-\d{1,2})?)/gi)].map(match => match[0].toUpperCase());
+        let raw = img.getAttribute("data-src") || img.getAttribute("data-original") || img.getAttribute("src") || "";
+        const srcset = img.getAttribute("data-srcset") || img.getAttribute("srcset") || "";
+        if (srcset) {
+          const choices = srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean);
+          if (choices.length) raw = choices[choices.length - 1];
+        }
+        if (!raw || raw.startsWith("data:")) continue;
+        let imageUrl;
+        try { imageUrl = new URL(raw.replace(/^\/\//, "https://"), "https://www.mellojoyjapan.com").href; } catch { continue; }
+        if (!/^https:\/\/(?:cdn\.shopify\.com|www\.mellojoyjapan\.com)\//i.test(imageUrl)) continue;
+        for (const code of codes) imageByCode.set(code, imageUrl);
+      }
+      pagesRead++;
+      if (pageProducts === 0 && page >= 2) break;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    let updated = 0;
+    const next = candidates.map(item => {
+      if (item.imageUrl) return item;
+      const imageUrl = imageByCode.get(String(item.code).toUpperCase()) ||
+        (item.parentCode ? imageByCode.get(String(item.parentCode).toUpperCase()) : "");
+      if (!imageUrl) return item;
+      updated++;
+      return { ...item, imageUrl };
+    });
+    await chrome.storage.local.set({ candidates: next, thumbnailLastFetchedAt: Date.now() });
+    status.textContent = updated
+      ? updated + "件の商品に公式サムネイルを登録しました（一覧 " + pagesRead + "ページ確認）。"
+      : "今回の一覧では新しい画像を取得できませんでした。商品一覧に掲載されていない商品は、後から個別に確認します。";
+    button.textContent = "公式画像を再取得";
+    await load();
+  } catch (error) {
+    status.textContent = "画像取得に失敗しました：" + (error?.message || "不明なエラー");
+    button.textContent = "もう一度取得";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function load() {
   await ensureSeedCatalog();
   const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs"]);
@@ -376,6 +446,8 @@ function renderCommunication(logs) {
     panel.append(row);
   }
 }
+$("#fetchThumbnails").addEventListener("click", fetchOfficialThumbnails);
+
 $("#clearLogs").addEventListener("click", async () => {
   await chrome.storage.local.set({ communicationLogs: [] });
   load();
