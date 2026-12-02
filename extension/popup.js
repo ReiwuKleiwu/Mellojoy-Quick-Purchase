@@ -127,11 +127,14 @@ async function load() {
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
-  $("#statusDetail").textContent = state.enabled
-    ? "11:55からページ内の変化を毎秒確認し、商品一覧・購入待ち商品ページは15秒間隔で再読み込みします。"
-    : "自動監視を予約すると、毎日11:55から日本公式ショップの確認を開始します。";
-  $("#statusDot").classList.toggle("on", Boolean(state.enabled));
-  $("#toggleMonitor").textContent = state.enabled ? "11:55の自動監視予約を解除" : "11:55の自動監視を予約";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
+  $("#statusDetail").textContent = confirmedToday
+    ? "本日の起動を確定済み。11:55から毎秒ページ変化を確認し、一覧・購入待ちページは15秒間隔で再読み込みします。翌日は自動で未確定に戻ります。"
+    : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
+  $("#statusDot").classList.toggle("on", confirmedToday);
+  $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
+  $("#toggleMonitor").classList.toggle("armed", confirmedToday);
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
@@ -388,7 +391,8 @@ function renderPrioritySlots(candidates, slots) {
         return;
       }
       next[index] = { groupCode: chosen?.code || "", variantCode: autoVariant };
-      await chrome.storage.local.set({ prioritySlots: next });
+      await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       load();
     });
     variant.addEventListener("change", async () => {
@@ -402,7 +406,8 @@ function renderPrioritySlots(candidates, slots) {
       }
       variant.setCustomValidity("");
       next[index] = { groupCode: groupSelect.value, variantCode: variant.value };
-      await chrome.storage.local.set({ prioritySlots: next });
+      await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       load();
     });
     wrap.append(title, search, suggestions, groupSelect, variantLabel, variant, preview);
@@ -449,11 +454,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 $("#toggleMonitor").addEventListener("click", async () => {
-  const { enabled } = await chrome.storage.local.get("enabled");
-  const nextEnabled = !enabled;
-  await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "11:55の自動監視予約済み" : "停止中" });
-  await chrome.runtime.sendMessage({ type: "SCHEDULE_DAILY_START" });
-  load();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
+  const type = enabled && dailyConfirmedDate === today ? "CANCEL_DAILY_RUN" : "CONFIRM_DAILY_RUN";
+  const result = await chrome.runtime.sendMessage({ type });
+  if (!result?.ok) alert(result?.reason || "本日の起動設定を変更できませんでした。");
+  await load();
 });
 
 $("#markOrderComplete").addEventListener("click", async () => {
