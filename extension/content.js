@@ -152,4 +152,14 @@
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
   }
   scheduleScan();
+  if (/^\/collections(?:\/|$)/.test(location.pathname)) {
+    setInterval(async () => {
+      const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
+      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+      if (state.enabled && clock >= (state.monitorStart || "11:55") &&
+          (!state.purchaseSession || state.purchaseSession.status === "idle")) {
+        location.reload();
+      }
+    }, 15000);
+  }
 })();
