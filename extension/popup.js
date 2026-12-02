@@ -68,6 +68,12 @@ async function load() {
     const { item } = ordered[position];
     const row = document.createElement("div");
     row.className = "candidate candidate-expanded";
+    const thumb = document.createElement("img");
+    thumb.className = "candidate-thumb";
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    thumb.src = item.imageUrl || "";
+    thumb.hidden = !item.imageUrl;
     const info = document.createElement("div");
     info.className = "candidate-info";
     const title = document.createElement("strong");
@@ -135,7 +141,7 @@ async function load() {
       saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
     });
     actions.append(up, down, verified, enable, remove);
-    row.append(info, actions);
+    row.append(thumb, info, actions);
     $("#candidateList").append(row);
   }
 
@@ -144,6 +150,12 @@ async function load() {
   for (const item of discoveries.slice(0, 12)) {
     const row = document.createElement("div");
     row.className = "candidate";
+    const thumb = document.createElement("img");
+    thumb.className = "candidate-thumb";
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    thumb.src = item.imageUrl || "";
+    thumb.hidden = !item.imageUrl;
     const link = document.createElement("a");
     link.className = "discovery-link";
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -152,7 +164,7 @@ async function load() {
     detail.className = "discovery-state";
     detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
       item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
-    link.append(detail); row.append(link); $("#discoveredList").append(row);
+    link.append(detail); row.append(thumb, link); $("#discoveredList").append(row);
   }
 }
 
@@ -168,18 +180,119 @@ async function moveCandidate(code, direction) {
 }
 
 
+function buildProductGroups(candidates) {
+  const groups = new Map();
+  for (const item of candidates) {
+    const groupCode = item.parentCode || item.code;
+    if (!groups.has(groupCode)) groups.set(groupCode, { code: groupCode, name: "", variants: [] });
+    const group = groups.get(groupCode);
+    if (item.code === groupCode) group.name = item.name.replace(/（親シリーズ）/g, "");
+    else group.variants.push(item);
+  }
+  for (const group of groups.values()) {
+    if (!group.name) group.name = group.variants[0]?.name.replace(/\s+[A-Z]?\d{3}-\d+$/, "") || group.code;
+    if (!group.variants.length) {
+      const single = candidates.find(item => item.code === group.code);
+      if (single) group.variants.push(single);
+    }
+    group.variants.sort((a,b) => a.code.localeCompare(b.code, "ja"));
+  }
+  return [...groups.values()].sort((a,b) => a.name.localeCompare(b.name, "ja"));
+}
+function normalizePrioritySlots(slots, candidates) {
+  return Array.from({length:3}, (_, index) => {
+    const value = slots?.[index];
+    if (typeof value === "string") {
+      const candidate = candidates.find(item => item.code === value);
+      return candidate ? { groupCode: candidate.parentCode || candidate.code, variantCode: candidate.code } : { groupCode: "", variantCode: "" };
+    }
+    return { groupCode: value?.groupCode || "", variantCode: value?.variantCode || "" };
+  });
+}
 function renderPrioritySlots(candidates, slots) {
+  const groups = buildProductGroups(candidates);
   const datalist = $("#priorityOptions");
   datalist.replaceChildren();
-  for (const item of candidates) {
+  for (const group of groups) {
     const option = document.createElement("option");
-    option.value = item.code + " · " + item.name;
+    option.value = group.code + " · " + group.name;
     datalist.append(option);
   }
-  document.querySelectorAll(".priority-input").forEach(input => {
-    const code = slots[Number(input.dataset.slot)] || "";
-    const selected = candidates.find(item => item.code === code);
-    input.value = selected ? selected.code + " · " + selected.name : code;
+  const normalized = normalizePrioritySlots(slots, candidates);
+  const host = $("#prioritySlots");
+  host.replaceChildren();
+  normalized.forEach((slot, index) => {
+    const group = groups.find(item => item.code === slot.groupCode);
+    const wrap = document.createElement("div");
+    wrap.className = "priority-slot";
+    const title = document.createElement("label");
+    title.textContent = "第" + (index + 1) + "希望";
+    const search = document.createElement("input");
+    search.className = "priority-input";
+    search.setAttribute("list", "priorityOptions");
+    search.placeholder = "シリーズ名・コードで検索";
+    search.value = group ? group.code + " · " + group.name : "";
+    const variantLabel = document.createElement("label");
+    variantLabel.textContent = "バリエーション";
+    const variant = document.createElement("select");
+    variant.className = "priority-variant";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = group?.variants.length > 1 ? "種類を選択してください" : "商品を選択";
+    variant.append(blank);
+    for (const item of group?.variants || []) {
+      const option = document.createElement("option");
+      option.value = item.code;
+      option.textContent = item.code + " · " + item.name + (item.texture ? "（" + item.texture + "）" : "");
+      variant.append(option);
+    }
+    variant.value = slot.variantCode || "";
+    variant.disabled = !group;
+    const preview = document.createElement("div");
+    preview.className = "priority-preview";
+    const image = document.createElement("img");
+    image.alt = "";
+    image.hidden = true;
+    const caption = document.createElement("span");
+    caption.textContent = group ? "シリーズを選択" : "未選択";
+    const selectedItem = candidates.find(item => item.code === slot.variantCode) ||
+      (group?.variants.length === 1 ? group.variants[0] : null);
+    if (selectedItem?.imageUrl) { image.src = selectedItem.imageUrl; image.hidden = false; }
+    if (selectedItem) caption.textContent = selectedItem.name + " · " + selectedItem.code;
+    preview.append(image, caption);
+    const saveGroup = async () => {
+      const typed = search.value.trim();
+      const groupCode = typed.split(" · ")[0].trim().toUpperCase();
+      const chosen = groups.find(item => item.code === groupCode ||
+        (item.code + " · " + item.name).toLowerCase() === typed.toLowerCase());
+      if (!chosen) {
+        search.setCustomValidity("候補一覧にあるシリーズを選択してください。");
+        search.reportValidity();
+        return;
+      }
+      search.setCustomValidity("");
+      const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
+      const next = normalizePrioritySlots(prioritySlots, candidates);
+      if (next.some((item, i) => i !== index && item.groupCode === chosen.code)) {
+        search.setCustomValidity("同じシリーズを複数の希望枠に指定できません。");
+        search.reportValidity();
+        return;
+      }
+      const autoVariant = chosen.variants.length === 1 ? chosen.variants[0].code : "";
+      next[index] = { groupCode: chosen.code, variantCode: autoVariant };
+      await chrome.storage.local.set({ prioritySlots: next });
+      load();
+    };
+    search.addEventListener("change", saveGroup);
+    variant.addEventListener("change", async () => {
+      const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
+      const next = normalizePrioritySlots(prioritySlots, candidates);
+      next[index] = { groupCode: group?.code || "", variantCode: variant.value };
+      await chrome.storage.local.set({ prioritySlots: next });
+      load();
+    });
+    wrap.append(title, search, variantLabel, variant, preview);
+    host.append(wrap);
   });
 }
 function renderCommunication(logs) {
@@ -211,28 +324,6 @@ function renderCommunication(logs) {
     panel.append(row);
   }
 }
-document.querySelectorAll(".priority-input").forEach(input => {
-  input.addEventListener("change", async () => {
-    const slot = Number(input.dataset.slot);
-    const code = input.value.trim().split(" · ")[0].trim().toUpperCase();
-    const { candidates = [], prioritySlots = ["", "", ""] } = await chrome.storage.local.get(["candidates", "prioritySlots"]);
-    if (code && !candidates.some(item => item.code === code)) {
-      input.setCustomValidity("候補一覧にある商品コードを選択してください。");
-      input.reportValidity();
-      return;
-    }
-    input.setCustomValidity("");
-    const next = [...prioritySlots];
-    next[slot] = code;
-    if (code && next.filter(value => value === code).length > 1) {
-      input.setCustomValidity("同じ商品を複数の希望枠に指定できません。");
-      input.reportValidity();
-      return;
-    }
-    await chrome.storage.local.set({ prioritySlots: next });
-    load();
-  });
-});
 $("#clearLogs").addEventListener("click", async () => {
   await chrome.storage.local.set({ communicationLogs: [] });
   load();
