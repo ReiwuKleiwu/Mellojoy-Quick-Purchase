@@ -3,6 +3,7 @@ const DEFAULTS = {
   monitorStart: "11:55",
   replenishTime: "12:00",
   lastDetections: {},
+  discoveredProducts: [],
   status: "停止中"
 };
 
@@ -40,6 +41,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates"]);
       if (!enabled || japanClock() < monitorStart) return;
       const registered = new Set(candidates.map(item => item.code));
+      const unknownItems = message.items.filter(item => !registered.has(item.code));
+      const discoveredProducts = await chrome.storage.local.get("discoveredProducts");
+      const discoveries = discoveredProducts.discoveredProducts || [];
+      let discoveryChanged = false;
+      for (const item of unknownItems) {
+        const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
+        if (index === -1) {
+          discoveries.unshift({ ...item, firstSeenAt: Date.now(), lastSeenAt: Date.now() });
+          discoveryChanged = true;
+        } else if (discoveries[index].state !== item.state) {
+          discoveries[index] = { ...discoveries[index], ...item, lastSeenAt: Date.now() };
+          discoveryChanged = true;
+        }
+      }
+      if (discoveryChanged) {
+        await chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) });
+      }
+
       const relevant = message.items.filter(item => registered.has(item.code));
       const fresh = relevant.filter(item =>
         !lastDetections[item.code] ||
