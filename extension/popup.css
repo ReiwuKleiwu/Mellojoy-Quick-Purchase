@@ -29,3 +29,13 @@
 .communication-entry strong{color:#b9e6c9;font-size:10px}
 .communication-entry.response strong{color:#f4d38a}
 .communication-entry span{grid-column:2;overflow-wrap:anywhere;color:#d4ddd6}
+
+.priority-slots{display:grid;gap:10px}
+.priority-slot{display:grid;gap:5px;padding:9px;background:#fff;border:1px solid #e7e7e3;border-radius:9px}
+.priority-slot>label{font-size:10px;font-weight:700;color:#555}
+.priority-input,.priority-variant{width:100%;min-width:0;border:1px solid #ddd;border-radius:7px;padding:8px;font-size:11px;background:#fff;color:#222}
+.priority-preview{display:flex;align-items:center;gap:8px;min-height:34px;font-size:10px;color:#777}
+.priority-preview img{width:38px;height:38px;object-fit:cover;border-radius:6px;background:#f1f1ee}
+.candidate-thumb{width:52px;height:52px;flex:0 0 52px;object-fit:cover;border-radius:7px;background:#f0f0ed}
+.candidate-thumb[hidden],.priority-preview img[hidden]{display:none}
+.candidate{gap:8px}
