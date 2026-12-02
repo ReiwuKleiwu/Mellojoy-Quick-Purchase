@@ -284,7 +284,9 @@
     "name": "クリームわん",
     "texture": "ねっとりヨーグルト",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z080",
+    "variantName": "〖Z080-1〗ねっとりヨーグルト-クリームわん"
   },
   {
     "code": "A030",
@@ -649,5 +651,32 @@
     "status": "要確認",
     "enabledForPurchase": false,
     "variantName": "Z087-2 ムースクリーム"
+  },
+  {
+    "code": "Z080-2",
+    "name": "クリームわん",
+    "parentCode": "Z080",
+    "texture": "ムースクリーム",
+    "variantName": "〖Z080-2〗ムースクリーム-クリームわん",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z080-3",
+    "name": "砂糖クリームわん",
+    "parentCode": "Z080",
+    "texture": "ねっとりヨーグルト",
+    "variantName": "〖Z080-3〗ねっとりヨーグルト-砂糖クリームわん",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
+    "code": "Z080-4",
+    "name": "砂糖クリームわん",
+    "parentCode": "Z080",
+    "texture": "ムースクリーム",
+    "variantName": "〖Z080-4〗ムースクリーム-砂糖クリームわん",
+    "status": "未確認",
+    "enabledForPurchase": false
   }
 ]
