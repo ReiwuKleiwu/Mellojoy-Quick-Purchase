@@ -27,11 +27,7 @@
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
       <p class="hint">入力欄をクリックして候補を検索・選択できます。商品コードが確認済みで「購入ON」の候補だけが購入処理の対象です。</p>
       <datalist id="priorityOptions"></datalist>
-      <div class="priority-slots">
-        <label>第1希望<input class="priority-input" data-slot="0" list="priorityOptions" placeholder="商品名・コードで検索"></label>
-        <label>第2希望<input class="priority-input" data-slot="1" list="priorityOptions" placeholder="商品名・コードで検索"></label>
-        <label>第3希望<input class="priority-input" data-slot="2" list="priorityOptions" placeholder="商品名・コードで検索"></label>
-      </div>
+      <div id="prioritySlots" class="priority-slots"></div>
     </section>
     <section class="communication-section">
       <div class="section-head"><h2>リアルタイム通信ログ</h2><button id="clearLogs" type="button" class="small-button">ログ消去</button></div>
