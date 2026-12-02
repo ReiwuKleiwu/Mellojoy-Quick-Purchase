@@ -9,30 +9,25 @@ async function ensureSeedCatalog() {
     parentCode: item.parentCode || (item.code.includes("-") ? item.code.split("-")[0] : undefined)
   }));
   const existing = state.candidates || [];
-  if (!state.candidatesSeeded) {
-    const merged = seed.map(item => {
-      const old = existing.find(candidate => candidate.code === item.code) || {};
-      return {
-        ...item, ...old,
-        parentCode: old.parentCode || item.parentCode,
-        variantName: old.variantName || item.variantName || ""
-      };
-    });
-    await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
-    return;
-  }
-  const normalized = existing.map(item => {
-    const official = seed.find(seedItem => seedItem.code === item.code);
+  const existingByCode = new Map(existing.map(item => [item.code, item]));
+  const seedCodes = new Set(seed.map(item => item.code));
+
+  // Always merge newly added catalog entries into local storage, while preserving
+  // user edits, image URLs, priorities, and custom candidates.
+  const mergedSeed = seed.map(item => {
+    const old = existingByCode.get(item.code) || {};
     return {
-      ...(official || {}),
       ...item,
-      parentCode: item.parentCode || official?.parentCode ||
-        (item.code.includes("-") ? item.code.split("-")[0] : undefined),
-      variantName: item.variantName || official?.variantName || ""
+      ...old,
+      parentCode: old.parentCode || item.parentCode,
+      variantName: old.variantName || item.variantName || ""
     };
   });
-  if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
-    await chrome.storage.local.set({ candidates: normalized });
+  const customCandidates = existing.filter(item => !seedCodes.has(item.code));
+  const merged = [...mergedSeed, ...customCandidates];
+
+  if (JSON.stringify(existing) !== JSON.stringify(merged) || !state.candidatesSeeded) {
+    await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
   }
 }
 function sessionLabel(session = {}) {
