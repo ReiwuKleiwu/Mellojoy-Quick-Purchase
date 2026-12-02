@@ -30,6 +30,7 @@ function sessionLabel(session = {}) {
     "cart-added": "カート追加済み",
     "checkout-opening": "チェックアウトへ移動中",
     "checkout-ready": "チェックアウト画面で確認待ち",
+    completed: "注文完了を記録済み",
     stopped: "安全確認で停止",
     error: "エラー・要確認"
   };
@@ -55,6 +56,7 @@ async function load() {
   $("#toggleMonitor").textContent = state.enabled ? "監視を停止" : "監視を開始";
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
+  $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
@@ -170,6 +172,18 @@ $("#toggleMonitor").addEventListener("click", async () => {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
     if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
   }
+  load();
+});
+
+$("#markOrderComplete").addEventListener("click", async () => {
+  if (!confirm("公式サイトで注文完了画面と注文番号を確認しましたか？")) return;
+  const orderNumber = prompt("注文番号を入力してください（不明・未表示なら空欄でOK）", "") || "";
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (!purchaseSession || purchaseSession.status !== "checkout-ready") return;
+  await chrome.storage.local.set({
+    purchaseSession: { ...purchaseSession, status: "completed", orderNumber: orderNumber.trim(), completedAt: Date.now() },
+    status: "注文完了を記録済み"
+  });
   load();
 });
 
