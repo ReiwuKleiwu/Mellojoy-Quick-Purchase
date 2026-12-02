@@ -50,8 +50,9 @@ async function handleDetections(message, sender) {
     await notify(fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知", fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n"));
   }
   if (!sender.tab?.id) return;
-  const eligible = candidates.filter(item => item.enabledForPurchase === true && item.status === "確認済み")
-    .sort((a, b) => (a.priority ?? 9999) - (b.priority ?? 9999));
+  const eligible = candidates.map((item, index) => ({ ...item, __registrationOrder: index }))
+    .filter(item => item.enabledForPurchase === true && item.status === "確認済み")
+    .sort((a, b) => (a.priority ?? a.__registrationOrder) - (b.priority ?? b.__registrationOrder));
 
   const candidateFor = page => eligible.find(item =>
     item.code === page.code ||
@@ -78,7 +79,12 @@ async function handleDetections(message, sender) {
 
   if (purchaseSession.status !== "idle") return;
   const availableItems = relevant.filter(item => item.state === "available");
-  const match = availableItems.map(page => ({ page, candidate: candidateFor(page) })).find(x => x.candidate);
+  const matches = availableItems.map(page => ({ page, candidate: candidateFor(page) })).filter(x => x.candidate);
+  matches.sort((a, b) =>
+    (a.candidate.priority ?? candidates.indexOf(a.candidate)) -
+    (b.candidate.priority ?? candidates.indexOf(b.candidate))
+  );
+  const match = matches[0];
   if (!match) return;
   const session = {
     status: match.page.isProductPage ? "adding-to-cart" : "opening-product",
