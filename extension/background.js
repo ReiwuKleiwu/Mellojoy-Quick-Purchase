@@ -88,11 +88,11 @@ async function handleDetections(message, sender) {
   const selectedCodes = prioritySlots
     .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
     .filter(Boolean);
+  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
   const priorityCandidates = selectedCodes
     .map(code => candidates.find(item => item.code === code))
-    .filter(item => item && item.status !== "コード不一致");
-
-  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
+    .filter(item => item && item.status !== "コード不一致" &&
+      !candidates.some(other => other.code !== item.code && parentOf(other) === item.code));
   const matchesCandidate = (page, candidate) => {
     if (page.code && (page.code === candidate.code || page.code === parentOf(candidate))) return true;
     const wanted = normalizeMatchText(candidate.name);
