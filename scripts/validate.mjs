@@ -30,5 +30,11 @@ assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(popupScript.includes('["checkout-ready", "checkout-opening"].includes(session.status)'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
+assert.ok(popupScript.includes("buildProductGroups"), "シリーズを親コード単位でグループ化すること");
+assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
+assert.ok(background.includes("hasPrioritySelection"), "選択した希望シリーズ・バリエーションだけを購入候補にすること");
+assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
+assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
+assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
 
-console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
+console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / シリーズ・バリエーション / 公式サムネイル / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
