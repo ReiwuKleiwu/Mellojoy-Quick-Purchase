@@ -3,25 +3,34 @@ const CODE_PATTERN = /^(A\d{3}|Z\d{3}(?:-\d{1,2})?)$/i;
 
 async function ensureSeedCatalog() {
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
-  if (state.candidatesSeeded) {
-    const existing = state.candidates || [];
-    const normalized = existing.map(item => ({
-      ...item,
-      parentCode: item.parentCode || (item.code.includes("-") ? item.code.split("-")[0] : undefined)
-    }));
-    if (JSON.stringify(existing) !== JSON.stringify(normalized)) await chrome.storage.local.set({ candidates: normalized });
-    return;
-  }
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = (await response.json()).map(item => ({
     ...item,
-    parentCode: item.code.includes("-") ? item.code.split("-")[0] : undefined
+    parentCode: item.parentCode || (item.code.includes("-") ? item.code.split("-")[0] : undefined)
   }));
   const existing = state.candidates || [];
-  const merged = [...seed, ...existing.filter(item => !seed.some(seedItem => seedItem.code === item.code))];
-  await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
+  if (!state.candidatesSeeded) {
+    const merged = seed.map(item => ({
+      ...item,
+      ...(existing.find(old => old.code === item.code) || {})
+    }));
+    await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
+    return;
+  }
+  const normalized = existing.map(item => {
+    const official = seed.find(seedItem => seedItem.code === item.code);
+    return {
+      ...(official || {}),
+      ...item,
+      parentCode: item.parentCode || official?.parentCode ||
+        (item.code.includes("-") ? item.code.split("-")[0] : undefined),
+      variantName: item.variantName || official?.variantName || ""
+    };
+  });
+  if (JSON.stringify(existing) !== JSON.stringify(normalized)) {
+    await chrome.storage.local.set({ candidates: normalized });
+  }
 }
-
 function sessionLabel(session = {}) {
   const labels = {
     idle: "待機中",
