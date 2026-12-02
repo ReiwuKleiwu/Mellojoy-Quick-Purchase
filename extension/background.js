@@ -257,7 +257,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const body = normalizeMatchText(bodyText);
       const wantedName = normalizeMatchText(candidate?.name);
       const wantedVariant = normalizeMatchText(candidate?.variantName);
-      const visibleCodes = bodyText.match(/\\b(?:A|Z)\\d{3}(?:-\\d{1,2})?\\b/g) || [];
+      const visibleCodes = bodyText.match(/\b(?:A|Z)\\d{3}(?:-\\d{1,2})?\b/g) || [];
       const parentCode = candidate?.parentCode || "";
       const conflictingVariant = Boolean(parentCode && visibleCodes.some(code =>
         code.startsWith(parentCode + "-") && code !== purchaseSession.code
