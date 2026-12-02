@@ -30,7 +30,9 @@
       const codes = [...new Set(text.match(CODE_RE) || [])];
       if (!codes.length) continue;
       const stock = stockState(card, text);
-      for (const code of codes) found.set(code, { code, name: text.replace(/\s+/g, " ").slice(0, 100), url: href.href, ...stock, isProductPage: false });
+      const image = card?.querySelector("img");
+      const imageUrl = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
+      for (const code of codes) found.set(code, { code, name: text.replace(/\s+/g, " ").slice(0, 100), url: href.href, imageUrl, ...stock, isProductPage: false });
     }
     if (/\/products\//.test(location.pathname)) {
       const h1 = document.querySelector("h1");
@@ -40,7 +42,9 @@
       const text = area?.innerText || heading;
       const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(location.pathname)).match(CODE_RE) || [])];
       const stock = stockState(area, text);
-      for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, ...stock, isProductPage: true });
+      const image = document.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
+      const imageUrl = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
+      for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, imageUrl, ...stock, isProductPage: true });
     }
     return [...found.values()];
   }
