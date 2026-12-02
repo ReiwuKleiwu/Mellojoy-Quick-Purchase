@@ -184,9 +184,9 @@
         const confirmationText = [...document.querySelectorAll('cart-drawer, #CartDrawer, .cart-notification, [role="status"], [aria-live]')]
           .filter(visible).map(el => el.innerText || "").join(" ");
         const count = document.querySelector('[aria-label*="カート"] [data-cart-count], [data-cart-count]');
-        const normalizedCart = confirmationText.normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
-        const wantedName = String(candidate.name || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
-        const wantedVariant = String(candidate.variantName || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        const normalizedCart = confirmationText.normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+        const wantedName = String(candidate.name || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+        const wantedVariant = String(candidate.variantName || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
         const cartCodes = confirmationText.match(CODE_RE) || [];
         const hasWrongVariantCode = Boolean(candidate.parentCode && cartCodes.some(code =>
           code.startsWith(candidate.parentCode + "-") && code !== candidate.code
