@@ -80,6 +80,7 @@ async function handleDetections(message, sender) {
       const readyCandidate = {
         ...candidate,
         parentCode: parentOf(candidate),
+        parentCode: parentOf(candidate),
         variantName: candidate.variantName || productPage.variantName || ""
       };
       const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
