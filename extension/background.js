@@ -104,7 +104,15 @@ async function handleDetections(message, sender) {
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "PRODUCT_DETECTIONS") handleDetections(message, sender).catch(error => console.error("Mellojoy detection error", error));
+  if (message?.type === "PRODUCT_DETECTIONS") {
+    handleDetections(message, sender)
+      .then(() => sendResponse({ ok: true }))
+      .catch(error => {
+        console.error("Mellojoy detection error", error);
+        sendResponse({ ok: false });
+      });
+    return true;
+  }
   if (message?.type === "PURCHASE_RESULT") {
     (async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
@@ -122,7 +130,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
       } else await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
-    })();
+    })().then(() => sendResponse({ ok: true })).catch(error => {
+      console.error("Mellojoy purchase result error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
   }
-  if (message?.type === "GET_STATE") { chrome.storage.local.get(null).then(sendResponse); return true; }
+  if (message?.type === "GET_STATE") {
+    chrome.storage.local.get(null).then(sendResponse);
+    return true;
+  }
 });
