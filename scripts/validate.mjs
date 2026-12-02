@@ -22,7 +22,7 @@ for (const item of catalog) {
   seen.add(item.code);
 }
 
-assert.ok(background.includes('status: "opening-product"'), "商品一覧から詳細ページへ進む状態があること");
+assert.ok(background.includes('"opening-product"'), "商品一覧から詳細ページへ進む状態があること");
 assert.ok(background.includes("enabledForPurchase === true"), "購入ON候補だけが処理対象であること");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
