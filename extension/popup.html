@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MeloJoy Quick Purchase</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">JAPAN OFFICIAL STORE</div>
+      <h1>MeloJoy <span>Quick Purchase</span></h1>
+      <p class="muted">商品出現・在庫確認アシスタント</p>
+    </header>
+    <section class="status-card">
+      <div class="status-line"><span id="statusDot" class="dot"></span><strong id="statusText">停止中</strong></div>
+      <p id="statusDetail" class="muted">日本公式ショップの商品ページを監視します。</p>
+      <button id="toggleMonitor" class="primary">監視を開始</button>
+    </section>
+    <section>
+      <div class="section-head"><h2>監視候補</h2><span id="candidateCount" class="count">0件</span></div>
+      <div id="candidateList" class="candidate-list"></div>
+      <form id="addForm" class="add-form">
+        <input id="productCode" placeholder="商品コード（例：Z001-1）" aria-label="商品コード" required>
+        <button type="submit">追加</button>
+      </form>
+      <p class="hint">未確認の商品は検知候補として登録できますが、自動購入対象にはなりません。</p>
+    </section>
+    <footer>購入確定・決済は必ず公式サイト上でご自身で確認してください。</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
