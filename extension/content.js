@@ -53,7 +53,20 @@
       const stock = stockState(area, text);
       const image = document.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
       const imageUrl = officialImageUrl(image);
-      for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, imageUrl, ...stock, isProductPage: true });
+      const variantLabels = new Map();
+      for (const option of form?.querySelectorAll("select option") || []) {
+        const label = option.textContent.trim();
+        for (const code of label.match(CODE_RE) || []) variantLabels.set(code, label);
+      }
+      for (const input of form?.querySelectorAll('input[type="radio"]') || []) {
+        const label = input.id ? form.querySelector('label[for="' + CSS.escape(input.id) + '"]') : null;
+        const textLabel = (label?.textContent || input.value || "").trim();
+        for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
+      }
+      for (const code of codes) found.set(code, {
+        code, name: heading.trim().slice(0, 100), url: location.href, imageUrl,
+        variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
+      });
     }
     return [...found.values()];
   }
