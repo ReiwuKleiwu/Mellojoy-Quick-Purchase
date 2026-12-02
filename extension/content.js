@@ -41,10 +41,18 @@
     }
 
     if (/\/products\//.test(location.pathname)) {
-      const heading = document.querySelector("h1")?.innerText || document.title;
+      const headingElement = document.querySelector("h1");
+      const heading = headingElement?.innerText || document.title;
       const codes = [...new Set(heading.match(CODE_RE) || [])];
       if (codes.length) {
-        const stock = stockState(document, document.body?.innerText || "");
+        const productArea =
+          document.querySelector('form[action*="/cart/add"]') ||
+          document.querySelector("[data-product-form]") ||
+          document.querySelector(".product__info-container") ||
+          headingElement?.closest("section") ||
+          headingElement?.parentElement;
+        const productText = productArea?.innerText || heading;
+        const stock = stockState(productArea, productText);
         for (const code of codes) {
           found.set(code, {
             code, name: heading.trim().slice(0, 100),
