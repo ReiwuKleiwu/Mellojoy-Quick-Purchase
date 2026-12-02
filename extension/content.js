@@ -13,6 +13,16 @@
     return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
   }
   function buttonText(element) { return (element.innerText || element.value || element.getAttribute("aria-label") || "").trim(); }
+  function officialImageUrl(image) {
+    const raw = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
+    if (!raw) return "";
+    try {
+      const url = new URL(raw, location.href);
+      return url.protocol === "https:" &&
+        (url.hostname === "www.mellojoyjapan.com" || url.hostname.endsWith(".shopify.com"))
+        ? url.href : "";
+    } catch { return ""; }
+  }
   function stockState(scope, text) {
     if (SOLD_OUT.test(text)) return { available: false, state: "sold-out" };
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
@@ -30,8 +40,7 @@
       const codes = [...new Set(text.match(CODE_RE) || [])];
       if (!codes.length) continue;
       const stock = stockState(card, text);
-      const image = card?.querySelector("img");
-      const imageUrl = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
+      const imageUrl = officialImageUrl(card?.querySelector("img"));
       for (const code of codes) found.set(code, { code, name: text.replace(/\s+/g, " ").slice(0, 100), url: href.href, imageUrl, ...stock, isProductPage: false });
     }
     if (/\/products\//.test(location.pathname)) {
@@ -43,7 +52,7 @@
       const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(location.pathname)).match(CODE_RE) || [])];
       const stock = stockState(area, text);
       const image = document.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
-      const imageUrl = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
+      const imageUrl = officialImageUrl(image);
       for (const code of codes) found.set(code, { code, name: heading.trim().slice(0, 100), url: location.href, imageUrl, ...stock, isProductPage: true });
     }
     return [...found.values()];
