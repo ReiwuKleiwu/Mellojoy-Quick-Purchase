@@ -11,40 +11,105 @@ async function ensureSeedCatalog() {
   await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
 }
 
+function sessionLabel(session = {}) {
+  const labels = {
+    idle: "待機中",
+    "adding-to-cart": "カート投入を確認中",
+    "cart-added": "カート追加済み",
+    "checkout-opening": "チェックアウトへ移動中",
+    "checkout-ready": "チェックアウト画面で確認待ち",
+    stopped: "安全確認で停止",
+    error: "エラー・要確認"
+  };
+  return labels[session.status] || session.status || "待機中";
+}
+
+async function saveCandidates(candidates) {
+  await chrome.storage.local.set({ candidates });
+  load();
+}
+
 async function load() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
+  const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   $("#statusDetail").textContent = state.enabled
-    ? "11:55から監視準備。商品情報収集より購入監視を優先します。"
+    ? "11:55から監視準備。購入処理を商品情報収集より優先します。"
     : "開始すると日本公式ショップの商品出現を監視します。";
   $("#statusDot").classList.toggle("on", Boolean(state.enabled));
   $("#toggleMonitor").textContent = state.enabled ? "監視を停止" : "監視を開始";
+  $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
+  $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
-  for (const item of candidates) {
+
+  const ordered = candidates.map((item, index) => ({ item, index }))
+    .sort((a, b) => (a.item.priority ?? a.index) - (b.item.priority ?? b.index));
+  for (let position = 0; position < ordered.length; position++) {
+    const { item } = ordered[position];
     const row = document.createElement("div");
-    row.className = "candidate";
-    const label = document.createElement("div");
-    label.textContent = item.code + " · " + item.name;
+    row.className = "candidate candidate-expanded";
+    const info = document.createElement("div");
+    info.className = "candidate-info";
+    const title = document.createElement("strong");
+    title.textContent = item.code + " · " + item.name;
     const detail = document.createElement("small");
-    detail.textContent = item.texture + " ／ " + item.status;
-    label.append(detail);
+    detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
+    info.append(title, detail);
+
+    const actions = document.createElement("div");
+    actions.className = "candidate-actions";
+    const up = document.createElement("button");
+    up.type = "button"; up.textContent = "↑"; up.title = "優先順位を上げる";
+    up.disabled = position === 0;
+    up.addEventListener("click", () => moveCandidate(item.code, -1));
+    const down = document.createElement("button");
+    down.type = "button"; down.textContent = "↓"; down.title = "優先順位を下げる";
+    down.disabled = position === ordered.length - 1;
+    down.addEventListener("click", () => moveCandidate(item.code, 1));
+
+    const verified = document.createElement("button");
+    verified.type = "button";
+    verified.textContent = item.status === "確認済み" ? "確認済み" : "公式確認";
+    verified.title = "日本公式サイトで商品コードとバリエーションを確認した場合のみ押してください";
+    verified.disabled = item.status === "コード不一致";
+    verified.className = item.status === "確認済み" ? "verified" : "";
+    verified.addEventListener("click", async () => {
+      const latest = await chrome.storage.local.get("candidates");
+      const next = (latest.candidates || []).map(x => x.code === item.code
+        ? { ...x, status: x.status === "確認済み" ? "要確認" : "確認済み", enabledForPurchase: false }
+        : x);
+      saveCandidates(next);
+    });
+
+    const enable = document.createElement("button");
+    enable.type = "button";
+    enable.textContent = item.enabledForPurchase ? "購入ON" : "購入OFF";
+    enable.className = item.enabledForPurchase ? "purchase-on" : "";
+    enable.disabled = item.status !== "確認済み";
+    enable.title = "公式確認済みの候補だけ購入対象にできます";
+    enable.addEventListener("click", async () => {
+      const latest = await chrome.storage.local.get("candidates");
+      const next = (latest.candidates || []).map(x => x.code === item.code
+        ? { ...x, enabledForPurchase: !x.enabledForPurchase }
+        : x);
+      saveCandidates(next);
+    });
+
     const remove = document.createElement("button");
-    remove.className = "remove";
-    remove.type = "button";
-    remove.textContent = "×";
-    remove.title = "候補から削除";
+    remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
     remove.addEventListener("click", async () => {
       const latest = await chrome.storage.local.get("candidates");
-      await chrome.storage.local.set({ candidates: (latest.candidates || []).filter(x => x.code !== item.code) });
-      load();
+      saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
     });
-    row.append(label, remove);
+    actions.append(up, down, verified, enable, remove);
+    row.append(info, actions);
     $("#candidateList").append(row);
   }
+
   $("#discoveryCount").textContent = discoveries.length + "件";
   $("#discoveredList").replaceChildren();
   for (const item of discoveries.slice(0, 12)) {
@@ -52,18 +117,25 @@ async function load() {
     row.className = "candidate";
     const link = document.createElement("a");
     link.className = "discovery-link";
-    link.href = item.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+    link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
     link.textContent = item.code + " · " + item.name;
     const detail = document.createElement("small");
     detail.className = "discovery-state";
     detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
       item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
-    link.append(detail);
-    row.append(link);
-    $("#discoveredList").append(row);
+    link.append(detail); row.append(link); $("#discoveredList").append(row);
   }
+}
+
+async function moveCandidate(code, direction) {
+  const { candidates = [] } = await chrome.storage.local.get("candidates");
+  const ordered = candidates.map((item, index) => ({ item, index }))
+    .sort((a, b) => (a.item.priority ?? a.index) - (b.item.priority ?? b.index));
+  const from = ordered.findIndex(x => x.item.code === code);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ordered.length) return;
+  [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+  await saveCandidates(ordered.map((entry, priority) => ({ ...entry.item, priority })));
 }
 
 $("#toggleMonitor").addEventListener("click", async () => {
@@ -72,10 +144,16 @@ $("#toggleMonitor").addEventListener("click", async () => {
   await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "監視準備中" : "停止中" });
   if (nextEnabled) {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
-    if (!tabs.length) {
-      await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
-    }
+    if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
   }
+  load();
+});
+
+$("#resetPurchase").addEventListener("click", async () => {
+  const ok = confirm("現在のカート・チェックアウト状態を公式サイトで確認しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
+  if (!ok) return;
+  const { enabled } = await chrome.storage.local.get("enabled");
+  await chrome.storage.local.set({ purchaseSession: { status: "idle" }, status: enabled ? "監視中" : "停止中" });
   load();
 });
 
@@ -84,17 +162,14 @@ $("#addForm").addEventListener("submit", async event => {
   const code = $("#productCode").value.trim().toUpperCase();
   if (!CODE_PATTERN.test(code)) {
     $("#productCode").setCustomValidity("A000またはZ000-0形式で入力してください。");
-    $("#productCode").reportValidity();
-    return;
+    $("#productCode").reportValidity(); return;
   }
   $("#productCode").setCustomValidity("");
   const { candidates = [] } = await chrome.storage.local.get("candidates");
   if (!candidates.some(item => item.code === code)) {
-    candidates.push({ code, name: "名称未登録", texture: "未分類", status: "未確認", enabledForPurchase: false });
+    candidates.push({ code, name: "名称未登録", texture: "未分類", status: "未確認", enabledForPurchase: false, priority: candidates.length });
     await chrome.storage.local.set({ candidates });
   }
-  $("#productCode").value = "";
-  load();
+  $("#productCode").value = ""; load();
 });
-
 load();
