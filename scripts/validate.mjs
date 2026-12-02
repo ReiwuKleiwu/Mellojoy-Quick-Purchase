@@ -28,7 +28,7 @@ assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状�
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
-assert.ok(popupScript.includes('session.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
+assert.ok(popupScript.includes('["checkout-ready", "checkout-opening"].includes(session.status)'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 
 console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
