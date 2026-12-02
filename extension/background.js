@@ -47,6 +47,15 @@ async function handleDetections(message, sender) {
   if (!enabled || japanClock() < monitorStart) return;
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = [...discoveredProducts];
+  const imageByCode = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
+  const imageByParent = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
+  const enrichedCandidates = candidates.map(item => {
+    const imageUrl = imageByCode.get(item.code) || imageByParent.get(item.parentCode) || item.imageUrl;
+    return imageUrl && imageUrl !== item.imageUrl ? { ...item, imageUrl } : item;
+  });
+  if (enrichedCandidates.some((item, index) => item !== candidates[index])) {
+    chrome.storage.local.set({ candidates: enrichedCandidates }).catch(() => {});
+  }
   let changed = false;
   for (const item of message.items.filter(item => !registered.has(item.code))) {
     const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
@@ -64,12 +73,13 @@ async function handleDetections(message, sender) {
     await notify(fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知", fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n"));
   }
   if (!sender.tab?.id) return;
-  const selectedCodes = prioritySlots.filter(Boolean);
+  const selectedCodes = prioritySlots.map(slot => typeof slot === "string" ? slot : slot?.variantCode).filter(Boolean);
+  const hasPrioritySelection = prioritySlots.some(slot => typeof slot === "string" ? Boolean(slot) : Boolean(slot?.groupCode));
   const eligible = candidates.map((item, index) => ({ ...item, __registrationOrder: index }))
     .filter(item => item.enabledForPurchase === true && item.status === "確認済み" &&
-      (!selectedCodes.length || selectedCodes.includes(item.code)))
+      (!hasPrioritySelection || selectedCodes.includes(item.code)))
     .sort((a, b) => {
-      const ai = prioritySlots.indexOf(a.code), bi = prioritySlots.indexOf(b.code);
+      const ai = selectedCodes.indexOf(a.code), bi = selectedCodes.indexOf(b.code);
       const ar = ai >= 0 ? ai : 1000 + (a.priority ?? a.__registrationOrder);
       const br = bi >= 0 ? bi : 1000 + (b.priority ?? b.__registrationOrder);
       return ar - br;
