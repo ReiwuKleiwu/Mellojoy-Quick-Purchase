@@ -42,7 +42,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   await notify("Mellojoy監視を自動開始", "11:55になったため、日本公式ショップの監視を開始しました。");
 });
 function normalizeMatchText(value) {
-  return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]/g, "");
+  return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get([
