@@ -302,4 +302,41 @@ await Promise.all([
 assert.equal(transitionRace.state.purchaseSession.status, "checkout-opening", "同時のカート確認通知でも状態遷移は一度だけ");
 assert.equal(transitionRace.tabMessages.filter(item => item.message.type === "GO_TO_CHECKOUT").length, 1, "カート画面遷移が競合してもチェックアウト指示は一度だけ");
 
+const wrongCartSource = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+});
+await dispatch(wrongCartSource, "CART_PAGE_LOADED", {
+  bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3"
+}, "https://www.mellojoyjapan.com/products/paw-puff");
+assert.equal(wrongCartSource.state.purchaseSession.status, "adding-to-cart", "商品ページからの偽カート通知を拒否する");
+
+const wrongCheckoutSource = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "checkout-opening", code: "Z078-3", tabId: 7 }
+});
+await dispatch(wrongCheckoutSource, "PURCHASE_RESULT", { status: "checkout-ready" }, "https://www.mellojoyjapan.com/products/paw-puff");
+assert.equal(wrongCheckoutSource.state.purchaseSession.status, "checkout-opening", "商品ページからの偽checkout通知を拒否する");
+
+const duplicateDetection = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: []
+});
+const duplicateDetectionMessage = {
+  type: "PRODUCT_DETECTIONS",
+  sentAt: Date.now(),
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+};
+await Promise.all([
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve)),
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve))
+]);
+assert.equal(duplicateDetection.tabUpdates.length, 1, "同時の商品検知通知が重なっても商品ページ遷移は一度だけ");
+
+console.log("送信元・重複通知テストOK: 偽カート通知 / 偽checkout通知 / 同時検知の二重遷移防止");
+
+
 console.log("境界・安全テストOK: 優先順位入替 / 第2希望 / 空枠 / 無効SKU / 11:55前 / 商品ページ一致・不一致 / 在庫不明 / 早すぎるcheckout通知 / 状態遷移競合");
