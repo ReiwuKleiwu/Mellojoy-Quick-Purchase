@@ -6,6 +6,26 @@ function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia
 function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 }
+function nextJapanStartEpoch() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const todayTarget = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 2, 55);
+  return todayTarget > Date.now() ? todayTarget : todayTarget + 24 * 60 * 60 * 1000;
+}
+async function scheduleDailyStart(immediateIfInWindow = false) {
+  const { enabled } = await chrome.storage.local.get("enabled");
+  if (!enabled) {
+    await chrome.alarms.clear("mellojoy-daily-start");
+    return;
+  }
+  const clock = japanClock();
+  const when = immediateIfInWindow && clock >= "11:55" && clock <= "12:10"
+    ? Date.now() + 1000
+    : nextJapanStartEpoch();
+  chrome.alarms.create("mellojoy-daily-start", { when });
+}
 async function notify(title, message) {
   try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
 }
@@ -19,9 +39,13 @@ chrome.runtime.onInstalled.addListener(async () => {
     const seed = await response.json();
     await chrome.storage.local.set({ candidates: current.candidates?.length ? current.candidates : seed, candidatesSeeded: true });
   }
-  chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
+  await chrome.alarms.clear("mellojoy-minute-check");
+  if (current.enabled) await scheduleDailyStart(true);
 });
-chrome.runtime.onStartup.addListener(() => chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 }));
+chrome.runtime.onStartup.addListener(async () => {
+  await chrome.alarms.clear("mellojoy-minute-check");
+  await scheduleDailyStart(true);
+});
 let communicationLogQueue = Promise.resolve();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.then(async () => {
@@ -32,14 +56,14 @@ function addCommunicationLog(entry) {
   return communicationLogQueue;
 }
 chrome.alarms.onAlarm.addListener(async alarm => {
-  if (alarm.name !== "mellojoy-minute-check") return;
-  const { enabled, monitorStart, lastAutoStartDate } = await chrome.storage.local.get(["enabled", "monitorStart", "lastAutoStartDate"]);
-  const today = japanDate();
-  if (!enabled || japanClock() < monitorStart || lastAutoStartDate === today) return;
-  await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: today });
+  if (alarm.name !== "mellojoy-daily-start") return;
+  const { enabled } = await chrome.storage.local.get("enabled");
+  if (!enabled) return;
+  await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
   const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
   if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
-  await notify("Mellojoy監視を自動開始", "11:55になったため、日本公式ショップの監視を開始しました。");
+  await notify("Mellojoy監視を自動開始", "日本時間11:55から、日本公式ショップの商品確認を開始しました。");
+  chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
 });
 function normalizeMatchText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
