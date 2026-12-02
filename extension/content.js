@@ -66,7 +66,8 @@
       if (!form) throw new Error("商品購入フォームを確認できません");
       const scope = form.closest("section") || form;
       const pageText = (heading + " " + (scope.innerText || "")).toUpperCase();
-      if (!pageText.includes(candidate.code.toUpperCase())) throw new Error("商品コードが商品ページ内で一致しません");
+      const pageCodes = pageText.match(CODE_RE) || [];
+      if (!pageCodes.some(code => code.toUpperCase() === candidate.code.toUpperCase())) throw new Error("商品コードが商品ページ内で完全一致しません");
       if (candidate.variantName) {
         const selects = [...form.querySelectorAll("select")].map(s => s.selectedOptions?.[0]?.textContent?.trim() || "");
         const radios = [...form.querySelectorAll('input[type="radio"]:checked')].map(input => {
@@ -85,9 +86,10 @@
       const until = Date.now() + 7000;
       let confirmed = false;
       while (Date.now() < until) {
-        const body = document.body?.innerText || "";
+        const confirmationText = [...document.querySelectorAll('cart-drawer, #CartDrawer, .cart-notification, [role="status"], [aria-live]')]
+          .filter(visible).map(el => el.innerText || "").join(" ");
         const count = document.querySelector('[aria-label*="カート"] [data-cart-count], [data-cart-count]');
-        if (CART_SUCCESS.test(body) || (count && Number(count.textContent) > 0)) { confirmed = true; break; }
+        if (CART_SUCCESS.test(confirmationText) || (count && Number(count.textContent) > 0)) { confirmed = true; break; }
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
@@ -107,5 +109,8 @@
   });
   const observer = new MutationObserver(scheduleScan);
   observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  if (/\\/checkout(?:\\/|$)/.test(location.pathname)) {
+    chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
+  }
   scheduleScan();
 })();
