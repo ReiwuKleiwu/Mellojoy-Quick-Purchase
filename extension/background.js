@@ -2,7 +2,8 @@ const DEFAULTS = {
   enabled: false, monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", status: "停止中"
 };
-function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }\nfunction japanClock() {
+function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 }
 async function notify(title, message) {
@@ -21,7 +22,11 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
 });
 chrome.runtime.onStartup.addListener(() => chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 }));
-async function addCommunicationLog(entry) {\n  const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");\n  communicationLogs.push({ ...entry, at: Date.now() });\n  await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });\n}\nchrome.alarms.onAlarm.addListener(async alarm => {
+async function addCommunicationLog(entry) {
+  const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
+  communicationLogs.push({ ...entry, at: Date.now() });
+  await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
+}\nchrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-minute-check") return;
   const { enabled, monitorStart, lastAutoStartDate } = await chrome.storage.local.get(["enabled", "monitorStart", "lastAutoStartDate"]);
   const today = japanDate();
@@ -33,7 +38,7 @@ async function addCommunicationLog(entry) {\n  const { communicationLogs = [] } 
 });
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates", "discoveredProducts", "purchaseSession"]);
-  const { enabled, monitorStart, candidates = [], lastDetections = {}, discoveredProducts = [], purchaseSession = { status: "idle" } } = state;
+  const { enabled, monitorStart, candidates = [], lastDetections = {}, discoveredProducts = [], purchaseSession = { status: "idle" }, prioritySlots = [] } = state;
   if (!enabled || japanClock() < monitorStart) return;
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = [...discoveredProducts];
@@ -89,10 +94,7 @@ async function handleDetections(message, sender) {
   if (purchaseSession.status !== "idle") return;
   const availableItems = relevant.filter(item => item.state === "available");
   const matches = availableItems.map(page => ({ page, candidate: candidateFor(page) })).filter(x => x.candidate);
-  matches.sort((a, b) =>
-    (a.candidate.priority ?? candidates.indexOf(a.candidate)) -
-    (b.candidate.priority ?? candidates.indexOf(b.candidate))
-  );
+  matches.sort((a, b) => eligible.indexOf(a.candidate) - eligible.indexOf(b.candidate));
   const match = matches[0];
   if (!match) return;
   const session = {
