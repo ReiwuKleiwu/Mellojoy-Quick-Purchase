@@ -48,26 +48,52 @@ async function handleDetections(message, sender) {
     await chrome.storage.local.set({ lastDetections: next });
     await notify(fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知", fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n"));
   }
-  if (purchaseSession.status !== "idle" || !sender.tab?.id) return;
-  const pages = relevant.filter(item => item.isProductPage && item.state === "available");
-  if (!pages.length) return;
+  if (!sender.tab?.id) return;
   const eligible = candidates.filter(item => item.enabledForPurchase === true && item.status === "確認済み")
     .sort((a, b) => (a.priority ?? 9999) - (b.priority ?? 9999));
-  const match = pages.map(page => ({
-    page,
-    candidate: eligible.find(item =>
-      item.code === page.code ||
-      (item.parentCode === page.code && Boolean(item.variantName))
-    )
-  })).find(x => x.candidate);
+
+  const candidateFor = page => eligible.find(item =>
+    item.code === page.code ||
+    (item.parentCode === page.code && Boolean(item.variantName))
+  );
+
+  // When a listing card is detected, open its official product page first.
+  if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
+    const candidate = candidates.find(item => item.code === purchaseSession.code);
+    const productPage = relevant.find(item => item.isProductPage && item.state === "available" &&
+      (item.code === candidate?.code || item.code === candidate?.parentCode));
+    if (!candidate || !candidate.enabledForPurchase || candidate.status !== "確認済み") return;
+    if (!productPage) return;
+    const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url };
+    await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
+    try {
+      await chrome.tabs.sendMessage(sender.tab.id, { type: "START_PURCHASE", candidate, detected: productPage });
+    } catch {
+      await chrome.storage.local.set({ purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" }, status: "要確認" });
+      await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+    }
+    return;
+  }
+
+  if (purchaseSession.status !== "idle") return;
+  const availableItems = relevant.filter(item => item.state === "available");
+  const match = availableItems.map(page => ({ page, candidate: candidateFor(page) })).find(x => x.candidate);
   if (!match) return;
-  const session = { status: "adding-to-cart", code: match.candidate.code, name: match.candidate.name, url: match.page.url, tabId: sender.tab.id, startedAt: Date.now() };
-  await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
+  const session = {
+    status: match.page.isProductPage ? "adding-to-cart" : "opening-product",
+    code: match.candidate.code, name: match.candidate.name, url: match.page.url,
+    tabId: sender.tab.id, startedAt: Date.now()
+  };
+  await chrome.storage.local.set({ purchaseSession: session, status: match.page.isProductPage ? "購入処理中" : "商品ページへ移動中" });
   try {
-    await chrome.tabs.sendMessage(sender.tab.id, { type: "START_PURCHASE", candidate: match.candidate, detected: match.page });
+    if (match.page.isProductPage) {
+      await chrome.tabs.sendMessage(sender.tab.id, { type: "START_PURCHASE", candidate: match.candidate, detected: match.page });
+    } else {
+      await chrome.tabs.update(sender.tab.id, { url: match.page.url });
+    }
   } catch {
-    await chrome.storage.local.set({ purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" }, status: "要確認" });
-    await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+    await chrome.storage.local.set({ purchaseSession: { ...session, status: "error", reason: "商品ページを開けませんでした" }, status: "要確認" });
+    await notify("商品ページへ移動できません", "日本公式ショップで商品ページを手動で確認してください。");
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
