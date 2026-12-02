@@ -40,6 +40,8 @@ assert.ok(popupScript.includes('["checkout-ready", "checkout-opening"].includes(
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを親コード単位でグループ化すること");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
+assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
+assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
 assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(background.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
