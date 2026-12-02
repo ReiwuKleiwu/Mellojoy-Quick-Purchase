@@ -41,17 +41,131 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
   await notify("Mellojoy監視を自動開始", "11:55になったため、日本公式ショップの監視を開始しました。");
 });
+function normalizeMatchText(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]/g, "");
+}
 async function handleDetections(message, sender) {
-  const state = await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots"]);
-  const { enabled, monitorStart, candidates = [], lastDetections = {}, discoveredProducts = [], purchaseSession = { status: "idle" }, prioritySlots = [] } = state;
-  if (!enabled || japanClock() < monitorStart) return;
+  const state = await chrome.storage.local.get([
+    "enabled", "monitorStart", "lastDetections", "candidates",
+    "discoveredProducts", "purchaseSession", "prioritySlots"
+  ]);
+  const {
+    enabled, monitorStart, candidates = [], lastDetections = {},
+    discoveredProducts = [], purchaseSession = { status: "idle" }, prioritySlots = []
+  } = state;
+  if (!enabled || japanClock() < monitorStart || !sender.tab?.id) return;
+
+  const items = Array.isArray(message.items) ? message.items : [];
+  const selectedCodes = prioritySlots
+    .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
+    .filter(Boolean);
+  const priorityCandidates = selectedCodes
+    .map(code => candidates.find(item => item.code === code))
+    .filter(item => item && item.status !== "コード不一致");
+
+  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
+  const matchesCandidate = (page, candidate) => {
+    if (page.code && (page.code === candidate.code || page.code === parentOf(candidate))) return true;
+    const wanted = normalizeMatchText(candidate.name);
+    const seen = normalizeMatchText(page.name);
+    return wanted.length >= 4 && seen.length >= 4 && (seen.includes(wanted) || wanted.includes(seen));
+  };
+
+  // 購入優先：保存・通知・新商品整理より先に、希望商品のページ遷移／購入判定を行う。
+  if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
+    const candidate = candidates.find(item => item.code === purchaseSession.code);
+    if (!candidate || candidate.status === "コード不一致") return;
+    const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
+    if (productPage?.state === "available") {
+      const readyCandidate = {
+        ...candidate,
+        variantName: candidate.variantName || productPage.variantName || ""
+      };
+      const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
+      await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
+      try {
+        await chrome.tabs.sendMessage(sender.tab.id, {
+          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage
+        });
+      } catch {
+        await chrome.storage.local.set({
+          purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" },
+          status: "要確認"
+        });
+        await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+      }
+    }
+    // 在庫不明・売り切れ表示の場合は商品ページに留まり、ページ変化／定期再読み込みを待つ。
+  } else if (purchaseSession.status === "idle" && priorityCandidates.length) {
+    const matches = [];
+    for (let index = 0; index < priorityCandidates.length; index++) {
+      const candidate = priorityCandidates[index];
+      const page = items.find(item => item.state !== "sold-out" && matchesCandidate(item, candidate));
+      if (page) matches.push({ candidate, page, priorityIndex: index });
+    }
+    matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
+    const match = matches[0];
+    if (match) {
+      const session = {
+        status: match.page.isProductPage && match.page.state === "available" ? "adding-to-cart" : "opening-product",
+        code: match.candidate.code,
+        name: match.candidate.name,
+        variantName: match.candidate.variantName || match.page.variantName || "",
+        url: match.page.url,
+        sourceUrl: sender.tab.url || "",
+        tabId: sender.tab.id,
+        startedAt: Date.now()
+      };
+      await chrome.storage.local.set({
+        purchaseSession: session,
+        status: session.status === "adding-to-cart" ? "購入処理中" :
+          (match.page.isProductPage ? "購入可能状態を確認中" : "希望商品ページへ移動中")
+      });
+      try {
+        if (match.page.isProductPage) {
+          if (match.page.state === "available") {
+            await chrome.tabs.sendMessage(sender.tab.id, {
+              type: "START_PURCHASE",
+              candidate: { ...match.candidate, variantName: session.variantName },
+              detected: match.page
+            });
+          }
+        } else {
+          await chrome.tabs.update(sender.tab.id, { url: match.page.url });
+        }
+      } catch {
+        await chrome.storage.local.set({
+          purchaseSession: { ...session, status: "error", reason: "商品ページを開けませんでした" },
+          status: "要確認"
+        });
+        await notify("商品ページへ移動できません", "日本公式ショップで商品ページを手動で確認してください。");
+      }
+    }
+  }
+
+  // 以下は購入ルートを開始した後の補助処理。購入操作を待たせない。
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = [...discoveredProducts];
-  const imageByCode = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
-  const imageByParent = new Map(message.items.filter(item => item.imageUrl).map(item => [item.code, item.imageUrl]));
-  const variantNameByCode = new Map(message.items.filter(item => item.variantName).map(item => [item.code, item.variantName]));
+  let discoveriesChanged = false;
+  for (const item of items.filter(item => item.code && !registered.has(item.code))) {
+    const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
+    if (index < 0) {
+      discoveries.unshift({ ...item, firstSeenAt: Date.now(), lastSeenAt: Date.now() });
+      discoveriesChanged = true;
+    } else if (discoveries[index].state !== item.state) {
+      discoveries[index] = { ...discoveries[index], ...item, lastSeenAt: Date.now() };
+      discoveriesChanged = true;
+    }
+  }
+  if (discoveriesChanged) {
+    chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) }).catch(() => {});
+  }
+
+  const imageByCode = new Map(items.filter(item => item.imageUrl && item.code).map(item => [item.code, item.imageUrl]));
+  const variantNameByCode = new Map(items.filter(item => item.variantName && item.code).map(item => [item.code, item.variantName]));
   const enrichedCandidates = candidates.map(item => {
-    const imageUrl = imageByCode.get(item.code) || imageByParent.get(item.parentCode) || item.imageUrl;
+    const parentCode = parentOf(item);
+    const imageUrl = imageByCode.get(item.code) || imageByCode.get(parentCode) || item.imageUrl;
     const variantName = item.variantName || variantNameByCode.get(item.code) || "";
     return (imageUrl && imageUrl !== item.imageUrl) || (variantName && variantName !== item.variantName)
       ? { ...item, imageUrl, variantName } : item;
@@ -59,79 +173,23 @@ async function handleDetections(message, sender) {
   if (enrichedCandidates.some((item, index) => item !== candidates[index])) {
     chrome.storage.local.set({ candidates: enrichedCandidates }).catch(() => {});
   }
-  let changed = false;
-  for (const item of message.items.filter(item => !registered.has(item.code))) {
-    const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
-    if (index < 0) { discoveries.unshift({ ...item, firstSeenAt: Date.now(), lastSeenAt: Date.now() }); changed = true; }
-    else if (discoveries[index].state !== item.state) { discoveries[index] = { ...discoveries[index], ...item, lastSeenAt: Date.now() }; changed = true; }
-  }
-  // Discovery bookkeeping is deliberately fire-and-forget; it must not delay purchase routing.
-  if (changed) chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) }).catch(() => {});
-  const relevant = message.items.filter(item => registered.has(item.code));
-  const fresh = relevant.filter(item => !lastDetections[item.code] || lastDetections[item.code].url !== item.url || lastDetections[item.code].state !== item.state);
+
+  const relevant = items.filter(item => registered.has(item.code));
+  const fresh = relevant.filter(item =>
+    !lastDetections[item.code] ||
+    lastDetections[item.code].url !== item.url ||
+    lastDetections[item.code].state !== item.state
+  );
   if (fresh.length) {
     const next = { ...lastDetections };
-    for (const item of fresh) next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available, state: item.state };
-    await chrome.storage.local.set({ lastDetections: next });
-    await notify(fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知", fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n"));
-  }
-  if (!sender.tab?.id) return;
-  const selectedCodes = prioritySlots.map(slot => typeof slot === "string" ? slot : slot?.variantCode).filter(Boolean);
-  const hasPrioritySelection = prioritySlots.some(slot => typeof slot === "string" ? Boolean(slot) : Boolean(slot?.groupCode));
-  const eligible = candidates.map((item, index) => ({ ...item, __registrationOrder: index }))
-    .filter(item => item.enabledForPurchase === true && item.status === "確認済み" &&
-      (!hasPrioritySelection || selectedCodes.includes(item.code)))
-    .sort((a, b) => {
-      const ai = selectedCodes.indexOf(a.code), bi = selectedCodes.indexOf(b.code);
-      const ar = ai >= 0 ? ai : 1000 + (a.priority ?? a.__registrationOrder);
-      const br = bi >= 0 ? bi : 1000 + (b.priority ?? b.__registrationOrder);
-      return ar - br;
-    });
-
-  const candidateFor = page => eligible.find(item =>
-    item.code === page.code ||
-    (item.parentCode === page.code && Boolean(item.variantName))
-  );
-
-  // When a listing card is detected, open its official product page first.
-  if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
-    const candidate = candidates.find(item => item.code === purchaseSession.code);
-    const productPage = relevant.find(item => item.isProductPage && item.state === "available" &&
-      (item.code === candidate?.code || item.code === candidate?.parentCode));
-    if (!candidate || !candidate.enabledForPurchase || candidate.status !== "確認済み") return;
-    if (!productPage) return;
-    const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url };
-    await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
-    try {
-      await chrome.tabs.sendMessage(sender.tab.id, { type: "START_PURCHASE", candidate, detected: productPage });
-    } catch {
-      await chrome.storage.local.set({ purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" }, status: "要確認" });
-      await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+    for (const item of fresh) {
+      next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available, state: item.state };
     }
-    return;
-  }
-
-  if (purchaseSession.status !== "idle") return;
-  const availableItems = relevant.filter(item => item.state === "available");
-  const matches = availableItems.map(page => ({ page, candidate: candidateFor(page) })).filter(x => x.candidate);
-  matches.sort((a, b) => eligible.indexOf(a.candidate) - eligible.indexOf(b.candidate));
-  const match = matches[0];
-  if (!match) return;
-  const session = {
-    status: match.page.isProductPage ? "adding-to-cart" : "opening-product",
-    code: match.candidate.code, name: match.candidate.name, url: match.page.url,
-    tabId: sender.tab.id, startedAt: Date.now()
-  };
-  await chrome.storage.local.set({ purchaseSession: session, status: match.page.isProductPage ? "購入処理中" : "商品ページへ移動中" });
-  try {
-    if (match.page.isProductPage) {
-      await chrome.tabs.sendMessage(sender.tab.id, { type: "START_PURCHASE", candidate: match.candidate, detected: match.page });
-    } else {
-      await chrome.tabs.update(sender.tab.id, { url: match.page.url });
-    }
-  } catch {
-    await chrome.storage.local.set({ purchaseSession: { ...session, status: "error", reason: "商品ページを開けませんでした" }, status: "要確認" });
-    await notify("商品ページへ移動できません", "日本公式ショップで商品ページを手動で確認してください。");
+    chrome.storage.local.set({ lastDetections: next }).catch(() => {});
+    notify(
+      fresh.some(item => item.state === "available") ? "Mellojoy 希望商品を検知" : "Mellojoy 希望商品ページを検知",
+      fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n")
+    ).catch(() => {});
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
