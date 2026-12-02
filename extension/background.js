@@ -6,6 +6,12 @@ const DEFAULTS = {
   status: "停止中"
 };
 
+function japanClock() {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date());
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.local.get(Object.keys(DEFAULTS));
   const missing = {};
@@ -19,31 +25,26 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-minute-check") return;
   const { enabled, monitorStart, status } = await chrome.storage.local.get(["enabled", "monitorStart", "status"]);
-  if (!enabled) return;
-  const now = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  }).format(new Date());
-  if (now >= monitorStart && status !== "監視中") {
-    await chrome.storage.local.set({ status: "監視中" });
-    chrome.notifications.create("mellojoy-monitor-start", {
-      type: "basic", iconUrl: "icon.svg", title: "MeloJoy監視を開始",
-      message: "日本公式ショップの商品出現を監視します。"
-    }).catch(() => {});
-  }
+  if (!enabled || japanClock() < monitorStart || status === "監視中") return;
+  await chrome.storage.local.set({ status: "監視中" });
+  chrome.notifications.create("mellojoy-monitor-start", {
+    type: "basic", iconUrl: "icon.svg", title: "MeloJoy監視を開始",
+    message: "日本公式ショップの商品出現を監視します。"
+  }).catch(() => {});
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_DETECTIONS") {
     (async () => {
-      const { enabled, lastDetections = {}, candidates = [] } =
-        await chrome.storage.local.get(["enabled", "lastDetections", "candidates"]);
-      if (!enabled) return;
+      const { enabled, monitorStart, lastDetections = {}, candidates = [] } =
+        await chrome.storage.local.get(["enabled", "monitorStart", "lastDetections", "candidates"]);
+      if (!enabled || japanClock() < monitorStart) return;
       const registered = new Set(candidates.map(item => item.code));
       const relevant = message.items.filter(item => registered.has(item.code));
       const fresh = relevant.filter(item =>
         !lastDetections[item.code] ||
         lastDetections[item.code].url !== item.url ||
-        lastDetections[item.code].available !== item.available
+        lastDetections[item.code].state !== item.state
       );
       if (fresh.length) {
         const next = { ...lastDetections };
@@ -53,7 +54,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await chrome.storage.local.set({ lastDetections: next });
         chrome.notifications.create({
           type: "basic", iconUrl: "icon.svg",
-          title: fresh.some(item => item.available) ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知",
+          title: fresh.some(item => item.state === "available") ? "Mellojoy 商品を検知" : "Mellojoy 商品ページを検知",
           message: fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n")
         }).catch(() => {});
       }
