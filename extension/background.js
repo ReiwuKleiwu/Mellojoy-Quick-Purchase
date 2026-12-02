@@ -71,7 +71,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
-      await chrome.storage.local.set({ purchaseSession: next, status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" : "購入処理を要確認" });
+      const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
+      await chrome.storage.local.set({
+        purchaseSession: { ...next, status: nextStatus },
+        status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
+          message.status === "cart-added" ? "チェックアウトへ移動中" : "購入処理を要確認"
+      });
       if (message.status === "cart-added") {
         try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
         catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
