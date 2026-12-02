@@ -14,7 +14,7 @@ assert.ok(Array.isArray(catalog) && catalog.length > 0, "商品台帳が空で�
 
 const seen = new Set();
 for (const item of catalog) {
-  assert.match(item.code, /^(A\d{3}|Z\d{3}(?:-\d{1,2})?)$/, `不正な商品コード: ${item.code}`);
+  assert.match(item.code, /^(?:A|Z)\\d{3}(?:-\\d{1,2})?$/, `不正な商品コード: ${item.code}`);
   assert.ok(item.name, `商品名が空: ${item.code}`);
   assert.ok(item.status, `確認ステータスが空: ${item.code}`);
   assert.equal(item.enabledForPurchase, false, `初期状態で自動購入対象になっている: ${item.code}`);
@@ -29,7 +29,8 @@ assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状�
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
-assert.ok(contentScript.includes("}, 5000);"), "商品一覧・商品ページの再確認間隔を5秒にすること");
+assert.ok(contentScript.includes("}, 1000);"), "11:55以降の毎秒検知を行うこと");
+assert.ok(contentScript.includes(">= 15000"), "商品一覧・商品ページの再読み込み間隔を15秒にすること");
 assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
