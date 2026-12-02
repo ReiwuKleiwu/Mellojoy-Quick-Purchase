@@ -142,7 +142,7 @@
   });
   const observer = new MutationObserver(scheduleScan);
   observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  if (/\\/cart(?:\\/|$)/.test(location.pathname)) {
+  if (/\/cart(?:\\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({
       type: "CART_PAGE_LOADED",
       bodyText: (document.body?.innerText || "").slice(0, 8000)
