@@ -48,7 +48,14 @@ async function load() {
 
 $("#toggleMonitor").addEventListener("click", async () => {
   const { enabled } = await chrome.storage.local.get("enabled");
-  await chrome.storage.local.set({ enabled: !enabled, status: enabled ? "停止中" : "監視準備中" });
+  const nextEnabled = !enabled;
+  await chrome.storage.local.set({ enabled: nextEnabled, status: nextEnabled ? "監視準備中" : "停止中" });
+  if (nextEnabled) {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
+    if (!tabs.length) {
+      await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
+    }
+  }
   load();
 });
 
