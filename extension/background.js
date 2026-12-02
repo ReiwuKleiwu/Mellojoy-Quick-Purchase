@@ -89,7 +89,7 @@ function normalizeMatchText(value) {
 }
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get([
-    "enabled", "monitorStart", "lastDetections", "candidates",
+    "enabled", "dailyConfirmedDate", "monitorStart", "lastDetections", "candidates",
     "discoveredProducts", "purchaseSession", "prioritySlots"
   ]);
   const {
