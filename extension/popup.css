@@ -43,3 +43,11 @@
 .priority-search,.priority-group,.priority-variant{width:100%;min-width:0;border:1px solid #ddd;border-radius:7px;padding:8px;font-size:11px;background:#fff;color:#222}
 .priority-search{background:#fbfbf9}
 .priority-group:focus,.priority-variant:focus,.priority-search:focus{outline:2px solid #d8e5dc;outline-offset:1px}
+
+.priority-suggestions{display:grid;gap:3px;max-height:190px;overflow:auto;padding:4px;background:#fff;border:1px solid #e2e2dc;border-radius:8px;box-shadow:0 5px 14px rgba(0,0,0,.07)}
+.priority-suggestions[hidden]{display:none}
+.priority-suggestion{display:grid;gap:2px;text-align:left;padding:7px 8px;border:0;border-radius:6px;background:#fafaf8;color:#222;cursor:pointer}
+.priority-suggestion:hover,.priority-suggestion:focus{background:#edf3ee;outline:none}
+.priority-suggestion strong{font-size:11px;font-weight:650}
+.priority-suggestion small,.priority-suggestion-empty{font-size:10px;color:#777}
+.priority-suggestion-empty{padding:8px}
