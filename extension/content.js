@@ -184,7 +184,19 @@
         const confirmationText = [...document.querySelectorAll('cart-drawer, #CartDrawer, .cart-notification, [role="status"], [aria-live]')]
           .filter(visible).map(el => el.innerText || "").join(" ");
         const count = document.querySelector('[aria-label*="カート"] [data-cart-count], [data-cart-count]');
-        if (CART_SUCCESS.test(confirmationText) || (count && Number(count.textContent) > 0)) { confirmed = true; break; }
+        const normalizedCart = confirmationText.normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        const wantedName = String(candidate.name || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        const wantedVariant = String(candidate.variantName || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+        const cartCodes = confirmationText.match(CODE_RE) || [];
+        const hasWrongVariantCode = Boolean(candidate.parentCode && cartCodes.some(code =>
+          code.startsWith(candidate.parentCode + "-") && code !== candidate.code
+        ));
+        const cartIdentityMatches = Boolean(wantedName && normalizedCart.includes(wantedName)) &&
+          (!wantedVariant || normalizedCart.includes(wantedVariant)) && !hasWrongVariantCode;
+        if ((CART_SUCCESS.test(confirmationText) || (count && Number(count.textContent) > 0)) && cartIdentityMatches) {
+          confirmed = true;
+          break;
+        }
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
