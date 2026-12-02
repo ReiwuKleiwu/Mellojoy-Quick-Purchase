@@ -358,4 +358,40 @@ const preStartWindow = await detect({
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
 });
 assert.equal(preStartWindow.tabUpdates.length, 0, "11:55より前は確定済みでも商品処理を開始しない");
-console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機");
+const confirmToday = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  dailyConfirmedDate: "",
+  items: []
+});
+const confirmResult = await new Promise(resolve => {
+  confirmToday.listeners.message({ type: "CONFIRM_DAILY_RUN" }, {}, resolve);
+});
+assert.equal(confirmResult.ok, true, "本日の起動確定を受け付ける");
+assert.equal(confirmToday.state.dailyConfirmedDate, "2026-12-02", "確定した日付を保存する");
+assert.equal(confirmToday.state.enabled, true, "確定後だけ本日の監視を有効にする");
+
+const cancelToday = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: []
+});
+await new Promise(resolve => {
+  cancelToday.listeners.message({ type: "CANCEL_DAILY_RUN" }, {}, resolve);
+});
+assert.equal(cancelToday.state.enabled, false, "キャンセルすると監視を無効化する");
+assert.equal(cancelToday.state.dailyConfirmedDate, "", "キャンセル時に日次確定を消去する");
+
+const tooLateConfirmation = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  clock: "12:11",
+  items: []
+});
+const tooLateResult = await new Promise(resolve => {
+  tooLateConfirmation.listeners.message({ type: "CONFIRM_DAILY_RUN" }, {}, resolve);
+});
+assert.equal(tooLateResult.ok, false, "監視時間終了後の確定を拒否する");
+assert.equal(tooLateConfirmation.state.enabled, false, "時間外の確定ではBotを有効にしない");
+
+console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機 / 確定 / キャンセル / 12:10後の拒否");
