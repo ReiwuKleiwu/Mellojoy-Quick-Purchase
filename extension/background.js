@@ -96,7 +96,9 @@ async function handleDetections(message, sender) {
     .filter(item => item && item.status !== "コード不一致" &&
       !candidates.some(other => other.code !== item.code && parentOf(other) === item.code));
   const matchesCandidate = (page, candidate) => {
-    if (page.code && (page.code === candidate.code || page.code === parentOf(candidate))) return true;
+    // SKUが検出できた場合はSKUを最優先し、別バリエーションを商品名だけで誤認しない。
+    if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);
+    // SKUが表示されない商品一覧に限り、商品名で候補を補完する。
     const wanted = normalizeMatchText(candidate.name);
     const seen = normalizeMatchText(page.name);
     return wanted.length >= 4 && seen.length >= 4 && (seen.includes(wanted) || wanted.includes(seen));
