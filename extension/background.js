@@ -14,12 +14,20 @@ function japanClock() {
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  const current = await chrome.storage.local.get(Object.keys(DEFAULTS));
+  const current = await chrome.storage.local.get([...Object.keys(DEFAULTS), "candidates", "candidatesSeeded"]);
   const missing = {};
   for (const [key, value] of Object.entries(DEFAULTS)) {
     if (current[key] === undefined) missing[key] = value;
   }
   if (Object.keys(missing).length) await chrome.storage.local.set(missing);
+  if (!current.candidatesSeeded) {
+    const response = await fetch(chrome.runtime.getURL("catalog.json"));
+    const seed = await response.json();
+    await chrome.storage.local.set({
+      candidates: current.candidates?.length ? current.candidates : seed,
+      candidatesSeeded: true
+    });
+  }
   chrome.alarms.create("mellojoy-minute-check", { periodInMinutes: 1 });
 });
 
