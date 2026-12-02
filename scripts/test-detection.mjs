@@ -189,6 +189,16 @@ await dispatch(wrongCart, "CART_PAGE_LOADED", {
 assert.equal(wrongCart.state.purchaseSession.status, "stopped", "カート内の別SKUはチェックアウトへ進めない");
 assert.equal(wrongCart.tabMessages.length, 0, "別SKUのカートではチェックアウト指示を送らない");
 
+const unexpectedCartCode = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+});
+await dispatch(unexpectedCartCode, "CART_PAGE_LOADED", {
+  bodyText: "ふわふわ肉球ミルクパフ もちもちもち A036"
+});
+assert.equal(unexpectedCartCode.state.purchaseSession.status, "stopped", "カート内に別商品のSKUがある場合も安全停止する");
+
 const correctCart = await detect({
   candidates: variants,
   prioritySlots: slots,
