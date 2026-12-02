@@ -45,7 +45,7 @@ assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指�
 assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(background.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
-assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
+assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");\nassert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
 assert.ok(background.includes("SCHEDULE_DAILY_START") && popupScript.includes("SCHEDULE_DAILY_START"), "ポップアップから開始予約をバックグラウンドへ依頼すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
