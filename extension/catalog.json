@@ -43,7 +43,7 @@
   },
   {
     "code": "A036",
-    "name": "トーストスティック",
+    "name": "トーストスティック、集合！",
     "texture": "ムースクリーム",
     "status": "未確認",
     "enabledForPurchase": false
@@ -95,7 +95,8 @@
     "name": "大満足焼き餅",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantName": "Z053-1 ムースクリーム"
   },
   {
     "code": "Z063-4",
@@ -277,7 +278,9 @@
     "name": "ふわふわ肉球ミルクパフ",
     "texture": "ねっとりヨーグルト",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z078",
+    "variantName": "Z078-1 ねっとりヨーグルト"
   },
   {
     "code": "Z080-1",
@@ -678,5 +681,59 @@
     "variantName": "〖Z080-4〗ムースクリーム-砂糖クリームわん",
     "status": "未確認",
     "enabledForPurchase": false
+  },
+  {
+    "code": "Z078-2",
+    "name": "ふわふわ肉球ミルクパフ",
+    "parentCode": "Z078",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z078-2 ムースクリーム"
+  },
+  {
+    "code": "Z078-3",
+    "name": "ふわふわ肉球ミルクパフ",
+    "parentCode": "Z078",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z078-3 もちもちもち"
+  },
+  {
+    "code": "Z092-1",
+    "name": "ドカン！やきいも",
+    "parentCode": "Z092",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z092-1 もちもちもち"
+  },
+  {
+    "code": "Z024-4",
+    "name": "クリームワッフル さんかく",
+    "parentCode": "Z024",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z024-4 さんかく"
+  },
+  {
+    "code": "Z024-5",
+    "name": "クリームワッフル まる",
+    "parentCode": "Z024",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z024-5 まる"
+  },
+  {
+    "code": "Z024-6",
+    "name": "クリームワッフル スクエア",
+    "parentCode": "Z024",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "Z024-6 スクエア"
   }
 ]
