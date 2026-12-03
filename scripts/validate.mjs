@@ -47,7 +47,10 @@ assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
-assert.ok(popupScript.includes("buildProductGroups"), "シリーズを親コード単位でグループ化すること");
+assert.ok(popupScript.includes("buildProductGroups"), "シリーズを明示された親コード単位でグループ化すること");
+assert.ok(!popupScript.includes('item.code.includes("-") ? item.code.split("-")[0]'), "枝番だけで親シリーズを自動推定しないこと");
+assert.ok(popupScript.includes('parentCode: item.parentCode,'), "商品台帳の明示的な親コードをローカル候補へ反映すること");
+assert.ok(popupScript.includes('const parentCode = candidate.parentCode || "";'), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
@@ -95,6 +98,16 @@ assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
 
+
+const z071Series = catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071");
+assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
+  ["Z071", "ムースクリーム（親シリーズ）", "ムースクリーム"],
+  ["Z071-6", "桜", "ムースクリーム"],
+  ["Z071-7", "浴衣羊", "ムースクリーム"],
+  ["Z071-8", "浴衣", "ムースクリーム"],
+  ["Z071-9", "うさぎ桜餅", "ムースクリーム"]
+], "Z071シリーズの親コード・4商品・商品名・触感が正しいこと");
+for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
 const expectedNewProducts = {
   "A036": ["トーストスティック、集合！", "ムースクリーム"],
