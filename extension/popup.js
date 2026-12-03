@@ -443,6 +443,8 @@ async function refreshPopup() {
     ? "本日の起動を確定済み。トップページはDOM変化を即時検知し、HTMLを毎秒確認します。商品一覧ページはトップページと商品一覧を約1秒間隔で比較記録します。エラー時は通信間隔を自動で延ばします。翌日は自動で未確定に戻ります。"
     : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
   $("#statusDot").classList.toggle("on", confirmedToday);
+  $("#fetchThumbnails").disabled = confirmedToday;
+  $("#fetchThumbnails").title = confirmedToday ? "監視中は画像取得を停止します" : "";
   $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
   $("#toggleMonitor").classList.toggle("armed", confirmedToday);
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
