@@ -60,14 +60,35 @@
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
     return { available: false, state: "unknown" };
   }
+  function findProductCard(link, pageUrl) {
+    const pageOrigin = new URL(pageUrl).origin;
+    const target = new URL(link.href || link.getAttribute("href") || "", pageUrl);
+    if (target.origin !== pageOrigin || !/^\/products\//.test(target.pathname)) return null;
+    const selector = '[data-product-card], product-card, .product-card, .card-wrapper, .product-grid__item, .grid__item, .card, li, article';
+    let current = link.parentElement;
+    for (let depth = 0; current && depth < 7; depth += 1, current = current.parentElement) {
+      if (!current.matches?.(selector)) continue;
+      const productPaths = new Set();
+      for (const anchor of current.querySelectorAll('a[href*="/products/"]')) {
+        try {
+          const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
+          if (url.origin === pageOrigin && /^\/products\//.test(url.pathname)) productPaths.add(url.pathname);
+        } catch {}
+      }
+      if (productPaths.size === 1 && productPaths.has(target.pathname)) return current;
+    }
+    return null;
+  }
   function collect(root = document, pageUrl = location.href) {
     const found = new Map();
     const page = new URL(pageUrl);
     for (const link of root.querySelectorAll('a[href*="/products/"]')) {
       const href = new URL(link.href, pageUrl);
       if (href.origin !== location.origin) continue;
-      const card = link.closest('[class*="card"], [class*="product"], li, article') || link.parentElement;
-      const text = (card?.innerText || card?.textContent || link.innerText || link.textContent || link.getAttribute("aria-label") || "").trim();
+      const card = findProductCard(link, pageUrl);
+      // 商品リンクを一意に含むカードを特定できない場合は、隣接商品との誤紐付けを避けるため除外する。
+      if (!card) continue;
+      const text = (card.innerText || card.textContent || "").trim();
       const codes = [...new Set(text.match(CODE_RE) || [])];
       const stock = stockState(card, text, root !== document);
       const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
