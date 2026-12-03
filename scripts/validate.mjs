@@ -7,6 +7,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
 assert.equal(manifest.background.service_worker, "background.js");
@@ -70,7 +71,7 @@ assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URL�
 assert.ok(popupScript.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
 assert.ok(popupScript.includes("(?:A|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!popupScript.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
-assert.ok(popupScript.includes("thumbnailSource: \"official-exact-sku\""), "公式画像のSKU完全一致取得元を記録すること");
+assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
 
@@ -102,12 +103,11 @@ for (const code of ["Z024-4", "Z024-5", "Z024-6"]) {
 
 console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / シリーズ・バリエーション / 公式サムネイル / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
 
-const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 assert.ok(popupScript.includes("imageLibrary"), "取得画像を画像ライブラリに保存すること");
 assert.ok(popupScript.includes("renderImageLibrary"), "画像ライブラリをポップアップに表示すること");
 assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "ライブラリ画像を手動割り当てできること");
 assert.ok(popupScript.includes("MeloJoyThumbnailUtils.clearManual"), "手動割り当てを解除できること");
-assert.ok(popupScript.includes("item.manualImageUrl) return item"), "自動取得で手動割り当て画像を上書きしないこと");
+assert.ok(thumbnailUtils.includes("if (!imageUrl || item.manualImageUrl) return item;"), "自動取得で手動割り当て画像を上書きしないこと");
 assert.ok(popupHtml.includes('id="imageLibraryList"'), "画像ライブラリ表示領域があること");
 assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通処理をポップアップから読み込むこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動割り当て元を記録すること");
