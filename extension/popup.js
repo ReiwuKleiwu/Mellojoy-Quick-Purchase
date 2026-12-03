@@ -421,7 +421,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "imageLibrary", "productSeries"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "imageLibrary", "productSeries"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -445,6 +445,7 @@ async function refreshPopup() {
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);
+  updatePerformanceExportStatus(state.performanceMetrics || []);
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
@@ -868,6 +869,55 @@ function renderCommunication(logs) {
     panel.append(row);
   }
 }
+function downloadPerformanceData(format) {
+  chrome.storage.local.get(["performanceMetrics"]).then(({ performanceMetrics = [] }) => {
+    if (!performanceMetrics.length) {
+      alert("保存された性能計測データがありません。");
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    let content;
+    let mime;
+    let extension;
+    if (format === "csv") {
+      const columns = [
+        "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
+        "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
+        "hasAvailability", "backgroundMs", "roundTripMs", "error"
+      ];
+      const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+      const rows = performanceMetrics.map(entry => {
+        const metrics = entry.metrics || {};
+        return columns.map(column => quote(column === "at"
+          ? new Date(entry.at).toISOString()
+          : column === "timestamp" ? entry.at : metrics[column])).join(",");
+      });
+      content = "\uFEFF" + [columns.join(","), ...rows].join("\r\n");
+      mime = "text/csv;charset=utf-8";
+      extension = "csv";
+    } else {
+      content = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        recordCount: performanceMetrics.length,
+        records: performanceMetrics
+      }, null, 2);
+      mime = "application/json;charset=utf-8";
+      extension = "json";
+    }
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mellojoy-performance-" + stamp + "." + extension;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }).catch(() => alert("計測データの読み込みに失敗しました。"));
+}
+function updatePerformanceExportStatus(metrics) {
+  const count = $("#performanceMetricCount");
+  if (count) count.textContent = "保存済み計測データ " + metrics.length + "件";
+}
+$("#exportMetricsJson").addEventListener("click", () => downloadPerformanceData("json"));
+$("#exportMetricsCsv").addEventListener("click", () => downloadPerformanceData("csv"));
 $("#fetchThumbnails").addEventListener("click", fetchOfficialThumbnails);
 
 $("#clearLogs").addEventListener("click", async () => {
