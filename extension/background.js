@@ -204,6 +204,7 @@ async function handleDetections(message, sender) {
       const candidate = priorityCandidates[index];
       const page = items.find(item =>
         item.state !== "sold-out" &&
+        item.isProductPage !== true &&
         /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(item.url || "")) &&
         matchesCandidate(item, candidate)
       );
