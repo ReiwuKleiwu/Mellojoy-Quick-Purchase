@@ -118,7 +118,7 @@ const parentCode = await detect({
   }]
 });
 assert.equal(parentCode.tabUpdates.length, 0, "一括購入では商品ページへ個別遷移しない");
-assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う");
+assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う: " + JSON.stringify({state: parentCode.state, messages: parentCode.tabMessages}));
 assert.equal(parentCode.state.purchaseSession.batchCandidates.map(item => item.code).join(","), "Z078-3,Z078-1", "親シリーズページから希望バリエーションを優先順に全件候補化する");
 assert.equal(parentCode.state.purchaseSession.code, "Z078-3", "同一シリーズでは第1希望SKUを優先する");
 
