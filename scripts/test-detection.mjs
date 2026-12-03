@@ -111,7 +111,7 @@ const parentCode = await detect({
 });
 assert.equal(parentCode.tabUpdates.length, 0, "一括購入では商品ページへ個別遷移しない");
 assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う");
-assert.deepEqual(parentCode.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3", "Z078-1"], "親シリーズページから希望バリエーションを優先順に全件候補化する");
+assert.deepEqual([...parentCode.state.purchaseSession.batchCandidates.map(item => item.code)], ["Z078-3", "Z078-1"], "親シリーズページから希望バリエーションを優先順に全件候補化する");
 assert.equal(parentCode.state.purchaseSession.code, "Z078-3", "同一シリーズでは第1希望SKUを優先する");
 
 const exactCode = await detect({
@@ -123,7 +123,7 @@ const exactCode = await detect({
   }]
 });
 assert.equal(exactCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "希望SKUの完全一致を一括購入処理へ渡す");
-assert.deepEqual(exactCode.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3"], "一致したSKUだけを一括対象にする");
+assert.deepEqual([...exactCode.state.purchaseSession.batchCandidates.map(item => item.code)], ["Z078-3"], "一致したSKUだけを一括対象にする");
 assert.equal(exactCode.state.purchaseSession.code, "Z078-3", "完全一致した希望SKUを購入セッションに保存する");
 
 const noSku = await detect({
@@ -158,7 +158,7 @@ const bothVariants = await detect({
     { code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }
   ]
 });
-assert.deepEqual(bothVariants.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3", "Z078-1"], "複数商品が同時に出た場合は全商品を希望順位順に一括対象へ入れる");
+assert.deepEqual([...bothVariants.state.purchaseSession.batchCandidates.map(item => item.code)], ["Z078-3", "Z078-1"], "複数商品が同時に出た場合は全商品を希望順位順に一括対象へ入れる");
 assert.equal(bothVariants.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "複数希望を1回の一括購入処理へ渡す");
 
 const alreadyRunning = await detect({
