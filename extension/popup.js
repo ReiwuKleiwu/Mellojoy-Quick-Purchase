@@ -594,6 +594,7 @@ async function refreshPopup() {
       const series = latest.productSeries || [];
       if (kind.value === "series") {
         if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください（例：A089）。"); return; }
+        if (currentCandidates.some(candidate => candidate.code === code)) { alert("このコードは商品カタログに個別商品として登録済みです。単品と親シリーズを混同しないよう確認してください。"); return; }
         const nextSeries = [...series.filter(entry => entry.code !== code), { code, name, updatedAt: Date.now() }];
         await chrome.storage.local.set({ productSeries: nextSeries });
         await markDiscoveryRegistered(latest.discoveredProducts || [], item, "series-registered");
@@ -704,7 +705,11 @@ function renderProductSeries(series, candidates) {
       if (name === null) return;
       if (!name.trim()) { alert("シリーズ名を空欄にはできません。"); return; }
       const latest = await chrome.storage.local.get("productSeries");
-      await chrome.storage.local.set({ productSeries: (latest.productSeries || []).map(item => item.code === entry.code ? { ...item, name: name.trim(), updatedAt: Date.now() } : item) });
+      const current = latest.productSeries || [];
+      const updated = current.some(item => item.code === entry.code)
+        ? current.map(item => item.code === entry.code ? { ...item, name: name.trim(), updatedAt: Date.now() } : item)
+        : [...current, { code: entry.code, name: name.trim(), updatedAt: Date.now() }];
+      await chrome.storage.local.set({ productSeries: updated });
       await refreshPopup();
     });
     const remove = document.createElement("button");
