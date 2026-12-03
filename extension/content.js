@@ -316,6 +316,13 @@
     }
     return { items: ids.map(id => ({ id, quantity: 1 })) };
   }
+  function shopifyAjaxPath(path) {
+    const configuredRoot = window.Shopify?.routes?.root;
+    const root = typeof configuredRoot === "string" &&
+      configuredRoot.startsWith("/") && configuredRoot.endsWith("/") &&
+      !configuredRoot.startsWith("//") ? configuredRoot : "/";
+    return root + String(path || "").replace(/^\/+/, "");
+  }
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
@@ -336,7 +343,7 @@
       const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
       let baseline;
       try {
-        const response = await fetch("/cart.js", {
+        const response = await fetch(shopifyAjaxPath("cart.js"), {
           method: "GET", credentials: "same-origin", cache: "no-store",
           headers: { Accept: "application/json" }, signal: baselineController.signal
         });
@@ -355,15 +362,16 @@
           throw new Error(code + ": 商品コードが不正です");
         }
         const productUrl = new URL(String(candidate.url || ""));
-        if (productUrl.origin !== location.origin || !/^\/products\/[a-z0-9][a-z0-9-]*\/?$/i.test(productUrl.pathname)) {
+        const productPathMatch = productUrl.pathname.match(/(?:^|\/)products\/([a-z0-9][a-z0-9-]*)\/?$/i);
+        if (productUrl.origin !== location.origin || !productPathMatch) {
           throw new Error(code + ": 公式商品ページURLを確認できません");
         }
-        const handle = productUrl.pathname.split("/").filter(Boolean)[1];
+        const handle = productPathMatch[1];
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
         let product;
         try {
-          const response = await fetch("/products/" + encodeURIComponent(handle) + ".js", {
+          const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
             method: "GET", credentials: "same-origin", cache: "no-store",
             headers: { Accept: "application/json" }, signal: controller.signal
           });
@@ -427,7 +435,7 @@
       let addStatus = 0, addResponseItemCount = 0, addError = "";
       addAttempted = true;
       try {
-        const response = await fetch("/cart/add.js", {
+        const response = await fetch(shopifyAjaxPath("cart/add.js"), {
           method: "POST", credentials: "same-origin", cache: "no-store",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify(addPayload), signal: addController.signal
