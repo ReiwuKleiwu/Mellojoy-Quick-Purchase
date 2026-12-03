@@ -15,11 +15,11 @@
     return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
   }
   function buttonText(element) { return (element.innerText || element.value || element.getAttribute("aria-label") || "").trim(); }
-  function officialImageUrl(image) {
+  function officialImageUrl(image, baseUrl = location.href) {
     const raw = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
     if (!raw) return "";
     try {
-      const url = new URL(raw, location.href);
+      const url = new URL(raw, baseUrl);
       return url.protocol === "https:" &&
         (url.hostname === "www.mellojoyjapan.com" || url.hostname.endsWith(".shopify.com"))
         ? url.href : "";
@@ -34,16 +34,17 @@
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
     return { available: false, state: "unknown" };
   }
-  function collect() {
+  function collect(root = document, pageUrl = location.href) {
     const found = new Map();
-    for (const link of document.querySelectorAll('a[href*="/products/"]')) {
-      const href = new URL(link.href, location.href);
+    const page = new URL(pageUrl);
+    for (const link of root.querySelectorAll('a[href*="/products/"]')) {
+      const href = new URL(link.href, pageUrl);
       if (href.origin !== location.origin) continue;
       const card = link.closest('[class*="card"], [class*="product"], li, article') || link.parentElement;
       const text = (card?.innerText || link.innerText || link.getAttribute("aria-label") || "").trim();
       const codes = [...new Set(text.match(CODE_RE) || [])];
       const stock = stockState(card, text);
-      const imageUrl = officialImageUrl(card?.querySelector("img"));
+      const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
       const cardName = text.replace(/\s+/g, " ").slice(0, 160);
       if (!codes.length) found.set("url:" + href.pathname, {
         code: "", name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
@@ -52,16 +53,16 @@
         code, name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
       });
     }
-    if (/\/products\//.test(location.pathname)) {
-      const h1 = document.querySelector("h1");
-      const heading = h1?.innerText || document.title;
-      const form = document.querySelector('form[action*="/cart/add"]') || document.querySelector("[data-product-form]");
-      const area = form?.closest("section") || form || document.querySelector(".product__info-container") || h1?.closest("section") || h1?.parentElement;
+    if (/\/products\//.test(page.pathname)) {
+      const h1 = root.querySelector("h1");
+      const heading = h1?.innerText || root.title;
+      const form = root.querySelector('form[action*="/cart/add"]') || root.querySelector("[data-product-form]");
+      const area = form?.closest("section") || form || root.querySelector(".product__info-container") || h1?.closest("section") || h1?.parentElement;
       const text = area?.innerText || heading;
-      const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(location.pathname)).match(CODE_RE) || [])];
+      const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(page.pathname)).match(CODE_RE) || [])];
       const stock = stockState(area, text);
-      const image = document.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
-      const imageUrl = officialImageUrl(image);
+      const image = root.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
+      const imageUrl = officialImageUrl(image, pageUrl);
       const variantLabels = new Map();
       for (const option of form?.querySelectorAll("select option") || []) {
         const label = option.textContent.trim();
@@ -88,6 +89,12 @@
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date());
   }
+  function dispatchDetections(items) {
+    const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
+    if (!signature || signature === lastSignature) return;
+    lastSignature = signature;
+    chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
+  }
   function scheduleScan() {
     if (scanQueued) return;
     scanQueued = true;
@@ -99,11 +106,7 @@
         const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
         const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
         if (!withinWindow && !purchaseInProgress) return;
-        const items = collect();
-        const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
-        if (!signature || signature === lastSignature) return;
-        lastSignature = signature;
-        chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
+        dispatchDetections(collect());
       } finally {
         scanQueued = false;
       }
@@ -274,22 +277,52 @@
     scheduleScan();
   }).catch(() => {});
   if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
-    let lastReloadAt = Date.now();
-    // 1秒タイマーは再読み込み時刻の管理だけに使い、毎秒DOM全体を再走査しない。
-    setInterval(() => {
+    let pollInFlight = false;
+    let nextPollAt = 0;
+    let failureCount = 0;
+    const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
+    async function pollOfficialPage() {
       const state = stateCache;
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
       const productPageWaiting = /^\/products\//.test(location.pathname) && session.status === "opening-product";
-      const withinReplenishmentWindow = state.enabled &&
+      const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock <= "12:10";
-      if (!withinReplenishmentWindow) return;
-      const shouldReload = (collectionPage && session.status === "idle") || productPageWaiting;
-      if (shouldReload && Date.now() - lastReloadAt >= 15000) {
-        lastReloadAt = Date.now();
-        location.reload();
+      if (!withinWindow || (!collectionPage && !productPageWaiting) ||
+          ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
+          pollInFlight || Date.now() < nextPollAt) return;
+
+      pollInFlight = true;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
+        const response = await fetch(location.href, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-cache",
+          headers: { Accept: "text/html" },
+          signal: controller.signal
+        });
+        if (response.status === 429 || response.status >= 500) {
+          throw new Error("公式サイトから一時的な制限・サーバーエラー応答");
+        }
+        if (!response.ok) return;
+        const html = await response.text();
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+        dispatchDetections(collect(parsed, location.href));
+        failureCount = 0;
+        nextPollAt = Date.now() + 1000;
+      } catch (error) {
+        failureCount = Math.min(failureCount + 1, retryDelays.length - 1);
+        nextPollAt = Date.now() + retryDelays[failureCount];
+      } finally {
+        clearTimeout(timeoutId);
+        pollInFlight = false;
       }
-    }, 1000);
+    }
+    // DOM変化はMutationObserverで即時検知。毎秒の通信確認は1件ずつ直列実行する。
+    setInterval(pollOfficialPage, 1000);
   }
 })();
