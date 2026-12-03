@@ -213,9 +213,17 @@ await dispatch(correctCart, "CART_PAGE_LOADED", {
   cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 9
-});
+}, "https://www.mellojoyjapan.com/cart?view=ajax");
 assert.equal(correctCart.state.purchaseSession.status, "checkout-opening", "正しいSKU・商品名・触感・数量ならチェックアウトへ進む");
 assert.equal(correctCart.tabMessages[0]?.message.type, "GO_TO_CHECKOUT", "正しいカート内容のときだけチェックアウト指示を送る");
+
+const validCheckoutQuery = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "checkout-opening", code: "Z078-3", tabId: 7 }
+});
+await dispatch(validCheckoutQuery, "PURCHASE_RESULT", { status: "checkout-ready" }, "https://www.mellojoyjapan.com/checkouts/test?token=sample");
+assert.equal(validCheckoutQuery.state.purchaseSession.status, "checkout-ready", "公式チェックアウトURLのクエリ付きURLを受け入れる");
 
 const duplicateCartResult = await detect({
   candidates: variants,
