@@ -37,7 +37,7 @@ function createDispatchHarness() {
     dispatch, messages, timers,
     runNextTimer() {
       const entry = timers.entries().next().value;
-      assert.ok(entry, "初回集約タイマーが登録される");
+      assert.ok(entry, "検知集約タイマーが登録される");
       timers.delete(entry[0]);
       entry[1]();
     }
@@ -85,6 +85,7 @@ assert.equal(urlOnly.length, 1, "SKUがない商品は商品URLで重複排除�
 
 assert.ok(source.includes("INITIAL_DETECTION_MERGE_WAIT_MS = 1500"), "初回は最大1.5秒の限定待機で片ページ遅延を吸収する");
 assert.ok(source.includes("DETECTION_SNAPSHOT_TTL_MS = 2600"), "古いページスナップショットをTTLで除外する");
+assert.ok(source.includes("DETECTION_BATCH_SETTLE_MS = 650"), "通常監視中も650msの短い集約窓を設ける");
 assert.ok(source.includes('source: "merged-detection"'), "統合結果を専用sourceとしてログに記録する");
 assert.ok(source.includes("initialMergeFallback: initialTimeout"), "片ページ遅延時のフォールバックをログに記録する");
 
@@ -108,6 +109,23 @@ fallbackHarness.runNextTimer();
 const fallbackMessage = fallbackHarness.messages.find(message => message.type === "PRODUCT_DETECTIONS");
 assert.ok(fallbackMessage, "1.5秒の初回待機後は片ページでフォールバックする");
 assert.equal(fallbackMessage.metrics.initialMergeFallback, true, "フォールバックをログへ記録する");
+
+
+const cycleHarness = createDispatchHarness();
+cycleHarness.dispatch([homepage[0]], { source: "poll-html" });
+cycleHarness.dispatch([collection[0]], { source: "collection-html" });
+assert.equal(cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
+  "初回の両ページスナップショットを統合する");
+cycleHarness.dispatch([collection[0], { code: "A033", name: "一覧だけの新商品", url: "https://www.mellojoyjapan.com/products/new-collection", state: "available" }], { source: "collection-html" });
+cycleHarness.dispatch([homepage[0], { code: "A034", name: "トップだけの新商品", url: "https://www.mellojoyjapan.com/products/new-home", state: "available" }], { source: "poll-html" });
+assert.equal(cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
+  "通常監視中の集約窓が終わるまでは候補を送信しない");
+cycleHarness.runNextTimer();
+const cycleMessages = cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS");
+assert.equal(cycleMessages.length, 2, "650msの集約窓後に次の候補セットを1回送信する");
+assert.deepEqual(Array.from(cycleMessages[1].items, item => item.code).sort(), ["A033", "A034"],
+  "通常監視中に別々のページで見つかった新商品を同じ候補セットへまとめる");
+assert.equal(cycleMessages[1].metrics.mergeWindowMs, 650, "通常監視の集約時間をログに残す");
 
 console.log("複数ページ検知統合テスト: PASS");
 console.log("検証: 初回両ページ待機・片ページ遅延・TTL・SKU重複・URL重複・最新情報優先・在庫表示競合");
