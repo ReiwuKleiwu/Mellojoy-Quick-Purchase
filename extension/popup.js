@@ -4,10 +4,7 @@ const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 async function ensureSeedCatalog() {
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
-  const seed = (await response.json()).map(item => ({
-    ...item,
-    parentCode: item.parentCode || (item.code.includes("-") ? item.code.split("-")[0] : undefined)
-  }));
+  const seed = await response.json();
   const existing = state.candidates || [];
   const existingByCode = new Map(existing.map(item => [item.code, item]));
   const seedCodes = new Set(seed.map(item => item.code));
@@ -19,7 +16,7 @@ async function ensureSeedCatalog() {
     return {
       ...item,
       ...old,
-      parentCode: old.parentCode || item.parentCode,
+      parentCode: item.parentCode,
       variantName: old.variantName || item.variantName || ""
     };
   });
@@ -676,7 +673,7 @@ function renderProductSeries(series, candidates) {
   host.replaceChildren();
   const combined = new Map((series || []).map(entry => [entry.code, entry]));
   for (const candidate of candidates) {
-    const parentCode = candidate.parentCode || (candidate.code.includes("-") ? candidate.code.split("-")[0] : "");
+    const parentCode = candidate.parentCode || "";
     if (!parentCode) continue;
     if (!combined.has(parentCode)) combined.set(parentCode, {
       code: parentCode,
