@@ -459,4 +459,4 @@ const tooLateResult = await new Promise(resolve => {
 assert.equal(tooLateResult.ok, false, "12:10:00以降の確定を拒否する");
 assert.equal(tooLateConfirmation.state.enabled, false, "時間外の確定ではBotを有効にしない");
 
-console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機 / 確定 / キャンセル / 12:10後の拒否");
+console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機 / 確定 / キャンセル / 12:10:00以降の拒否");
