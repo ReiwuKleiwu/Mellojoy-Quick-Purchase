@@ -609,8 +609,11 @@ async function refreshPopup() {
         if (parentCode.includes("-")) { alert("親シリーズコードに枝番は使用できません。"); return; }
         parent = parentCode;
         if (!series.some(entry => entry.code === parentCode)) {
-          if (!parentName) { alert("新しい親シリーズの場合は親シリーズ名も入力してください。"); return; }
-          series.push({ code: parentCode, name: parentName, updatedAt: Date.now() });
+          const existingChild = currentCandidates.find(candidate => candidate.parentCode === parentCode);
+          const existingParent = currentCandidates.find(candidate => candidate.code === parentCode);
+          const inferredName = existingChild?.name || existingParent?.name || parentName;
+          if (!inferredName) { alert("新しい親シリーズの場合は親シリーズ名も入力してください。"); return; }
+          series.push({ code: parentCode, name: inferredName, updatedAt: Date.now(), inferred: !parentName && Boolean(existingChild || existingParent) });
         }
       } else if (code.includes("-")) {
         alert("枝番付きコードは「親シリーズから派生登録」を選択してください。"); return;
@@ -669,7 +672,17 @@ function renderProductSeries(series, candidates) {
   const host = $("#seriesList");
   if (!host) return;
   host.replaceChildren();
-  const entries = [...series].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+  const combined = new Map((series || []).map(entry => [entry.code, entry]));
+  for (const candidate of candidates) {
+    const parentCode = candidate.parentCode || (candidate.code.includes("-") ? candidate.code.split("-")[0] : "");
+    if (!parentCode) continue;
+    if (!combined.has(parentCode)) combined.set(parentCode, {
+      code: parentCode,
+      name: candidate.name.replace(/\\s+[A-Z]?\\d{3}-\\d+$/, ""),
+      inferred: true
+    });
+  }
+  const entries = [...combined.values()].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
   if (!entries.length) {
     const empty = document.createElement("p");
     empty.className = "hint";
