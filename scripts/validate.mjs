@@ -31,7 +31,13 @@ assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状�
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
-assert.ok(contentScript.includes("}, 1000);"), "11:55以降の毎秒検知を行うこと");
+assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
+const scanFunction = contentScript.match(/function scheduleScan\\(\\) \\{([\\s\\S]*?)\\n  \\}/);
+assert.ok(scanFunction, "スキャン関数を定義すること");
+assert.ok(!scanFunction[1].includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
+assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
+assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
+assert.ok(contentScript.includes("}, 1000);"), "1秒タイマーは再読み込み時刻管理に残すこと");
 assert.ok(contentScript.includes(">= 15000"), "商品一覧・商品ページの再読み込み間隔を15秒にすること");
 assert.ok(popupScript.includes("15秒間隔で再読み込み"), "ポップアップの監視説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
