@@ -84,3 +84,5 @@
 .discovery-controls .discovery-kind,.discovery-controls .discovery-name,.discovery-controls .discovery-code,.discovery-controls .discovery-parent,.discovery-controls .discovery-parent-name,.discovery-controls .discovery-texture{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;background:#fff;padding:8px;font-size:11px}
 .discovery-controls [hidden]{display:none}
 .candidate-actions{display:flex;gap:4px;align-items:center}
+
+.detection-test{margin-top:12px;padding:10px;border:1px solid #d9e5dc;border-radius:8px;background:#f5f8f5;font-size:11px}.detection-test strong{display:block;color:#31543d}.detection-test .hint{margin:5px 0}.detection-test .test-mode-on{background:#e5f1e8;border-color:#9dbba5;color:#245235;font-weight:700}
