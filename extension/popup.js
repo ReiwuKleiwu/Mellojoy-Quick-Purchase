@@ -68,7 +68,7 @@ async function ensureSeedCatalog() {
   }
 }
 function canResetPurchase(status) {
-  return !["idle", "opening-product", "adding-to-cart", "cart-added", "checking-cart", "checkout-opening"].includes(status);
+  return ["checkout-ready", "stopped", "error", "completed"].includes(status);
 }
 
 function sessionLabel(session = {}) {
