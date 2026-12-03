@@ -110,6 +110,20 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 ], "Z071シリーズの親コード・4商品・商品名・触感が正しいこと");
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
+const expectedParentSeriesNames = {
+  "Z001": "贅沢スフレ",
+  "Z024": "クリームワッフル",
+  "Z050": "フルーツマーケット",
+  "Z058": "バレンタイン限定メロロマンス",
+  "Z074": "クッキークラブ",
+  "Z091": "ハッピー・メロウィーン"
+};
+for (const [code, name] of Object.entries(expectedParentSeriesNames)) {
+  const parent = catalog.find(item => item.code === code);
+  assert.ok(parent, `親シリーズが存在すること: ${code}`);
+  assert.equal(parent.name, name, `親シリーズ名が一致すること: ${code}`);
+}
+
 const expectedNewProducts = {
   "A036": ["トーストスティック、集合！", "ムースクリーム"],
   "Z078-1": ["ふわふわ肉球ミルクパフ", "ねっとりヨーグルト"],
