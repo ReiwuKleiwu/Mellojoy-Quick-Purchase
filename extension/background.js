@@ -129,8 +129,9 @@ function validateCartSnapshot(cart, candidates) {
     }
     const expectedVariant = normalize(candidate.variantName);
     const actualVariant = normalize(item.variant_title);
+    const actualVariantParts = actualVariant.split(/[\/,]/).filter(Boolean);
     if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-        !actualVariant.includes(expectedVariant))) {
+        (!actualVariantParts.includes(expectedVariant) && actualVariant !== expectedVariant))) {
       return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
     }
     verified.push({ sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
