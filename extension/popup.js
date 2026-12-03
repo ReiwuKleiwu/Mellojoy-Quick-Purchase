@@ -452,25 +452,123 @@ async function load() {
 
   $("#discoveryCount").textContent = discoveries.length + "件";
   $("#discoveredList").replaceChildren();
-  for (const item of discoveries.slice(0, 12)) {
-    const row = document.createElement("div");
-    row.className = "candidate";
+  for (const item of discoveries.slice(0, 40)) {
+    const row = document.createElement("article");
+    row.className = "candidate discovery-card";
     const thumb = document.createElement("img");
     thumb.className = "candidate-thumb";
     thumb.alt = "";
     thumb.loading = "lazy";
     thumb.src = item.imageUrl || "";
     thumb.hidden = !item.imageUrl;
+    const body = document.createElement("div");
+    body.className = "discovery-body";
     const link = document.createElement("a");
     link.className = "discovery-link";
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    link.textContent = item.code + " · " + item.name;
+    link.textContent = (item.code || "SKU未確認") + " · " + (item.name || "商品名未確認");
     const detail = document.createElement("small");
     detail.className = "discovery-state";
-    detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
+    const stateLabel = item.state === "available" ? "在庫あり表示を検知" :
       item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
-    link.append(detail); row.append(thumb, link); $("#discoveredList").append(row);
+    const resolutionLabel = item.resolution === "linked" ? "既存商品に割り当て済み：" + item.matchedCandidateCode :
+      item.resolution === "registered" ? "新規登録済み" :
+      item.resolution === "ignored" ? "対象外" :
+      item.resolution === "hold" ? "保留中" : "未処理";
+    detail.textContent = stateLabel + " ／ " + resolutionLabel;
+    body.append(link, detail);
+    const controls = document.createElement("div");
+    controls.className = "discovery-controls";
+    const target = document.createElement("select");
+    target.className = "discovery-target";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = "既存商品へ割り当て";
+    target.append(blank);
+    for (const candidate of candidates) {
+      const option = document.createElement("option");
+      option.value = candidate.code;
+      option.textContent = candidate.code + " · " + candidate.name;
+      if (candidate.code === item.code) option.selected = true;
+      target.append(option);
+    }
+    const applyImageLabel = document.createElement("label");
+    applyImageLabel.className = "discovery-image-option";
+    const applyImage = document.createElement("input");
+    applyImage.type = "checkbox";
+    applyImage.checked = Boolean(item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl));
+    applyImage.disabled = !item.imageUrl || !MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl);
+    applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
+    const linkButton = document.createElement("button");
+    linkButton.type = "button";
+    linkButton.textContent = "既存商品に割り当て";
+    linkButton.disabled = item.resolution === "linked";
+    linkButton.addEventListener("click", async () => {
+      if (!target.value) { alert("割り当て先の商品を選択してください。"); return; }
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts"]);
+      const selected = (latest.candidates || []).find(candidate => candidate.code === target.value);
+      if (!selected) { alert("割り当て先の商品が見つかりません。"); return; }
+      const updatedCandidates = (latest.candidates || []).map(candidate =>
+        candidate.code === target.value && applyImage.checked && item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+          ? MeloJoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code })
+          : candidate
+      );
+      const updatedDiscoveries = (latest.discoveredProducts || []).map(discovery =>
+        discovery.code === item.code && discovery.url === item.url
+          ? { ...discovery, resolution: "linked", matchedCandidateCode: target.value, resolvedAt: Date.now(), imageAssigned: Boolean(applyImage.checked && item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) }
+          : discovery
+      );
+      await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries });
+      await load();
+    });
+    const register = document.createElement("button");
+    register.type = "button";
+    register.textContent = "新規商品として登録";
+    register.disabled = !item.code || candidates.some(candidate => candidate.code === item.code) || item.resolution === "registered";
+    register.addEventListener("click", async () => {
+      if (!item.code || !CODE_PATTERN.test(item.code)) { alert("有効なSKUが確認できないため登録できません。"); return; }
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts"]);
+      if ((latest.candidates || []).some(candidate => candidate.code === item.code)) { alert("同じSKUは既にカタログにあります。既存商品への割り当てを選択してください。"); return; }
+      const nextCandidates = [...(latest.candidates || []), {
+        code: item.code, name: item.name || "名称未登録", texture: "未分類", status: "未確認",
+        enabledForPurchase: false, priority: (latest.candidates || []).length,
+        ...(item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+          ? { imageUrl: item.imageUrl, thumbnailSource: "official-discovery" } : {})
+      }];
+      const nextDiscoveries = (latest.discoveredProducts || []).map(discovery =>
+        discovery.code === item.code && discovery.url === item.url
+          ? { ...discovery, resolution: "registered", resolvedAt: Date.now() } : discovery
+      );
+      await chrome.storage.local.set({ candidates: nextCandidates, discoveredProducts: nextDiscoveries });
+      await load();
+    });
+    const hold = document.createElement("button");
+    hold.type = "button";
+    hold.textContent = item.resolution === "hold" ? "保留中" : "保留";
+    hold.disabled = item.resolution === "hold";
+    hold.addEventListener("click", async () => updateDiscoveryResolution(item, "hold"));
+    const ignore = document.createElement("button");
+    ignore.type = "button";
+    ignore.textContent = item.resolution === "ignored" ? "対象外済み" : "対象外";
+    ignore.disabled = item.resolution === "ignored";
+    ignore.addEventListener("click", async () => {
+      if (!confirm("この検出商品を対象外にしますか？商品カタログや希望順位は変更されません。")) return;
+      await updateDiscoveryResolution(item, "ignored");
+    });
+    controls.append(target, applyImageLabel, linkButton, register, hold, ignore);
+    row.append(thumb, body, controls);
+    $("#discoveredList").append(row);
   }
+}
+
+async function updateDiscoveryResolution(item, resolution) {
+  const latest = await chrome.storage.local.get("discoveredProducts");
+  const updated = (latest.discoveredProducts || []).map(discovery =>
+    discovery.code === item.code && discovery.url === item.url
+      ? { ...discovery, resolution, resolvedAt: Date.now() } : discovery
+  );
+  await chrome.storage.local.set({ discoveredProducts: updated });
+  await load();
 }
 
 function renderImageLibrary(images, candidates) {
