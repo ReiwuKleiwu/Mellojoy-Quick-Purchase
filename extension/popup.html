@@ -23,6 +23,12 @@
         <button id="markOrderComplete" type="button" disabled>注文完了を記録</button>
         <button id="resetPurchase" type="button" disabled>購入ロックを解除</button>
       </div>
+      <div class="detection-test">
+        <strong>複数ページ検知の安全テスト</strong>
+        <p class="hint">ONにすると、トップページと商品一覧の統合候補だけを記録します。商品JSON照合・カート追加・チェックアウトには進みません。</p>
+        <button id="toggleDetectionTest" type="button" class="small-button">検知のみモード：OFF</button>
+        <p id="detectionTestSummary" class="hint">テスト結果はまだありません。</p>
+      </div>
     </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
