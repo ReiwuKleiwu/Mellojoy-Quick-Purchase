@@ -74,6 +74,14 @@ function addCommunicationLog(entry) {
   });
   return communicationLogQueue;
 }
+function addPerformanceMetric(metrics) {
+  communicationLogQueue = communicationLogQueue.then(async () => {
+    const { performanceMetrics = [] } = await chrome.storage.local.get("performanceMetrics");
+    performanceMetrics.push({ at: Date.now(), metrics: { ...metrics } });
+    await chrome.storage.local.set({ performanceMetrics: performanceMetrics.slice(-5000) });
+  });
+  return communicationLogQueue;
+}
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-daily-start") return;
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
@@ -286,6 +294,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       "往復 " + Number(metrics.roundTripMs || 0).toFixed(1) + "ms"
     ].filter(Boolean);
     addCommunicationLog({ direction: "計測", message: parts.join(" / "), ms: Number(metrics.roundTripMs || 0) }).catch(() => {});
+    addPerformanceMetric(metrics).catch(error => console.error("Mellojoy performance metric save failed", error));
     return false;
   }
   if (message?.type === "PRODUCT_DETECTIONS") {
