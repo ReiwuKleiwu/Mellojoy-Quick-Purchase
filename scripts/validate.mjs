@@ -79,6 +79,8 @@ assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
+assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
+assert.ok(contentScript.includes("card?.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(contentScript.includes("response.status === 429 || response.status >= 500"), "アクセス制限・サーバーエラー時にバックオフすること");
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
