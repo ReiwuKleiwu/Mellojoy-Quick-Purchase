@@ -149,13 +149,45 @@ const expectedParentSeriesNames = {
   "Z058": "バレンタイン限定メロロマンス",
   "Z074": "クッキークラブ",
   "Z091": "ハッピー・メロウィーン",
-  "Z079": "アイス"
+  "Z079": "アイス",
+  "A029": "カップケーキ（仮）",
+  "A033": "ながーいシリーズ",
+  "Z028": "チーズベアー",
+  "Z060": "ダブルブレッド極厚仕立て",
+  "Z062": "バタークリームチーズ"
 };
 for (const [code, name] of Object.entries(expectedParentSeriesNames)) {
   const parent = catalog.find(item => item.code === code);
   assert.ok(parent, `親シリーズが存在すること: ${code}`);
   assert.equal(parent.name, name, `親シリーズ名が一致すること: ${code}`);
 }
+
+const addedCatalogExpectations = {
+  "A018": ["クラウドフロストドーナツ", "未分類"],
+  "A021": ["癒しの猫爪", "ぱんぱんパンケーキ"],
+  "A029": ["カップケーキ（仮）", "複数"],
+  "A033": ["ながーいシリーズ", "もちもちもち"],
+  "Z001": ["贅沢スフレ", "複数"],
+  "Z002-1": ["バター", "ムースクリーム"],
+  "Z028": ["チーズベアー", "複数"],
+  "Z038": ["ターキーパーティー", "もちもちもち"],
+  "Z049": ["ソーセージ姫", "もちもちもち"],
+  "Z060": ["ダブルブレッド極厚仕立て", "複数"],
+  "Z062": ["バタークリームチーズ", "複数"],
+  "Z065": ["ココナッツツイスト", "ぱんぱんパンケーキ"],
+  "Z069": ["ひなあられスフレ", "もちもちもち"]
+};
+for (const [code, [name, texture]] of Object.entries(addedCatalogExpectations)) {
+  const item = catalog.find(entry => entry.code === code);
+  assert.ok(item, `追加商品・シリーズが台帳に存在すること: ${code}`);
+  assert.equal(item.name, name, `商品名が一致すること: ${code}`);
+  assert.equal(item.texture, texture, `触感が一致すること: ${code}`);
+  assert.equal(item.enabledForPurchase, false, `追加登録は初期購入OFF: ${code}`);
+}
+assert.equal(catalog.find(item => item.code === "Z028-4").parentCode, "Z028", "Z028-4をチーズベアーシリーズに紐付けること");
+assert.equal(catalog.find(item => item.code === "Z060-1").parentCode, "Z060", "Z060-1をダブルブレッドシリーズに紐付けること");
+assert.ok(popupScript.includes('["A029", "カップケーキ（仮）"]') && popupScript.includes('["A033", "ながーいシリーズ"]'), "A029・A033の親シリーズをローカル一覧へ移行すること");
+assert.ok(popupScript.includes('["Z028", "チーズベアー"]') && popupScript.includes('["Z060", "ダブルブレッド極厚仕立て"]') && popupScript.includes('["Z062", "バタークリームチーズ"]'), "Z028・Z060・Z062の親シリーズをローカル一覧へ移行すること");
 
 const iceProducts = catalog.filter(item => item.code === "Z079" || item.parentCode === "Z079");
 assert.deepEqual(iceProducts.map(item => [item.code, item.name]).sort((a, b) => a[0].localeCompare(b[0])), [
