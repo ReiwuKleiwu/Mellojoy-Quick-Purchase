@@ -136,6 +136,10 @@
       }).catch(() => {});
     }
   }
+  function dispatchCollectionDetections(items, metrics = {}, observedAt = Date.now()) {
+    recordPageComparison("collection", items, observedAt);
+    dispatchDetections(items, { ...metrics, source: "collection-html" });
+  }
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -731,7 +735,11 @@
         const items = collect(parsed, collectionUrl);
         const collectMs = performance.now() - collectStartedAt;
         observedAt = Date.now();
-        recordPageComparison("collection", items, observedAt);
+        dispatchCollectionDetections(items, {
+          source: "collection-html", status: response.status, fetchMs, parseMs,
+          collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
+          totalCount: items.length, pageUrl: collectionUrl
+        }, observedAt);
         void probeAjaxProduct(items);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
