@@ -32,7 +32,7 @@ assert.ok(contentScript.includes("商品コードが商品ページ内で完全�
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
-const scanStart = contentScript.indexOf("function scheduleScan() {");
+const scanStart = contentScript.indexOf("function scheduleScan(force = false) {");
 const scanEnd = contentScript.indexOf("async function startPurchase", scanStart);
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
