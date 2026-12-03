@@ -196,7 +196,7 @@ assert.deepEqual(iceProducts.map(item => [item.code, item.name]).sort((a, b) => 
   ["Z079", "アイス"]
 ].sort((a, b) => a[0].localeCompare(b[0])), "Z079シリーズに特濃牛乳とプレミアム抹茶を登録すること");
 assert.ok(iceProducts.every(item => item.enabledForPurchase === false), "Z079シリーズは初期購入OFFにすること");
-assert.ok(popupScript.includes('name: "アイス"'), "Z079シリーズを既存ローカルシリーズ一覧にも移行すること");
+assert.ok(popupScript.includes('["Z079", "アイス"]'), "Z079シリーズを既存ローカルシリーズ一覧にも移行すること");
 
 const expectedNewProducts = {
   "A036": ["トーストスティック、集合！", "ムースクリーム"],
