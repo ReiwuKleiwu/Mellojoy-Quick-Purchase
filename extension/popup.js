@@ -107,7 +107,7 @@ async function fetchOfficialThumbnails() {
     return;
   }
   if (!MellojoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
-    status.textContent = "公式画像の取得は日本時間11:55〜12:10の補充時間内のみ実行できます。";
+    status.textContent = "公式画像の取得は日本時間11:55:00〜12:10:00（終了時刻を含まない）の補充時間内のみ実行できます。";
     return;
   }
   button.disabled = true;
