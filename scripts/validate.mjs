@@ -86,6 +86,9 @@ assert.ok(contentScript.includes("performance.now()"), "DOM収集・JSON/HTML解
 assert.ok(contentScript.includes('type: "PERFORMANCE_METRICS"'), "処理時間をバックグラウンドへ記録すること");
 assert.ok(contentScript.includes("fetchMs"), "公式HTML取得時間を計測すること");
 assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サイズを計測すること");
+assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseStartedAt"), "商品ページからカート確認までの処理時間を計測すること");
+assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
+assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "ajax-product-json"'), "Ajax JSON方式の計測を識別できること");
 assert.ok(contentScript.includes('"/products/" + productHandle + ".js"'), "検証済みの商品ハンドルからAjax Product API URLを構築すること");
