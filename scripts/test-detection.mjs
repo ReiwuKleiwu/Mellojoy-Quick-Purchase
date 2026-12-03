@@ -82,8 +82,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
   const debugSource = source.replace(
-    '  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||\\n      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;',
-    '  console.log("HANDLE GATE", { enabled, daily: state.dailyConfirmedDate, today: japanDate(), clock: japanClock(), monitorStart, owner: state.monitorOwnerTabId, senderUrl: sender.tab?.url, senderId: sender.tab?.id, allowed: isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession) });\\n  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||\\n      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;'
+    '  if (!enabled || state.dailyConfirmedDate !== japanDate()',
+    '  console.log("HANDLE GATE", { enabled, daily: state.dailyConfirmedDate, today: japanDate(), clock: japanClock(), monitorStart, owner: state.monitorOwnerTabId, senderUrl: sender.tab?.url, senderId: sender.tab?.id, allowed: isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession) });\\n  if (!enabled || state.dailyConfirmedDate !== japanDate()'
   );
   vm.runInNewContext(debugSource, context, { filename: "background.js" });
   let response;
