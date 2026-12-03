@@ -32,7 +32,7 @@ function createDispatchHarness() {
     chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); } } }
   };
   const block = extract("const DETECTION_SNAPSHOT_TTL_MS", "  function scheduleScan(", "本番ディスパッチャー");
-  const dispatch = vm.runInNewContext(block + "\\ndispatchDetections", context);
+  const dispatch = vm.runInNewContext(block + "\ndispatchDetections", context);
   return {
     dispatch, messages, timers,
     runNextTimer() {
