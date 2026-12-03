@@ -32,9 +32,11 @@ assert.ok(contentScript.includes("商品コードが商品ページ内で完全�
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
-const scanFunction = contentScript.match(/function scheduleScan\\(\\) \\{([\\s\\S]*?)\\n  \\}/);
+const scanStart = contentScript.indexOf("function scheduleScan() {");
+const scanEnd = contentScript.indexOf("async function startPurchase", scanStart);
+const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
-assert.ok(!scanFunction[1].includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
+assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
 assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
 assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
 assert.ok(contentScript.includes("}, 1000);"), "1秒タイマーは再読み込み時刻管理に残すこと");
