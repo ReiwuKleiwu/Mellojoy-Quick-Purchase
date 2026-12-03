@@ -347,7 +347,7 @@
     stateCache = { ...stateCache, ...state };
     scheduleScan(true);
   }).catch(() => {});
-  if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
+  if (location.pathname === "/" || /^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
     let pollInFlight = false;
     let nextPollAt = 0;
     let failureCount = 0;
