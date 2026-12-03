@@ -95,6 +95,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 });
 function validateCartSnapshot(cart, candidate) {
   if (!cart || !Array.isArray(cart.items)) return { ok: false, reason: "カート情報を取得できませんでした" };
+  if (Number(cart.item_count) !== 1) return { ok: false, reason: "カート内の合計数量が1個ではありません" };
   if (cart.items.length !== 1) return { ok: false, reason: "カート内に対象商品以外の商品、または複数の商品行があります" };
   const item = cart.items[0];
   const expectedCode = String(candidate?.code || "").trim().toUpperCase();
@@ -112,8 +113,8 @@ function validateCartSnapshot(cart, candidate) {
   }
   const expectedVariant = normalize(candidate?.variantName);
   const actualVariant = normalize(item.variant_title);
-  if (expectedVariant && actualVariant && actualVariant !== "defaulttitle" &&
-      !actualVariant.includes(expectedVariant) && !expectedVariant.includes(actualVariant)) {
+  if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
+      (!actualVariant.includes(expectedVariant) && !expectedVariant.includes(actualVariant)))) {
     return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
   }
   return { ok: true, sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
