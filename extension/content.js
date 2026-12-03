@@ -94,8 +94,8 @@
     return [...found.values()];
   }
   function isMonitorablePage(pathname, sessionStatus) {
-    return pathname === "/" || /^\\/collections(?:\\/|$)/.test(pathname) ||
-      (/^\\/products\\//.test(pathname) && sessionStatus === "opening-product");
+    return pathname === "/" || /^\/collections(?:\/|$)/.test(pathname) ||
+      (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
@@ -358,7 +358,6 @@
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
-      const productPageWaiting = /^\/products\//.test(location.pathname) && session.status === "opening-product";
       const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock <= "12:10";
       if (!withinWindow || !isMonitorablePage(location.pathname, session.status) ||
