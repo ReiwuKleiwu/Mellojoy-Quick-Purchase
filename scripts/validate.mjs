@@ -118,6 +118,15 @@ assert.ok(!popupScript.includes("item.parentCode ? imageByCode.get"), "親シリ
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
+const retiredCandidateCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"]);
+assert.ok(catalog.every(item => !retiredCandidateCodes.has(item.code)), "整理済みの旧候補コードを商品台帳に残さないこと");
+const souffleMatcha = catalog.find(item => item.code === "Z001-3");
+assert.ok(souffleMatcha && souffleMatcha.parentCode === "Z001" && souffleMatcha.name.includes("抹茶"), "贅沢スフレの抹茶をZ001シリーズに登録すること");
+const sakuraCodes = new Set(catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071").map(item => item.code));
+assert.deepEqual([...sakuraCodes].sort(), ["Z071", "Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの親商品と4バリエーションを保持すること");
+assert.ok(popupScript.includes('new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"])'), "既存ユーザーデータから旧候補を移行削除すること");
+assert.ok(popupScript.includes("const withSakura"), "桜シリーズを既存のローカルシリーズ一覧にも反映すること");
+
 
 
 const z071Series = catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071");
