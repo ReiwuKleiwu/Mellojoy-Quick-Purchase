@@ -36,9 +36,11 @@ async function ensureSeedCatalog() {
   const series = Array.isArray(state.productSeries) ? state.productSeries : [];
   const withoutRetiredSeries = series.filter(item => !["Z072", "Z027"].includes(item.code));
   const sakuraEntry = withoutRetiredSeries.find(item => item.code === "Z071") || {};
+  const iceEntry = withoutRetiredSeries.find(item => item.code === "Z079") || {};
   const withSakura = [
-    ...withoutRetiredSeries.filter(item => item.code !== "Z071"),
-    { ...sakuraEntry, code: "Z071", name: "桜シーズン" }
+    ...withoutRetiredSeries.filter(item => item.code !== "Z071" && item.code !== "Z079"),
+    { ...sakuraEntry, code: "Z071", name: "桜シーズン" },
+    { ...iceEntry, code: "Z079", name: "アイス" }
   ];
   const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(merged);
 
