@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "MeloJoy Quick Purchase",
+  "name": "Mellojoy Quick Purchase",
   "version": "0.1.0",
   "description": "Mellojoy日本公式ショップの商品出現・在庫確認を補助します。",
   "permissions": ["storage", "alarms", "notifications", "tabs", "activeTab"],
   "host_permissions": ["https://www.mellojoyjapan.com/*"],
   "background": { "service_worker": "background.js" },
   "action": {
-    "default_title": "MeloJoy Quick Purchase",
+    "default_title": "Mellojoy Quick Purchase",
     "default_popup": "popup.html"
   },
   "content_scripts": [{
