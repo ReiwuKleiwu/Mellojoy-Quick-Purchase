@@ -87,6 +87,11 @@ assert.ok(contentScript.includes('type: "PERFORMANCE_METRICS"'), "処理時間�
 assert.ok(contentScript.includes("fetchMs"), "公式HTML取得時間を計測すること");
 assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サイズを計測すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
+assert.ok(contentScript.includes('source: "ajax-product-json"'), "Ajax JSON方式の計測を識別できること");
+assert.ok(contentScript.includes('"/products/" + productHandle + ".js"'), "検証済みの商品ハンドルからAjax Product API URLを構築すること");
+assert.ok(contentScript.includes("let ajaxProbeDone = false"), "Ajax API診断を1ページにつき1回に制限すること");
+assert.ok(contentScript.includes("variantCount:"), "Ajax APIの商品バリエーション数を計測すること");
+assert.ok(background.includes('"バリエーション " + Number(metrics.variantCount'), "Ajax APIの応答項目をログ表示すること");
 assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
 assert.ok(contentScript.includes('setInterval(pollOfficialPage, 1000)'), "毎秒監視間隔を維持すること");
