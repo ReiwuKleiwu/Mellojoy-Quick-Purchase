@@ -166,6 +166,11 @@ assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseSta
 assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
+assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
+assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
+assert.ok(contentScript.includes('nextCollectionPollAt = Date.now() + 5000'), "商品一覧の比較取得を5秒間隔に制限すること");
+assert.ok(contentScript.includes('recordPageComparison("homepage", items)'), "トップページの初回検知を記録すること");
+assert.ok(contentScript.includes('recordPageComparison("collection", items, observedAt)'), "商品一覧の初回検知を記録すること");
 assert.ok(contentScript.includes('source: "ajax-product-json"'), "Ajax JSON方式の計測を識別できること");
 assert.ok(contentScript.includes('"/products/" + productHandle + ".js"'), "検証済みの商品ハンドルからAjax Product API URLを構築すること");
 assert.ok(contentScript.includes("let ajaxProbeDone = false"), "Ajax API診断を1ページにつき1回に制限すること");
