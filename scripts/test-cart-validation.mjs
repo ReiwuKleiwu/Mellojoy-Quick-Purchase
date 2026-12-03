@@ -25,17 +25,20 @@ const validItem = {
   quantity: 1
 };
 const cases = [
-  ["正常な1商品・数量1", { items: [validItem] }, true],
+  ["正常な1商品・数量1", { item_count: 1, items: [validItem] }, true],
   ["カート情報なし", null, false],
-  ["items配列なし", {}, false],
-  ["空カート", { items: [] }, false],
-  ["SKU欠落", { items: [{ ...validItem, sku: "" }] }, false],
-  ["別SKU", { items: [{ ...validItem, sku: "Z071-7" }] }, false],
-  ["数量2", { items: [{ ...validItem, quantity: 2 }] }, false],
-  ["同一SKUの重複行", { items: [validItem, validItem] }, false],
-  ["別商品行の混入", { items: [validItem, { ...validItem, sku: "A036" }] }, false],
-  ["商品名不一致", { items: [{ ...validItem, product_title: "別商品" }] }, false],
-  ["バリエーション不一致", { items: [{ ...validItem, variant_title: "浴衣" }] }, false]
+  ["items配列なし", { item_count: 1 }, false],
+  ["空カート", { item_count: 0, items: [] }, false],
+  ["合計数量2", { item_count: 2, items: [validItem] }, false],
+  ["SKU欠落", { item_count: 1, items: [{ ...validItem, sku: "" }] }, false],
+  ["別SKU", { item_count: 1, items: [{ ...validItem, sku: "Z071-7" }] }, false],
+  ["数量2", { item_count: 2, items: [{ ...validItem, quantity: 2 }] }, false],
+  ["同一SKUの重複行", { item_count: 2, items: [validItem, validItem] }, false],
+  ["別商品行の混入", { item_count: 2, items: [validItem, { ...validItem, sku: "A036" }] }, false],
+  ["商品名不一致", { item_count: 1, items: [{ ...validItem, product_title: "別商品" }] }, false],
+  ["バリエーション不一致", { item_count: 1, items: [{ ...validItem, variant_title: "浴衣" }] }, false],
+  ["バリエーション欠落", { item_count: 1, items: [{ ...validItem, variant_title: "" }] }, false],
+  ["Default Title", { item_count: 1, items: [{ ...validItem, variant_title: "Default Title" }] }, false]
 ];
 
 for (const [name, cart, expected] of cases) {
