@@ -397,6 +397,53 @@
     let collectionFailureCount = 0;
     const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
+    async function probeAjaxProduct(items) {
+      if (ajaxProbeDone) return;
+      const sample = items.find(item => item.url);
+      if (!sample) return;
+      ajaxProbeDone = true;
+      const productUrl = new URL(sample.url, location.href);
+      const productPathParts = productUrl.pathname.split("/").filter(Boolean);
+      const productHandle = productPathParts.length === 2 && productPathParts[0] === "products" ? productPathParts[1] : "";
+      if (productUrl.origin !== "https://www.mellojoyjapan.com" || !/^[a-z0-9][a-z0-9-]*$/i.test(productHandle)) return;
+      const apiStartedAt = performance.now();
+      const apiController = new AbortController();
+      const apiTimeout = setTimeout(() => apiController.abort(), 5000);
+      try {
+        const apiPath = "/products/" + productHandle + ".js";
+        const apiResponse = await fetch(apiPath, {
+          method: "GET", credentials: "same-origin", cache: "no-cache",
+          headers: { Accept: "application/json" }, signal: apiController.signal
+        });
+        if (!apiResponse.ok || new URL(apiResponse.url).origin !== "https://www.mellojoyjapan.com") {
+          throw new Error("Ajax Product APIの応答を確認できません");
+        }
+        const apiText = await apiResponse.text();
+        const apiFetchMs = performance.now() - apiStartedAt;
+        const apiParseStartedAt = performance.now();
+        const productJson = JSON.parse(apiText);
+        const apiParseMs = performance.now() - apiParseStartedAt;
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: {
+            source: "ajax-product-json", status: apiResponse.status,
+            fetchMs: apiFetchMs, parseMs: apiParseMs,
+            responseBytes: new TextEncoder().encode(apiText).byteLength,
+            variantCount: Array.isArray(productJson.variants) ? productJson.variants.length : 0,
+            hasSku: Array.isArray(productJson.variants) && productJson.variants.some(v => Boolean(v.sku)),
+            hasAvailability: Array.isArray(productJson.variants) && productJson.variants.some(v => typeof v.available === "boolean")
+          }
+        }).catch(() => {});
+      } catch (apiError) {
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: { source: "ajax-product-json", fetchMs: performance.now() - apiStartedAt,
+            error: String(apiError?.message || apiError) }
+        }).catch(() => {});
+      } finally {
+        clearTimeout(apiTimeout);
+      }
+    }
     async function pollOfficialPage() {
       const state = stateCache;
       const clock = japanClock();
@@ -411,6 +458,7 @@
       pollInFlight = true;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const requestStartedAtEpoch = Date.now();
       const requestStartedAt = performance.now();
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
@@ -444,66 +492,18 @@
         };
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
-        // Shopify Ajax Product APIの診断は、監視時間内に1ページにつき1商品だけ実行。
-        // 商品検知・購入処理には使用せず、HTML方式との応答時間・データ形式比較専用。
-        if (!ajaxProbeDone && collectionPage) {
-          const sample = items.find(item => item.url);
-          if (sample) {
-            ajaxProbeDone = true;
-            const productUrl = new URL(sample.url, location.href);
-            const productPathParts = productUrl.pathname.split("/").filter(Boolean);
-            const productHandle = productPathParts.length === 2 && productPathParts[0] === "products" ? productPathParts[1] : "";
-            if (productUrl.origin === "https://www.mellojoyjapan.com" && /^[a-z0-9][a-z0-9-]*$/i.test(productHandle)) {
-              const apiStartedAt = performance.now();
-              const apiController = new AbortController();
-              const apiTimeout = setTimeout(() => apiController.abort(), 5000);
-              try {
-                const apiPath = "/products/" + productHandle + ".js";
-                const apiResponse = await fetch(apiPath, {
-                  method: "GET", credentials: "same-origin", cache: "no-cache",
-                  headers: { Accept: "application/json" }, signal: apiController.signal
-                });
-                if (!apiResponse.ok || new URL(apiResponse.url).origin !== "https://www.mellojoyjapan.com") {
-                  throw new Error("Ajax Product APIの応答を確認できません");
-                }
-                const apiText = await apiResponse.text();
-                const apiFetchMs = performance.now() - apiStartedAt;
-                const apiParseStartedAt = performance.now();
-                const productJson = JSON.parse(apiText);
-                const apiParseMs = performance.now() - apiParseStartedAt;
-                chrome.runtime.sendMessage({
-                  type: "PERFORMANCE_METRICS",
-                  metrics: {
-                    source: "ajax-product-json", status: apiResponse.status,
-                    fetchMs: apiFetchMs, parseMs: apiParseMs,
-                    responseBytes: new TextEncoder().encode(apiText).byteLength,
-                    variantCount: Array.isArray(productJson.variants) ? productJson.variants.length : 0,
-                    hasSku: Array.isArray(productJson.variants) && productJson.variants.some(v => Boolean(v.sku)),
-                    hasAvailability: Array.isArray(productJson.variants) && productJson.variants.some(v => typeof v.available === "boolean")
-                  }
-                }).catch(() => {});
-              } catch (apiError) {
-                chrome.runtime.sendMessage({
-                  type: "PERFORMANCE_METRICS",
-                  metrics: { source: "ajax-product-json", fetchMs: performance.now() - apiStartedAt,
-                    error: String(apiError?.message || apiError) }
-                }).catch(() => {});
-              } finally {
-                clearTimeout(apiTimeout);
-              }
-            }
-          }
-        }
+        // JSON診断はHTML監視を待たせず、商品一覧から既知の商品1件だけ別処理で確認する。
+        if (collectionPage) void probeAjaxProduct(items);
         failureCount = 0;
-        nextPollAt = Date.now() + 1000;
+        nextPollAt = requestStartedAtEpoch + 1000;
       } catch (error) {
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: { source: "poll-html", fetchMs: performance.now() - requestStartedAt,
             error: String(error?.message || error) }
         }).catch(() => {});
-        failureCount = Math.min(failureCount + 1, retryDelays.length - 1);
-        nextPollAt = Date.now() + retryDelays[failureCount];
+        failureCount = Math.min(failureCount + 1, retryDelays.length);
+        nextPollAt = Date.now() + retryDelays[failureCount - 1];
       } finally {
         clearTimeout(timeoutId);
         pollInFlight = false;
@@ -522,6 +522,7 @@
       collectionPollInFlight = true;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const startedAtEpoch = Date.now();
       const startedAt = performance.now();
       let observedAt = Date.now();
       try {
@@ -546,6 +547,7 @@
         const collectMs = performance.now() - collectStartedAt;
         observedAt = Date.now();
         recordPageComparison("collection", items, observedAt);
+        void probeAjaxProduct(items);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -556,7 +558,7 @@
           }
         }).catch(() => {});
         collectionFailureCount = 0;
-        nextCollectionPollAt = Date.now() + 1000;
+        nextCollectionPollAt = startedAtEpoch + 1000;
       } catch (error) {
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
