@@ -120,7 +120,7 @@ async function runScenario(name, options = {}) {
 }
 
 const success = await runScenario("success");
-assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送る");
+assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送る: " + JSON.stringify(success.result) + " calls=" + JSON.stringify(success.calls));
 assert.equal(success.maxActiveProducts, 2, "商品JSONを並列取得する");
 const addCall = success.calls.find(call => call.url.endsWith("/cart/add.js"));
 assert.ok(addCall, "一括追加APIを呼び出す");
