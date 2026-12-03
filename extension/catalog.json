@@ -386,17 +386,19 @@
   },
   {
     "code": "Z027-5",
-    "name": "ミディアムサイズ メロジョイ贅沢スフレ",
+    "name": "ノーマル",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z027"
   },
   {
     "code": "Z027-8",
-    "name": "ミディアムサイズ メロジョイいちごスフレ",
+    "name": "いちごスフレ",
     "texture": "クリーミークリーム",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z027"
   },
   {
     "code": "Z059-2",
@@ -784,5 +786,12 @@
     "status": "未確認",
     "enabledForPurchase": false,
     "variantName": "Z024-6 スクエア"
+  },
+  {
+    "code": "Z027",
+    "name": "ミディアムサイズメロジョイ贅沢スフレ",
+    "texture": "クリーミークリーム",
+    "status": "要確認",
+    "enabledForPurchase": false
   }
 ]
