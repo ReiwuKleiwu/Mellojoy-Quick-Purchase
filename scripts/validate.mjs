@@ -40,7 +40,7 @@ assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャン�
 assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
 assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
 assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "トップページHTMLの定期確認を毎秒行うこと");
-assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("5秒間隔で掲載タイミングを比較記録"), "ポップアップの監視・比較説明が実装と一致すること");
+assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("約1秒間隔で比較記録"), "ポップアップの監視・比較説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(contentScript.includes("function isMonitorablePage(pathname, sessionStatus)"), "トップページ・商品一覧・購入対象の商品ページを監視対象として判定すること");
 assert.ok(contentScript.includes('pathname === "/"'), "公式トップページを監視対象に含めること");
@@ -168,7 +168,9 @@ assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ペー�
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
-assert.ok(contentScript.includes('nextCollectionPollAt = Date.now() + 5000'), "商品一覧の比較取得を5秒間隔に制限すること");
+assert.ok(contentScript.includes('nextCollectionPollAt = Date.now() + 1000'), "商品一覧の比較取得を約1秒間隔に統一すること");
+assert.ok(contentScript.includes("const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "商品一覧の取得失敗時は段階的にバックオフすること");
+assert.ok(!contentScript.includes("nextCollectionPollAt = Date.now() + 5000"), "旧5秒間隔の比較取得を残さないこと");
 assert.ok(contentScript.includes('recordPageComparison("homepage", items)'), "トップページの初回検知を記録すること");
 assert.ok(contentScript.includes('recordPageComparison("collection", items, observedAt)'), "商品一覧の初回検知を記録すること");
 assert.ok(contentScript.includes('source: "ajax-product-json"'), "Ajax JSON方式の計測を識別できること");
