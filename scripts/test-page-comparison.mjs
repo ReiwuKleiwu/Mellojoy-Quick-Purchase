@@ -8,7 +8,7 @@ const end = source.indexOf("\n  const comparisonSeen", start);
 assert.ok(start >= 0 && end > start, "本番のページ比較イベント生成関数を取得できる");
 const buildEvents = vm.runInNewContext(
   "(" + source.slice(start, end).trim() + ")",
-  {}
+  { URL }
 );
 
 const seen = new Map();
