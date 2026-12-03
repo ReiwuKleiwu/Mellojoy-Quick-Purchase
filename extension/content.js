@@ -93,6 +93,10 @@
     }
     return [...found.values()];
   }
+  function isMonitorablePage(pathname, sessionStatus) {
+    return pathname === "/" || /^\\/collections(?:\\/|$)/.test(pathname) ||
+      (/^\\/products\\//.test(pathname) && sessionStatus === "opening-product");
+  }
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
@@ -357,7 +361,7 @@
       const productPageWaiting = /^\/products\//.test(location.pathname) && session.status === "opening-product";
       const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock <= "12:10";
-      if (!withinWindow || (!collectionPage && !productPageWaiting) ||
+      if (!withinWindow || !isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           pollInFlight || Date.now() < nextPollAt) return;
 
