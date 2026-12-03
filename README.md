@@ -77,3 +77,4 @@ Mellojoy日本公式ショップ向けの商品出現・在庫確認・購入手
 - [商品管理メモ](docs/product-catalog.md)
 - [開発仕様](docs/specification.md)
 - [テスト計画](docs/test-plan.md)
+- [HTML / Ajax性能計測ガイド](docs/performance-measurement.md)
