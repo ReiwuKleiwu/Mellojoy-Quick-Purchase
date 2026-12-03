@@ -357,22 +357,6 @@
     "parentCode": "Z001"
   },
   {
-    "code": "Z027-5",
-    "name": "ノーマル",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false,
-    "parentCode": "Z027"
-  },
-  {
-    "code": "Z027-8",
-    "name": "いちごスフレ",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false,
-    "parentCode": "Z027"
-  },
-  {
     "code": "Z059-2",
     "name": "キャラメルクッキー",
     "texture": "もちもちもち",
@@ -758,12 +742,5 @@
     "status": "未確認",
     "enabledForPurchase": false,
     "variantName": "Z024-6 スクエア"
-  },
-  {
-    "code": "Z027",
-    "name": "ミディアムサイズメロジョイ贅沢スフレ",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false
   }
 ]
