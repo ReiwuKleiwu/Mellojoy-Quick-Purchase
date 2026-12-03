@@ -185,9 +185,12 @@
   }
   const DETECTION_SNAPSHOT_TTL_MS = 2600;
   const INITIAL_DETECTION_MERGE_WAIT_MS = 1500;
+  const DETECTION_BATCH_SETTLE_MS = 650;
   const latestDetectionSnapshots = new Map();
-  let initialDetectionFlushTimer = null;
+  let detectionMergeTimer = null;
   let hasSentInitialDetectionSnapshot = false;
+  let pendingDetectionForce = false;
+  let pendingDetectionMetrics = {};
 
   function hasFreshDetectionSourcePair(snapshots, now = Date.now()) {
     const freshSources = new Set((snapshots || [])
@@ -251,39 +254,59 @@
     latestDetectionSnapshots.set(source, {
       source, items: Array.isArray(items) ? items : [], observedAt
     });
+    pendingDetectionMetrics = metrics;
+    pendingDetectionForce = pendingDetectionForce || force;
     const snapshots = [...latestDetectionSnapshots.values()];
     const sourcePairReady = hasFreshDetectionSourcePair(snapshots, observedAt);
 
-    const flushMergedSnapshot = (initialTimeout = false) => {
-      if (initialDetectionFlushTimer !== null) {
-        clearTimeout(initialDetectionFlushTimer);
-        initialDetectionFlushTimer = null;
+    const flushMergedSnapshot = (initialTimeout = false, mergeWindowMs = 0) => {
+      if (detectionMergeTimer !== null) {
+        clearTimeout(detectionMergeTimer);
+        detectionMergeTimer = null;
       }
       hasSentInitialDetectionSnapshot = true;
+      const flushMetrics = pendingDetectionMetrics;
+      const flushForce = pendingDetectionForce;
+      pendingDetectionMetrics = {};
+      pendingDetectionForce = false;
       const freshSnapshots = snapshotsForCurrentTime();
       const mergedItems = mergeDetectionSnapshots(freshSnapshots, Date.now());
       const sourcePages = freshSnapshots.map(snapshot => snapshot.source);
       const newestSnapshotAt = Math.max(0, ...freshSnapshots.map(snapshot => snapshot.observedAt));
       sendDetectionItems(mergedItems, {
-        ...metrics,
+        ...flushMetrics,
         source: "merged-detection",
         sourcePages,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? Date.now() - newestSnapshotAt : null,
+        mergeWindowMs,
         initialMergeFallback: initialTimeout
-      }, force);
+      }, flushForce);
     };
     const snapshotsForCurrentTime = () => [...latestDetectionSnapshots.values()]
       .filter(snapshot => Date.now() - snapshot.observedAt >= 0 &&
         Date.now() - snapshot.observedAt <= DETECTION_SNAPSHOT_TTL_MS);
 
-    if (!hasSentInitialDetectionSnapshot && !sourcePairReady) {
-      if (initialDetectionFlushTimer === null) {
-        initialDetectionFlushTimer = setTimeout(() => flushMergedSnapshot(true), INITIAL_DETECTION_MERGE_WAIT_MS);
+    if (!hasSentInitialDetectionSnapshot) {
+      if (sourcePairReady) {
+        flushMergedSnapshot(false, 0);
+      } else if (detectionMergeTimer === null) {
+        detectionMergeTimer = setTimeout(
+          () => flushMergedSnapshot(true, INITIAL_DETECTION_MERGE_WAIT_MS),
+          INITIAL_DETECTION_MERGE_WAIT_MS
+        );
       }
       return;
     }
-    flushMergedSnapshot(false);
+
+    // 通常監視中もページ間の到着差を吸収する。最初の更新から650msで確定し、
+    // その間に届いた両ページの最新スナップショットを1回の候補セットにまとめる。
+    if (detectionMergeTimer === null) {
+      detectionMergeTimer = setTimeout(
+        () => flushMergedSnapshot(false, DETECTION_BATCH_SETTLE_MS),
+        DETECTION_BATCH_SETTLE_MS
+      );
+    }
   }
   function scheduleScan(force = false) {
     if (force) forceNextDispatch = true;
