@@ -26,6 +26,8 @@ jobs:
         run: node scripts/test-cart-validation.mjs
       - name: Test batch purchase and multi-item cart validation
         run: node scripts/test-batch-purchase.mjs
+      - name: Test batch purchase communication with mocked network
+        run: node scripts/test-batch-communication.mjs
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
       - name: Test homepage and collection comparison
