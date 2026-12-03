@@ -46,7 +46,8 @@ GitHub Actionsで次を実行する。
 - 公式トップページと `/collections/all` のHTMLをそれぞれ約1秒間隔で取得し、商品一覧で新たに見つかった商品も購入候補判定へ渡す
 - 初回は両ページの結果が最大1.5秒以内に揃う場合、トップと一覧の希望商品が同じ一括候補セットに入ることを確認する
 - 片方のページが1.5秒以内に返らない場合、到着済みページで処理が開始されること、後着結果は購入セッションがidleのときのみ次の統合に反映されることを確認する
-- `merged-detection`ログの`sourcePages`、`sourceSnapshotCount`、`sourceSnapshotAgeMs`、`initialMergeFallback`を確認する
+- `merged-detection`ログの`sourcePages`、`sourceSnapshotCount`、`sourceSnapshotAgeMs`、`mergeWindowMs`、`initialMergeFallback`を確認する
+- 通常監視中にトップ先行・一覧先行の両パターンを模擬し、650msの集約窓内なら同じ候補セットに入ることを確認する
 - 商品一覧由来の候補も、登録SKU・商品名補完・希望順位の既存ルールで照合する
 
 1. 公式トップページの重複タブを閉じ、監視に使うトップページを1タブだけにする
