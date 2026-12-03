@@ -47,7 +47,7 @@ assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(background.includes("function validateCartSnapshot(cart, candidate)"), "Shopifyカート内容の構造化検証関数があること");
 assert.ok(background.includes('purchaseSession.status !== "checking-cart"'), "カート照合中の状態以外から検証を進めないこと");
-assert.ok(background.includes('status: "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
+assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
 assert.ok(contentScript.includes('fetch("/cart.js"'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
@@ -58,9 +58,9 @@ assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果�
 
 // カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
 const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidate) {");
-const validatorEnd = background.indexOf("\\nfunction normalizeMatchText", validatorStart);
+const validatorEnd = background.indexOf("\nfunction normalizeMatchText", validatorStart);
 assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
-const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\\nreturn validateCartSnapshot;")();
+const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;")();
 const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜" };
 const validCart = { items: [{ sku: "Z071-6", product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
 assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "SKU・商品名・バリエーション・数量が一致するカートを許可すること");
