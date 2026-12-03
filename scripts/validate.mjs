@@ -216,6 +216,8 @@ assert.ok(contentScript.includes("async function probeAjaxProduct(items)"), "Aja
 assert.ok(contentScript.includes("void probeAjaxProduct(items)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
 assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
+assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
+assert.ok(popupScript.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
 assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
