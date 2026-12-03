@@ -38,7 +38,7 @@ for (const directory of ["products/items", "products/series"]) {
     const memo = fs.readFileSync(directory + "/" + filename, "utf8");
     assert.ok(catalog.some(item => item.code === code), directory + "/" + filename + " が現行商品台帳に存在すること");
     assert.ok(memo.toUpperCase().includes(code), directory + "/" + filename + " の本文にファイル名と同じ商品コードがあること");
-    assert.ok(!/\\b(?:Z067-2|Z072-5|Z072-8|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
+    assert.ok(!/\b(?:Z067-2|Z072-5|Z072-8|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
   }
 }
 
