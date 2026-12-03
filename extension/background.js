@@ -173,8 +173,32 @@ async function handleDetections(message, sender) {
     return wanted.length >= 4 && seen.length >= 4 && (seen.includes(wanted) || wanted.includes(seen));
   };
 
-  // 3つの希望商品を同時に候補化し、商品別の詳細ページ遷移を挟まず一括追加へ渡す。
-  if (purchaseSession.status === "idle" && priorityCandidates.length) {
+  // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
+  if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
+    const candidate = candidates.find(item => item.code === purchaseSession.code);
+    if (!candidate || candidate.status === "コード不一致") return;
+    const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
+    if (productPage?.state === "available") {
+      const readyCandidate = {
+        ...candidate,
+        parentCode: parentOf(candidate),
+        variantName: candidate.variantName || productPage.variantName || ""
+      };
+      const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
+      await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
+      try {
+        await chrome.tabs.sendMessage(sender.tab.id, {
+          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage
+        });
+      } catch {
+        await chrome.storage.local.set({
+          purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" },
+          status: "要確認"
+        });
+        await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+      }
+    }
+  } else if (purchaseSession.status === "idle" && priorityCandidates.length) {
     const matches = [];
     for (let index = 0; index < priorityCandidates.length; index++) {
       const candidate = priorityCandidates[index];
