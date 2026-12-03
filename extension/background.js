@@ -107,7 +107,7 @@ function validateCartSnapshot(cart, candidates) {
     return { ok: false, reason: "カート内の商品行数が希望商品数と一致しません" };
   }
   const normalize = value => String(value || "").normalize("NFKC")
-    .toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+    .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   const expectedByCode = new Map(expected.map(candidate =>
     [String(candidate.code || "").trim().toUpperCase(), candidate]));
   const seen = new Set();
@@ -180,7 +180,7 @@ async function handleDetections(message, sender) {
       const candidate = priorityCandidates[index];
       const page = items.find(item =>
         item.state !== "sold-out" &&
-        /^https:\/\/www\\.mellojoyjapan\\.com\/products\//.test(String(item.url || "")) &&
+        /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(item.url || "")) &&
         matchesCandidate(item, candidate)
       );
       if (page) matches.push({
@@ -420,7 +420,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         addPerformanceMetric({
           source: "purchase-flow",
           detectionToCartMs,
-          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          batchCount: Number(message.metrics?.batchCount) || 1,
+          batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
+          skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
+          cartAddStatus: Number(message.metrics?.cartAddStatus) || 0,
+          cartAddResponseItems: Number(message.metrics?.cartAddResponseItems) || 0,
+          cartAddError: String(message.metrics?.cartAddError || "")
         }).catch(() => {});
       }
       const next = { ...purchaseSession, ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}), status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
