@@ -103,7 +103,7 @@ function validateCartSnapshot(cart, candidate) {
   const quantity = Number(item.quantity);
   if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（1個）と一致しません" };
   const normalize = value => String(value || "").normalize("NFKC")
-    .toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+    .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   const expectedName = normalize(candidate?.name);
   const actualName = normalize(item.product_title || item.title);
   if (expectedName && actualName && !actualName.includes(expectedName) && !expectedName.includes(actualName)) {
