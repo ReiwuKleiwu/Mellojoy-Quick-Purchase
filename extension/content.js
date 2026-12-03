@@ -301,6 +301,21 @@
       chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
+  function buildBatchCartPayload(verifiedCandidates) {
+    if (!Array.isArray(verifiedCandidates) || verifiedCandidates.length < 1 || verifiedCandidates.length > 3) {
+      throw new Error("一括カート投入の商品数が不正です");
+    }
+    const ids = verifiedCandidates.map(item => Number(item?.variantId));
+    const skus = verifiedCandidates.map(item => String(item?.sku || "").trim().toUpperCase());
+    if (ids.some(id => !Number.isSafeInteger(id) || id <= 0) ||
+        skus.some(sku => !/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(sku))) {
+      throw new Error("一括カート投入に必要なIDまたはSKUが不足しています");
+    }
+    if (new Set(ids).size !== ids.length || new Set(skus).size !== skus.length) {
+      throw new Error("一括カート投入に重複したIDまたはSKUがあります");
+    }
+    return { items: ids.map(id => ({ id, quantity: 1 })) };
+  }
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
@@ -406,9 +421,7 @@
         throw new Error("複数の商品が同じバリエーションIDまたはSKUに一致したため停止しました");
       }
 
-      const addPayload = {
-        items: verifiedCandidates.map(item => ({ id: item.variantId, quantity: 1 }))
-      };
+      const addPayload = buildBatchCartPayload(verifiedCandidates);
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       let addStatus = 0, addResponseItemCount = 0, addError = "";
