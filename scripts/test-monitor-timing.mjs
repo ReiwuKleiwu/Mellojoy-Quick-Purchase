@@ -1,0 +1,62 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const source = fs.readFileSync("extension/content.js", "utf8");
+const start = source.indexOf("async function probeAjaxProduct(items) {");
+const end = source.indexOf("\n    async function pollOfficialPage()", start);
+assert.ok(start >= 0 && end > start, "本番のAjax診断関数を取得できる");
+const helper = source.slice(start, end).trim();
+
+const calls = [];
+const messages = [];
+let clock = 0;
+const sandbox = {
+  URL,
+  AbortController,
+  TextEncoder,
+  performance: { now: () => ++clock },
+  setTimeout,
+  clearTimeout,
+  location: { href: "https://www.mellojoyjapan.com/" },
+  fetch: async (url, options) => {
+    calls.push({ url, options });
+    return {
+      ok: true,
+      status: 200,
+      url: "https://www.mellojoyjapan.com/products/sample.js",
+      text: async () => JSON.stringify({ variants: [
+        { sku: "Z071-6", available: true },
+        { sku: "Z071-7", available: false }
+      ] })
+    };
+  },
+  chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve(); } } }
+};
+const probe = vm.runInNewContext(
+  "(function(){ let ajaxProbeDone = false; " + helper + "; return probeAjaxProduct; })()",
+  sandbox
+);
+
+await probe([]);
+assert.equal(calls.length, 0, "商品URLがない場合は診断リクエストを送らない");
+const sample = [{ url: "https://www.mellojoyjapan.com/products/sample" }];
+await probe(sample);
+await probe(sample);
+assert.equal(calls.length, 1, "同じページ内でAjax診断は1回だけ");
+assert.equal(calls[0].url, "/products/sample.js", "公式商品URLから同一オリジンの診断URLを作る");
+assert.equal(messages.length, 1, "診断結果を1件記録する");
+assert.equal(messages[0].metrics.source, "ajax-product-json");
+assert.equal(messages[0].metrics.variantCount, 2);
+assert.equal(messages[0].metrics.hasSku, true);
+assert.equal(messages[0].metrics.hasAvailability, true);
+
+assert.ok(source.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("retryDelays[failureCount - 1]"), "HTML取得失敗時に最初のバックオフ値から使う");
+assert.ok(source.includes("comparisonRetryDelays[collectionFailureCount - 1]"), "商品一覧失敗時に最初のバックオフ値から使う");
+assert.ok(source.includes("void probeAjaxProduct(items)"), "JSON診断をHTML監視から切り離して実行する");
+assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
+console.log("監視タイミング・Ajax診断テスト: PASS");
+console.log("1秒目標の開始時刻基準 / バックオフ / JSON診断1回制限 / HTML監視の非ブロッキングを確認");
+console.log("オフライン実行: fetchはモック。公式サイト・カート・チェックアウトには接続していません。");
