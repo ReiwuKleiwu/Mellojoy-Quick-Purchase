@@ -6,7 +6,9 @@
   const ADD_LABEL = /カートに追加|add\s*to\s*cart|購入する/i;
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
-  let scanQueued = false, lastSignature = "", purchaseBusy = false;
+  let scanQueued = false, purchaseBusy = false;
+  const lastItemSignatures = new Map();
+  let forceNextDispatch = true;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", purchaseSession: { status: "idle" } };
   function visible(element) {
@@ -96,13 +98,32 @@
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date());
   }
-  function dispatchDetections(items) {
-    const signature = items.map(x => [x.code, x.name, x.url, x.state, x.isProductPage, x.imageUrl, x.variantName].join("|")).sort().join(";");
-    if (!signature || signature === lastSignature) return;
-    lastSignature = signature;
-    chrome.runtime.sendMessage({ type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() }).catch(() => {});
+  function dispatchDetections(items, metrics = {}, force = false) {
+    const changed = [];
+    for (const item of items) {
+      const key = item.code ? "code:" + item.code : "url:" + item.url;
+      const signature = [item.code, item.name, item.url, item.state, item.isProductPage, item.imageUrl, item.variantName].join("|");
+      if (force || lastItemSignatures.get(key) !== signature) changed.push(item);
+      lastItemSignatures.set(key, signature);
+    }
+    if (!changed.length) return;
+    const sentAt = Date.now();
+    chrome.runtime.sendMessage({
+      type: "PRODUCT_DETECTIONS", items: changed, sentAt,
+      metrics: { ...metrics, changedCount: changed.length, totalCount: items.length }
+    }).then(response => {
+      if (!response?.ok) return;
+      const roundTripMs = Date.now() - sentAt;
+      // 計測値は開発・調整用。購入条件や優先順位には影響させない。
+      chrome.runtime.sendMessage({
+        type: "PERFORMANCE_METRICS",
+        metrics: { ...metrics, changedCount: changed.length, totalCount: items.length,
+          backgroundMs: response.ms, roundTripMs }
+      }).catch(() => {});
+    }).catch(() => {});
   }
-  function scheduleScan() {
+  function scheduleScan(force = false) {
+    if (force) forceNextDispatch = true;
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(() => {
@@ -113,7 +134,12 @@
         const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
         const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
         if (!withinWindow && !purchaseInProgress) return;
-        dispatchDetections(collect());
+        const collectStartedAt = performance.now();
+        const items = collect();
+        const collectMs = performance.now() - collectStartedAt;
+        const force = forceNextDispatch;
+        forceNextDispatch = false;
+        dispatchDetections(items, { collectMs, source: "dom" }, force);
       } finally {
         scanQueued = false;
       }
@@ -268,7 +294,7 @@
     for (const key of ["enabled", "monitorStart", "purchaseSession"]) {
       if (changes[key]) stateCache[key] = changes[key].newValue;
     }
-    scheduleScan();
+    scheduleScan(true);
   });
   if (/\/cart(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({
@@ -281,7 +307,7 @@
   }
   chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
     stateCache = { ...stateCache, ...state };
-    scheduleScan();
+    scheduleScan(true);
   }).catch(() => {});
   if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
     let pollInFlight = false;
@@ -320,8 +346,13 @@
           throw new Error("公式サイト外へのリダイレクトを検知したため停止");
         }
         const html = await response.text();
+        const parseStartedAt = performance.now();
         const parsed = new DOMParser().parseFromString(html, "text/html");
-        dispatchDetections(collect(parsed, location.href));
+        const parseMs = performance.now() - parseStartedAt;
+        const collectStartedAt = performance.now();
+        const items = collect(parsed, location.href);
+        const collectMs = performance.now() - collectStartedAt;
+        dispatchDetections(items, { parseMs, collectMs, source: "poll" });
         failureCount = 0;
         nextPollAt = Date.now() + 1000;
       } catch (error) {
