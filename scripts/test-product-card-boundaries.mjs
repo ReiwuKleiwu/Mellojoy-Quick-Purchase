@@ -2,7 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/content.js", "utf8");
-const start = source.indexOf("function findProductCard("), end = source.indexOf("\\n  function collect(", start);
+const start = source.indexOf("function findProductCard("), end = source.indexOf("\n  function collect(", start);
 assert.ok(start >= 0 && end > start, "本番の商品カード判定関数を取得できる");
 const findCard = vm.runInNewContext("(" + source.slice(start, end).trim() + ")", { URL, Set });
 const selector = '[data-product-card], product-card, .product-card, .card-wrapper, .product-grid__item, .grid__item, .card, li, article';
