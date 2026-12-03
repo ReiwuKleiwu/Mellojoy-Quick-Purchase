@@ -54,6 +54,14 @@ async function saveCandidates(candidates) {
 async function fetchOfficialThumbnails() {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
+  const timeParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  const time = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
+  if (!MeloJoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
+    status.textContent = "公式画像の取得は日本時間11:55〜12:10の補充時間内のみ実行できます。";
+    return;
+  }
   button.disabled = true;
   button.textContent = "公式画像を取得中…";
   status.textContent = "日本公式ショップの商品一覧を確認しています。画像はライブラリに保存し、SKUが一意に確認できたものだけ自動登録します。";
