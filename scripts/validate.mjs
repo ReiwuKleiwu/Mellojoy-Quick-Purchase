@@ -178,7 +178,7 @@ assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? ite
 assert.ok(popupScript.includes("既存商品に割り当て"), "検出商品を既存商品へ割り当てられること");
 assert.ok(popupScript.includes("新規商品として登録"), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
-assert.ok(popupScript.includes("resolution: \"linked\""), "既存商品への割り当て結果を記録すること");
+assert.ok(popupScript.includes("discoveredProducts: updatedDiscoveries"), "既存商品への割り当て後に検出候補一覧を更新すること");
 assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
