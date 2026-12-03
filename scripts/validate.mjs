@@ -114,3 +114,15 @@ assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動�
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
 assert.ok(thumbnailUtils.includes("totalMinutes >= 715 && totalMinutes <= 730"), "公式画像取得を日本時間11:55〜12:10に制限すること");
 assert.ok(popupScript.includes("isWithinOfficialWindow"), "ポップアップからの画像取得に時間制限を適用すること");
+
+assert.ok(background.includes("for (const item of items.filter(item => item.code))"), "既存登録済みSKUも新商品照合リストへ記録すること");
+assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
+assert.ok(popupScript.includes("既存商品に割り当て"), "検出商品を既存商品へ割り当てられること");
+assert.ok(popupScript.includes("新規商品として登録"), "未登録商品をカタログへ追加できること");
+assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
+assert.ok(popupScript.includes("resolution: \"linked\""), "既存商品への割り当て結果を記録すること");
+assert.ok(popupScript.includes("resolution: \"registered\""), "新規登録結果を記録すること");
+assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
+assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
+assert.ok(popupScript.includes("同じSKUは既にカタログにあります"), "既存SKUの二重登録を防ぐこと");
+assert.ok(popupScript.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
