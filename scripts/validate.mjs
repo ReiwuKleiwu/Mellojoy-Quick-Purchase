@@ -118,13 +118,13 @@ assert.ok(!popupScript.includes("item.parentCode ? imageByCode.get"), "親シリ
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
-const retiredCandidateCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"]);
+const retiredCandidateCodes = new Set(["Z0072-5", "Z0072-8", "Z0072-10", "Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
 assert.ok(catalog.every(item => !retiredCandidateCodes.has(item.code)), "整理済みの旧候補コードを商品台帳に残さないこと");
 const souffleMatcha = catalog.find(item => item.code === "Z001-3");
 assert.ok(souffleMatcha && souffleMatcha.parentCode === "Z001" && souffleMatcha.name.includes("抹茶"), "贅沢スフレの抹茶をZ001シリーズに登録すること");
 const sakuraCodes = new Set(catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071").map(item => item.code));
 assert.deepEqual([...sakuraCodes].sort(), ["Z071", "Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの親商品と4バリエーションを保持すること");
-assert.ok(popupScript.includes('new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"])'), "既存ユーザーデータから旧候補を移行削除すること");
+assert.ok(popupScript.includes('new Set(["Z0072-5", "Z0072-8", "Z0072-10", "Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"])'), "既存ユーザーデータから旧候補と未発売シリーズを移行削除すること");
 assert.ok(popupScript.includes("const withSakura"), "桜シリーズを既存のローカルシリーズ一覧にも反映すること");
 
 
@@ -139,13 +139,7 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 ], "Z071シリーズの親コード・4商品・商品名・触感が正しいこと");
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
-const z027Series = catalog.filter(item => item.code === "Z027" || item.parentCode === "Z027").sort((a, b) => a.code === "Z027" ? -1 : b.code === "Z027" ? 1 : a.code.localeCompare(b.code));
-assert.deepEqual(z027Series.map(item => [item.code, item.name, item.texture]), [
-  ["Z027", "ミディアムサイズメロジョイ贅沢スフレ", "クリーミークリーム"],
-  ["Z027-5", "ノーマル", "クリーミークリーム"],
-  ["Z027-8", "いちごスフレ", "クリーミークリーム"]
-], "Z027シリーズの親コード・2商品・商品名・触感が正しいこと");
-for (const item of z027Series) assert.equal(item.enabledForPurchase, false, `Z027追加商品は初期購入OFF: ${item.code}`);
+assert.ok(catalog.every(item => !["Z027", "Z027-5", "Z027-8"].includes(item.code)), "未発売のZ0027シリーズを商品台帳に含めないこと");
 assert.equal(catalog.find(item => item.code === "Z027-5").parentCode, "Z027", "Z027-5の親シリーズコード");
 assert.equal(catalog.find(item => item.code === "Z027-8").parentCode, "Z027", "Z027-8の親シリーズコード");
 
