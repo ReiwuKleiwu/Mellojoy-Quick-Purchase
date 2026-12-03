@@ -1,4 +1,4 @@
-# MeloJoy Quick Purchase
+# Mellojoy Quick Purchase
 
 Mellojoy日本公式ショップ向けの商品出現・在庫確認・購入手続き補助Chrome拡張機能です。
 
