@@ -34,7 +34,7 @@ const collectEnd = source.indexOf("function isMonitorablePage(", collectStart);
 assert.ok(collectStart >= 0 && collectEnd > collectStart, "本番の商品リンク収集関数を取得できる");
 const collectSource = source.slice(collectStart, collectEnd);
 const collect = vm.runInNewContext(
-  "(function() { const CODE_RE = /\\\\b(?:A|Z)\\\\d{3}(?:-\\\\d{1,2})?\\\\b/g; const SOLD_OUT = /売り切れ|在庫切れ|sold\\\\s*out|out\\\\s*of\\\\s*stock/i; const ADD_LABEL = /カートに追加|add\\\\s*to\\\\s*cart|購入する/i; " +
+  "(function() { const CODE_RE = /\\b(?:A|Z)\\d{3}(?:-\\d{1,2})?\\b/g; const SOLD_OUT = /売り切れ|在庫切れ|sold\\s*out|out\\s*of\\s*stock/i; const ADD_LABEL = /カートに追加|add\\s*to\\s*cart|購入する/i; " +
     collectSource + "; return collect; })()",
   { URL, location: { origin: "https://www.mellojoyjapan.com", href: "https://www.mellojoyjapan.com/" }, document: {} }
 );
