@@ -84,9 +84,9 @@ assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
 assert.ok(contentScript.includes('fetch("/cart.js"'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
-assert.ok(background.includes("カート内の商品SKUが希望商品と一致しません"), "SKU不一致時にチェックアウトへ進まないこと");
-assert.ok(background.includes("カート内の数量が希望数量（1個）と一致しません"), "数量不一致時にチェックアウトへ進まないこと");
-assert.ok(background.includes("cart.items.length !== 1"), "意図しない同梱商品があるカートを停止すること");
+assert.ok(background.includes("カート内に希望商品以外の商品"), "SKU不一致時にチェックアウトへ進まないこと");
+assert.ok(background.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
+assert.ok(background.includes("cart.items.length !== expected.length"), "不足・余分な商品行があるカートを停止すること");
 assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
 
 // カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
@@ -168,6 +168,17 @@ assert.ok(popupScript.includes("priority-search") && popupScript.includes("prior
 assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(background.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
 assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
+assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
+assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
+assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
+assert.ok(contentScript.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数があること");
+assert.ok(contentScript.includes('fetch("/cart/add.js"'), "Shopify Cart APIの複数商品追加を使うこと");
+assert.ok(contentScript.includes('fetch("/products/" + encodeURIComponent(handle) + ".js"'), "商品JSONを候補ごとに取得すること");
+assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
+assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
+assert.ok(contentScript.includes('type: "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
+assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
+
 assert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
