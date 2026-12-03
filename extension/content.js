@@ -315,7 +315,10 @@
         if (response.status === 429 || response.status >= 500) {
           throw new Error("公式サイトから一時的な制限・サーバーエラー応答");
         }
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("公式ページの取得に失敗");
+        if (new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+          throw new Error("公式サイト外へのリダイレクトを検知したため停止");
+        }
         const html = await response.text();
         const parsed = new DOMParser().parseFromString(html, "text/html");
         dispatchDetections(collect(parsed, location.href));
