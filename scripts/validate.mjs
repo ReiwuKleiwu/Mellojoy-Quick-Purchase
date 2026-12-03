@@ -42,7 +42,10 @@ assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObs
 assert.ok(contentScript.includes("setInterval(pollOfficialPage, 1000)"), "商品情報の定期確認を毎秒行うこと");
 assert.ok(popupScript.includes("商品情報を毎秒再確認"), "ポップアップの監視説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
-assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
+assert.ok(contentScript.includes("function isMonitorablePage(pathname, sessionStatus)"), "トップページ・商品一覧・購入対象の商品ページを監視対象として判定すること");
+assert.ok(contentScript.includes('pathname === "/"'), "公式トップページを監視対象に含めること");
+assert.ok(contentScript.includes('sessionStatus === "opening-product"'), "購入対象の商品ページは購入可能状態になるまで再確認すること");
+assert.ok(background.includes('url: "https://www.mellojoyjapan.com/"'), "監視開始時に公式トップページを開くこと");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(background.includes("function validateCartSnapshot(cart, candidate)"), "Shopifyカート内容の構造化検証関数があること");
