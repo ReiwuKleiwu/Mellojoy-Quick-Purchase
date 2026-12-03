@@ -83,6 +83,8 @@ assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面�
 assert.ok(contentScript.includes("card?.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(contentScript.includes("response.status === 429 || response.status >= 500"), "アクセス制限・サーバーエラー時にバックオフすること");
+assert.ok(contentScript.includes("if (!response.ok) throw new Error"), "HTTPエラー時も再試行間隔を延ばすこと");
+assert.ok(contentScript.includes('new URL(response.url).origin !== "https://www.mellojoyjapan.com"'), "公式サイト外へ転送された応答を商品情報として扱わないこと");
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
 
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
