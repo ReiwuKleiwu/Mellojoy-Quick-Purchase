@@ -45,6 +45,31 @@ assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の�
 assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
+assert.ok(background.includes("function validateCartSnapshot(cart, candidate)"), "Shopifyカート内容の構造化検証関数があること");
+assert.ok(background.includes('purchaseSession.status !== "checking-cart"'), "カート照合中の状態以外から検証を進めないこと");
+assert.ok(background.includes('status: "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
+assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
+assert.ok(contentScript.includes('fetch("/cart.js"'), "公式ShopifyカートJSONを取得すること");
+assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
+assert.ok(background.includes("カート内の商品SKUが希望商品と一致しません"), "SKU不一致時にチェックアウトへ進まないこと");
+assert.ok(background.includes("カート内の数量が希望数量（1個）と一致しません"), "数量不一致時にチェックアウトへ進まないこと");
+assert.ok(background.includes("cart.items.length !== 1"), "意図しない同梱商品があるカートを停止すること");
+assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
+
+// カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
+const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidate) {");
+const validatorEnd = background.indexOf("\\nfunction normalizeMatchText", validatorStart);
+assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
+const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\\nreturn validateCartSnapshot;")();
+const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜" };
+const validCart = { items: [{ sku: "Z071-6", product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
+assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "SKU・商品名・バリエーション・数量が一致するカートを許可すること");
+assert.equal(validateCartSnapshot({ items: [{ ...validCart.items[0], sku: "Z071-7" }] }, cartCandidate).ok, false, "別SKUを拒否すること");
+assert.equal(validateCartSnapshot({ items: [{ ...validCart.items[0], quantity: 2 }] }, cartCandidate).ok, false, "数量2個を拒否すること");
+assert.equal(validateCartSnapshot({ items: [validCart.items[0], { ...validCart.items[0], sku: "A018" }] }, cartCandidate).ok, false, "他商品が同梱されたカートを拒否すること");
+assert.equal(validateCartSnapshot({ items: [{ ...validCart.items[0], sku: "" }] }, cartCandidate).ok, false, "SKU不明のカートを拒否すること");
+assert.equal(validateCartSnapshot({ items: [{ ...validCart.items[0], variant_title: "浴衣" }] }, cartCandidate).ok, false, "別バリエーションを拒否すること");
+
 assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを明示された親コード単位でグループ化すること");
