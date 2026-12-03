@@ -440,7 +440,7 @@ async function refreshPopup() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
   $("#statusDetail").textContent = confirmedToday
-    ? "本日の起動を確定済み。トップページはDOM変化を即時検知し、HTMLを毎秒確認します。商品一覧ページはトップページと商品一覧を約1秒間隔で比較記録します。エラー時は通信間隔を自動で延ばします。翌日は自動で未確定に戻ります。"
+    ? "本日の起動を確定済み。トップページはDOM変化を即時検知し、HTMLを毎秒確認します。商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います。商品一覧タブ自体は監視しません。エラー時は通信間隔を自動で延ばします。翌日は自動で未確定に戻ります。"
     : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
   $("#statusDot").classList.toggle("on", confirmedToday);
   $("#fetchThumbnails").disabled = confirmedToday;
