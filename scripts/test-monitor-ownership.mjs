@@ -5,7 +5,7 @@ const source = fs.readFileSync("extension/background.js", "utf8");
 const start = source.indexOf("function isAllowedDetectionSender(");
 const end = source.indexOf("\nfunction japanDate(", start);
 assert.ok(start >= 0 && end > start, "本番の検知送信元ゲートを取得できる");
-const gate = vm.runInNewContext("(" + source.slice(start, end).trim() + ")", {});
+const gate = vm.runInNewContext("(" + source.slice(start, end).trim() + ")", { URL });
 const idle = { status: "idle" }, opening = { status: "opening-product", tabId: 11 };
 const cases = [
 ["所有者トップ", "https://www.mellojoyjapan.com/", 11, 11, idle, true],
