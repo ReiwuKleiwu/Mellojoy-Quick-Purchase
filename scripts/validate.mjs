@@ -101,3 +101,14 @@ for (const code of ["Z024-4", "Z024-5", "Z024-6"]) {
 }
 
 console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / シリーズ・バリエーション / 公式サムネイル / コード重複なし / 初期自動購入OFF / 購入フロー安全条件OK`);
+
+const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
+assert.ok(popupScript.includes("imageLibrary"), "取得画像を画像ライブラリに保存すること");
+assert.ok(popupScript.includes("renderImageLibrary"), "画像ライブラリをポップアップに表示すること");
+assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "ライブラリ画像を手動割り当てできること");
+assert.ok(popupScript.includes("MeloJoyThumbnailUtils.clearManual"), "手動割り当てを解除できること");
+assert.ok(popupScript.includes("item.manualImageUrl) return item"), "自動取得で手動割り当て画像を上書きしないこと");
+assert.ok(popupHtml.includes('id="imageLibraryList"'), "画像ライブラリ表示領域があること");
+assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通処理をポップアップから読み込むこと");
+assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動割り当て元を記録すること");
+assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
