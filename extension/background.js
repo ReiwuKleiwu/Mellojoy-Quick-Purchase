@@ -350,6 +350,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
       if (message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening") return;
       if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:\/|$)/.test(sender.tab.url)) return;
+      if (message.status === "cart-added") {
+        const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
+        const cartProcessMs = Number(message.metrics?.cartProcessMs);
+        addCommunicationLog({
+          direction: "計測",
+          message: "検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
+            " / 商品ページ処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
+        }).catch(() => {});
+      }
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
       await chrome.storage.local.set({
