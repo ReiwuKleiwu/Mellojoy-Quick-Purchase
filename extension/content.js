@@ -356,6 +356,26 @@
         throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
       }
 
+      const productRequests = new Map();
+      const loadProductJson = handle => {
+        if (!productRequests.has(handle)) {
+          productRequests.set(handle, (async () => {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 5000);
+            try {
+              const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
+                method: "GET", credentials: "same-origin", cache: "no-store",
+                headers: { Accept: "application/json" }, signal: controller.signal
+              });
+              if (!response.ok || new URL(response.url).origin !== location.origin) {
+                throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+              }
+              return await response.json();
+            } finally { clearTimeout(timeout); }
+          })());
+        }
+        return productRequests.get(handle);
+      };
       const checks = await Promise.allSettled(candidates.map(async candidate => {
         const code = String(candidate?.code || "").trim().toUpperCase();
         if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
@@ -367,19 +387,12 @@
           throw new Error(code + ": 公式商品ページURLを確認できません");
         }
         const handle = productPathMatch[1];
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 5000);
         let product;
         try {
-          const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
-            method: "GET", credentials: "same-origin", cache: "no-store",
-            headers: { Accept: "application/json" }, signal: controller.signal
-          });
-          if (!response.ok || new URL(response.url).origin !== location.origin) {
-            throw new Error(code + ": 商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
-          }
-          product = await response.json();
-        } finally { clearTimeout(timeout); }
+          product = await loadProductJson(handle);
+        } catch (error) {
+          throw new Error(code + ": " + String(error?.message || error));
+        }
         if (!product || !Array.isArray(product.variants) || !product.variants.length) {
           throw new Error(code + ": バリエーション情報を確認できません");
         }
@@ -527,7 +540,7 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
-        const response = await fetch("/cart.js", {
+        const response = await fetch(shopifyAjaxPath("cart.js"), {
           method: "GET", credentials: "same-origin", cache: "no-store",
           headers: { Accept: "application/json" }, signal: controller.signal
         });
