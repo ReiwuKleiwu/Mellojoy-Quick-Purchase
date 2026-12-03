@@ -67,7 +67,7 @@ assert.ok(popupScript.includes("本日のBot作動を確定して監視予約"),
 assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(popupScript.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
-assert.ok(popupScript.includes(/(?:A|Z)\\d{3}(?:-\\d{1,2})?/gi.toString()), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
+assert.ok(popupScript.includes("(?:A|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!popupScript.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
 assert.ok(popupScript.includes("thumbnailSource: \"official-exact-sku\""), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
