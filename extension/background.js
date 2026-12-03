@@ -356,8 +356,8 @@ async function handleDetections(message, sender) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "MONITOR_ACCESS_BLOCKED") {
     (async () => {
-      const { monitorOwnerTabId } = await chrome.storage.local.get("monitorOwnerTabId");
-      if (sender.tab?.id !== monitorOwnerTabId ||
+      const { monitorOwnerTabId, enabled } = await chrome.storage.local.get(["monitorOwnerTabId", "enabled"]);
+      if (!enabled || sender.tab?.id !== monitorOwnerTabId ||
           !/^https:\/\/www\.mellojoyjapan\.com\//.test(sender.tab?.url || "")) return { ok: false };
       await chrome.alarms.clear("mellojoy-daily-start");
       const reason = String(message.reason || "公式サイトの応答条件により停止").slice(0, 180);
