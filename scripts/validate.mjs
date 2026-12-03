@@ -110,6 +110,16 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 ], "Z071シリーズの親コード・4商品・商品名・触感が正しいこと");
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
+const z027Series = catalog.filter(item => item.code === "Z027" || item.parentCode === "Z027");
+assert.deepEqual(z027Series.map(item => [item.code, item.name, item.texture]), [
+  ["Z027", "ミディアムサイズメロジョイ贅沢スフレ", "クリーミークリーム"],
+  ["Z027-5", "ノーマル", "クリーミークリーム"],
+  ["Z027-8", "いちごスフレ", "クリーミークリーム"]
+], "Z027シリーズの親コード・2商品・商品名・触感が正しいこと");
+for (const item of z027Series) assert.equal(item.enabledForPurchase, false, `Z027追加商品は初期購入OFF: ${item.code}`);
+assert.equal(catalog.find(item => item.code === "Z027-5").parentCode, "Z027", "Z027-5の親シリーズコード");
+assert.equal(catalog.find(item => item.code === "Z027-8").parentCode, "Z027", "Z027-8の親シリーズコード");
+
 const expectedParentSeriesNames = {
   "Z001": "贅沢スフレ",
   "Z024": "クリームワッフル",
