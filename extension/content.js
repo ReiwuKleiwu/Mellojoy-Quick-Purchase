@@ -406,7 +406,7 @@
           throw new Error(code + ": バリエーションIDを確認できません");
         }
         return {
-          candidate: { ...candidate, name: product.title, variantName: candidate.variantName || variant.title },
+          candidate: { ...candidate, name: product.title, variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
           variantId,
           sku: code,
           variantTitle: String(variant.title || "")
