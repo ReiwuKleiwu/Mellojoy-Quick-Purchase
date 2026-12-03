@@ -94,7 +94,7 @@
     return [...found.values()];
   }
   function isMonitorablePage(pathname, sessionStatus) {
-    return pathname === "/" || /^\/collections(?:\/|$)/.test(pathname) ||
+    return pathname === "/" ||
       (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
   function buildPageComparisonEvents(pageType, items, seen, observedAt) {
@@ -448,7 +448,6 @@
       const state = stateCache;
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
-      const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
       const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock <= "12:10";
       if (!withinWindow || !isMonitorablePage(location.pathname, session.status) ||
