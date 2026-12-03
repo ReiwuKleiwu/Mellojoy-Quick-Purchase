@@ -8,6 +8,10 @@
       return false;
     }
   }
+  function isWithinOfficialWindow(hour, minute) {
+    const totalMinutes = Number(hour) * 60 + Number(minute);
+    return Number.isFinite(totalMinutes) && totalMinutes >= 715 && totalMinutes <= 730;
+  }
   function applyAuto(item, imageUrl) {
     if (!imageUrl || item.manualImageUrl) return item;
     return { ...item, imageUrl, autoImageUrl: imageUrl, thumbnailSource: "official-exact-sku" };
@@ -35,5 +39,5 @@
     }
     return next;
   }
-  root.MeloJoyThumbnailUtils = Object.freeze({ isOfficialImageUrl, applyAuto, applyManual, clearManual });
+  root.MeloJoyThumbnailUtils = Object.freeze({ isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual });
 })(globalThis);
