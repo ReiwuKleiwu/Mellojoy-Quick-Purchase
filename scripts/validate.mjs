@@ -79,6 +79,14 @@ assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が�
 assert.ok(popupHtml.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
 assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 
+assert.ok(contentScript.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
+assert.ok(contentScript.includes("changedCount: changed.length"), "変化した商品だけをバックグラウンドへ送ること");
+assert.ok(contentScript.includes("scheduleScan(true)"), "監視設定変更時は現在の商品情報を再同期すること");
+assert.ok(contentScript.includes("performance.now()"), "DOM収集・JSON/HTML解析時間を計測すること");
+assert.ok(contentScript.includes('type: "PERFORMANCE_METRICS"'), "処理時間をバックグラウンドへ記録すること");
+assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
+assert.ok(contentScript.includes('setInterval(pollOfficialPage, 1000)'), "毎秒監視間隔を維持すること");
+
 assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
