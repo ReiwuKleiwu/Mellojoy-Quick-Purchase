@@ -253,6 +253,22 @@ const onlySecondChoice = await detect({
 });
 assert.equal(onlySecondChoice.state.purchaseSession.code, "Z078-1", "第1希望がない場合は在庫のある第2希望を選択する");
 
+const finalSecondBeforeEnd = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  clock: "12:09:59",
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(finalSecondBeforeEnd.state.purchaseSession.code, "Z078-3", "終了時刻直前の12:09:59は監視対象に含める");
+
+const exactEnd = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  clock: "12:10:00",
+  items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
+});
+assert.equal(exactEnd.state.purchaseSession.status, "idle", "12:10:00ちょうどに監視・購入処理を開始しない");
+
 const emptyPriorities = await detect({
   candidates: variants,
   prioritySlots: [{ groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
@@ -434,13 +450,13 @@ assert.equal(cancelToday.state.dailyConfirmedDate, "", "キャンセル時に日
 const tooLateConfirmation = await detect({
   candidates: variants,
   prioritySlots: slots,
-  clock: "12:11",
+  clock: "12:10:00",
   items: []
 });
 const tooLateResult = await new Promise(resolve => {
   tooLateConfirmation.listeners.message({ type: "CONFIRM_DAILY_RUN" }, {}, resolve);
 });
-assert.equal(tooLateResult.ok, false, "監視時間終了後の確定を拒否する");
+assert.equal(tooLateResult.ok, false, "12:10:00以降の確定を拒否する");
 assert.equal(tooLateConfirmation.state.enabled, false, "時間外の確定ではBotを有効にしない");
 
 console.log("日次起動確認テストOK: 前日確定の失効 / 11:55前の待機 / 確定 / キャンセル / 12:10後の拒否");
