@@ -30,6 +30,8 @@ jobs:
         run: node scripts/test-batch-communication.mjs
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
+      - name: Test single monitor ownership and detection sender gate
+        run: node scripts/test-monitor-ownership.mjs
       - name: Test homepage and collection comparison
         run: node scripts/test-page-comparison.mjs
       - name: Test collection page product detection dispatch

@@ -3,6 +3,11 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
+const gateStart = source.indexOf("function isAllowedDetectionSender(");
+const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
+assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
+const senderGate = vm.runInNewContext("(" + source.slice(gateStart, gateEnd).trim() + ")", { URL });
+assert.equal(senderGate("https://www.mellojoyjapan.com/", 7, 7, { status: "idle" }), true, "所有者トップページの検知を許可する");
 
 async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
   const state = {
@@ -14,6 +19,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     lastDetections: {},
     discoveredProducts: [],
     purchaseSession,
+    monitorOwnerTabId: 7,
     communicationLogs: []
   };
   const tabUpdates = [];
@@ -43,6 +49,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
       }
     },
     tabs: {
+      onRemoved: { addListener() {} },
+      onUpdated: { addListener() {} },
       query: async () => [],
       create: async () => ({ id: 99 }),
       reload: async () => {},
@@ -63,7 +71,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     }
   }
   const context = {
-    chrome, console, Date, Map, Set, Object, Array, String, Number, Promise,
+    chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
   vm.runInNewContext(source, context, { filename: "background.js" });
@@ -71,7 +79,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   await new Promise(resolve => {
     const keepAlive = listeners.message(
       { type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() },
-      { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } },
+      { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } },
       value => { response = value; resolve(); }
     );
     assert.equal(keepAlive, true, "商品検知メッセージは非同期応答を維持する");
@@ -409,8 +417,8 @@ const duplicateDetectionMessage = {
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
 };
 await Promise.all([
-  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve)),
-  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve))
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } }, resolve)),
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } }, resolve))
 ]);
 assert.equal(duplicateDetection.tabMessages.filter(item => item.message.type === "START_BATCH_PURCHASE").length, 1, "同時の商品検知通知が重なっても一括購入開始は一度だけ");
 

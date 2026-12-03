@@ -51,7 +51,7 @@ assert.equal(messages[0].metrics.variantCount, 2);
 assert.equal(messages[0].metrics.hasSku, true);
 assert.equal(messages[0].metrics.hasAvailability, true);
 
-assert.ok(source.includes("scheduleScan(true);") && source.includes('if (location.pathname === "/") {\n        pollOfficialPage();\n        pollComparisonCollection();'), "初回HTML確認を状態取得直後に開始する");
+assert.ok(source.includes("CHECK_MONITOR_OWNER") && source.includes("isMonitorOwner && location.pathname === \"/\"") && source.includes("pollOfficialPage();") && source.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始する");
 assert.ok(source.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("retryDelays[failureCount - 1]"), "HTML取得失敗時に最初のバックオフ値から使う");
