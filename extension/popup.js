@@ -139,16 +139,15 @@ async function fetchOfficialThumbnails() {
     const next = candidates.map(item => {
       const code = String(item.code || "").toUpperCase();
       if (!seedCodes.has(code)) return item;
-      const imageUrl = imageByCode.get(code) || "";
-      if (item.imageUrl && item.imageUrl !== imageUrl) cleared++;
-      if (imageUrl) updated++;
-      const { imageUrl: _oldImage, ...withoutOldImage } = item;
-      return imageUrl ? { ...withoutOldImage, imageUrl, thumbnailSource: "official-exact-sku" } : withoutOldImage;
+      const imageUrl = imageByCode.get(code);
+      if (!imageUrl) return item; // Keep the currently displayed thumbnail if no verified replacement is available.
+      if (item.imageUrl !== imageUrl) updated++;
+      return { ...item, imageUrl, thumbnailSource: "official-exact-sku" };
     });
     await chrome.storage.local.set({ candidates: next, thumbnailLastFetchedAt: Date.now() });
     status.textContent = updated
-      ? updated + "件にSKU完全一致の公式画像を登録しました。" + (cleared ? " 旧画像 " + cleared + "件を入れ替えました。" : "") + (ambiguousCards ? " 判定が曖昧なカード " + ambiguousCards + "件は登録を見送りました。" : "")
-      : "SKUを一意に確認できる画像はありませんでした。" + (ambiguousCards ? " 曖昧なカード " + ambiguousCards + "件は安全のため登録していません。" : "");
+      ? updated + "件にSKU完全一致の公式画像を登録・更新しました。" + (ambiguousCards ? " 判定が曖昧なカード " + ambiguousCards + "件は既存画像を保持しました。" : "")
+      : "新しいSKU完全一致画像は見つかりませんでした。現在表示中のサムネイルは保持しています。" + (ambiguousCards ? " 曖昧なカード " + ambiguousCards + "件は既存画像を保持しました。" : "");
     button.textContent = "公式画像を再取得";
     await load();
   } catch (error) {
@@ -349,6 +348,89 @@ function renderPrioritySlots(candidates, slots) {
     host.append(wrap);
   });
 }
+async function load() {
+  await ensureSeedCatalog();
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs"]);
+  const candidates = state.candidates || [];
+  const discoveries = state.discoveredProducts || [];
+  const session = state.purchaseSession || { status: "idle" };
+  $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
+  $("#statusDetail").textContent = confirmedToday
+    ? "本日の起動を確定済み。11:55から毎秒ページ変化を確認し、一覧・購入待ちページは15秒間隔で再読み込みします。翌日は自動で未確定に戻ります。"
+    : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
+  $("#statusDot").classList.toggle("on", confirmedToday);
+  $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
+  $("#toggleMonitor").classList.toggle("armed", confirmedToday);
+  $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
+  const reasonEl = $("#purchaseReason");
+  const reasonText = session.reason || (session.status === "stopped" ? (state.status || "") : "");
+  reasonEl.textContent = reasonText;
+  reasonEl.hidden = !reasonText;
+  $("#resetPurchase").disabled = !session.status || session.status === "idle";
+  $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
+  renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
+  renderCommunication(state.communicationLogs || []);
+  $("#candidateCount").textContent = candidates.length + "件";
+  $("#candidateList").replaceChildren();
+
+  const ordered = [...candidates]
+    .sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" }));
+  for (let position = 0; position < ordered.length; position++) {
+    const item = ordered[position];
+    const row = document.createElement("div");
+    row.className = "candidate candidate-expanded";
+    const thumb = document.createElement("img");
+    thumb.className = "candidate-thumb";
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    if (item.imageUrl) thumb.src = item.imageUrl;
+    thumb.hidden = !item.imageUrl;
+    const info = document.createElement("div");
+    info.className = "candidate-info";
+    const title = document.createElement("strong");
+    title.textContent = item.code + " · " + item.name;
+    const detail = document.createElement("small");
+    detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
+    info.append(title, detail);
+    // 商品カタログは参照専用。バリエーション名などの自由入力欄は表示しない。
+    const actions = document.createElement("div");
+    actions.className = "candidate-actions";
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
+    remove.addEventListener("click", async () => {
+      const latest = await chrome.storage.local.get("candidates");
+      saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
+    });
+    actions.append(remove);
+    row.append(thumb, info, actions);
+    $("#candidateList").append(row);
+  }
+
+  $("#discoveryCount").textContent = discoveries.length + "件";
+  $("#discoveredList").replaceChildren();
+  for (const item of discoveries.slice(0, 12)) {
+    const row = document.createElement("div");
+    row.className = "candidate";
+    const thumb = document.createElement("img");
+    thumb.className = "candidate-thumb";
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    thumb.src = item.imageUrl || "";
+    thumb.hidden = !item.imageUrl;
+    const link = document.createElement("a");
+    link.className = "discovery-link";
+    link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = item.code + " · " + item.name;
+    const detail = document.createElement("small");
+    detail.className = "discovery-state";
+    detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
+      item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
+    link.append(detail); row.append(thumb, link); $("#discoveredList").append(row);
+  }
+}
+
 function renderCommunication(logs) {
   const panel = $("#communicationLog");
   panel.replaceChildren();
