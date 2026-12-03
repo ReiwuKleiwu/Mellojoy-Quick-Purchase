@@ -124,7 +124,7 @@ function validateCartSnapshot(cart, candidates) {
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
     const expectedName = normalize(candidate.name);
     const actualName = normalize(item.product_title || item.title);
-    if (!expectedName || !actualName || (!actualName.includes(expectedName) && !expectedName.includes(actualName))) {
+    if (!expectedName || !actualName || !actualName.includes(expectedName)) {
       return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
     }
     const expectedVariant = normalize(candidate.variantName);
