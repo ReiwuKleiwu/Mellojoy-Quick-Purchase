@@ -432,7 +432,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "imageLibrary", "productSeries"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -447,6 +447,18 @@ async function refreshPopup() {
   $("#fetchThumbnails").title = confirmedToday ? "監視中は画像取得を停止します" : "";
   $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
   $("#toggleMonitor").classList.toggle("armed", confirmedToday);
+  const detectionOnlyMode = state.detectionOnlyMode === true;
+  const testButton = $("#toggleDetectionTest");
+  testButton.textContent = "検知のみモード：" + (detectionOnlyMode ? "ON" : "OFF");
+  testButton.classList.toggle("test-mode-on", detectionOnlyMode);
+  testButton.disabled = Boolean(state.enabled) || session.status !== "idle";
+  const latestTestRun = (state.detectionTestRuns || []).at(-1);
+  $("#detectionTestSummary").textContent = latestTestRun
+    ? "最終記録 " + new Date(latestTestRun.at).toLocaleTimeString("ja-JP") +
+      " ／ 候補 " + latestTestRun.candidates.length + "件：" +
+      (latestTestRun.candidates.map(item => item.code).join("・") || "希望商品との一致なし") +
+      " ／ 検知元 " + (latestTestRun.sourcePages.join("＋") || "未記録")
+    : "テスト結果はまだありません。";
   const sessionCodes = session.mode === "batch" && Array.isArray(session.batchCandidates)
     ? session.batchCandidates.map(item => item.code).filter(Boolean).join(" / ")
     : (session.code || "");
@@ -946,7 +958,23 @@ $("#clearLogs").addEventListener("click", async () => {
   refreshPopup();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession)) refreshPopup();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns)) refreshPopup();
+});
+
+$("#toggleDetectionTest").addEventListener("click", async () => {
+  const { enabled, purchaseSession, detectionOnlyMode } = await chrome.storage.local.get(["enabled", "purchaseSession", "detectionOnlyMode"]);
+  if (enabled || (purchaseSession && purchaseSession.status !== "idle")) {
+    alert("監視停止中かつ購入処理が待機中の場合のみ切り替えできます。");
+    await refreshPopup();
+    return;
+  }
+  const next = !detectionOnlyMode;
+  if (next && !confirm("検知のみモードをONにします。検知候補は記録されますが、商品JSON照合・カート追加・チェックアウトには進みません。明日の検知統合テスト用に有効化しますか？")) return;
+  await chrome.storage.local.set({
+    detectionOnlyMode: next,
+    ...(next ? { detectionTestRuns: [], status: "検知統合テスト待機中" } : {})
+  });
+  await refreshPopup();
 });
 
 $("#toggleMonitor").addEventListener("click", async () => {
