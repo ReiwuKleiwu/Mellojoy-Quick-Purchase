@@ -28,3 +28,33 @@ for (const [name, path, status, expected] of cases) {
 console.log("監視ページ判定テスト: " + cases.length + "ケース PASS");
 console.log("トップページ / 商品一覧 / 購入中の商品ページを確認しました。");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
+
+const collectStart = source.indexOf("function officialImageUrl(");
+const collectEnd = source.indexOf("function isMonitorablePage(", collectStart);
+assert.ok(collectStart >= 0 && collectEnd > collectStart, "本番の商品リンク収集関数を取得できる");
+const collectSource = source.slice(collectStart, collectEnd);
+const collect = vm.runInNewContext(
+  "(function() { const CODE_RE = /\\\\b(?:A|Z)\\\\d{3}(?:-\\\\d{1,2})?\\\\b/g; const SOLD_OUT = /売り切れ|在庫切れ|sold\\\\s*out|out\\\\s*of\\\\s*stock/i; const ADD_LABEL = /カートに追加|add\\\\s*to\\\\s*cart|購入する/i; " +
+    collectSource + "; return collect; })()",
+  { URL, location: { origin: "https://www.mellojoyjapan.com", href: "https://www.mellojoyjapan.com/" }, document: {} }
+);
+const card = {
+  innerText: "新商品 サンプル A018",
+  textContent: "新商品 サンプル A018",
+  querySelector: () => null,
+  querySelectorAll: () => []
+};
+const homepageLink = {
+  href: "https://www.mellojoyjapan.com/products/sample-item",
+  innerText: "新商品 サンプル A018",
+  textContent: "新商品 サンプル A018",
+  closest: () => card,
+  getAttribute: () => ""
+};
+const homepageRoot = { querySelectorAll: () => [homepageLink] };
+const homepageItems = collect(homepageRoot, "https://www.mellojoyjapan.com/");
+assert.ok(homepageItems.some(item =>
+  item.code === "A018" && item.url === "https://www.mellojoyjapan.com/products/sample-item"
+), "トップページの商品リンクからSKUと商品URLを収集できること");
+console.log("トップページ商品リンク抽出テスト: PASS");
+
