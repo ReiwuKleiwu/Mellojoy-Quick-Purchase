@@ -30,6 +30,8 @@ jobs:
         run: node scripts/test-batch-communication.mjs
       - name: Test polling failure policy
         run: node scripts/test-polling-policy.mjs
+      - name: Test product card boundaries
+        run: node scripts/test-product-card-boundaries.mjs
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
       - name: Test single monitor ownership and detection sender gate

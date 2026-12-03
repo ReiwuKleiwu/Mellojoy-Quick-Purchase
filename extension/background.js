@@ -41,7 +41,27 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
   if (clock < "11:55") chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
   else await chrome.alarms.clear("mellojoy-daily-start");
 }
-async function setMonitorOwner(tabId, { reload = false } = {}) {
+function createSerialExecutor() {
+  let tail = Promise.resolve();
+  return task => {
+    const next = tail.then(task, task);
+    tail = next.catch(() => {});
+    return next;
+  };
+}
+const runMonitorOwnerTransition = createSerialExecutor();
+
+function selectMonitorOwnerTab(tabs, excludedTabId = null) {
+  return (Array.isArray(tabs) ? [...tabs] : [])
+    .filter(tab => Number.isInteger(tab?.id) && tab.id >= 0 && tab.id !== excludedTabId)
+    .sort((a, b) => (Number.isInteger(a.index) ? a.index : Number.MAX_SAFE_INTEGER) -
+      (Number.isInteger(b.index) ? b.index : Number.MAX_SAFE_INTEGER) || a.id - b.id)[0] || null;
+}
+function canTransferMonitorOwner({ enabled, dailyConfirmedDate, today, purchaseStatus, ownerTabId, excludedTabId }) {
+  if (!enabled || dailyConfirmedDate !== today || ownerTabId !== excludedTabId) return false;
+  return !["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseStatus);
+}
+async function applyMonitorOwner(tabId, { reload = false } = {}) {
   const ownerId = Number.isInteger(tabId) ? tabId : null;
   await chrome.storage.local.set({ monitorOwnerTabId: ownerId });
   const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
@@ -50,19 +70,29 @@ async function setMonitorOwner(tabId, { reload = false } = {}) {
   ));
   if (reload && ownerId !== null) await chrome.tabs.reload(ownerId);
 }
-async function transferMonitorOwner(excludedTabId = null) {
-  const { enabled, dailyConfirmedDate, purchaseSession = { status: "idle" } } =
-    await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession"]);
-  if (!enabled || dailyConfirmedDate !== japanDate() ||
-      ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseSession.status)) return;
-  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
-  const next = tabs.find(tab => Number.isInteger(tab.id) && tab.id !== excludedTabId);
-  await setMonitorOwner(next?.id ?? null, { reload: Boolean(next?.id) });
+async function setMonitorOwner(tabId, options = {}) {
+  return runMonitorOwnerTransition(() => applyMonitorOwner(tabId, options));
+}
+async function transferMonitorOwner(excludedTabId = null, expectedOwnerTabId = excludedTabId) {
+  return runMonitorOwnerTransition(async () => {
+    const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession", "monitorOwnerTabId"]);
+    const purchaseSession = state.purchaseSession || { status: "idle" };
+    if (!canTransferMonitorOwner({
+      enabled: state.enabled,
+      dailyConfirmedDate: state.dailyConfirmedDate,
+      today: japanDate(),
+      purchaseStatus: purchaseSession.status,
+      ownerTabId: state.monitorOwnerTabId,
+      excludedTabId: expectedOwnerTabId
+    })) return false;
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+    const next = selectMonitorOwnerTab(tabs, excludedTabId);
+    await applyMonitorOwner(next?.id ?? null, { reload: Boolean(next?.id) });
+    return true;
+  });
 }
 chrome.tabs.onRemoved.addListener(tabId => {
-  chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
-    if (monitorOwnerTabId === tabId) return transferMonitorOwner(tabId);
-  }).catch(() => {});
+  transferMonitorOwner(tabId, tabId).catch(() => {});
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (!changeInfo.url) return;
@@ -70,7 +100,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (monitorOwnerTabId !== tabId || ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseSession.status)) return;
     let url;
     try { url = new URL(changeInfo.url); } catch { return; }
-    if (url.origin !== "https://www.mellojoyjapan.com" || url.pathname !== "/") await transferMonitorOwner(tabId);
+    if (url.origin !== "https://www.mellojoyjapan.com" || url.pathname !== "/") {
+      await transferMonitorOwner(tabId, tabId);
+    }
   }).catch(() => {});
 });
 async function startMonitoringForToday() {

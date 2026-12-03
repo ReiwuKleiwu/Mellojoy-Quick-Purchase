@@ -248,7 +248,7 @@ assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式�
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
 assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
-assert.ok(contentScript.includes("card?.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
+assert.ok(contentScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(contentScript.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
 assert.ok(contentScript.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
