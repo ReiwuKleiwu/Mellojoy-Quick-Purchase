@@ -2,7 +2,8 @@ const $ = selector => document.querySelector(selector);
 const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
 async function ensureSeedCatalog() {
-  const obsoleteCodes = new Set(["Z0072-5", "Z0072-8", "Z0072-10", "Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
+  // Retired candidates use the corrected Z072 codes. Z027 was never a released product; remove any stale local entries too.
+  const obsoleteCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
