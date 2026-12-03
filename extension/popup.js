@@ -85,19 +85,28 @@ async function fetchOfficialThumbnails() {
         // Use the closest small card containing exactly one image. Never borrow
         // an image from a wider grid/container that may contain neighboring products.
         let card = link;
-        let image = link.querySelector("img");
-        for (let depth = 0; !image && depth < 6 && card?.parentElement; depth++) {
-          card = card.parentElement;
+        let image = null;
+        let codes = [];
+        for (let depth = 0; depth < 6 && card; depth++, card = card.parentElement) {
           const images = [...card.querySelectorAll("img")];
-          if (images.length === 1) image = images[0];
-          else if (images.length > 1) break;
+          if (images.length > 1) break;
+          if (images.length !== 1) continue;
+          const candidateImage = images[0];
+          const cardText = [card.textContent || "", candidateImage.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
+          const candidateCodes = [...new Set([...cardText.matchAll(/(?:A|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
+          if (candidateCodes.length > 1) break;
+          if (candidateCodes.length === 1) {
+            image = candidateImage;
+            codes = candidateCodes;
+            break;
+          }
         }
-        if (!image) continue;
+        if (!image || codes.length !== 1) {
+          seen.add(href);
+          continue;
+        }
         seen.add(href);
         pageProducts++;
-
-        const cardText = [card.textContent || "", image.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
-        const codes = [...new Set([...cardText.matchAll(/(?:A|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
         // Multiple codes in one card are ambiguous (often parent + variants).
         // Skip rather than assigning one product's photo to several SKUs.
         if (codes.length !== 1) {
