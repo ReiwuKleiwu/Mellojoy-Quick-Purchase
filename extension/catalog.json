@@ -8,7 +8,7 @@
   },
   {
     "code": "Z001",
-    "name": "贅沢スフレ（親シリーズ）",
+    "name": "贅沢スフレ",
     "texture": "クリーミークリーム",
     "status": "要確認",
     "enabledForPurchase": false
@@ -160,7 +160,7 @@
   },
   {
     "code": "Z074",
-    "name": "クッキークラブ（親シリーズ）",
+    "name": "クッキークラブ",
     "texture": "複数",
     "status": "要確認",
     "enabledForPurchase": false
@@ -286,7 +286,7 @@
   },
   {
     "code": "Z050",
-    "name": "フルーツマーケット（親シリーズ）",
+    "name": "フルーツマーケット",
     "texture": "複数",
     "status": "要確認",
     "enabledForPurchase": false
@@ -407,7 +407,7 @@
   },
   {
     "code": "Z058",
-    "name": "メロロマンス バレンタイン限定（親シリーズ）",
+    "name": "バレンタイン限定メロロマンス",
     "texture": "未分類",
     "status": "未確認",
     "enabledForPurchase": false
@@ -453,7 +453,7 @@
   },
   {
     "code": "Z091",
-    "name": "ハッピー・メロウィーン（親シリーズ）",
+    "name": "ハッピー・メロウィーン",
     "texture": "もちもちもち",
     "status": "未確認",
     "enabledForPurchase": false
