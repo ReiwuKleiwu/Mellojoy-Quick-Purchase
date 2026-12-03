@@ -2,15 +2,15 @@ const $ = selector => document.querySelector(selector);
 const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
 async function ensureSeedCatalog() {
-  const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
+  const obsoleteCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"]);
+  const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
-  const existing = state.candidates || [];
+  const existing = (state.candidates || []).filter(item => !obsoleteCodes.has(item.code));
   const existingByCode = new Map(existing.map(item => [item.code, item]));
   const seedCodes = new Set(seed.map(item => item.code));
 
-  // Always merge newly added catalog entries into local storage, while preserving
-  // user edits, image URLs, priorities, and custom candidates.
+  // Merge the canonical catalog while preserving user-managed fields for valid entries.
   const mergedSeed = seed.map(item => {
     const old = existingByCode.get(item.code) || {};
     return {
@@ -23,8 +23,31 @@ async function ensureSeedCatalog() {
   const customCandidates = existing.filter(item => !seedCodes.has(item.code));
   const merged = [...mergedSeed, ...customCandidates];
 
-  if (JSON.stringify(existing) !== JSON.stringify(merged) || !state.candidatesSeeded) {
-    await chrome.storage.local.set({ candidates: merged, candidatesSeeded: true });
+  // Remove retired codes from saved priority slots so they cannot remain selectable.
+  const slots = Array.isArray(state.prioritySlots) ? state.prioritySlots : ["", "", ""];
+  const cleanedSlots = slots.map(slot => {
+    const variantCode = typeof slot === "string" ? slot : slot?.variantCode;
+    const groupCode = typeof slot === "string" ? "" : slot?.groupCode;
+    return obsoleteCodes.has(variantCode) || obsoleteCodes.has(groupCode)
+      ? { groupCode: "", variantCode: "" } : slot;
+  });
+  const slotsChanged = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
+  const series = Array.isArray(state.productSeries) ? state.productSeries : [];
+  const withoutRetiredSeries = series.filter(item => item.code !== "Z072");
+  const withSakura = withoutRetiredSeries.some(item => item.code === "Z071")
+    ? withoutRetiredSeries
+    : [...withoutRetiredSeries, { code: "Z071", name: "桜シーズン" }];
+  const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(merged);
+
+  if (candidatesChanged || !state.candidatesSeeded || slotsChanged ||
+      JSON.stringify(series) !== JSON.stringify(withSakura)) {
+    await chrome.storage.local.set({
+      candidates: merged,
+      candidatesSeeded: true,
+      prioritySlots: cleanedSlots,
+      productSeries: withSakura,
+      ...(slotsChanged ? { enabled: false, dailyConfirmedDate: "", status: "旧候補を整理したため起動未確定" } : {})
+    });
   }
 }
 function sessionLabel(session = {}) {
