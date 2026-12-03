@@ -74,7 +74,7 @@ assert.equal(conflicting[0].state, "unknown", "同時刻の在庫表示不一致
 const expiredMerge = merge([
   { source: "homepage", observedAt: 10000, items: homepage },
   { source: "collection", observedAt: 6000, items: collection }
-], 13000);
+], 12500);
 assert.deepEqual(Array.from(expiredMerge, item => item.code), ["A018", "A021"], "古いページ結果を購入候補セットから除外する");
 
 const urlOnly = merge([
