@@ -112,3 +112,5 @@ assert.ok(popupHtml.includes('id="imageLibraryList"'), "画像ライブラリ表
 assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通処理をポップアップから読み込むこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動割り当て元を記録すること");
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
+assert.ok(thumbnailUtils.includes("totalMinutes >= 715 && totalMinutes <= 730"), "公式画像取得を日本時間11:55〜12:10に制限すること");
+assert.ok(popupScript.includes("isWithinOfficialWindow"), "ポップアップからの画像取得に時間制限を適用すること");
