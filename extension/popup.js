@@ -568,12 +568,10 @@ async function refreshPopup() {
           ? MellojoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code })
           : candidate
       );
-      const updatedDiscoveries = (latest.discoveredProducts || []).map(discovery =>
-        discovery.code === item.code && discovery.url === item.url
-          ? { ...discovery, resolution: "linked", matchedCandidateCode: target.value, resolvedAt: Date.now(), imageAssigned: Boolean(applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) }
-          : discovery
-      );
-      await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries });
+      const key = discoveryKey(item);
+      const updatedDiscoveries = (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key);
+      const deletedDiscoveries = [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500);
+      await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries, deletedDiscoveries });
       await refreshPopup();
     });
     const register = document.createElement("button");
@@ -661,11 +659,12 @@ async function refreshPopup() {
 
 function discoveryKey(item) { return String(item.code || "") + "|" + String(item.url || ""); }
 async function markDiscoveryRegistered(discoveries, item, resolution) {
-  const updated = discoveries.map(discovery =>
-    discovery.code === item.code && discovery.url === item.url
-      ? { ...discovery, resolution, resolvedAt: Date.now() } : discovery
-  );
-  await chrome.storage.local.set({ discoveredProducts: updated });
+  // 登録・修正が完了した候補は未処理候補一覧から取り除き、再検出でも復活させない。
+  const key = discoveryKey(item);
+  const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key);
+  const { deletedDiscoveries = [] } = await chrome.storage.local.get("deletedDiscoveries");
+  const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500);
+  await chrome.storage.local.set({ discoveredProducts: updated, deletedDiscoveries: tombstones });
 }
 function renderProductSeries(series, candidates) {
   const host = $("#seriesList");
