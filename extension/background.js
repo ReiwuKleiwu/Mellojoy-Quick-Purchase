@@ -345,7 +345,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const task = purchaseQueue.then(async () => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
-      if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
+      if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
       if (!candidate) {
         await chrome.storage.local.set({
@@ -402,7 +402,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
       if (message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening") return;
-      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:\/|$)/.test(sender.tab.url)) return;
+      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
       if (message.status === "cart-added") {
         const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
