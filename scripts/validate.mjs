@@ -38,6 +38,8 @@ for (const directory of ["products/items", "products/series"]) {
     const memo = fs.readFileSync(directory + "/" + filename, "utf8");
     assert.ok(catalog.some(item => item.code === code), directory + "/" + filename + " が現行商品台帳に存在すること");
     assert.ok(memo.toUpperCase().includes(code), directory + "/" + filename + " の本文にファイル名と同じ商品コードがあること");
+    const memoStatus = memo.match(/確認ステータス:\*\*\s*(未確認|要確認|確認済み|コード不一致)/)?.[1];
+    if (memoStatus) assert.equal(memoStatus, catalog.find(item => item.code === code)?.status, directory + "/" + filename + " の確認ステータスが現行カタログと一致すること");
     assert.ok(!/\b(?:Z067-2|Z072-5|Z072-8|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
   }
 }
