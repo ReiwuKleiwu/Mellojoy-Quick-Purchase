@@ -396,9 +396,10 @@
         const variant = variants[0];
         if (variant.available !== true) throw new Error(code + ": 現在購入可能な在庫がありません");
         const wantedVariant = normalizeBatchText(candidate.variantName);
-        const actualVariant = normalizeBatchText(variant.title);
-        if (wantedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-            !actualVariant.includes(wantedVariant))) {
+        const variantNames = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])]
+          .map(normalizeBatchText).filter(Boolean);
+        const variantTokens = variantNames.flatMap(value => value.split(/[\/,]/).filter(Boolean));
+        if (wantedVariant && !variantNames.includes(wantedVariant) && !variantTokens.includes(wantedVariant)) {
           throw new Error(code + ": 希望バリエーションと商品情報が一致しません");
         }
         const variantId = Number(variant.id);
