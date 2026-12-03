@@ -167,17 +167,19 @@
   },
   {
     "code": "Z079-3",
-    "name": "アイス特濃牛乳",
+    "name": "アイス 特濃牛乳",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z079"
   },
   {
     "code": "Z079-4",
-    "name": "アイスプレミアム抹茶",
+    "name": "アイス プレミアム抹茶",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "parentCode": "Z079"
   },
   {
     "code": "A043",
@@ -742,5 +744,12 @@
     "status": "未確認",
     "enabledForPurchase": false,
     "variantName": "Z024-6 スクエア"
+  },
+  {
+    "code": "Z079",
+    "name": "アイス",
+    "texture": "複数",
+    "status": "要確認",
+    "enabledForPurchase": false
   }
 ]
