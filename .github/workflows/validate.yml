@@ -28,6 +28,8 @@ jobs:
         run: node scripts/test-batch-purchase.mjs
       - name: Test batch purchase communication with mocked network
         run: node scripts/test-batch-communication.mjs
+      - name: Test polling failure policy
+        run: node scripts/test-polling-policy.mjs
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
       - name: Test single monitor ownership and detection sender gate

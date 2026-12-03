@@ -354,6 +354,19 @@ async function handleDetections(message, sender) {
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "MONITOR_ACCESS_BLOCKED") {
+    (async () => {
+      const { monitorOwnerTabId, enabled } = await chrome.storage.local.get(["monitorOwnerTabId", "enabled"]);
+      if (!enabled || sender.tab?.id !== monitorOwnerTabId ||
+          !/^https:\/\/www\.mellojoyjapan\.com\//.test(sender.tab?.url || "")) return { ok: false };
+      await chrome.alarms.clear("mellojoy-daily-start");
+      const reason = String(message.reason || "公式サイトの応答条件により停止").slice(0, 180);
+      await chrome.storage.local.set({ enabled: false, status: "通信条件により監視停止", monitorStopReason: reason });
+      await notify("Mellojoy監視を安全停止", reason.slice(0, 120));
+      return { ok: true };
+    })().then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (message?.type === "CHECK_MONITOR_OWNER") {
     chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
       sendResponse({ isOwner: Number.isInteger(sender.tab?.id) && sender.tab.id === monitorOwnerTabId });
