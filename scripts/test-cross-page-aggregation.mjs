@@ -17,6 +17,33 @@ const merge = vm.runInNewContext(
   "(" + extract("function mergeDetectionSnapshots(", "\n\n  function sendDetectionItems(", "ページ横断マージ") + ")",
   { Map, Set, Number, Array, String, URL, DETECTION_SNAPSHOT_TTL_MS: 2600 }
 );
+
+function createDispatchHarness() {
+  const messages = [], timers = new Map();
+  let nextTimerId = 1;
+  const context = {
+    Map, Set, Number, Array, String, URL,
+    DETECTION_SNAPSHOT_TTL_MS: 2600,
+    Date,
+    performance: { now: () => Date.now() },
+    lastItemSignatures: new Map(),
+    setTimeout: callback => { const id = nextTimerId++; timers.set(id, callback); return id; },
+    clearTimeout: id => timers.delete(id),
+    chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); } } }
+  };
+  const block = extract("const DETECTION_SNAPSHOT_TTL_MS", "  function scheduleScan(", "本番ディスパッチャー");
+  const dispatch = vm.runInNewContext(block + "\\ndispatchDetections", context);
+  return {
+    dispatch, messages, timers,
+    runNextTimer() {
+      const entry = timers.entries().next().value;
+      assert.ok(entry, "初回集約タイマーが登録される");
+      timers.delete(entry[0]);
+      entry[1]();
+    }
+  };
+}
+
 const homepage = [
   { code: "A018", name: "クラウドフロストドーナツ", url: "https://www.mellojoyjapan.com/products/a", state: "available" },
   { code: "A021", name: "癒しの猫爪", url: "https://www.mellojoyjapan.com/products/b", state: "unknown" }
@@ -60,6 +87,27 @@ assert.ok(source.includes("INITIAL_DETECTION_MERGE_WAIT_MS = 1500"), "初回は�
 assert.ok(source.includes("DETECTION_SNAPSHOT_TTL_MS = 2600"), "古いページスナップショットをTTLで除外する");
 assert.ok(source.includes('source: "merged-detection"'), "統合結果を専用sourceとしてログに記録する");
 assert.ok(source.includes("initialMergeFallback: initialTimeout"), "片ページ遅延時のフォールバックをログに記録する");
+
+
+const harness = createDispatchHarness();
+harness.dispatch(homepage, { source: "poll-html" });
+assert.equal(harness.messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 0,
+  "初回の片ページ結果だけでは購入候補メッセージを送らない");
+harness.dispatch(collection, { source: "collection-html" });
+const combinedMessage = harness.messages.find(message => message.type === "PRODUCT_DETECTIONS");
+assert.ok(combinedMessage, "2ページ目の結果が届いたら統合メッセージを送る");
+assert.deepEqual(combinedMessage.items.map(item => item.code), ["A018", "A021", "A029"],
+  "実際のディスパッチ処理でトップ・一覧の候補を1セットにする");
+assert.equal(combinedMessage.metrics.source, "merged-detection", "統合処理のsourceを記録する");
+assert.deepEqual(combinedMessage.metrics.sourcePages.sort(), ["collection", "homepage"],
+  "統合に使ったページをログに記録する");
+
+const fallbackHarness = createDispatchHarness();
+fallbackHarness.dispatch(homepage, { source: "poll-html" });
+fallbackHarness.runNextTimer();
+const fallbackMessage = fallbackHarness.messages.find(message => message.type === "PRODUCT_DETECTIONS");
+assert.ok(fallbackMessage, "1.5秒の初回待機後は片ページでフォールバックする");
+assert.equal(fallbackMessage.metrics.initialMergeFallback, true, "フォールバックをログへ記録する");
 
 console.log("複数ページ検知統合テスト: PASS");
 console.log("検証: 初回両ページ待機・片ページ遅延・TTL・SKU重複・URL重複・最新情報優先・在庫表示競合");
