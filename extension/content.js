@@ -234,7 +234,11 @@
   }
   function relevantMutation(record) {
     const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
-    if (target?.closest?.('a[href*="/products/"], [class*="card"], [class*="product"], li, article')) return true;
+    const productAncestor = target?.closest?.('a[href*="/products/"], [class*="card"], [class*="product"], li, article');
+    if (productAncestor && (
+      productAncestor.matches?.('a[href*="/products/"], [class*="card"], [class*="product"]') ||
+      hasProductLink(productAncestor)
+    )) return true;
     if (location.pathname.includes("/products/") &&
         target?.closest?.('form[action*="/cart/add"], [data-product-form], .product__info-container, media-gallery')) return true;
     if (record.type === "childList") {
@@ -247,7 +251,7 @@
   });
   observer.observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock"]
+    attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
