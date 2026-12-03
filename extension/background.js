@@ -342,7 +342,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.then(async () => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
-      if (!purchaseSession || purchaseSession.status !== "checking-cart" || purchaseSession.tabId !== sender.tab?.id) return;
+      if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
       if (!candidate) {
