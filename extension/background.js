@@ -4,7 +4,7 @@ const DEFAULTS = {
 };
 function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
 function japanClock() {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
 }
 function nextJapanStartEpoch() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -18,14 +18,14 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
   const today = japanDate();
   const clock = japanClock();
-  if (!enabled || dailyConfirmedDate !== today || clock > "12:10") {
+  if (!enabled || dailyConfirmedDate !== today || clock >= "12:10:00") {
     await chrome.alarms.clear("mellojoy-daily-start");
     if (enabled && dailyConfirmedDate !== today) {
       await chrome.storage.local.set({ enabled: false, status: "本日の起動未確定" });
     }
     return;
   }
-  if (immediateIfInWindow && clock >= "11:55" && clock <= "12:10") {
+  if (immediateIfInWindow && clock >= "11:55" && clock < "12:10:00") {
     await startMonitoringForToday();
     return;
   }
@@ -34,7 +34,7 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
 }
 async function startMonitoringForToday() {
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
-  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() > "12:10") return;
+  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() >= "12:10:00") return;
   await chrome.alarms.clear("mellojoy-daily-start");
   await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
   // 新商品を最初に探す起点は公式トップページ。商品ページでの最終確認は従来どおり維持する。
@@ -86,7 +86,7 @@ function addPerformanceMetric(metrics) {
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "mellojoy-daily-start") return;
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
-  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() > "12:10") {
+  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() >= "12:10:00") {
     await chrome.alarms.clear("mellojoy-daily-start");
     await chrome.storage.local.set({ enabled: false, status: "本日の起動未確定" });
     return;
@@ -133,7 +133,7 @@ async function handleDetections(message, sender) {
     enabled, monitorStart, candidates = [], lastDetections = {},
     discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = []
   } = state;
-  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() > "12:10" || !sender.tab?.id) return;
+  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" || !sender.tab?.id) return;
 
   const items = Array.isArray(message.items) ? message.items : [];
   const selectedCodes = prioritySlots
@@ -282,7 +282,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CONFIRM_DAILY_RUN") {
     (async () => {
       const today = japanDate();
-      if (japanClock() > "12:10") {
+      if (japanClock() >= "12:10:00") {
         await chrome.storage.local.set({ enabled: false, dailyConfirmedDate: "", status: "本日の監視時間外です" });
         await chrome.alarms.clear("mellojoy-daily-start");
         return { ok: false, reason: "本日の監視時間は終了しています" };
