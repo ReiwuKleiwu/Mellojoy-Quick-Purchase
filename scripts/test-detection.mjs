@@ -81,7 +81,11 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     chrome, console, Date, Map, Set, Object, Array, String, Number, Promise,
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
-  vm.runInNewContext(source, context, { filename: "background.js" });
+  const debugSource = source.replace(
+    '  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||\\n      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;',
+    '  console.log("HANDLE GATE", { enabled, daily: state.dailyConfirmedDate, today: japanDate(), clock: japanClock(), monitorStart, owner: state.monitorOwnerTabId, senderUrl: sender.tab?.url, senderId: sender.tab?.id, allowed: isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession) });\\n  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||\\n      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;'
+  );
+  vm.runInNewContext(debugSource, context, { filename: "background.js" });
   let response;
   await new Promise(resolve => {
     const keepAlive = listeners.message(
