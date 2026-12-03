@@ -42,6 +42,8 @@ jobs:
         run: node scripts/test-collection-detection.mjs
       - name: Test cross-page detection snapshot aggregation
         run: node scripts/test-cross-page-aggregation.mjs
+      - name: Test detection-only mode blocks purchase actions
+        run: node scripts/test-detection-only-mode.mjs
       - name: Test purchase session controls
         run: node scripts/test-purchase-controls.mjs
       - name: Test monitoring timing and JSON diagnostic
@@ -52,3 +54,4 @@ jobs:
           node --check extension/content.js
           node --check extension/thumbnail-utils.js
           node --check extension/popup.js
+          node --check scripts/test-detection-only-mode.mjs
