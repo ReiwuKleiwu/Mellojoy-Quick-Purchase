@@ -35,12 +35,24 @@ async function ensureSeedCatalog() {
   const slotsChanged = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
   const series = Array.isArray(state.productSeries) ? state.productSeries : [];
   const withoutRetiredSeries = series.filter(item => !["Z072", "Z027"].includes(item.code));
-  const sakuraEntry = withoutRetiredSeries.find(item => item.code === "Z071") || {};
-  const iceEntry = withoutRetiredSeries.find(item => item.code === "Z079") || {};
+  const managedSeries = [
+    ["A029", "カップケーキ（仮）"],
+    ["A033", "ながーいシリーズ"],
+    ["Z001", "贅沢スフレ"],
+    ["Z028", "チーズベアー"],
+    ["Z060", "ダブルブレッド極厚仕立て"],
+    ["Z062", "バタークリームチーズ"],
+    ["Z071", "桜シーズン"],
+    ["Z079", "アイス"]
+  ];
+  const managedCodes = new Set(managedSeries.map(([code]) => code));
   const withSakura = [
-    ...withoutRetiredSeries.filter(item => item.code !== "Z071" && item.code !== "Z079"),
-    { ...sakuraEntry, code: "Z071", name: "桜シーズン" },
-    { ...iceEntry, code: "Z079", name: "アイス" }
+    ...withoutRetiredSeries.filter(item => !managedCodes.has(item.code)),
+    ...managedSeries.map(([code, name]) => ({
+      ...(withoutRetiredSeries.find(item => item.code === code) || {}),
+      code,
+      name
+    }))
   ];
   const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(merged);
 
