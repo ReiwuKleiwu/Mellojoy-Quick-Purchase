@@ -137,3 +137,5 @@ assert.ok(popupScript.includes('商品カタログから削除'), "登録済み�
 assert.ok(popupScript.includes('履歴から削除'), "新商品検出履歴を削除できること");
 assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
+
+assert.ok(popupScript.includes('item.resolution === "series-registered" ? "親シリーズ登録済み"'), "親シリーズ登録結果を表示すること");
