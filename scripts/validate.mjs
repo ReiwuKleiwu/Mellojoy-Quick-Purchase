@@ -36,7 +36,7 @@ assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の�
 assert.ok(contentScript.includes("productPageWaiting"), "購入可能状態になるまで商品ページの再確認を続けること");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
-assert.ok(popupScript.includes('["checkout-ready", "checkout-opening"].includes(session.status)'), "注文完了記録がチェックアウト確認後に限定されること");
+assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを親コード単位でグループ化すること");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
