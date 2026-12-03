@@ -78,7 +78,7 @@ assert.ok(contentScript.includes('sessionStatus === "opening-product"'), "購入
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/"'), "監視開始時に公式トップページを開くこと");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
-assert.ok(background.includes("function validateCartSnapshot(cart, candidate)"), "Shopifyカート内容の構造化検証関数があること");
+assert.ok(background.includes("function validateCartSnapshot(cart, candidates)"), "Shopifyカート内容の構造化検証関数があること");
 assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
