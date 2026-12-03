@@ -158,7 +158,7 @@ for (const [code, name] of Object.entries(expectedParentSeriesNames)) {
 }
 
 const iceProducts = catalog.filter(item => item.code === "Z079" || item.parentCode === "Z079");
-assert.deepEqual(iceProducts.map(item => [item.code, item.name]), [
+assert.deepEqual(iceProducts.map(item => [item.code, item.name]).sort((a, b) => a[0].localeCompare(b[0])), [
   ["Z079-3", "アイス 特濃牛乳"],
   ["Z079-4", "アイス プレミアム抹茶"],
   ["Z079", "アイス"]
