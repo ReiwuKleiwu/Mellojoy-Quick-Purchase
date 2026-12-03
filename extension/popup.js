@@ -678,7 +678,7 @@ function renderProductSeries(series, candidates) {
     if (!parentCode) continue;
     if (!combined.has(parentCode)) combined.set(parentCode, {
       code: parentCode,
-      name: candidate.name.replace(/\\s+[A-Z]?\\d{3}-\\d+$/, ""),
+      name: candidate.name.replace(/\s+[A-Z]?\d{3}-\d+$/, ""),
       inferred: true
     });
   }
