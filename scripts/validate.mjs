@@ -77,17 +77,21 @@ for (const group of uiGroups.values()) {
   }
 }
 const visibleCodes = new Set();
+const visibleVariantCodes = new Set();
 for (const group of uiGroups.values()) {
   assert.ok(group.code && group.name, `選択グループのコード・名称があること: ${group.code}`);
+  visibleCodes.add(group.code); // 親コードはシリーズ選択欄に表示される
   for (const variant of group.variants) {
-    assert.ok(!visibleCodes.has(variant.code), `選択UIで商品が重複しないこと: ${variant.code}`);
+    assert.ok(!visibleVariantCodes.has(variant.code), `選択UIで購入対象SKUが重複しないこと: ${variant.code}`);
+    visibleVariantCodes.add(variant.code);
     visibleCodes.add(variant.code);
     const searchable = [group.code, group.name, variant.code, variant.name, variant.texture, variant.variantName || ""].join(" ").toLocaleLowerCase("ja");
     assert.ok(searchable.includes(variant.code.toLocaleLowerCase("ja")), `SKUで検索可能: ${variant.code}`);
     assert.ok(searchable.includes(variant.name.toLocaleLowerCase("ja")), `商品名で検索可能: ${variant.code}`);
   }
 }
-assert.equal(visibleCodes.size, catalog.length, "カタログ全商品が希望選択UIのバリエーション一覧へ漏れなく一度ずつ表示されること");
+const missingFromPicker = catalog.filter(item => !visibleCodes.has(item.code)).map(item => item.code);
+assert.deepEqual(missingFromPicker, [], "カタログ全商品がシリーズ選択欄またはバリエーション欄に漏れなく表示されること");
 const sakuraGroup = [...uiGroups.values()].find(group => group.code === "Z071");
 assert.ok(sakuraGroup, "桜シリーズが希望選択UIに存在すること");
 assert.deepEqual(sakuraGroup.variants.map(item => item.code).sort(), ["Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの全4商品が選択UIに存在すること");
