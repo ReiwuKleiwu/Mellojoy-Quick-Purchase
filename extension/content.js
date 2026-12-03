@@ -492,7 +492,6 @@
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
         // JSON診断はHTML監視を待たせず、商品一覧から既知の商品1件だけ別処理で確認する。
-        if (collectionPage) void probeAjaxProduct(items);
         failureCount = 0;
         nextPollAt = requestStartedAtEpoch + 1000;
       } catch (error) {
