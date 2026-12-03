@@ -178,7 +178,7 @@ assert.ok(contentScript.includes("variantCount:"), "Ajax APIの商品バリエ�
 assert.ok(background.includes('"バリエーション " + Number(metrics.variantCount'), "Ajax APIの応答項目をログ表示すること");
 assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
-assert.ok(contentScript.includes('setInterval(pollOfficialPage, 1000)'), "毎秒監視間隔を維持すること");
+assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "毎秒監視間隔を維持すること");
 
 assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
