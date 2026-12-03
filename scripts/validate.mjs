@@ -15,11 +15,11 @@ assert.equal(manifest.background.service_worker, "background.js");
 assert.ok(manifest.host_permissions.includes("https://www.mellojoyjapan.com/*"));
 assert.ok(Array.isArray(catalog) && catalog.length > 0, "商品台帳が空でないこと");
 
-const documentedCodes = [...productCatalogDoc.matchAll(/^\\|\\s*((?:A|Z)\\d{3}(?:-\\d{1,2})?)\\s*\\|/gm)].map(match => match[1]);
+const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
 for (const directory of ["products/items", "products/series"]) {
   for (const filename of fs.readdirSync(directory)) {
-    const match = filename.match(/^((?:A|Z)\\d{3}(?:-\\d{1,2})?)/i);
+    const match = filename.match(/^((?:A|Z)\d{3}(?:-\d{1,2})?)/i);
     if (!match) continue;
     const code = match[1].toUpperCase();
     assert.ok(catalog.some(item => item.code === code), directory + "/" + filename + " が現行商品台帳に存在すること");
