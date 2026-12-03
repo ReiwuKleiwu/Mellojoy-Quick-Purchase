@@ -1,5 +1,5 @@
 const DEFAULTS = {
-  enabled: false, monitorStart: "11:55", replenishTime: "12:00",
+  enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
 function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
@@ -226,14 +226,16 @@ function normalizeMatchText(value) {
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
-    "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots"
+    "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots", "detectionOnlyMode"
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
-    discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = []
+    discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
       !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
+
+  if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
   const items = Array.isArray(message.items) ? message.items : [];
   const selectedCodes = prioritySlots
@@ -254,7 +256,7 @@ async function handleDetections(message, sender) {
   };
 
   // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
-  if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
+  if (!detectionOnlyMode && purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
     const candidate = candidates.find(item => item.code === purchaseSession.code);
     if (!candidate || candidate.status === "コード不一致") return;
     const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
@@ -300,7 +302,47 @@ async function handleDetections(message, sender) {
     }
     matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
     const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
-    if (uniqueMatches.length) {
+    if (detectionOnlyMode) {
+      const batchCandidates = uniqueMatches.map(match => ({
+        ...match.candidate,
+        url: match.page.url,
+        detectedState: match.page.state
+      }));
+      const testRun = {
+        at: Date.now(),
+        source: message.metrics?.source || "unknown",
+        sourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+        sourceSnapshotCount: Number(message.metrics?.sourceSnapshotCount) || 0,
+        sourceSnapshotAgeMs: Number.isFinite(message.metrics?.sourceSnapshotAgeMs) ? message.metrics.sourceSnapshotAgeMs : null,
+        mergeWindowMs: Number(message.metrics?.mergeWindowMs) || 0,
+        initialMergeFallback: message.metrics?.initialMergeFallback === true,
+        candidates: batchCandidates.map(item => ({
+          code: item.code, name: item.name, variantName: item.variantName || "",
+          url: item.url, detectedState: item.detectedState
+        }))
+      };
+      const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
+      await chrome.storage.local.set({
+        detectionTestRuns: [...detectionTestRuns, testRun].slice(-100),
+        status: "検知統合テスト：候補を記録（購入処理なし）"
+      });
+      addCommunicationLog({
+        direction: "検知テスト",
+        message: "統合候補 " + batchCandidates.length + "件：" +
+          (batchCandidates.map(item => item.code).join(" / ") || "希望商品との一致なし") +
+          " ／ source " + testRun.sourcePages.join("+")
+      }).catch(() => {});
+      addPerformanceMetric({
+        source: "detection-only-test",
+        candidateCount: batchCandidates.length,
+        candidateCodes: batchCandidates.map(item => item.code),
+        sourcePages: testRun.sourcePages,
+        sourceSnapshotCount: testRun.sourceSnapshotCount,
+        sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
+        mergeWindowMs: testRun.mergeWindowMs,
+        initialMergeFallback: testRun.initialMergeFallback
+      }).catch(() => {});
+    } else if (uniqueMatches.length) {
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
