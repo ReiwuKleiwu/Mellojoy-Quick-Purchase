@@ -313,6 +313,7 @@
     let pollInFlight = false;
     let nextPollAt = 0;
     let failureCount = 0;
+    let ajaxProbeDone = false;
     const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     async function pollOfficialPage() {
       const state = stateCache;
@@ -361,6 +362,55 @@
         };
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
+        // Shopify Ajax Product APIの診断は、監視時間内に1ページにつき1商品だけ実行。
+        // 商品検知・購入処理には使用せず、HTML方式との応答時間・データ形式比較専用。
+        if (!ajaxProbeDone && collectionPage) {
+          const sample = items.find(item => item.url);
+          if (sample) {
+            ajaxProbeDone = true;
+            const productUrl = new URL(sample.url, location.href);
+            const match = productUrl.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+            if (productUrl.origin === "https://www.mellojoyjapan.com" && match) {
+              const apiStartedAt = performance.now();
+              const apiController = new AbortController();
+              const apiTimeout = setTimeout(() => apiController.abort(), 5000);
+              try {
+                const apiPath = productUrl.pathname.replace(/\\/$/, "") + ".js";
+                const apiResponse = await fetch(apiPath, {
+                  method: "GET", credentials: "same-origin", cache: "no-cache",
+                  headers: { Accept: "application/json" }, signal: apiController.signal
+                });
+                if (!apiResponse.ok || new URL(apiResponse.url).origin !== "https://www.mellojoyjapan.com") {
+                  throw new Error("Ajax Product APIの応答を確認できません");
+                }
+                const apiText = await apiResponse.text();
+                const apiFetchMs = performance.now() - apiStartedAt;
+                const apiParseStartedAt = performance.now();
+                const productJson = JSON.parse(apiText);
+                const apiParseMs = performance.now() - apiParseStartedAt;
+                chrome.runtime.sendMessage({
+                  type: "PERFORMANCE_METRICS",
+                  metrics: {
+                    source: "ajax-product-json", status: apiResponse.status,
+                    fetchMs: apiFetchMs, parseMs: apiParseMs,
+                    responseBytes: new TextEncoder().encode(apiText).byteLength,
+                    variantCount: Array.isArray(productJson.variants) ? productJson.variants.length : 0,
+                    hasSku: Array.isArray(productJson.variants) && productJson.variants.some(v => Boolean(v.sku)),
+                    hasAvailability: Array.isArray(productJson.variants) && productJson.variants.some(v => typeof v.available === "boolean")
+                  }
+                }).catch(() => {});
+              } catch (apiError) {
+                chrome.runtime.sendMessage({
+                  type: "PERFORMANCE_METRICS",
+                  metrics: { source: "ajax-product-json", fetchMs: performance.now() - apiStartedAt,
+                    error: String(apiError?.message || apiError) }
+                }).catch(() => {});
+              } finally {
+                clearTimeout(apiTimeout);
+              }
+            }
+          }
+        }
         failureCount = 0;
         nextPollAt = Date.now() + 1000;
       } catch (error) {
