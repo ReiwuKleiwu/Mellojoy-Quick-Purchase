@@ -279,6 +279,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       "変更 " + Number(metrics.changedCount || 0) + "/" + Number(metrics.totalCount || 0) + "件",
       "BG " + Number(metrics.backgroundMs || 0).toFixed(1) + "ms",
       metrics.responseBytes !== undefined ? "応答 " + Number(metrics.responseBytes) + "B" : "",
+      metrics.variantCount !== undefined ? "バリエーション " + Number(metrics.variantCount) + "件" : "",
+      metrics.hasSku !== undefined ? "SKU " + (metrics.hasSku ? "あり" : "なし") : "",
+      metrics.hasAvailability !== undefined ? "在庫状態 " + (metrics.hasAvailability ? "あり" : "なし") : "",
       metrics.error ? "エラー " + String(metrics.error).slice(0, 100) : "",
       "往復 " + Number(metrics.roundTripMs || 0).toFixed(1) + "ms"
     ].filter(Boolean);
