@@ -11,7 +11,7 @@ function extract(startText, endText, label) {
 }
 const hasPair = vm.runInNewContext(
   "(" + extract("function hasFreshDetectionSourcePair(", "\n\n  function mergeDetectionSnapshots(", "ページペア判定") + ")",
-  { Set, Number }
+  { Set, Number, DETECTION_SNAPSHOT_TTL_MS: 2600 }
 );
 const merge = vm.runInNewContext(
   "(" + extract("function mergeDetectionSnapshots(", "\n\n  function sendDetectionItems(", "ページ横断マージ") + ")",
