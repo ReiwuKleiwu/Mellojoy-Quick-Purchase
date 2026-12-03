@@ -300,24 +300,30 @@ assert.equal(prematureCheckout.state.purchaseSession.status, "adding-to-cart", "
 const transitionRace = await detect({
   candidates: variants,
   prioritySlots: slots,
-  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+  purchaseSession: { status: "checking-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
 });
+const correctCartSnapshot = {
+  cartData: { items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 8
+};
 await Promise.all([
-  dispatch(transitionRace, "CART_PAGE_LOADED", { bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3" }),
-  dispatch(transitionRace, "PURCHASE_RESULT", { status: "cart-added" }, "https://www.mellojoyjapan.com/products/paw-puff")
+  dispatch(transitionRace, "CART_PAGE_LOADED", correctCartSnapshot),
+  dispatch(transitionRace, "CART_PAGE_LOADED", correctCartSnapshot)
 ]);
 assert.equal(transitionRace.state.purchaseSession.status, "checkout-opening", "同時のカート確認通知でも状態遷移は一度だけ");
-assert.equal(transitionRace.tabMessages.filter(item => item.message.type === "GO_TO_CHECKOUT").length, 1, "カート画面遷移が競合してもチェックアウト指示は一度だけ");
+assert.equal(transitionRace.tabMessages.filter(item => item.message.type === "GO_TO_CHECKOUT").length, 1, "カート照合が競合してもチェックアウト指示は一度だけ");
 
 const wrongCartSource = await detect({
   candidates: variants,
   prioritySlots: slots,
-  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+  purchaseSession: { status: "checking-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(wrongCartSource, "CART_PAGE_LOADED", {
-  bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3"
+  cartData: { items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartFetchStatus: 200
 }, "https://www.mellojoyjapan.com/products/paw-puff");
-assert.equal(wrongCartSource.state.purchaseSession.status, "adding-to-cart", "商品ページからの偽カート通知を拒否する");
+assert.equal(wrongCartSource.state.purchaseSession.status, "checking-cart", "商品ページからの偽カート通知を拒否する");
 
 const wrongCheckoutSource = await detect({
   candidates: variants,
