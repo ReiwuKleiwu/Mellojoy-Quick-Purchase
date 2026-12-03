@@ -56,6 +56,7 @@ assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商�
 assert.ok(source.includes("retryDelays[failureCount - 1]"), "HTML取得失敗時に最初のバックオフ値から使う");
 assert.ok(source.includes("comparisonRetryDelays[collectionFailureCount - 1]"), "商品一覧失敗時に最初のバックオフ値から使う");
 assert.ok(source.includes("void probeAjaxProduct(items)"), "JSON診断をHTML監視から切り離して実行する");
+assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
 assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
 console.log("監視タイミング・Ajax診断テスト: PASS");
 console.log("1秒目標の開始時刻基準 / バックオフ / JSON診断1回制限 / HTML監視の非ブロッキングを確認");
