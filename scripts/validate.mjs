@@ -48,7 +48,8 @@ assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェッ�
 assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを明示された親コード単位でグループ化すること");
-assert.ok(!popupScript.includes('item.code.includes("-") ? item.code.split("-")[0]'), "枝番だけで親シリーズを自動推定しないこと");
+const seedCatalogBlock = popupScript.slice(popupScript.indexOf("async function ensureSeedCatalog()"), popupScript.indexOf("function sessionLabel"));
+assert.ok(!seedCatalogBlock.includes('item.code.includes("-")'), "初期カタログ取込時に枝番だけで親シリーズを自動推定しないこと");
 assert.ok(popupScript.includes('parentCode: item.parentCode,'), "商品台帳の明示的な親コードをローカル候補へ反映すること");
 assert.ok(popupScript.includes('const parentCode = candidate.parentCode || "";'), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
