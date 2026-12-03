@@ -395,7 +395,7 @@
     let collectionPollInFlight = false;
     let nextCollectionPollAt = 0;
     let collectionFailureCount = 0;
-    const comparisonRetryDelays = [5000, 10000, 20000, 30000];
+    const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     async function pollOfficialPage() {
       const state = stateCache;
@@ -523,7 +523,6 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const startedAt = performance.now();
-      const observedAt = Date.now();
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
         const response = await fetch(collectionUrl, {
@@ -544,6 +543,7 @@
         const collectStartedAt = performance.now();
         const items = collect(parsed, collectionUrl);
         const collectMs = performance.now() - collectStartedAt;
+        const observedAt = Date.now();
         recordPageComparison("collection", items, observedAt);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -555,7 +555,7 @@
           }
         }).catch(() => {});
         collectionFailureCount = 0;
-        nextCollectionPollAt = Date.now() + 5000;
+        nextCollectionPollAt = Date.now() + 1000;
       } catch (error) {
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -573,7 +573,7 @@
         collectionPollInFlight = false;
       }
     }
-    // トップページ監視に加え、商品一覧は5秒間隔に限定して比較計測する。
+    // トップページと商品一覧を同じ約1秒間隔で比較計測する。
     setInterval(() => {
       pollOfficialPage();
       if (location.pathname === "/") pollComparisonCollection();
