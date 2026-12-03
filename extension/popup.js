@@ -883,7 +883,8 @@ function downloadPerformanceData(format) {
       const columns = [
         "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
         "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
-        "hasAvailability", "backgroundMs", "roundTripMs", "error"
+        "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
+        "cartSku", "cartQuantity", "cartVerified", "error"
       ];
       const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
       const rows = performanceMetrics.map(entry => {
