@@ -11,7 +11,7 @@
   const lastItemSignatures = new Map();
   let forceNextDispatch = true;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
-  let stateCache = { enabled: false, monitorStart: "11:55", purchaseSession: { status: "idle" } };
+  let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   function visible(element) {
     if (!element) return false;
     const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
@@ -679,7 +679,7 @@
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
-    for (const key of ["enabled", "monitorStart", "purchaseSession"]) {
+    for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
       if (changes[key]) stateCache[key] = changes[key].newValue;
     }
     scheduleScan(true);
@@ -893,7 +893,7 @@
           collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
           totalCount: items.length, pageUrl: collectionUrl
         }, observedAt);
-        void probeAjaxProduct(items);
+        if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -928,7 +928,7 @@
         collectionPollInFlight = false;
       }
     }
-    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
+    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]).then(state => {
       stateCache = { ...stateCache, ...state };
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         isMonitorOwner = result?.isOwner === true;
