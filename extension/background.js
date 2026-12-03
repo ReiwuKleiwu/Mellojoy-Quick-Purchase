@@ -53,7 +53,7 @@ const runMonitorOwnerTransition = createSerialExecutor();
 
 function selectMonitorOwnerTab(tabs, excludedTabId = null) {
   return (Array.isArray(tabs) ? [...tabs] : [])
-    .filter(tab => Number.isInteger(tab?.id) && tab.id !== excludedTabId)
+    .filter(tab => Number.isInteger(tab?.id) && tab.id >= 0 && tab.id !== excludedTabId)
     .sort((a, b) => (Number.isInteger(a.index) ? a.index : Number.MAX_SAFE_INTEGER) -
       (Number.isInteger(b.index) ? b.index : Number.MAX_SAFE_INTEGER) || a.id - b.id)[0] || null;
 }
