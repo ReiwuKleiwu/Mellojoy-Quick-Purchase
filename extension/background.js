@@ -37,8 +37,9 @@ async function startMonitoringForToday() {
   if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() > "12:10") return;
   await chrome.alarms.clear("mellojoy-daily-start");
   await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
-  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/collections/*" });
-  if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/collections/all" });
+  // 新商品を最初に探す起点は公式トップページ。商品ページでの最終確認は従来どおり維持する。
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+  if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
   else if (tabs[0].id) await chrome.tabs.reload(tabs[0].id);
   await notify("Mellojoy監視を開始", "本日確定された設定で、日本公式ショップの商品確認を開始しました。");
 }
