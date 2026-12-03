@@ -6,7 +6,7 @@ const source = fs.readFileSync("extension/background.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
-const senderGate = vm.runInNewContext("(" + source.slice(gateStart, gateEnd).trim() + ")", {});
+const senderGate = vm.runInNewContext("(" + source.slice(gateStart, gateEnd).trim() + ")", { URL });
 assert.equal(senderGate("https://www.mellojoyjapan.com/", 7, 7, { status: "idle" }), true, "所有者トップページの検知を許可する");
 
 async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
