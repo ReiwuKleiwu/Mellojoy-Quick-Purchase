@@ -220,8 +220,13 @@ async function fetchOfficialThumbnails() {
     button.disabled = false;
   }
 }
-function buildProductGroups(candidates) {
+function buildProductGroups(candidates, productSeries = []) {
   const groups = new Map();
+  // 親シリーズ一覧を先に登録し、検索候補が商品候補の有無に左右されないようにする。
+  for (const series of productSeries || []) {
+    if (!series?.code) continue;
+    groups.set(series.code, { code: series.code, name: series.name || series.code, variants: [] });
+  }
   for (const item of candidates) {
     const groupCode = item.parentCode || item.code;
     if (!groups.has(groupCode)) groups.set(groupCode, { code: groupCode, name: "", variants: [] });
@@ -252,8 +257,8 @@ function normalizePrioritySlots(slots, candidates) {
     return { groupCode: value?.groupCode || "", variantCode: value?.variantCode || "" };
   });
 }
-function renderPrioritySlots(candidates, slots) {
-  const groups = buildProductGroups(candidates);
+function renderPrioritySlots(candidates, slots, productSeries = []) {
+  const groups = buildProductGroups(candidates, productSeries);
   const normalized = normalizePrioritySlots(slots, candidates);
   const host = $("#prioritySlots");
   host.replaceChildren();
@@ -433,7 +438,7 @@ async function refreshPopup() {
   reasonEl.hidden = !reasonText;
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
-  renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
+  renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);
