@@ -28,6 +28,22 @@
         ? url.href : "";
     } catch { return ""; }
   }
+  function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
+    let responseOrigin = "";
+    try { responseOrigin = new URL(responseUrl).origin; } catch {}
+    if (!responseOrigin || responseOrigin !== expectedOrigin) return { stop: true, reason: "公式サイト外への転送または不正な応答URLを検知" };
+    const code = Number(status) || 0;
+    if ([401, 403, 404, 429, 430].includes(code) || (code >= 400 && code < 500 && ![408, 425].includes(code))) {
+      return { stop: true, reason: "HTTP " + code + " のため監視を停止" };
+    }
+    return { stop: false };
+  }
+  function pollingFailureDecision(error, failureCount) {
+    if (error?.stopPolling) return { stop: true, delayMs: null, reason: String(error.message || "公式サイトの応答条件により停止") };
+    if (failureCount >= 3) return { stop: true, delayMs: null, reason: "通信エラーが3回連続したため監視を停止" };
+    const delays = [1000, 2000, 4000, 8000, 15000, 30000];
+    return { stop: false, delayMs: delays[Math.min(Math.max(failureCount - 1, 0), delays.length - 1)], reason: "" };
+  }
   function stockState(scope, text, detached = false) {
     const buttons = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])];
     const add = buttons.find(button => {
@@ -667,13 +683,13 @@
           headers: { Accept: "text/html" },
           signal: controller.signal
         });
-        if (response.status === 429 || response.status >= 500) {
-          throw new Error("公式サイトから一時的な制限・サーバーエラー応答");
+        const responsePolicy = pollingResponsePolicy(response.status, response.url);
+        if (responsePolicy.stop) {
+          const policyError = new Error(responsePolicy.reason);
+          policyError.stopPolling = true;
+          throw policyError;
         }
         if (!response.ok) throw new Error("公式ページの取得に失敗");
-        if (new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-          throw new Error("公式サイト外へのリダイレクトを検知したため停止");
-        }
         const html = await response.text();
         const fetchMs = performance.now() - requestStartedAt;
         const parseStartedAt = performance.now();
@@ -699,8 +715,14 @@
           metrics: { source: "poll-html", fetchMs: performance.now() - requestStartedAt,
             error: String(error?.message || error) }
         }).catch(() => {});
-        failureCount = Math.min(failureCount + 1, retryDelays.length);
-        nextPollAt = Date.now() + retryDelays[failureCount - 1];
+        failureCount += 1;
+        const decision = pollingFailureDecision(error, failureCount);
+        if (decision.stop) {
+          isMonitorOwner = false;
+          nextPollAt = Number.MAX_SAFE_INTEGER;
+          nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
+          chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "poll-html" }).catch(() => {});
+        } else nextPollAt = Date.now() + decision.delayMs;
       } finally {
         clearTimeout(timeoutId);
         pollInFlight = false;
@@ -728,12 +750,13 @@
           method: "GET", credentials: "same-origin", cache: "no-cache",
           headers: { Accept: "text/html" }, signal: controller.signal
         });
-        if (response.status === 429 || response.status >= 500) {
-          throw new Error("商品一覧ページがアクセス制限またはサーバーエラーを返しました");
+        const responsePolicy = pollingResponsePolicy(response.status, response.url);
+        if (responsePolicy.stop) {
+          const policyError = new Error(responsePolicy.reason);
+          policyError.stopPolling = true;
+          throw policyError;
         }
-        if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-          throw new Error("公式商品一覧ページの取得に失敗しました");
-        }
+        if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
         const html = await response.text();
         const fetchMs = performance.now() - startedAt;
         const parseStartedAt = performance.now();
@@ -770,8 +793,14 @@
             observedAt, error: String(error?.message || error)
           }
         }).catch(() => {});
-        collectionFailureCount = Math.min(collectionFailureCount + 1, comparisonRetryDelays.length);
-        nextCollectionPollAt = Date.now() + comparisonRetryDelays[collectionFailureCount - 1];
+        collectionFailureCount += 1;
+        const decision = pollingFailureDecision(error, collectionFailureCount);
+        if (decision.stop) {
+          isMonitorOwner = false;
+          nextPollAt = Number.MAX_SAFE_INTEGER;
+          nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
+          chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-html" }).catch(() => {});
+        } else nextCollectionPollAt = Date.now() + decision.delayMs;
       } finally {
         clearTimeout(timeoutId);
         collectionPollInFlight = false;
