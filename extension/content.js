@@ -398,7 +398,7 @@
         const wantedVariant = normalizeBatchText(candidate.variantName);
         const actualVariant = normalizeBatchText(variant.title);
         if (wantedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-            (!actualVariant.includes(wantedVariant) && !wantedVariant.includes(actualVariant)))) {
+            !actualVariant.includes(wantedVariant))) {
           throw new Error(code + ": 希望バリエーションと商品情報が一致しません");
         }
         const variantId = Number(variant.id);
