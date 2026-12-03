@@ -181,6 +181,13 @@ assert.ok(background.includes('"バリエーション " + Number(metrics.variant
 assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
 assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "毎秒監視間隔を維持すること");
+assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("async function probeAjaxProduct(items)"), "Ajax診断を独立した非同期処理に分離すること");
+assert.ok(contentScript.includes("void probeAjaxProduct(items)"), "Ajax診断をHTML監視の完了待ちにしないこと");
+assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
+assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
+assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
 assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
