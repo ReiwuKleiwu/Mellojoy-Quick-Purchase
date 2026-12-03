@@ -353,7 +353,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
         return;
       }
-      const result = validateCartSnapshot(message.cartData, candidate);
+      const result = validateCartSnapshot(message.cartData, { ...candidate, variantName: candidate.variantName || purchaseSession.variantName });
       const metric = {
         source: "cart-validation",
         status: Number(message.cartFetchStatus) || 0,
