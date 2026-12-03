@@ -383,13 +383,7 @@
   if (/\/checkouts?(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
   }
-  chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
-    stateCache = { ...stateCache, ...state };
-    scheduleScan(true);
-    // 初回HTML確認を待機タイマーに任せず、状態取得直後に開始する。
-    pollOfficialPage();
-    if (location.pathname === "/") pollComparisonCollection();
-  }).catch(() => {});
+
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     let pollInFlight = false;
     let nextPollAt = 0;
@@ -577,6 +571,13 @@
         collectionPollInFlight = false;
       }
     }
+    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
+      stateCache = { ...stateCache, ...state };
+      scheduleScan(true);
+      // 初回HTML確認を待機タイマーに任せず、状態取得直後に開始する。
+      pollOfficialPage();
+      if (location.pathname === "/") pollComparisonCollection();
+    }).catch(() => {});
     // トップページと商品一覧を同じ約1秒間隔で比較計測する。
     setInterval(() => {
       pollOfficialPage();
