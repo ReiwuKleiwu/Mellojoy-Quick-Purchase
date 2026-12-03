@@ -386,8 +386,11 @@
   chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
     stateCache = { ...stateCache, ...state };
     scheduleScan(true);
+    // 初回HTML確認を待機タイマーに任せず、状態取得直後に開始する。
+    pollOfficialPage();
+    if (location.pathname === "/") pollComparisonCollection();
   }).catch(() => {});
-  if (location.pathname === "/" || /^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
+  if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     let pollInFlight = false;
     let nextPollAt = 0;
     let failureCount = 0;
