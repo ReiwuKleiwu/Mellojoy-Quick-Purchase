@@ -73,3 +73,14 @@
 .discovery-image-option { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12px; }
 .discovery-controls button { min-width: 0; }
 @media (max-width: 380px) { .discovery-controls { grid-template-columns: 1fr; } .discovery-controls select, .discovery-image-option { grid-column: auto; } }
+
+
+/* 商品登録・シリーズ管理 */
+.series-management{margin:8px 0;padding:9px;background:#fff;border:1px solid #e7e7e3;border-radius:9px}
+.series-list{display:grid;gap:6px}
+.series-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:7px;border-bottom:1px solid #eee;font-size:10px}
+.series-row button,.candidate-actions button{border:1px solid #ddd;border-radius:6px;background:#fff;padding:6px 8px;font-size:10px;cursor:pointer}
+.series-row button:disabled{opacity:.45;cursor:not-allowed}
+.discovery-controls .discovery-kind,.discovery-controls .discovery-name,.discovery-controls .discovery-code,.discovery-controls .discovery-parent,.discovery-controls .discovery-parent-name,.discovery-controls .discovery-texture{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;border:1px solid #ddd;border-radius:6px;background:#fff;padding:8px;font-size:11px}
+.discovery-controls [hidden]{display:none}
+.candidate-actions{display:flex;gap:4px;align-items:center}
