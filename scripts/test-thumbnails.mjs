@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const context = { URL };
 context.globalThis = context;
 vm.runInNewContext(fs.readFileSync("extension/thumbnail-utils.js", "utf8"), context);
-const utils = context.MeloJoyThumbnailUtils;
+const utils = context.MellojoyThumbnailUtils;
 const autoUrl = "https://cdn.shopify.com/s/files/1/0000/products/auto.jpg";
 const manualUrl = "https://cdn.shopify.com/s/files/1/0000/products/manual.jpg";
 const product = { code: "A089-1", name: "チョコレコード", imageUrl: autoUrl, autoImageUrl: autoUrl, thumbnailSource: "official-exact-sku" };
