@@ -198,6 +198,10 @@ assert.ok(contentScript.includes("fetchMs"), "公式HTML取得時間を計測す
 assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サイズを計測すること");
 assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseStartedAt"), "商品ページからカート確認までの処理時間を計測すること");
 assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
+assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
+assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10:00未満に限定すること");
+assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
+assert.ok(thumbnailUtils.includes("totalMinutes < 730"), "画像取得も12:10ちょうどで終了すること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
