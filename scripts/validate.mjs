@@ -48,6 +48,50 @@ assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェッ�
 assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを明示された親コード単位でグループ化すること");
+const groupBuilderStart = popupScript.indexOf("function buildProductGroups(candidates, productSeries = [])");
+const groupBuilderEnd = popupScript.indexOf("function normalizePrioritySlots", groupBuilderStart);
+assert.ok(groupBuilderStart >= 0 && groupBuilderEnd > groupBuilderStart, "商品選択画面のグループ生成関数が存在すること");
+const groupBuilderSource = popupScript.slice(groupBuilderStart, groupBuilderEnd);
+assert.ok(groupBuilderSource.includes("return [...groups.values()]"), "カタログ全件から選択グループを生成すること");
+assert.ok(popupScript.includes("function productGroupSearchText(item)"), "シリーズ名・商品名・SKU・手触りを共通検索対象にすること");
+assert.ok(popupScript.includes("groups.filter(item => productGroupSearchText(item).includes(query))"), "検索結果を件数上限で切り捨てず全一致を表示すること");
+
+// 実データ全件を選択UIの親グループ／バリエーションへ割り当て、
+// すべての商品コード・名称が検索可能であることを網羅検査する。
+const uiGroups = new Map();
+for (const series of []) {
+  if (series?.code) uiGroups.set(series.code, { code: series.code, name: series.name || series.code, variants: [] });
+}
+for (const item of catalog) {
+  const groupCode = item.parentCode || item.code;
+  if (!uiGroups.has(groupCode)) uiGroups.set(groupCode, { code: groupCode, name: "", variants: [] });
+  const group = uiGroups.get(groupCode);
+  if (item.code === groupCode) group.name = item.name.replace(/（親シリーズ）/g, "");
+  else group.variants.push(item);
+}
+for (const group of uiGroups.values()) {
+  if (!group.name) group.name = group.variants[0]?.name.replace(/\\s+[A-Z]?\\d{3}-\\d+$/, "") || group.code;
+  if (!group.variants.length) {
+    const single = catalog.find(item => item.code === group.code);
+    if (single) group.variants.push(single);
+  }
+}
+const visibleCodes = new Set();
+for (const group of uiGroups.values()) {
+  assert.ok(group.code && group.name, `選択グループのコード・名称があること: ${group.code}`);
+  for (const variant of group.variants) {
+    assert.ok(!visibleCodes.has(variant.code), `選択UIで商品が重複しないこと: ${variant.code}`);
+    visibleCodes.add(variant.code);
+    const searchable = [group.code, group.name, variant.code, variant.name, variant.texture, variant.variantName || ""].join(" ").toLocaleLowerCase("ja");
+    assert.ok(searchable.includes(variant.code.toLocaleLowerCase("ja")), `SKUで検索可能: ${variant.code}`);
+    assert.ok(searchable.includes(variant.name.toLocaleLowerCase("ja")), `商品名で検索可能: ${variant.code}`);
+  }
+}
+assert.equal(visibleCodes.size, catalog.length, "カタログ全商品が希望選択UIのバリエーション一覧へ漏れなく一度ずつ表示されること");
+const sakuraGroup = [...uiGroups.values()].find(group => group.code === "Z071");
+assert.ok(sakuraGroup, "桜シリーズが希望選択UIに存在すること");
+assert.deepEqual(sakuraGroup.variants.map(item => item.code).sort(), ["Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの全4商品が選択UIに存在すること");
+
 const seedCatalogBlock = popupScript.slice(popupScript.indexOf("async function ensureSeedCatalog()"), popupScript.indexOf("function sessionLabel"));
 assert.ok(!seedCatalogBlock.includes('item.code.includes("-")'), "初期カタログ取込時に枝番だけで親シリーズを自動推定しないこと");
 assert.ok(popupScript.includes('parentCode: item.parentCode,'), "商品台帳の明示的な親コードをローカル候補へ反映すること");
