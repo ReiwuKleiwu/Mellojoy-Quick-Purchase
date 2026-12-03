@@ -147,6 +147,7 @@
   }
   async function startPurchase(candidate, detected) {
     if (purchaseBusy) return;
+    const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     try {
       if (!candidate?.code || candidate.status === "コード不一致") throw new Error("希望商品コードを特定できません");
@@ -248,7 +249,10 @@
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "cart-added" });
+      chrome.runtime.sendMessage({
+        type: "PURCHASE_RESULT", status: "cart-added",
+        metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
+      });
     } catch (error) {
       chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
