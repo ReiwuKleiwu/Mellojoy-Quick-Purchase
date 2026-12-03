@@ -14,7 +14,8 @@ assert.equal(utils.isOfficialImageUrl(autoUrl), true, "Shopify公式CDNの画像
 assert.equal(utils.isOfficialImageUrl("https://example.com/image.jpg"), false, "外部ドメイン画像を拒否する");
 assert.equal(utils.isOfficialImageUrl("http://cdn.shopify.com/image.jpg"), false, "HTTP画像を拒否する");
 assert.equal(utils.isWithinOfficialWindow(11, 55), true, "11:55の取得を許可する");
-assert.equal(utils.isWithinOfficialWindow(12, 10), true, "12:10の取得を許可する");
+assert.equal(utils.isWithinOfficialWindow(12, 9), true, "12:09の取得を許可する");
+assert.equal(utils.isWithinOfficialWindow(12, 10), false, "12:10ちょうどは取得を終了する");
 assert.equal(utils.isWithinOfficialWindow(11, 54), false, "11:55より前の取得を拒否する");
 assert.equal(utils.isWithinOfficialWindow(12, 11), false, "12:10より後の取得を拒否する");
 
