@@ -14,8 +14,8 @@ const isMonitorablePage = vm.runInNewContext(
 
 const cases = [
   ["公式トップページ", "/", "idle", true],
-  ["商品一覧ページ", "/collections/all", "idle", true],
-  ["商品一覧の別パス", "/collections/new", "idle", true],
+  ["商品一覧ページは比較専用", "/collections/all", "idle", false],
+  ["商品一覧の別パスも単独監視しない", "/collections/new", "idle", false],
   ["購入対象の商品ページ", "/products/sample-item", "opening-product", true],
   ["待機中の商品ページ", "/products/sample-item", "idle", false],
   ["カートページ", "/cart", "idle", false],
@@ -26,6 +26,6 @@ for (const [name, path, status, expected] of cases) {
   assert.equal(isMonitorablePage(path, status), expected, name + "の監視対象判定");
 }
 console.log("監視ページ判定テスト: " + cases.length + "ケース PASS");
-console.log("トップページ / 商品一覧 / 購入中の商品ページを確認しました。");
+console.log("トップページ / 比較専用の商品一覧タブ除外 / 購入中の商品ページを確認しました。");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
 
