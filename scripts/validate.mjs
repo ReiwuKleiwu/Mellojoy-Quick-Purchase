@@ -140,8 +140,6 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
 assert.ok(catalog.every(item => !["Z027", "Z027-5", "Z027-8"].includes(item.code)), "未発売のZ0027シリーズを商品台帳に含めないこと");
-assert.equal(catalog.find(item => item.code === "Z027-5").parentCode, "Z027", "Z027-5の親シリーズコード");
-assert.equal(catalog.find(item => item.code === "Z027-8").parentCode, "Z027", "Z027-8の親シリーズコード");
 
 const expectedParentSeriesNames = {
   "Z001": "贅沢スフレ",
