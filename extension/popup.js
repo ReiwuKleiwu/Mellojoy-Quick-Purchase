@@ -50,6 +50,7 @@ async function saveCandidates(candidates) {
   load();
 }
 
+// 監視中の商品一覧は15秒間隔で再読み込みし、サムネイル取得は手動実行時のみ行う。
 async function fetchOfficialThumbnails() {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
