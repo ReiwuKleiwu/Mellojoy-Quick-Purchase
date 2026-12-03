@@ -220,6 +220,14 @@ async function fetchOfficialThumbnails() {
     button.disabled = false;
   }
 }
+function productGroupSearchText(item) {
+  return [
+    item.code, item.name,
+    ...item.variants.flatMap(variant => [
+      variant.code, variant.name, variant.texture, variant.variantName || ""
+    ])
+  ].filter(Boolean).join(" ").toLocaleLowerCase("ja");
+}
 function buildProductGroups(candidates, productSeries = []) {
   const groups = new Map();
   // 親シリーズ一覧を先に登録し、検索候補が商品候補の有無に左右されないようにする。
@@ -286,7 +294,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
       groupSelect.append(blank);
       const query = filter.trim().toLocaleLowerCase("ja");
       for (const item of groups) {
-        if (query && !(item.code + " " + item.name).toLocaleLowerCase("ja").includes(query)) continue;
+        if (query && !productGroupSearchText(item).includes(query)) continue;
         const option = document.createElement("option");
         option.value = item.code;
         option.textContent = item.code + " · " + item.name;
@@ -299,12 +307,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
       const query = search.value.trim().toLocaleLowerCase("ja");
       suggestions.replaceChildren();
       if (!query) { suggestions.hidden = true; return; }
-      const matches = groups.filter(item => {
-        const haystack = [item.code, item.name, ...item.variants.flatMap(variant =>
-          [variant.code, variant.name, variant.texture, variant.variantName || ""])]
-          .join(" ").toLocaleLowerCase("ja");
-        return haystack.includes(query);
-      }).slice(0, 8);
+      const matches = groups.filter(item => productGroupSearchText(item).includes(query));
       if (!matches.length) {
         const empty = document.createElement("div");
         empty.className = "priority-suggestion-empty";
@@ -336,7 +339,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
     search.addEventListener("input", () => {
       const selected = groupSelect.value;
       const matchingSelected = groups.some(item => item.code === selected &&
-        (item.code + " " + item.name).toLocaleLowerCase("ja").includes(search.value.trim().toLocaleLowerCase("ja")));
+        productGroupSearchText(item).includes(search.value.trim().toLocaleLowerCase("ja")));
       renderGroupOptions(search.value, matchingSelected ? selected : "");
       renderSuggestions();
     });
