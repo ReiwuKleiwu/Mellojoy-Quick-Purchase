@@ -84,6 +84,10 @@ assert.ok(contentScript.includes("changedCount: changed.length"), "変化した�
 assert.ok(contentScript.includes("scheduleScan(true)"), "監視設定変更時は現在の商品情報を再同期すること");
 assert.ok(contentScript.includes("performance.now()"), "DOM収集・JSON/HTML解析時間を計測すること");
 assert.ok(contentScript.includes('type: "PERFORMANCE_METRICS"'), "処理時間をバックグラウンドへ記録すること");
+assert.ok(contentScript.includes("fetchMs"), "公式HTML取得時間を計測すること");
+assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サイズを計測すること");
+assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
+assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
 assert.ok(contentScript.includes('setInterval(pollOfficialPage, 1000)'), "毎秒監視間隔を維持すること");
 
