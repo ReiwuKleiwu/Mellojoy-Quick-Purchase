@@ -79,7 +79,7 @@ assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "" }]), "SKU�
 assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) => ({ variantId: index + 1, sku: "Z" + String(index + 1).padStart(3, "0") }))), "4商品以上を拒否する");
 
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
-assert.ok(contentScript.includes('fetch("/cart/add.js"'), "カート追加APIを1回のfetchで呼ぶ");
+assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(contentScript.includes("variant.available !== true"), "available=true以外を除外する");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
