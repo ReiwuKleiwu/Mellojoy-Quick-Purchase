@@ -54,7 +54,7 @@ for (const item of catalog) {
   seen.add(item.code);
 }
 
-assert.ok(background.includes('"opening-product"'), "商品一覧から詳細ページへ進む状態があること");
+assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
