@@ -26,7 +26,7 @@ const validateCartSnapshot = vm.runInNewContext(
 const payloadSource = extract(
   contentScript,
   "function buildBatchCartPayload(",
-  "\n  function normalizeBatchText",
+  "\n  function shopifyAjaxPath",
   "一括カートpayload生成関数"
 );
 const buildBatchCartPayload = vm.runInNewContext(
