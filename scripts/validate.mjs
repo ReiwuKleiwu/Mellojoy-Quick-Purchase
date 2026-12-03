@@ -18,9 +18,9 @@ assert.ok(fs.existsSync("extension/" + manifest.action.default_popup), "Manifest
 for (const script of manifest.content_scripts || []) {
   for (const filename of script.js || []) assert.ok(fs.existsSync("extension/" + filename), "Content Scriptファイルが存在すること: " + filename);
 }
-const popupIds = [...popupHtml.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(new Set(popupIds).size, popupIds.length, "ポップアップHTMLのIDが重複しないこと");
-const popupSelectors = [...popupScript.matchAll(/\\$\\("#([^"]+)"\\)/g)].map(match => match[1]);
+const popupSelectors = [...popupScript.matchAll(/\$\("#([^"]+)"\)/g)].map(match => match[1]);
 assert.deepEqual([...new Set(popupSelectors)].filter(id => !popupIds.includes(id)), [], "popup.jsのID参照がHTMLにすべて存在すること");
 for (const asset of [...popupHtml.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])) {
   if (/^(?:https?:|data:|#)/i.test(asset)) continue;
