@@ -329,6 +329,7 @@
       pollInFlight = true;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const requestStartedAt = performance.now();
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
         const response = await fetch(location.href, {
@@ -346,16 +347,28 @@
           throw new Error("公式サイト外へのリダイレクトを検知したため停止");
         }
         const html = await response.text();
+        const fetchMs = performance.now() - requestStartedAt;
         const parseStartedAt = performance.now();
         const parsed = new DOMParser().parseFromString(html, "text/html");
         const parseMs = performance.now() - parseStartedAt;
         const collectStartedAt = performance.now();
         const items = collect(parsed, location.href);
         const collectMs = performance.now() - collectStartedAt;
-        dispatchDetections(items, { parseMs, collectMs, source: "poll" });
+        const metrics = {
+          source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
+          responseBytes: new TextEncoder().encode(html).byteLength,
+          totalCount: items.length
+        };
+        dispatchDetections(items, metrics);
+        chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
         failureCount = 0;
         nextPollAt = Date.now() + 1000;
       } catch (error) {
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: { source: "poll-html", fetchMs: performance.now() - requestStartedAt,
+            error: String(error?.message || error) }
+        }).catch(() => {});
         failureCount = Math.min(failureCount + 1, retryDelays.length - 1);
         nextPollAt = Date.now() + retryDelays[failureCount];
       } finally {
