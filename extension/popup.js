@@ -58,7 +58,7 @@ async function fetchOfficialThumbnails() {
     timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
   }).formatToParts(new Date());
   const time = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
-  if (!MeloJoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
+  if (!MellojoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
     status.textContent = "公式画像の取得は日本時間11:55〜12:10の補充時間内のみ実行できます。";
     return;
   }
@@ -127,7 +127,7 @@ async function fetchOfficialThumbnails() {
         if (!raw || raw.startsWith("data:")) continue;
         let imageUrl;
         try { imageUrl = new URL(raw.replace(/^\/\//, "https://"), "https://www.mellojoyjapan.com").href; } catch { continue; }
-        if (!MeloJoyThumbnailUtils.isOfficialImageUrl(imageUrl)) continue;
+        if (!MellojoyThumbnailUtils.isOfficialImageUrl(imageUrl)) continue;
 
         pageProducts++;
         collected++;
@@ -163,7 +163,7 @@ async function fetchOfficialThumbnails() {
       const imageUrl = imageByCode.get(code);
       if (!imageUrl || item.manualImageUrl) return item;
       if (item.imageUrl !== imageUrl) updated++;
-      return MeloJoyThumbnailUtils.applyAuto(item, imageUrl);
+      return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
     const nextLibrary = [...libraryById.values()].sort((a, b) => (b.lastSeenAt || b.addedAt || 0) - (a.lastSeenAt || a.addedAt || 0));
     await chrome.storage.local.set({
@@ -458,7 +458,7 @@ async function refreshPopup() {
       clearManual.addEventListener("click", async () => {
         const latest = await chrome.storage.local.get("candidates");
         const updated = (latest.candidates || []).map(candidate =>
-          candidate.code === item.code ? MeloJoyThumbnailUtils.clearManual(candidate) : candidate
+          candidate.code === item.code ? MellojoyThumbnailUtils.clearManual(candidate) : candidate
         );
         await chrome.storage.local.set({ candidates: updated });
         await refreshPopup();
@@ -554,8 +554,8 @@ async function refreshPopup() {
     applyImageLabel.className = "discovery-image-option";
     const applyImage = document.createElement("input");
     applyImage.type = "checkbox";
-    applyImage.checked = Boolean(item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl));
-    applyImage.disabled = !item.imageUrl || !MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl);
+    applyImage.checked = Boolean(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl));
+    applyImage.disabled = !item.imageUrl || !MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl);
     applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
     const linkButton = document.createElement("button");
     linkButton.type = "button";
@@ -567,13 +567,13 @@ async function refreshPopup() {
       const selected = (latest.candidates || []).find(candidate => candidate.code === target.value);
       if (!selected) { alert("割り当て先の商品が見つかりません。"); return; }
       const updatedCandidates = (latest.candidates || []).map(candidate =>
-        candidate.code === target.value && applyImage.checked && item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
-          ? MeloJoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code })
+        candidate.code === target.value && applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+          ? MellojoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code })
           : candidate
       );
       const updatedDiscoveries = (latest.discoveredProducts || []).map(discovery =>
         discovery.code === item.code && discovery.url === item.url
-          ? { ...discovery, resolution: "linked", matchedCandidateCode: target.value, resolvedAt: Date.now(), imageAssigned: Boolean(applyImage.checked && item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) }
+          ? { ...discovery, resolution: "linked", matchedCandidateCode: target.value, resolvedAt: Date.now(), imageAssigned: Boolean(applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) }
           : discovery
       );
       await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries });
@@ -624,7 +624,7 @@ async function refreshPopup() {
         code, name, ...(parent ? { parentCode: parent } : {}),
         texture: textureInput.value.trim() || "未分類", status: "未確認",
         enabledForPurchase: false, priority: currentCandidates.length,
-        ...(item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+        ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
           ? { imageUrl: item.imageUrl, thumbnailSource: "official-discovery" } : {})
       }];
       await chrome.storage.local.set({ candidates: nextCandidates, productSeries: series });
@@ -778,14 +778,14 @@ function renderImageLibrary(images, candidates) {
     const assign = document.createElement("button");
     assign.type = "button";
     assign.textContent = "この画像を割り当て";
-    assign.disabled = !image.url || !MeloJoyThumbnailUtils.isOfficialImageUrl(image.url);
+    assign.disabled = !image.url || !MellojoyThumbnailUtils.isOfficialImageUrl(image.url);
     assign.addEventListener("click", async () => {
       if (!select.value) { alert("割り当て先の商品を選択してください。"); return; }
       const latest = await chrome.storage.local.get("candidates");
       const target = (latest.candidates || []).find(candidate => candidate.code === select.value);
       if (!target) { alert("割り当て先の商品が見つかりません。"); return; }
       const updated = latest.candidates.map(candidate =>
-        candidate.code === select.value ? MeloJoyThumbnailUtils.applyManual(candidate, image) : candidate
+        candidate.code === select.value ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
       );
       await chrome.storage.local.set({ candidates: updated });
       await refreshPopup();
