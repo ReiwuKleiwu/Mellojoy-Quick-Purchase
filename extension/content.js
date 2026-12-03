@@ -97,6 +97,45 @@
     return pathname === "/" || /^\/collections(?:\/|$)/.test(pathname) ||
       (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
+  function buildPageComparisonEvents(pageType, items, seen, observedAt) {
+    const events = [];
+    for (const item of items || []) {
+      const code = String(item.code || "").trim().toUpperCase();
+      const productUrl = String(item.url || "");
+      const identity = code ? "code:" + code : productUrl ? "url:" + new URL(productUrl).pathname : "";
+      if (!identity) continue;
+      const key = pageType + "|" + identity;
+      const stockState = item.state || "unknown";
+      const previous = seen.get(key);
+      if (!previous) {
+        seen.set(key, { firstSeenAt: observedAt, stockState });
+        events.push({
+          event: "first-seen", pageType, productCode: code,
+          productName: String(item.name || ""), productUrl, stockState,
+          firstSeenAt: observedAt, observedAt
+        });
+      } else if (previous.stockState !== stockState) {
+        previous.stockState = stockState;
+        events.push({
+          event: "stock-state-change", pageType, productCode: code,
+          productName: String(item.name || ""), productUrl, stockState,
+          firstSeenAt: previous.firstSeenAt, observedAt
+        });
+      }
+    }
+    return events;
+  }
+  const comparisonSeen = new Map();
+  function recordPageComparison(pageType, items, observedAt = Date.now()) {
+    for (const event of buildPageComparisonEvents(pageType, items, comparisonSeen, observedAt)) {
+      chrome.runtime.sendMessage({
+        type: "PERFORMANCE_METRICS",
+        metrics: { source: "page-comparison", pageUrl: pageType === "homepage"
+          ? "https://www.mellojoyjapan.com/"
+          : "https://www.mellojoyjapan.com/collections/all", ...event }
+      }).catch(() => {});
+    }
+  }
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
@@ -141,6 +180,7 @@
         const collectStartedAt = performance.now();
         const items = collect();
         const collectMs = performance.now() - collectStartedAt;
+        if (withinWindow && location.pathname === "/") recordPageComparison("homepage", items);
         const force = forceNextDispatch;
         forceNextDispatch = false;
         dispatchDetections(items, { collectMs, source: "dom" }, force);
@@ -352,6 +392,10 @@
     let nextPollAt = 0;
     let failureCount = 0;
     let ajaxProbeDone = false;
+    let collectionPollInFlight = false;
+    let nextCollectionPollAt = 0;
+    let collectionFailureCount = 0;
+    const comparisonRetryDelays = [5000, 10000, 20000, 30000];
     const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     async function pollOfficialPage() {
       const state = stateCache;
@@ -392,6 +436,7 @@
         const collectStartedAt = performance.now();
         const items = collect(parsed, location.href);
         const collectMs = performance.now() - collectStartedAt;
+        if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
           responseBytes: new TextEncoder().encode(html).byteLength,
@@ -464,7 +509,74 @@
         pollInFlight = false;
       }
     }
-    // DOM変化はMutationObserverで即時検知。毎秒の通信確認は1件ずつ直列実行する。
-    setInterval(pollOfficialPage, 1000);
+    async function pollComparisonCollection() {
+      const state = stateCache;
+      const clock = japanClock();
+      const session = state.purchaseSession || { status: "idle" };
+      const withinWindow = state.enabled &&
+        clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+      if (location.pathname !== "/" || !withinWindow ||
+          ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
+          collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
+
+      collectionPollInFlight = true;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const startedAt = performance.now();
+      const observedAt = Date.now();
+      try {
+        const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
+        const response = await fetch(collectionUrl, {
+          method: "GET", credentials: "same-origin", cache: "no-cache",
+          headers: { Accept: "text/html" }, signal: controller.signal
+        });
+        if (response.status === 429 || response.status >= 500) {
+          throw new Error("商品一覧ページがアクセス制限またはサーバーエラーを返しました");
+        }
+        if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+          throw new Error("公式商品一覧ページの取得に失敗しました");
+        }
+        const html = await response.text();
+        const fetchMs = performance.now() - startedAt;
+        const parseStartedAt = performance.now();
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+        const parseMs = performance.now() - parseStartedAt;
+        const collectStartedAt = performance.now();
+        const items = collect(parsed, collectionUrl);
+        const collectMs = performance.now() - collectStartedAt;
+        recordPageComparison("collection", items, observedAt);
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: {
+            source: "page-comparison-poll", pageType: "collection",
+            pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
+            collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
+            totalCount: items.length, observedAt
+          }
+        }).catch(() => {});
+        collectionFailureCount = 0;
+        nextCollectionPollAt = Date.now() + 5000;
+      } catch (error) {
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: {
+            source: "page-comparison-poll", pageType: "collection",
+            pageUrl: "https://www.mellojoyjapan.com/collections/all",
+            fetchMs: performance.now() - startedAt,
+            observedAt, error: String(error?.message || error)
+          }
+        }).catch(() => {});
+        collectionFailureCount = Math.min(collectionFailureCount + 1, comparisonRetryDelays.length - 1);
+        nextCollectionPollAt = Date.now() + comparisonRetryDelays[collectionFailureCount];
+      } finally {
+        clearTimeout(timeoutId);
+        collectionPollInFlight = false;
+      }
+    }
+    // トップページ監視に加え、商品一覧は5秒間隔に限定して比較計測する。
+    setInterval(() => {
+      pollOfficialPage();
+      if (location.pathname === "/") pollComparisonCollection();
+    }, 1000);
   }
 })();
