@@ -193,13 +193,13 @@ async function handleDetections(message, sender) {
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = [...discoveredProducts];
   let discoveriesChanged = false;
-  for (const item of items.filter(item => item.code && !registered.has(item.code))) {
+  for (const item of items.filter(item => item.code)) {
     const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
     if (index < 0) {
-      discoveries.unshift({ ...item, firstSeenAt: Date.now(), lastSeenAt: Date.now() });
+      discoveries.unshift({ ...item, catalogMatchCode: registered.has(item.code) ? item.code : "", firstSeenAt: Date.now(), lastSeenAt: Date.now() });
       discoveriesChanged = true;
     } else if (discoveries[index].state !== item.state) {
-      discoveries[index] = { ...discoveries[index], ...item, lastSeenAt: Date.now() };
+      discoveries[index] = { ...discoveries[index], ...item, catalogMatchCode: registered.has(item.code) ? item.code : "", lastSeenAt: Date.now() };
       discoveriesChanged = true;
     }
   }
