@@ -176,7 +176,7 @@ assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopi
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
-assert.ok(contentScript.includes('type: "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
+assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
 
 assert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
