@@ -493,6 +493,7 @@ async function refreshPopup() {
       item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
     const resolutionLabel = item.resolution === "linked" ? "既存商品に割り当て済み：" + item.matchedCandidateCode :
       item.resolution === "registered" ? "新規登録済み" :
+      item.resolution === "series-registered" ? "親シリーズ登録済み" :
       item.resolution === "ignored" ? "対象外" :
       item.resolution === "hold" ? "保留中" : "未処理";
     detail.textContent = stateLabel + " ／ " + resolutionLabel;
