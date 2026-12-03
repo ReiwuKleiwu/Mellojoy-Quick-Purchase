@@ -92,6 +92,33 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   }
   await startMonitoringForToday();
 });
+function validateCartSnapshot(cart, candidate) {
+  if (!cart || !Array.isArray(cart.items)) return { ok: false, reason: "カート情報を取得できませんでした" };
+  if (cart.items.length !== 1) return { ok: false, reason: "カート内に対象商品以外の商品、または複数の商品行があります" };
+  const item = cart.items[0];
+  const expectedCode = String(candidate?.code || "").trim().toUpperCase();
+  const actualSku = String(item?.sku || "").trim().toUpperCase();
+  if (!expectedCode || !actualSku) return { ok: false, reason: "カート内の商品SKUを確認できません" };
+  if (actualSku !== expectedCode) return { ok: false, reason: "カート内の商品SKUが希望商品と一致しません" };
+  const quantity = Number(item.quantity);
+  if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（1個）と一致しません" };
+  const normalize = value => String(value || "").normalize("NFKC")
+    .toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+  const expectedName = normalize(candidate?.name);
+  const actualName = normalize(item.product_title || item.title);
+  if (expectedName && actualName && !actualName.includes(expectedName) && !expectedName.includes(actualName)) {
+    return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
+  }
+  const expectedVariant = normalize(candidate?.variantName);
+  const actualVariant = normalize(item.variant_title);
+  if (expectedVariant && actualVariant && actualVariant !== "defaulttitle" &&
+      !actualVariant.includes(expectedVariant) && !expectedVariant.includes(actualVariant)) {
+    return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
+  }
+  return { ok: true, sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
+    variantTitle: String(item.variant_title || "") };
+}
+
 function normalizeMatchText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
@@ -315,32 +342,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.then(async () => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
-      if (!purchaseSession || purchaseSession.status !== "adding-to-cart" || purchaseSession.tabId !== sender.tab?.id) return;
+      if (!purchaseSession || purchaseSession.status !== "checking-cart" || purchaseSession.tabId !== sender.tab?.id) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:\/|$)/.test(sender.tab.url)) return;
       const candidate = candidates.find(item => item.code === purchaseSession.code);
-      const bodyText = String(message.bodyText || "");
-      const body = normalizeMatchText(bodyText);
-      const wantedName = normalizeMatchText(candidate?.name);
-      const wantedVariant = normalizeMatchText(candidate?.variantName || purchaseSession.variantName);
-      const visibleCodes = bodyText.match(/\b(?:A|Z)\d{3}(?:-\d{1,2})?\b/g) || [];
-      const parentCode = candidate?.parentCode || "";
-      const conflictingVariant = Boolean(parentCode && visibleCodes.some(code =>
-        code.startsWith(parentCode + "-") && code !== purchaseSession.code
-      ));
-      const hasName = Boolean(wantedName && body.includes(wantedName));
-      const hasVariant = !wantedVariant || body.includes(wantedVariant);
-      const hasExactCode = visibleCodes.includes(purchaseSession.code);
-      const hasParentCode = Boolean(parentCode && visibleCodes.includes(parentCode));
-      const codeConsistent = !conflictingVariant && (!visibleCodes.length || hasExactCode || hasParentCode);
-      if (!hasName || !hasVariant || !codeConsistent) {
-        const stopped = { ...purchaseSession, status: "stopped", reason: "カート内の商品名・バリエーション・SKUを確認できません" };
-        await chrome.storage.local.set({ purchaseSession: stopped, status: "購入処理を要確認" });
-        await notify("カート内容を確認できません", "誤操作防止のためチェックアウトへ進まず停止しました。");
+      if (!candidate) {
+        await chrome.storage.local.set({
+          purchaseSession: { ...purchaseSession, status: "stopped", reason: "希望商品情報を読み込めません" },
+          status: "購入処理を要確認"
+        });
+        await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
         return;
       }
+      const result = validateCartSnapshot(message.cartData, candidate);
+      const metric = {
+        source: "cart-validation",
+        status: Number(message.cartFetchStatus) || 0,
+        fetchMs: Number(message.cartFetchMs) || 0,
+        cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
+        cartSku: result.sku || "",
+        cartQuantity: result.quantity || 0,
+        cartVerified: result.ok,
+        error: result.ok ? "" : (message.cartError || result.reason)
+      };
+      addPerformanceMetric(metric).catch(() => {});
+      if (!result.ok || message.cartError) {
+        const reason = message.cartError || result.reason;
+        await chrome.storage.local.set({
+          purchaseSession: { ...purchaseSession, status: "stopped", reason, updatedAt: Date.now() },
+          status: "カート内容の照合で停止"
+        });
+        await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
+        return;
+      }
+      addCommunicationLog({
+        direction: "計測",
+        message: "カート照合成功 / SKU " + result.sku + " / 数量 " + result.quantity +
+          " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
+      }).catch(() => {});
       await chrome.storage.local.set({
-        purchaseSession: { ...purchaseSession, status: "checkout-opening", updatedAt: Date.now() },
-        status: "チェックアウトへ移動中"
+        purchaseSession: { ...purchaseSession, status: "checkout-opening", cartVerifiedAt: Date.now(),
+          cartSku: result.sku, cartQuantity: result.quantity, updatedAt: Date.now() },
+        status: "カート照合完了・チェックアウトへ移動中"
       });
       try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
       catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
@@ -369,15 +411,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }).catch(() => {});
       }
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
-      const nextStatus = message.status === "cart-added" ? "checkout-opening" : message.status;
+      const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
       await chrome.storage.local.set({
         purchaseSession: { ...next, status: nextStatus },
         status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
-          message.status === "cart-added" ? "チェックアウトへ移動中" : "購入処理を要確認"
+          message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認"
       });
       if (message.status === "cart-added") {
-        try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
-        catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
+        try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
+        catch {
+          await chrome.storage.local.set({
+            purchaseSession: { ...next, status: "stopped", reason: "カートページを開けませんでした" },
+            status: "カート確認で停止"
+          });
+          await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
+        }
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
       } else await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
