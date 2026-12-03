@@ -6,7 +6,7 @@ const source = fs.readFileSync("extension/content.js", "utf8");
 const start = source.indexOf("function buildBatchCartPayload(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "一括購入関数群を本番コードから抽出できる");
-const executable = source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = "let purchaseBusy = false;\\n" + source.slice(start, end) + "\\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
