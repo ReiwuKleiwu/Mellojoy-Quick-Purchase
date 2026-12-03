@@ -58,9 +58,10 @@ async function runScenario(name, options = {}) {
       const url = String(input);
       calls.push({ url, method: init.method || "GET", body: init.body });
       if (url.endsWith("/cart.js") && (init.method || "GET") === "GET") {
+        const cart = options.baselineCart || { item_count: 0, items: [] };
         return {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
-          json: async () => ({ item_count: 0, items: [] })
+          json: async () => cart
         };
       }
       if (url.includes("/products/") && url.endsWith(".js")) {
@@ -71,9 +72,14 @@ async function runScenario(name, options = {}) {
         const candidate = candidates.find(item => url.includes(item.url.split("/").pop()));
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
+        if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
+        const product = makeProduct(candidate, index);
+        if (options.unavailableAll || options.unavailableFor === candidate.code) {
+          product.variants[0].available = false;
+        }
         return {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
-          json: async () => makeProduct(candidate, index)
+          json: async () => product
         };
       }
       if (url.endsWith("/cart/add.js") && init.method === "POST") {
@@ -86,6 +92,18 @@ async function runScenario(name, options = {}) {
           };
         }
         const payload = JSON.parse(init.body);
+        if (options.postFailure === "partial") {
+          return {
+            ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
+            json: async () => ({ items: payload.items.slice(0, 1) })
+          };
+        }
+        if (options.postFailure === "malformed") {
+          return {
+            ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
+            json: async () => ({ unexpected: true })
+          };
+        }
         return {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => ({ items: payload.items })
@@ -145,6 +163,36 @@ assert.match(timeout.result.metrics.cartAddError, /mock network timeout/, "タ�
 const concurrent = await runScenario("concurrent start", { concurrentStart: true });
 assert.equal(concurrent.postCount, 1, "同時に開始要求が来てもPOSTは1回だけ");
 assert.equal(concurrent.result.status, "cart-added", "同時開始でも処理を完了する");
+
+
+const occupiedCart = await runScenario("occupied baseline cart", {
+  baselineCart: { item_count: 1, items: [{ sku: "OTHER", quantity: 1 }] }
+});
+assert.equal(occupiedCart.result.status, "stopped", "購入前カートに商品があれば停止する");
+assert.equal(occupiedCart.postCount, 0, "既存カートがある場合は追加POSTしない");
+assert.equal(occupiedCart.calls.some(call => call.url.includes("/products/")), false, "既存カート検出後は商品APIも呼ばない");
+
+const unavailable = await runScenario("all products unavailable", { unavailableAll: true });
+assert.equal(unavailable.result.status, "stopped", "全商品が在庫なしなら停止する");
+assert.equal(unavailable.postCount, 0, "在庫なし商品を追加POSTしない");
+
+const partialProductFailure = await runScenario("one product API failure", {
+  productFailureFor: candidates[0].code
+});
+assert.equal(partialProductFailure.postCount, 1, "一部の商品API失敗後も確認済み商品だけを1回POSTする");
+const partialPayload = JSON.parse(partialProductFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body);
+assert.deepEqual(partialPayload, { items: [{ id: 9001, quantity: 1 }] }, "API取得に失敗した商品を一括payloadから除外する");
+assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 1, "除外商品と理由を記録する");
+
+const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
+assert.equal(partialAdd.postCount, 1, "部分追加応答後にPOSTを再送しない");
+assert.equal(partialAdd.result.metrics.cartAddResponseItems, 1, "部分追加応答の商品数を記録する");
+assert.equal(partialAdd.result.status, "cart-added", "部分応答後も実カート照合へ進める");
+
+const malformedAdd = await runScenario("malformed add response", { postFailure: "malformed" });
+assert.equal(malformedAdd.postCount, 1, "不正形式の応答後にPOSTを再送しない");
+assert.equal(malformedAdd.result.metrics.cartAddResponseItems, 0, "不正形式の応答を成功商品数0として記録する");
+assert.equal(malformedAdd.result.status, "cart-added", "不正形式の応答後も実カート照合へ進める");
 
 console.log("通信モック統合テスト: PASS");
 console.log("成功: Product JSON並列取得・複数商品1回POST・数量1固定");
