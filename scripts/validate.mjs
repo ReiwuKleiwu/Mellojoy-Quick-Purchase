@@ -134,7 +134,7 @@ assert.ok(background.includes("parentOf(other) === item.code"), "複数バリエ
 assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
 assert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
-assert.ok(background.includes("カート内の商品名・バリエーション・SKUを確認できません"), "カート内容が不一致ならチェックアウトへ進まないこと");
+assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
 assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
 assert.ok(background.includes('message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening"'), "カート確認前のcheckout通知を拒否すること");
