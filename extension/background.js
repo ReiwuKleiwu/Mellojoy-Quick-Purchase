@@ -2,6 +2,15 @@ const DEFAULTS = {
   enabled: false, monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
+function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
+  if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
+  let url;
+  try { url = new URL(senderUrl); } catch { return false; }
+  if (url.origin !== "https://www.mellojoyjapan.com") return false;
+  if (url.pathname === "/") return true;
+  return /^\/products\//.test(url.pathname) &&
+    purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
+}
 function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
 function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
@@ -32,6 +41,38 @@ async function scheduleDailyStart(immediateIfInWindow = false) {
   if (clock < "11:55") chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
   else await chrome.alarms.clear("mellojoy-daily-start");
 }
+async function setMonitorOwner(tabId, { reload = false } = {}) {
+  const ownerId = Number.isInteger(tabId) ? tabId : null;
+  await chrome.storage.local.set({ monitorOwnerTabId: ownerId });
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+  await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab =>
+    chrome.tabs.sendMessage(tab.id, { type: "MONITOR_OWNER_CHANGED", isOwner: tab.id === ownerId }).catch(() => {})
+  ));
+  if (reload && ownerId !== null) await chrome.tabs.reload(ownerId);
+}
+async function transferMonitorOwner(excludedTabId = null) {
+  const { enabled, dailyConfirmedDate, purchaseSession = { status: "idle" } } =
+    await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession"]);
+  if (!enabled || dailyConfirmedDate !== japanDate() ||
+      ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseSession.status)) return;
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+  const next = tabs.find(tab => Number.isInteger(tab.id) && tab.id !== excludedTabId);
+  await setMonitorOwner(next?.id ?? null, { reload: Boolean(next?.id) });
+}
+chrome.tabs.onRemoved.addListener(tabId => {
+  chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
+    if (monitorOwnerTabId === tabId) return transferMonitorOwner(tabId);
+  }).catch(() => {});
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (!changeInfo.url) return;
+  chrome.storage.local.get(["monitorOwnerTabId", "purchaseSession"]).then(async ({ monitorOwnerTabId, purchaseSession = { status: "idle" } }) => {
+    if (monitorOwnerTabId !== tabId || ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseSession.status)) return;
+    let url;
+    try { url = new URL(changeInfo.url); } catch { return; }
+    if (url.origin !== "https://www.mellojoyjapan.com" || url.pathname !== "/") await transferMonitorOwner(tabId);
+  }).catch(() => {});
+});
 async function startMonitoringForToday() {
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
   if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() >= "12:10:00") return;
@@ -39,8 +80,13 @@ async function startMonitoringForToday() {
   await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
   // 新商品を最初に探す起点は公式トップページ。商品ページでの最終確認は従来どおり維持する。
   const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
-  if (!tabs.length) await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
-  else if (tabs[0].id) await chrome.tabs.reload(tabs[0].id);
+  if (!tabs.length) {
+    const created = await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
+    await setMonitorOwner(created.id);
+  } else {
+    const owner = tabs.find(tab => Number.isInteger(tab.id));
+    await setMonitorOwner(owner?.id ?? null, { reload: Boolean(owner?.id) });
+  }
   await notify("Mellojoy監視を開始", "本日確定された設定で、日本公式ショップの商品確認を開始しました。");
 }
 async function notify(title, message) {
@@ -147,14 +193,15 @@ function normalizeMatchText(value) {
 }
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get([
-    "enabled", "dailyConfirmedDate", "monitorStart", "lastDetections", "candidates",
+    "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
     "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots"
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
     discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = []
   } = state;
-  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" || !sender.tab?.id) return;
+  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
+      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
 
   const items = Array.isArray(message.items) ? message.items : [];
   const selectedCodes = prioritySlots
@@ -307,6 +354,12 @@ async function handleDetections(message, sender) {
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "CHECK_MONITOR_OWNER") {
+    chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
+      sendResponse({ isOwner: Number.isInteger(sender.tab?.id) && sender.tab.id === monitorOwnerTabId });
+    }).catch(() => sendResponse({ isOwner: false }));
+    return true;
+  }
   if (message?.type === "CONFIRM_DAILY_RUN") {
     (async () => {
       const today = japanDate();
