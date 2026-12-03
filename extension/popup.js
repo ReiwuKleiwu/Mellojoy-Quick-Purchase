@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector);
-const CODE_PATTERN = /^(A\d{3}|Z\d{3}(?:-\d{1,2})?)$/i;
+const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
 async function ensureSeedCatalog() {
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates"]);
@@ -47,7 +47,7 @@ function sessionLabel(session = {}) {
 
 async function saveCandidates(candidates) {
   await chrome.storage.local.set({ candidates });
-  load();
+  refreshPopup();
 }
 
 // 監視中の商品一覧は15秒間隔で再読み込みし、サムネイル取得は手動実行時のみ行う。
@@ -175,7 +175,7 @@ async function fetchOfficialThumbnails() {
       updated + "件を自動更新しました。手動割り当て画像は保護しています。" +
       (ambiguousCards ? " SKU不明・複数SKUの画像 " + ambiguousCards + "件はライブラリ内で手動選択できます。" : "");
     button.textContent = "公式画像を再取得";
-    await load();
+    await refreshPopup();
   } catch (error) {
     status.textContent = "画像取得に失敗しました：" + (error?.message || "不明なエラー");
     button.textContent = "公式画像を再取得";
@@ -353,7 +353,7 @@ function renderPrioritySlots(candidates, slots) {
       next[index] = { groupCode: chosen?.code || "", variantCode: autoVariant };
       await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
-      load();
+      refreshPopup();
     });
     variant.addEventListener("change", async () => {
       const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
@@ -368,15 +368,15 @@ function renderPrioritySlots(candidates, slots) {
       next[index] = { groupCode: groupSelect.value, variantCode: variant.value };
       await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
-      load();
+      refreshPopup();
     });
     wrap.append(title, search, suggestions, groupSelect, variantLabel, variant, preview);
     host.append(wrap);
   });
 }
-async function load() {
+async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "imageLibrary"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "imageLibrary", "productSeries"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -397,6 +397,7 @@ async function load() {
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
+  renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);
   $("#candidateCount").textContent = candidates.length + "件";
@@ -424,11 +425,30 @@ async function load() {
     // 商品カタログは参照専用。バリエーション名などの自由入力欄は表示しない。
     const actions = document.createElement("div");
     actions.className = "candidate-actions";
-    const remove = document.createElement("button");
-    remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
-    remove.addEventListener("click", async () => {
+    const rename = document.createElement("button");
+    rename.type = "button"; rename.textContent = "名前変更"; rename.title = "商品名を変更";
+    rename.addEventListener("click", async () => {
+      const nextName = prompt("商品名を入力してください", item.name || "");
+      if (nextName === null) return;
+      const cleanName = nextName.trim();
+      if (!cleanName) { alert("商品名を空欄にはできません。"); return; }
       const latest = await chrome.storage.local.get("candidates");
-      saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
+      const updated = (latest.candidates || []).map(candidate => candidate.code === item.code ? { ...candidate, name: cleanName } : candidate);
+      await chrome.storage.local.set({ candidates: updated });
+      await refreshPopup();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.textContent = "削除"; remove.title = "商品カタログから削除"; remove.className = "remove";
+    remove.addEventListener("click", async () => {
+      if (!confirm(item.code + "「" + item.name + "」を商品カタログから削除しますか？購入優先枠に設定されている場合は、その枠も解除します。")) return;
+      const latest = await chrome.storage.local.get(["candidates", "prioritySlots"]);
+      const updated = (latest.candidates || []).filter(x => x.code !== item.code);
+      const slots = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || []).map(slot =>
+        slot.variantCode === item.code ? { groupCode: "", variantCode: "" } : slot
+      );
+      await chrome.storage.local.set({ candidates: updated, prioritySlots: slots, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
+      await refreshPopup();
     });
     if (item.manualImageUrl) {
       const clearManual = document.createElement("button");
@@ -441,11 +461,11 @@ async function load() {
           candidate.code === item.code ? MeloJoyThumbnailUtils.clearManual(candidate) : candidate
         );
         await chrome.storage.local.set({ candidates: updated });
-        await load();
+        await refreshPopup();
       });
       actions.append(clearManual);
     }
-    actions.append(remove);
+    actions.append(rename, remove);
     row.append(thumb, info, actions);
     $("#candidateList").append(row);
   }
@@ -479,6 +499,43 @@ async function load() {
     body.append(link, detail);
     const controls = document.createElement("div");
     controls.className = "discovery-controls";
+    const kind = document.createElement("select");
+    kind.className = "discovery-kind";
+    kind.innerHTML = '<option value="single">単品として登録</option><option value="variant">親シリーズから派生登録</option><option value="series">親シリーズとして登録</option>';
+    const nameInput = document.createElement("input");
+    nameInput.className = "discovery-name";
+    nameInput.type = "text";
+    nameInput.placeholder = "商品名";
+    nameInput.value = item.name || "";
+    const codeInput = document.createElement("input");
+    codeInput.className = "discovery-code";
+    codeInput.type = "text";
+    codeInput.placeholder = "個別商品コード（例：A089-1）";
+    codeInput.value = item.code || "";
+    const parentInput = document.createElement("input");
+    parentInput.className = "discovery-parent";
+    parentInput.type = "text";
+    parentInput.placeholder = "親シリーズコード（例：A089）";
+    parentInput.value = item.code && item.code.includes("-") ? item.code.split("-")[0] : "";
+    const parentNameInput = document.createElement("input");
+    parentNameInput.className = "discovery-parent-name";
+    parentNameInput.type = "text";
+    parentNameInput.placeholder = "親シリーズ名（新規の場合）";
+    const textureInput = document.createElement("input");
+    textureInput.className = "discovery-texture";
+    textureInput.type = "text";
+    textureInput.placeholder = "バリエーション・触感（任意）";
+    const syncRegistrationFields = () => {
+      const isVariant = kind.value === "variant";
+      const isSeries = kind.value === "series";
+      parentInput.hidden = !isVariant;
+      parentNameInput.hidden = !isVariant && !isSeries;
+      textureInput.hidden = !isVariant;
+      codeInput.placeholder = isSeries ? "親シリーズコード（例：A089）" : (isVariant ? "個別商品コード（例：A089-1）" : "単品コード（例：A039）");
+      if (isVariant && !parentInput.value && codeInput.value.includes("-")) parentInput.value = codeInput.value.split("-")[0];
+    };
+    kind.addEventListener("change", syncRegistrationFields);
+    syncRegistrationFields();
     const target = document.createElement("select");
     target.className = "discovery-target";
     const blank = document.createElement("option");
@@ -519,28 +576,55 @@ async function load() {
           : discovery
       );
       await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries });
-      await load();
+      await refreshPopup();
     });
     const register = document.createElement("button");
     register.type = "button";
     register.textContent = "新規商品として登録";
     register.disabled = !item.code || candidates.some(candidate => candidate.code === item.code) || item.resolution === "registered";
     register.addEventListener("click", async () => {
-      if (!item.code || !CODE_PATTERN.test(item.code)) { alert("有効なSKUが確認できないため登録できません。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts"]);
-      if ((latest.candidates || []).some(candidate => candidate.code === item.code)) { alert("同じSKUは既にカタログにあります。既存商品への割り当てを選択してください。"); return; }
-      const nextCandidates = [...(latest.candidates || []), {
-        code: item.code, name: item.name || "名称未登録", texture: "未分類", status: "未確認",
-        enabledForPurchase: false, priority: (latest.candidates || []).length,
+      const code = codeInput.value.trim().toUpperCase();
+      const name = nameInput.value.trim();
+      const parentCode = parentInput.value.trim().toUpperCase();
+      const parentName = parentNameInput.value.trim();
+      if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
+      if (!name) { alert("商品名を入力してください。"); return; }
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries"]);
+      const currentCandidates = latest.candidates || [];
+      const series = latest.productSeries || [];
+      if (kind.value === "series") {
+        if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください（例：A089）。"); return; }
+        const nextSeries = [...series.filter(entry => entry.code !== code), { code, name, updatedAt: Date.now() }];
+        await chrome.storage.local.set({ productSeries: nextSeries });
+        await markDiscoveryRegistered(latest.discoveredProducts || [], item, "series-registered");
+        await refreshPopup();
+        return;
+      }
+      if (currentCandidates.some(candidate => candidate.code === code)) { alert("同じ個別商品コードは既に登録されています。既存商品への割り当てを選択してください。"); return; }
+      let parent = "";
+      if (kind.value === "variant") {
+        if (!parentCode || code !== parentCode + "-" + code.split("-").at(-1) || !/^\d{1,2}$/.test(code.split("-").at(-1))) {
+          alert("派生商品のコードは親シリーズコード＋枝番（例：A089-1）にしてください。"); return;
+        }
+        if (parentCode.includes("-")) { alert("親シリーズコードに枝番は使用できません。"); return; }
+        parent = parentCode;
+        if (!series.some(entry => entry.code === parentCode)) {
+          if (!parentName) { alert("新しい親シリーズの場合は親シリーズ名も入力してください。"); return; }
+          series.push({ code: parentCode, name: parentName, updatedAt: Date.now() });
+        }
+      } else if (code.includes("-")) {
+        alert("枝番付きコードは「親シリーズから派生登録」を選択してください。"); return;
+      }
+      const nextCandidates = [...currentCandidates, {
+        code, name, ...(parent ? { parentCode: parent } : {}),
+        texture: textureInput.value.trim() || "未分類", status: "未確認",
+        enabledForPurchase: false, priority: currentCandidates.length,
         ...(item.imageUrl && MeloJoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
           ? { imageUrl: item.imageUrl, thumbnailSource: "official-discovery" } : {})
       }];
-      const nextDiscoveries = (latest.discoveredProducts || []).map(discovery =>
-        discovery.code === item.code && discovery.url === item.url
-          ? { ...discovery, resolution: "registered", resolvedAt: Date.now() } : discovery
-      );
-      await chrome.storage.local.set({ candidates: nextCandidates, discoveredProducts: nextDiscoveries });
-      await load();
+      await chrome.storage.local.set({ candidates: nextCandidates, productSeries: series });
+      await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
+      await refreshPopup();
     });
     const hold = document.createElement("button");
     hold.type = "button";
@@ -555,12 +639,76 @@ async function load() {
       if (!confirm("この検出商品を対象外にしますか？商品カタログや希望順位は変更されません。")) return;
       await updateDiscoveryResolution(item, "ignored");
     });
-    controls.append(target, applyImageLabel, linkButton, register, hold, ignore);
+    const deleteDiscovery = document.createElement("button");
+    deleteDiscovery.type = "button";
+    deleteDiscovery.textContent = "履歴から削除";
+    deleteDiscovery.addEventListener("click", async () => {
+      if (!confirm("この検出履歴を削除しますか？同じ商品が再検出されても自動で履歴に戻さないようにします。")) return;
+      const key = discoveryKey(item);
+      const latest = await chrome.storage.local.get(["discoveredProducts", "deletedDiscoveries"]);
+      const next = (latest.discoveredProducts || []).filter(entry => discoveryKey(entry) !== key);
+      const tombstones = [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500);
+      await chrome.storage.local.set({ discoveredProducts: next, deletedDiscoveries: tombstones });
+      await refreshPopup();
+    });
+    controls.append(kind, nameInput, codeInput, parentInput, parentNameInput, textureInput, target, applyImageLabel, linkButton, register, hold, ignore, deleteDiscovery);
     row.append(thumb, body, controls);
     $("#discoveredList").append(row);
   }
 }
 
+function discoveryKey(item) { return String(item.code || "") + "|" + String(item.url || ""); }
+async function markDiscoveryRegistered(discoveries, item, resolution) {
+  const updated = discoveries.map(discovery =>
+    discovery.code === item.code && discovery.url === item.url
+      ? { ...discovery, resolution, resolvedAt: Date.now() } : discovery
+  );
+  await chrome.storage.local.set({ discoveredProducts: updated });
+}
+function renderProductSeries(series, candidates) {
+  const host = $("#seriesList");
+  if (!host) return;
+  host.replaceChildren();
+  const entries = [...series].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+  if (!entries.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "親シリーズはまだ登録されていません。新商品取得時に「親シリーズとして登録」または派生商品登録から作成できます。";
+    host.append(empty);
+    return;
+  }
+  for (const entry of entries) {
+    const row = document.createElement("div");
+    row.className = "series-row";
+    const label = document.createElement("span");
+    const children = candidates.filter(item => item.parentCode === entry.code);
+    label.textContent = entry.code + " · " + entry.name + "（派生商品 " + children.length + "件）";
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.textContent = "名前変更";
+    rename.addEventListener("click", async () => {
+      const name = prompt("親シリーズ名を入力してください", entry.name);
+      if (name === null) return;
+      if (!name.trim()) { alert("シリーズ名を空欄にはできません。"); return; }
+      const latest = await chrome.storage.local.get("productSeries");
+      await chrome.storage.local.set({ productSeries: (latest.productSeries || []).map(item => item.code === entry.code ? { ...item, name: name.trim(), updatedAt: Date.now() } : item) });
+      await refreshPopup();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "削除";
+    remove.disabled = children.length > 0;
+    remove.title = children.length ? "派生商品があるシリーズは削除できません" : "親シリーズを削除";
+    remove.addEventListener("click", async () => {
+      if (children.length || !confirm(entry.code + " の親シリーズ情報を削除しますか？")) return;
+      const latest = await chrome.storage.local.get("productSeries");
+      await chrome.storage.local.set({ productSeries: (latest.productSeries || []).filter(item => item.code !== entry.code) });
+      await refreshPopup();
+    });
+    row.append(label, rename, remove);
+    host.append(row);
+  }
+}
 async function updateDiscoveryResolution(item, resolution) {
   const latest = await chrome.storage.local.get("discoveredProducts");
   const updated = (latest.discoveredProducts || []).map(discovery =>
@@ -568,7 +716,7 @@ async function updateDiscoveryResolution(item, resolution) {
       ? { ...discovery, resolution, resolvedAt: Date.now() } : discovery
   );
   await chrome.storage.local.set({ discoveredProducts: updated });
-  await load();
+  await refreshPopup();
 }
 
 function renderImageLibrary(images, candidates) {
@@ -621,7 +769,7 @@ function renderImageLibrary(images, candidates) {
         candidate.code === select.value ? MeloJoyThumbnailUtils.applyManual(candidate, image) : candidate
       );
       await chrome.storage.local.set({ candidates: updated });
-      await load();
+      await refreshPopup();
     });
     card.append(preview, info, select, assign);
     host.append(card);
@@ -661,10 +809,10 @@ $("#fetchThumbnails").addEventListener("click", fetchOfficialThumbnails);
 
 $("#clearLogs").addEventListener("click", async () => {
   await chrome.storage.local.set({ communicationLogs: [] });
-  load();
+  refreshPopup();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession)) load();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession)) refreshPopup();
 });
 
 $("#toggleMonitor").addEventListener("click", async () => {
@@ -673,7 +821,7 @@ $("#toggleMonitor").addEventListener("click", async () => {
   const type = enabled && dailyConfirmedDate === today ? "CANCEL_DAILY_RUN" : "CONFIRM_DAILY_RUN";
   const result = await chrome.runtime.sendMessage({ type });
   if (!result?.ok) alert(result?.reason || "本日の起動設定を変更できませんでした。");
-  await load();
+  await refreshPopup();
 });
 
 $("#markOrderComplete").addEventListener("click", async () => {
@@ -685,7 +833,7 @@ $("#markOrderComplete").addEventListener("click", async () => {
     purchaseSession: { ...purchaseSession, status: "completed", orderNumber: orderNumber.trim(), completedAt: Date.now() },
     status: "注文完了を記録済み"
   });
-  load();
+  refreshPopup();
 });
 
 $("#resetPurchase").addEventListener("click", async () => {
@@ -693,7 +841,7 @@ $("#resetPurchase").addEventListener("click", async () => {
   if (!ok) return;
   const { enabled } = await chrome.storage.local.get("enabled");
   await chrome.storage.local.set({ purchaseSession: { status: "idle" }, status: enabled ? "監視中" : "停止中" });
-  load();
+  refreshPopup();
 });
 
 $("#addForm").addEventListener("submit", async event => {
@@ -709,6 +857,6 @@ $("#addForm").addEventListener("submit", async event => {
     candidates.push({ code, name: "名称未登録", texture: "未分類", status: "未確認", enabledForPurchase: false, priority: candidates.length });
     await chrome.storage.local.set({ candidates });
   }
-  $("#productCode").value = ""; load();
+  $("#productCode").value = ""; refreshPopup();
 });
-load();
+refreshPopup();
