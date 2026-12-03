@@ -138,7 +138,7 @@
   }
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
     }).format(new Date());
   }
   function dispatchDetections(items, metrics = {}, force = false) {
@@ -174,7 +174,7 @@
         const state = stateCache;
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
-        const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+        const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
         const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
         if (!withinWindow && !purchaseInProgress) return;
         const collectStartedAt = performance.now();
@@ -446,7 +446,7 @@
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = state.enabled &&
-        clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+        clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
       if (!withinWindow || !isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           pollInFlight || Date.now() < nextPollAt) return;
@@ -509,7 +509,7 @@
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = state.enabled &&
-        clock >= (state.monitorStart || "11:55") && clock <= "12:10";
+        clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
       if (location.pathname !== "/" || !withinWindow ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
