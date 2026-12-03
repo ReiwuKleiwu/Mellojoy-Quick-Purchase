@@ -297,6 +297,35 @@ const prematureCheckout = await detect({
 await dispatch(prematureCheckout, "PURCHASE_RESULT", { status: "checkout-ready" }, "https://www.mellojoyjapan.com/checkouts/test");
 assert.equal(prematureCheckout.state.purchaseSession.status, "adding-to-cart", "カート照合前のチェックアウト通知では状態を進めない");
 
+const cartAddedFlow = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+});
+await dispatch(cartAddedFlow, "PURCHASE_RESULT", {
+  status: "cart-added", metrics: { cartProcessMs: 40 }
+}, "https://www.mellojoyjapan.com/products/paw-puff");
+assert.equal(cartAddedFlow.state.purchaseSession.status, "checking-cart", "カート追加確認後はカート全体の照合へ進む");
+assert.equal(cartAddedFlow.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/cart", "カート追加後に公式カートページを開く");
+await dispatch(cartAddedFlow, "CART_PAGE_LOADED", {
+  cartData: { items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 7
+});
+assert.equal(cartAddedFlow.state.purchaseSession.status, "checkout-opening", "カート照合成功後だけチェックアウトへ進む");
+
+const directCartNavigation = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
+});
+await dispatch(directCartNavigation, "CART_PAGE_LOADED", {
+  cartData: { items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 7
+});
+assert.equal(directCartNavigation.state.purchaseSession.status, "checkout-opening", "商品追加直後にカートページへ遷移するテーマにも対応する");
+
 const transitionRace = await detect({
   candidates: variants,
   prioritySlots: slots,
