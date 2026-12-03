@@ -39,5 +39,5 @@
     }
     return next;
   }
-  root.MeloJoyThumbnailUtils = Object.freeze({ isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual });
+  root.MellojoyThumbnailUtils = Object.freeze({ isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual });
 })(globalThis);
