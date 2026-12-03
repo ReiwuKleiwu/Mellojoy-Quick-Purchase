@@ -73,6 +73,7 @@ function sessionLabel(session = {}) {
     "opening-product": "商品ページへ移動中",
     "adding-to-cart": "カート投入を確認中",
     "cart-added": "カート追加済み",
+    "checking-cart": "カート内容を照合中",
     "checkout-opening": "チェックアウトへ移動中",
     "checkout-ready": "チェックアウト画面で確認待ち",
     completed: "注文完了を記録済み",
