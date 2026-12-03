@@ -238,7 +238,7 @@
       const hasVariantControls =
         form.querySelectorAll("select option").length > 1 ||
         form.querySelectorAll('input[type="radio"]').length > 1;
-      if (candidate.parentCode && hasVariantControls && !selected) {
+      if (hasVariantControls && !selected) {
         throw new Error("希望バリエーションの選択肢を商品ページで特定できません");
       }
       if (selected) {
