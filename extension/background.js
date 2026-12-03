@@ -130,7 +130,7 @@ function validateCartSnapshot(cart, candidates) {
     const expectedVariant = normalize(candidate.variantName);
     const actualVariant = normalize(item.variant_title);
     if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-        (!actualVariant.includes(expectedVariant) && !expectedVariant.includes(actualVariant)))) {
+        !actualVariant.includes(expectedVariant))) {
       return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
     }
     verified.push({ sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
