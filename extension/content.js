@@ -574,9 +574,11 @@
     chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
       stateCache = { ...stateCache, ...state };
       scheduleScan(true);
-      // 初回HTML確認を待機タイマーに任せず、状態取得直後に開始する。
-      pollOfficialPage();
-      if (location.pathname === "/") pollComparisonCollection();
+      // トップページの初回HTML比較を待機タイマーに任せず、状態取得直後に開始する。
+      if (location.pathname === "/") {
+        pollOfficialPage();
+        pollComparisonCollection();
+      }
     }).catch(() => {});
     // トップページと商品一覧を同じ約1秒間隔で比較計測する。
     setInterval(() => {
