@@ -2,7 +2,7 @@ const $ = selector => document.querySelector(selector);
 const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
 async function ensureSeedCatalog() {
-  const obsoleteCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"]);
+  const obsoleteCodes = new Set(["Z0072-5", "Z0072-8", "Z0072-10", "Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
@@ -33,7 +33,7 @@ async function ensureSeedCatalog() {
   });
   const slotsChanged = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
   const series = Array.isArray(state.productSeries) ? state.productSeries : [];
-  const withoutRetiredSeries = series.filter(item => item.code !== "Z072");
+  const withoutRetiredSeries = series.filter(item => !["Z072", "Z027"].includes(item.code));
   const sakuraEntry = withoutRetiredSeries.find(item => item.code === "Z071") || {};
   const withSakura = [
     ...withoutRetiredSeries.filter(item => item.code !== "Z071"),
