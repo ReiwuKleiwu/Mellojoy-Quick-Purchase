@@ -109,7 +109,9 @@ const parentCode = await detect({
     state: "available", isProductPage: false
   }]
 });
-assert.equal(parentCode.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/products/paw-puff", "親シリーズコードは選択したSKUの候補ページとして扱う");
+assert.equal(parentCode.tabUpdates.length, 0, "一括購入では商品ページへ個別遷移しない");
+assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う");
+assert.deepEqual(parentCode.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3", "Z078-1"], "親シリーズページから希望バリエーションを優先順に全件候補化する");
 assert.equal(parentCode.state.purchaseSession.code, "Z078-3", "同一シリーズでは第1希望SKUを優先する");
 
 const exactCode = await detect({
@@ -120,7 +122,8 @@ const exactCode = await detect({
     state: "available", isProductPage: false
   }]
 });
-assert.equal(exactCode.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/products/variant-three", "希望SKUの完全一致を検知する");
+assert.equal(exactCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "希望SKUの完全一致を一括購入処理へ渡す");
+assert.deepEqual(exactCode.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3"], "一致したSKUだけを一括対象にする");
 assert.equal(exactCode.state.purchaseSession.code, "Z078-3", "完全一致した希望SKUを購入セッションに保存する");
 
 const noSku = await detect({
@@ -131,7 +134,7 @@ const noSku = await detect({
     state: "available", isProductPage: false
   }]
 });
-assert.equal(noSku.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/products/no-sku", "SKUが表示されない場合は商品名で補完する");
+assert.equal(noSku.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "SKUが表示されない場合も商品名で候補URLを補完する");
 
 const soldOut = await detect({
   candidates: variants,
@@ -144,7 +147,7 @@ const soldOut = await detect({
 assert.equal(soldOut.tabUpdates.length, 0, "売り切れ商品では商品ページ遷移を開始しない");
 assert.equal(soldOut.state.purchaseSession.status, "idle", "売り切れ商品では購入セッションを開始しない");
 
-console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位 / 売り切れ除外");
+console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位順の複数候補 / 売り切れ除外");
 
 
 const bothVariants = await detect({
@@ -155,7 +158,8 @@ const bothVariants = await detect({
     { code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }
   ]
 });
-assert.equal(bothVariants.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/products/variant-three", "複数商品が同時に出た場合は希望順位を優先する");
+assert.deepEqual(bothVariants.state.purchaseSession.batchCandidates.map(item => item.code), ["Z078-3", "Z078-1"], "複数商品が同時に出た場合は全商品を希望順位順に一括対象へ入れる");
+assert.equal(bothVariants.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "複数希望を1回の一括購入処理へ渡す");
 
 const alreadyRunning = await detect({
   candidates: variants,
@@ -296,8 +300,7 @@ const exactProductPage = await detect({
   prioritySlots: slots,
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: true, variantName: "もちもちもち" }]
 });
-assert.equal(exactProductPage.state.purchaseSession.status, "adding-to-cart", "商品ページ上で希望SKUが一致し在庫ありなら購入判定へ進む");
-assert.equal(exactProductPage.tabMessages[0]?.message.type, "START_PURCHASE", "商品ページで最終照合を開始する");
+assert.equal(exactProductPage.state.purchaseSession.status, "idle", "商品ページタブから新しい一括購入を開始しない");
 
 const wrongProductPage = await detect({
   candidates: variants,
@@ -311,7 +314,7 @@ const unknownStockProductPage = await detect({
   prioritySlots: slots,
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "unknown", isProductPage: true }]
 });
-assert.equal(unknownStockProductPage.state.purchaseSession.status, "opening-product", "在庫不明ならカート投入せず商品ページで待機する");
+assert.equal(unknownStockProductPage.state.purchaseSession.status, "idle", "商品ページ単独タブでは新しい監視・購入処理を開始しない");
 
 const prematureCheckout = await detect({
   candidates: variants,
@@ -400,7 +403,7 @@ await Promise.all([
   new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve)),
   new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve))
 ]);
-assert.equal(duplicateDetection.tabUpdates.length, 1, "同時の商品検知通知が重なっても商品ページ遷移は一度だけ");
+assert.equal(duplicateDetection.tabMessages.filter(item => item.message.type === "START_BATCH_PURCHASE").length, 1, "同時の商品検知通知が重なっても一括購入開始は一度だけ");
 
 console.log("送信元・重複通知テストOK: 偽カート通知 / 偽checkout通知 / 同時検知の二重遷移防止");
 
