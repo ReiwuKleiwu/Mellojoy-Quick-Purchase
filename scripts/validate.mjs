@@ -90,7 +90,7 @@ assert.ok(background.includes("cart.items.length !== expected.length"), "不足�
 assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
 
 // カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
-const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidate) {");
+const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidates) {");
 const validatorEnd = background.indexOf("\nfunction normalizeMatchText", validatorStart);
 assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
 const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;")();
