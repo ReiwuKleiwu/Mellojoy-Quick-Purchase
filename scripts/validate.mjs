@@ -184,6 +184,16 @@ for (const [code, [name, texture]] of Object.entries(addedCatalogExpectations)) 
   assert.equal(item.texture, texture, `触感が一致すること: ${code}`);
   assert.equal(item.enabledForPurchase, false, `追加登録は初期購入OFF: ${code}`);
 }
+const expectedTextureOptions = {
+  "A029": ["もちもちもち", "ぱんぱんパンケーキ"],
+  "Z001": ["クリーミークリーム", "ムースクリーム"],
+  "Z028": ["もちもちもち", "ねっとりヨーグルト"],
+  "Z060": ["もちもちもち", "ねっとりヨーグルト"],
+  "Z062": ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム"]
+};
+for (const [code, textures] of Object.entries(expectedTextureOptions)) {
+  assert.deepEqual(catalog.find(item => item.code === code).textureOptions, textures, "複数触感の詳細を保持すること: " + code);
+}
 assert.equal(catalog.find(item => item.code === "Z028-4").parentCode, "Z028", "Z028-4をチーズベアーシリーズに紐付けること");
 assert.equal(catalog.find(item => item.code === "Z060-1").parentCode, "Z060", "Z060-1をダブルブレッドシリーズに紐付けること");
 assert.ok(popupScript.includes('["A029", "カップケーキ（仮）"]') && popupScript.includes('["A033", "ながーいシリーズ"]'), "A029・A033の親シリーズをローカル一覧へ移行すること");
