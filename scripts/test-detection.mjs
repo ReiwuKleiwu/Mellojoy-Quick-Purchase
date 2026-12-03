@@ -14,6 +14,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     lastDetections: {},
     discoveredProducts: [],
     purchaseSession,
+    monitorOwnerTabId: 7,
     communicationLogs: []
   };
   const tabUpdates = [];
@@ -43,6 +44,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
       }
     },
     tabs: {
+      onRemoved: { addListener() {} },
+      onUpdated: { addListener() {} },
       query: async () => [],
       create: async () => ({ id: 99 }),
       reload: async () => {},
@@ -71,7 +74,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   await new Promise(resolve => {
     const keepAlive = listeners.message(
       { type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() },
-      { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } },
+      { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } },
       value => { response = value; resolve(); }
     );
     assert.equal(keepAlive, true, "商品検知メッセージは非同期応答を維持する");
@@ -409,8 +412,8 @@ const duplicateDetectionMessage = {
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: false }]
 };
 await Promise.all([
-  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve)),
-  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/collections/all" } }, resolve))
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } }, resolve)),
+  new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } }, resolve))
 ]);
 assert.equal(duplicateDetection.tabMessages.filter(item => item.message.type === "START_BATCH_PURCHASE").length, 1, "同時の商品検知通知が重なっても一括購入開始は一度だけ");
 
