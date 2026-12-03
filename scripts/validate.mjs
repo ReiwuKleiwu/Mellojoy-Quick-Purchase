@@ -82,7 +82,7 @@ assert.ok(background.includes("function validateCartSnapshot(cart, candidate)"),
 assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
-assert.ok(contentScript.includes('fetch("/cart.js"'), "公式ShopifyカートJSONを取得すること");
+assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
 assert.ok(background.includes("カート内に希望商品以外の商品"), "SKU不一致時にチェックアウトへ進まないこと");
 assert.ok(background.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
@@ -172,7 +172,7 @@ assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(mat
 assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(contentScript.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数があること");
-assert.ok(contentScript.includes('fetch("/cart/add.js"'), "Shopify Cart APIの複数商品追加を使うこと");
+assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('fetch("/products/" + encodeURIComponent(handle) + ".js"'), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
