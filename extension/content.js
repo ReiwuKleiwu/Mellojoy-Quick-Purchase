@@ -7,6 +7,8 @@
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
   let scanQueued = false, lastSignature = "", purchaseBusy = false;
+  // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
+  let stateCache = { enabled: false, monitorStart: "11:55", purchaseSession: { status: "idle" } };
   function visible(element) {
     if (!element) return false;
     const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
@@ -86,12 +88,12 @@
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
     }).format(new Date());
   }
-  async function scheduleScan() {
+  function scheduleScan() {
     if (scanQueued) return;
     scanQueued = true;
-    requestAnimationFrame(async () => {
+    requestAnimationFrame(() => {
       try {
-        const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
+        const state = stateCache;
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
         const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
@@ -224,8 +226,36 @@
       else location.assign("https://www.mellojoyjapan.com/checkout");
     }
   });
-  const observer = new MutationObserver(scheduleScan);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  function hasProductLink(node) {
+    return node?.nodeType === 1 && (
+      node.matches?.('a[href*="/products/"]') ||
+      node.querySelector?.('a[href*="/products/"]')
+    );
+  }
+  function relevantMutation(record) {
+    const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+    if (target?.closest?.('a[href*="/products/"], [class*="card"], [class*="product"], li, article')) return true;
+    if (location.pathname.includes("/products/") &&
+        target?.closest?.('form[action*="/cart/add"], [data-product-form], .product__info-container, media-gallery')) return true;
+    if (record.type === "childList") {
+      for (const node of record.addedNodes) if (hasProductLink(node)) return true;
+    }
+    return false;
+  }
+  const observer = new MutationObserver(records => {
+    if (records.some(relevantMutation)) scheduleScan();
+  });
+  observer.observe(document.documentElement, {
+    childList: true, subtree: true, characterData: true, attributes: true,
+    attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock"]
+  });
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+    for (const key of ["enabled", "monitorStart", "purchaseSession"]) {
+      if (changes[key]) stateCache[key] = changes[key].newValue;
+    }
+    scheduleScan();
+  });
   if (/\/cart(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({
       type: "CART_PAGE_LOADED",
@@ -235,11 +265,15 @@
   if (/\/checkouts?(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
   }
-  scheduleScan();
+  chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]).then(state => {
+    stateCache = { ...stateCache, ...state };
+    scheduleScan();
+  }).catch(() => {});
   if (/^\/collections(?:\/|$)/.test(location.pathname) || /^\/products\//.test(location.pathname)) {
     let lastReloadAt = Date.now();
-    setInterval(async () => {
-      const state = await chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession"]);
+    // 1秒タイマーは再読み込み時刻の管理だけに使い、毎秒DOM全体を再走査しない。
+    setInterval(() => {
+      const state = stateCache;
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const collectionPage = /^\/collections(?:\/|$)/.test(location.pathname);
@@ -247,7 +281,6 @@
       const withinReplenishmentWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock <= "12:10";
       if (!withinReplenishmentWindow) return;
-      scheduleScan();
       const shouldReload = (collectionPage && session.status === "idle") || productPageWaiting;
       if (shouldReload && Date.now() - lastReloadAt >= 15000) {
         lastReloadAt = Date.now();
