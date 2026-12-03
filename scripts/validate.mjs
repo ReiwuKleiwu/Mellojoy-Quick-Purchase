@@ -121,8 +121,19 @@ assert.ok(popupScript.includes("既存商品に割り当て"), "検出商品を�
 assert.ok(popupScript.includes("新規商品として登録"), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("resolution: \"linked\""), "既存商品への割り当て結果を記録すること");
-assert.ok(popupScript.includes("resolution: \"registered\""), "新規登録結果を記録すること");
+assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
 assert.ok(popupScript.includes("同じSKUは既にカタログにあります"), "既存SKUの二重登録を防ぐこと");
 assert.ok(popupScript.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
+
+assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
+assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
+assert.ok(popupScript.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
+assert.ok(popupScript.includes('productSeries: nextSeries'), "親シリーズ情報を購入商品とは別に保存すること");
+assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ管理欄を表示すること");
+assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
+assert.ok(popupScript.includes('商品カタログから削除'), "登録済み商品を確認付きで削除できること");
+assert.ok(popupScript.includes('履歴から削除'), "新商品検出履歴を削除できること");
+assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
+assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
