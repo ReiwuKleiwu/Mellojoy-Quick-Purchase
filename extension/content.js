@@ -523,6 +523,7 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const startedAt = performance.now();
+      let observedAt = Date.now();
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
         const response = await fetch(collectionUrl, {
@@ -543,7 +544,7 @@
         const collectStartedAt = performance.now();
         const items = collect(parsed, collectionUrl);
         const collectMs = performance.now() - collectStartedAt;
-        const observedAt = Date.now();
+        observedAt = Date.now();
         recordPageComparison("collection", items, observedAt);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -566,8 +567,8 @@
             observedAt, error: String(error?.message || error)
           }
         }).catch(() => {});
-        collectionFailureCount = Math.min(collectionFailureCount + 1, comparisonRetryDelays.length - 1);
-        nextCollectionPollAt = Date.now() + comparisonRetryDelays[collectionFailureCount];
+        collectionFailureCount = Math.min(collectionFailureCount + 1, comparisonRetryDelays.length);
+        nextCollectionPollAt = Date.now() + comparisonRetryDelays[collectionFailureCount - 1];
       } finally {
         clearTimeout(timeoutId);
         collectionPollInFlight = false;
