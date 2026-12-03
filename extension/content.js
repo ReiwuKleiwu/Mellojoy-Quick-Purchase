@@ -132,7 +132,7 @@
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
         const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock <= "12:10";
-        const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart"].includes(session.status);
+        const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
         if (!withinWindow && !purchaseInProgress) return;
         const collectStartedAt = performance.now();
         const items = collect();
@@ -300,11 +300,41 @@
     }
     scheduleScan(true);
   });
-  if (/\/cart(?:\/|$)/.test(location.pathname)) {
-    chrome.runtime.sendMessage({
-      type: "CART_PAGE_LOADED",
-      bodyText: (document.body?.innerText || "").slice(0, 8000)
-    }).catch(() => {});
+  if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
+    (async () => {
+      const startedAt = performance.now();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch("/cart.js", {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: { Accept: "application/json" }, signal: controller.signal
+        });
+        if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+          throw new Error("公式カート情報の取得に失敗しました");
+        }
+        const cart = await response.json();
+        const cartData = {
+          item_count: Number(cart.item_count) || 0,
+          items: Array.isArray(cart.items) ? cart.items.map(item => ({
+            sku: String(item.sku || ""),
+            product_title: String(item.product_title || ""),
+            title: String(item.title || ""),
+            variant_title: String(item.variant_title || ""),
+            quantity: Number(item.quantity) || 0
+          })) : null
+        };
+        await chrome.runtime.sendMessage({
+          type: "CART_PAGE_LOADED", cartData, cartFetchStatus: response.status,
+          cartFetchMs: performance.now() - startedAt
+        });
+      } catch (error) {
+        chrome.runtime.sendMessage({
+          type: "CART_PAGE_LOADED", cartError: String(error?.message || error),
+          cartFetchMs: performance.now() - startedAt
+        }).catch(() => {});
+      } finally { clearTimeout(timeoutId); }
+    })();
   }
   if (/\/checkouts?(?:\/|$)/.test(location.pathname)) {
     chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
