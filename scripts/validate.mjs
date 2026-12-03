@@ -102,7 +102,7 @@ assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリ�
 
 const z071Series = catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071");
 assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
-  ["Z071", "ムースクリーム（親シリーズ）", "ムースクリーム"],
+  ["Z071", "桜シーズン", "ムースクリーム"],
   ["Z071-6", "桜", "ムースクリーム"],
   ["Z071-7", "浴衣羊", "ムースクリーム"],
   ["Z071-8", "浴衣", "ムースクリーム"],
