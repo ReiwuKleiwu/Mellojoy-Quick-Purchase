@@ -70,22 +70,11 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
       ];
     }
   }
-  const timeStart = source.indexOf("function japanDate()");
-  const timeEnd = source.indexOf("\nfunction nextJapanStartEpoch", timeStart);
-  const timeFns = source.slice(timeStart, timeEnd);
-  const clockValues = vm.runInNewContext("(() => { " + timeFns + "; return [japanDate(), japanClock()]; })()", {
-    Intl: { DateTimeFormat: FakeDateTimeFormat }, Date
-  });
-  console.log("DETECTION TEST CLOCK", clockValues, "expected", dailyConfirmedDate, clock);
   const context = {
-    chrome, console, Date, Map, Set, Object, Array, String, Number, Promise,
+    chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
-  const debugSource = source.replace(
-    '  if (!enabled || state.dailyConfirmedDate !== japanDate()',
-    '  console.log("HANDLE GATE", { enabled, daily: state.dailyConfirmedDate, today: japanDate(), clock: japanClock(), monitorStart, owner: state.monitorOwnerTabId, senderUrl: sender.tab?.url, senderId: sender.tab?.id, allowed: isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession) });\\n  if (!enabled || state.dailyConfirmedDate !== japanDate()'
-  );
-  vm.runInNewContext(debugSource, context, { filename: "background.js" });
+  vm.runInNewContext(source, context, { filename: "background.js" });
   let response;
   await new Promise(resolve => {
     const keepAlive = listeners.message(
@@ -129,7 +118,7 @@ const parentCode = await detect({
   }]
 });
 assert.equal(parentCode.tabUpdates.length, 0, "一括購入では商品ページへ個別遷移しない");
-assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う: " + JSON.stringify({state: parentCode.state, messages: parentCode.tabMessages}));
+assert.equal(parentCode.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "親シリーズコードを希望SKUの一括照合候補として扱う");
 assert.equal(parentCode.state.purchaseSession.batchCandidates.map(item => item.code).join(","), "Z078-3,Z078-1", "親シリーズページから希望バリエーションを優先順に全件候補化する");
 assert.equal(parentCode.state.purchaseSession.code, "Z078-3", "同一シリーズでは第1希望SKUを優先する");
 
