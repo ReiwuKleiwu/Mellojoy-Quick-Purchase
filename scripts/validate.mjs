@@ -6,6 +6,7 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
+const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
 assert.equal(manifest.background.service_worker, "background.js");
@@ -63,7 +64,7 @@ assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mel
 assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
 assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");
 assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が変わったら起動確定を失効させること");
-assert.ok(popupScript.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
+assert.ok(popupHtml.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
 assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(popupScript.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
