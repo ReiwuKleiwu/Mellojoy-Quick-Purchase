@@ -55,12 +55,20 @@ async function fetchOfficialThumbnails() {
   const status = $("#thumbnailStatus");
   button.disabled = true;
   button.textContent = "公式画像を取得中…";
-  status.textContent = "日本公式ショップの商品一覧を確認しています。少し待ってね。";
+  status.textContent = "日本公式ショップの商品一覧を確認しています。曖昧な商品カードは登録しません。";
   try {
-    const { candidates = [] } = await chrome.storage.local.get("candidates");
+    const [{ candidates = [] }, catalogResponse] = await Promise.all([
+      chrome.storage.local.get("candidates"),
+      fetch(chrome.runtime.getURL("catalog.json"))
+    ]);
+    if (!catalogResponse.ok) throw new Error("商品台帳を読み込めませんでした。");
+    const seed = await catalogResponse.json();
+    const seedCodes = new Set(seed.map(item => String(item.code).toUpperCase()));
     const imageByCode = new Map();
     const seen = new Set();
     let pagesRead = 0;
+    let ambiguousCards = 0;
+
     for (let page = 1; page <= 10; page++) {
       const response = await fetch("https://www.mellojoyjapan.com/collections/all?page=" + page, { credentials: "omit" });
       if (!response.ok) throw new Error("公式商品一覧を読み込めませんでした（HTTP " + response.status + "）。");
@@ -68,21 +76,36 @@ async function fetchOfficialThumbnails() {
       const doc = new DOMParser().parseFromString(source, "text/html");
       const links = [...doc.querySelectorAll('a[href*="/products/"]')];
       let pageProducts = 0;
+
       for (const link of links) {
         const href = new URL(link.getAttribute("href"), "https://www.mellojoyjapan.com").href;
         if (seen.has(href)) continue;
+
+        // Use the closest small card containing exactly one image. Never borrow
+        // an image from a wider grid/container that may contain neighboring products.
         let card = link;
-        for (let depth = 0; depth < 6 && card; depth++, card = card.parentElement) {
-          if (card.querySelector("img")) break;
+        let image = link.querySelector("img");
+        for (let depth = 0; !image && depth < 6 && card?.parentElement; depth++) {
+          card = card.parentElement;
+          const images = [...card.querySelectorAll("img")];
+          if (images.length === 1) image = images[0];
+          else if (images.length > 1) break;
         }
-        const img = card?.querySelector("img");
-        if (!img) continue;
+        if (!image) continue;
         seen.add(href);
         pageProducts++;
-        const text = [card.textContent || "", img.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
-        const codes = [...text.matchAll(/(?:A\d{3}|Z\d{3}(?:-\d{1,2})?)/gi)].map(match => match[0].toUpperCase());
-        let raw = img.getAttribute("data-src") || img.getAttribute("data-original") || img.getAttribute("src") || "";
-        const srcset = img.getAttribute("data-srcset") || img.getAttribute("srcset") || "";
+
+        const cardText = [card.textContent || "", image.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
+        const codes = [...new Set([...cardText.matchAll(/(?:A|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
+        // Multiple codes in one card are ambiguous (often parent + variants).
+        // Skip rather than assigning one product's photo to several SKUs.
+        if (codes.length !== 1) {
+          if (codes.length > 1) ambiguousCards++;
+          continue;
+        }
+
+        let raw = image.getAttribute("data-src") || image.getAttribute("data-original") || image.getAttribute("src") || "";
+        const srcset = image.getAttribute("data-srcset") || image.getAttribute("srcset") || "";
         if (srcset) {
           const choices = srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean);
           if (choices.length) raw = choices[choices.length - 1];
@@ -91,129 +114,40 @@ async function fetchOfficialThumbnails() {
         let imageUrl;
         try { imageUrl = new URL(raw.replace(/^\/\//, "https://"), "https://www.mellojoyjapan.com").href; } catch { continue; }
         if (!/^https:\/\/(?:cdn\.shopify\.com|www\.mellojoyjapan\.com)\//i.test(imageUrl)) continue;
-        for (const code of codes) imageByCode.set(code, imageUrl);
+        imageByCode.set(codes[0], imageUrl);
       }
+
       pagesRead++;
       if (pageProducts === 0 && page >= 2) break;
       await new Promise(resolve => setTimeout(resolve, 250));
     }
+
+    // Old auto-fetched images have no provenance marker. Clear images only for
+    // built-in catalog entries before rebuilding strict exact-SKU associations.
     let updated = 0;
+    let cleared = 0;
     const next = candidates.map(item => {
-      if (item.imageUrl) return item;
-      const imageUrl = imageByCode.get(String(item.code).toUpperCase()) ||
-        (item.parentCode ? imageByCode.get(String(item.parentCode).toUpperCase()) : "");
-      if (!imageUrl) return item;
-      updated++;
-      return { ...item, imageUrl };
+      const code = String(item.code || "").toUpperCase();
+      if (!seedCodes.has(code)) return item;
+      const imageUrl = imageByCode.get(code) || "";
+      if (item.imageUrl && item.imageUrl !== imageUrl) cleared++;
+      if (imageUrl) updated++;
+      const { imageUrl: _oldImage, ...withoutOldImage } = item;
+      return imageUrl ? { ...withoutOldImage, imageUrl, thumbnailSource: "official-exact-sku" } : withoutOldImage;
     });
     await chrome.storage.local.set({ candidates: next, thumbnailLastFetchedAt: Date.now() });
     status.textContent = updated
-      ? updated + "件の商品に公式サムネイルを登録しました（一覧 " + pagesRead + "ページ確認）。"
-      : "今回の一覧では新しい画像を取得できませんでした。商品一覧に掲載されていない商品は、後から個別に確認します。";
+      ? updated + "件にSKU完全一致の公式画像を登録しました。" + (cleared ? " 旧画像 " + cleared + "件を入れ替えました。" : "") + (ambiguousCards ? " 判定が曖昧なカード " + ambiguousCards + "件は登録を見送りました。" : "")
+      : "SKUを一意に確認できる画像はありませんでした。" + (ambiguousCards ? " 曖昧なカード " + ambiguousCards + "件は安全のため登録していません。" : "");
     button.textContent = "公式画像を再取得";
     await load();
   } catch (error) {
     status.textContent = "画像取得に失敗しました：" + (error?.message || "不明なエラー");
-    button.textContent = "もう一度取得";
+    button.textContent = "公式画像を再取得";
   } finally {
     button.disabled = false;
   }
 }
-
-async function load() {
-  await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "dailyConfirmedDate"]);
-  const candidates = state.candidates || [];
-  const discoveries = state.discoveredProducts || [];
-  const session = state.purchaseSession || { status: "idle" };
-  $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
-  $("#statusDetail").textContent = confirmedToday
-    ? "本日の起動を確定済み。11:55から毎秒ページ変化を確認し、一覧・購入待ちページは15秒間隔で再読み込みします。翌日は自動で未確定に戻ります。"
-    : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
-  $("#statusDot").classList.toggle("on", confirmedToday);
-  $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
-  $("#toggleMonitor").classList.toggle("armed", confirmedToday);
-  $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
-  const reasonParts = [session.reason, !state.enabled ? state.status : ""].filter(Boolean);
-  $("#purchaseReason").textContent = reasonParts.join(" ／ ");
-  $("#purchaseReason").hidden = reasonParts.length === 0;
-  $("#resetPurchase").disabled = !session.status || session.status === "idle";
-  $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
-  renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
-  renderCommunication(state.communicationLogs || []);
-  $("#candidateCount").textContent = candidates.length + "件";
-  $("#candidateList").replaceChildren();
-
-  const ordered = [...candidates]
-    .sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" }));
-  for (let position = 0; position < ordered.length; position++) {
-    const item = ordered[position];
-    const row = document.createElement("div");
-    row.className = "candidate candidate-expanded";
-    const thumb = document.createElement("img");
-    thumb.className = "candidate-thumb";
-    thumb.alt = "";
-    thumb.loading = "lazy";
-    if (item.imageUrl) thumb.src = item.imageUrl;
-    thumb.hidden = !item.imageUrl;
-    const info = document.createElement("div");
-    info.className = "candidate-info";
-    const title = document.createElement("strong");
-    title.textContent = item.code + " · " + item.name;
-    const detail = document.createElement("small");
-    detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
-    info.append(title, detail);
-    // 商品カタログは参照専用。バリエーション名などの自由入力欄は表示しない。
-    const actions = document.createElement("div");
-    actions.className = "candidate-actions";
-    const remove = document.createElement("button");
-    remove.type = "button"; remove.textContent = "×"; remove.title = "候補から削除"; remove.className = "remove";
-    remove.addEventListener("click", async () => {
-      const latest = await chrome.storage.local.get("candidates");
-      saveCandidates((latest.candidates || []).filter(x => x.code !== item.code));
-    });
-    actions.append(remove);
-    row.append(thumb, info, actions);
-    $("#candidateList").append(row);
-  }
-
-  $("#discoveryCount").textContent = discoveries.length + "件";
-  $("#discoveredList").replaceChildren();
-  for (const item of discoveries.slice(0, 12)) {
-    const row = document.createElement("div");
-    row.className = "candidate";
-    const thumb = document.createElement("img");
-    thumb.className = "candidate-thumb";
-    thumb.alt = "";
-    thumb.loading = "lazy";
-    thumb.src = item.imageUrl || "";
-    thumb.hidden = !item.imageUrl;
-    const link = document.createElement("a");
-    link.className = "discovery-link";
-    link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    link.textContent = item.code + " · " + item.name;
-    const detail = document.createElement("small");
-    detail.className = "discovery-state";
-    detail.textContent = item.state === "available" ? "在庫あり表示を検知" :
-      item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
-    link.append(detail); row.append(thumb, link); $("#discoveredList").append(row);
-  }
-}
-
-async function moveCandidate(code, direction) {
-  const { candidates = [] } = await chrome.storage.local.get("candidates");
-  const ordered = candidates.map((item, index) => ({ item, index }))
-    .sort((a, b) => (a.item.priority ?? a.index) - (b.item.priority ?? b.index));
-  const from = ordered.findIndex(x => x.item.code === code);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= ordered.length) return;
-  [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
-  await saveCandidates(ordered.map((entry, priority) => ({ ...entry.item, priority })));
-}
-
-
 function buildProductGroups(candidates) {
   const groups = new Map();
   for (const item of candidates) {
