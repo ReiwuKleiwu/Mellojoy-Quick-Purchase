@@ -369,8 +369,9 @@
           if (sample) {
             ajaxProbeDone = true;
             const productUrl = new URL(sample.url, location.href);
-            const match = productUrl.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
-            if (productUrl.origin === "https://www.mellojoyjapan.com" && match) {
+            const productPathParts = productUrl.pathname.split("/").filter(Boolean);
+            const productHandle = productPathParts.length === 2 && productPathParts[0] === "products" ? productPathParts[1] : "";
+            if (productUrl.origin === "https://www.mellojoyjapan.com" && /^[a-z0-9][a-z0-9-]*$/i.test(productHandle)) {
               const apiStartedAt = performance.now();
               const apiController = new AbortController();
               const apiTimeout = setTimeout(() => apiController.abort(), 5000);
