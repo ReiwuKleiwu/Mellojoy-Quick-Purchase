@@ -148,13 +148,23 @@ const expectedParentSeriesNames = {
   "Z050": "フルーツマーケット",
   "Z058": "バレンタイン限定メロロマンス",
   "Z074": "クッキークラブ",
-  "Z091": "ハッピー・メロウィーン"
+  "Z091": "ハッピー・メロウィーン",
+  "Z079": "アイス"
 };
 for (const [code, name] of Object.entries(expectedParentSeriesNames)) {
   const parent = catalog.find(item => item.code === code);
   assert.ok(parent, `親シリーズが存在すること: ${code}`);
   assert.equal(parent.name, name, `親シリーズ名が一致すること: ${code}`);
 }
+
+const iceProducts = catalog.filter(item => item.code === "Z079" || item.parentCode === "Z079");
+assert.deepEqual(iceProducts.map(item => [item.code, item.name]), [
+  ["Z079-3", "アイス 特濃牛乳"],
+  ["Z079-4", "アイス プレミアム抹茶"],
+  ["Z079", "アイス"]
+].sort((a, b) => a[0].localeCompare(b[0])), "Z079シリーズに特濃牛乳とプレミアム抹茶を登録すること");
+assert.ok(iceProducts.every(item => item.enabledForPurchase === false), "Z079シリーズは初期購入OFFにすること");
+assert.ok(popupScript.includes('name: "アイス"'), "Z079シリーズを既存ローカルシリーズ一覧にも移行すること");
 
 const expectedNewProducts = {
   "A036": ["トーストスティック、集合！", "ムースクリーム"],
