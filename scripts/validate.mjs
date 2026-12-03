@@ -13,6 +13,19 @@ const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
 assert.equal(manifest.background.service_worker, "background.js");
 assert.ok(manifest.host_permissions.includes("https://www.mellojoyjapan.com/*"));
+assert.ok(fs.existsSync("extension/" + manifest.background.service_worker), "Manifestで指定したService Workerファイルが存在すること");
+assert.ok(fs.existsSync("extension/" + manifest.action.default_popup), "Manifestで指定したポップアップHTMLが存在すること");
+for (const script of manifest.content_scripts || []) {
+  for (const filename of script.js || []) assert.ok(fs.existsSync("extension/" + filename), "Content Scriptファイルが存在すること: " + filename);
+}
+const popupIds = [...popupHtml.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+assert.equal(new Set(popupIds).size, popupIds.length, "ポップアップHTMLのIDが重複しないこと");
+const popupSelectors = [...popupScript.matchAll(/\\$\\("#([^"]+)"\\)/g)].map(match => match[1]);
+assert.deepEqual([...new Set(popupSelectors)].filter(id => !popupIds.includes(id)), [], "popup.jsのID参照がHTMLにすべて存在すること");
+for (const asset of [...popupHtml.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])) {
+  if (/^(?:https?:|data:|#)/i.test(asset)) continue;
+  assert.ok(fs.existsSync("extension/" + asset), "ポップアップのローカル参照ファイルが存在すること: " + asset);
+}
 assert.ok(Array.isArray(catalog) && catalog.length > 0, "商品台帳が空でないこと");
 
 const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
