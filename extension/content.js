@@ -25,10 +25,17 @@
         ? url.href : "";
     } catch { return ""; }
   }
-  function stockState(scope, text) {
+  function stockState(scope, text, detached = false) {
     const buttons = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])];
-    const add = buttons.find(button => ADD_LABEL.test(buttonText(button)) &&
-      visible(button) && !button.disabled && button.getAttribute("aria-disabled") !== "true");
+    const add = buttons.find(button => {
+      const style = button.getAttribute("style") || "";
+      const shown = detached
+        ? !button.hidden && button.getAttribute("aria-hidden") !== "true" &&
+          !/display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)
+        : visible(button);
+      return ADD_LABEL.test(buttonText(button)) && shown &&
+        !button.disabled && button.getAttribute("aria-disabled") !== "true";
+    });
     if (add) return { available: true, state: "available" };
     if (SOLD_OUT.test(text)) return { available: false, state: "sold-out" };
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
@@ -41,9 +48,9 @@
       const href = new URL(link.href, pageUrl);
       if (href.origin !== location.origin) continue;
       const card = link.closest('[class*="card"], [class*="product"], li, article') || link.parentElement;
-      const text = (card?.innerText || link.innerText || link.getAttribute("aria-label") || "").trim();
+      const text = (card?.innerText || card?.textContent || link.innerText || link.textContent || link.getAttribute("aria-label") || "").trim();
       const codes = [...new Set(text.match(CODE_RE) || [])];
-      const stock = stockState(card, text);
+      const stock = stockState(card, text, root !== document);
       const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
       const cardName = text.replace(/\s+/g, " ").slice(0, 160);
       if (!codes.length) found.set("url:" + href.pathname, {
@@ -55,12 +62,12 @@
     }
     if (/\/products\//.test(page.pathname)) {
       const h1 = root.querySelector("h1");
-      const heading = h1?.innerText || root.title;
+      const heading = h1?.innerText || h1?.textContent || root.title;
       const form = root.querySelector('form[action*="/cart/add"]') || root.querySelector("[data-product-form]");
       const area = form?.closest("section") || form || root.querySelector(".product__info-container") || h1?.closest("section") || h1?.parentElement;
-      const text = area?.innerText || heading;
+      const text = area?.innerText || area?.textContent || heading;
       const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(page.pathname)).match(CODE_RE) || [])];
-      const stock = stockState(area, text);
+      const stock = stockState(area, text, root !== document);
       const image = root.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
       const imageUrl = officialImageUrl(image, pageUrl);
       const variantLabels = new Map();
