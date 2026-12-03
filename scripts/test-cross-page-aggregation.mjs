@@ -61,7 +61,7 @@ assert.equal(hasPair([snapshots[0]], 10200), false, "片方のページしか届
 assert.equal(hasPair(snapshots, 13000), false, "TTLを超えたページ結果を新鮮とみなさない");
 
 const merged = merge(snapshots, 10200);
-assert.deepEqual(merged.map(item => item.code), ["A018", "A021", "A029"], "トップと一覧の別商品を1セットへ統合し、同一SKUを重複排除する");
+assert.deepEqual(Array.from(merged, item => item.code), ["A018", "A021", "A029"], "トップと一覧の別商品を1セットへ統合し、同一SKUを重複排除する");
 assert.equal(merged.find(item => item.code === "A021").state, "available", "より新しいページ観測を採用する");
 assert.equal(merged.find(item => item.code === "A021").name, "癒しの猫爪（一覧表記）", "重複SKUは最新スナップショットの情報を採用する");
 
@@ -75,7 +75,7 @@ const expiredMerge = merge([
   { source: "homepage", observedAt: 10000, items: homepage },
   { source: "collection", observedAt: 6000, items: collection }
 ], 13000);
-assert.deepEqual(expiredMerge.map(item => item.code), ["A018", "A021"], "古いページ結果を購入候補セットから除外する");
+assert.deepEqual(Array.from(expiredMerge, item => item.code), ["A018", "A021"], "古いページ結果を購入候補セットから除外する");
 
 const urlOnly = merge([
   { source: "homepage", observedAt: 20000, items: [{ code: "", name: "コードなし商品", url: "https://www.mellojoyjapan.com/products/no-code", state: "unknown" }] },
@@ -96,10 +96,10 @@ assert.equal(harness.messages.filter(message => message.type === "PRODUCT_DETECT
 harness.dispatch(collection, { source: "collection-html" });
 const combinedMessage = harness.messages.find(message => message.type === "PRODUCT_DETECTIONS");
 assert.ok(combinedMessage, "2ページ目の結果が届いたら統合メッセージを送る");
-assert.deepEqual(combinedMessage.items.map(item => item.code), ["A018", "A021", "A029"],
+assert.deepEqual(Array.from(combinedMessage.items, item => item.code), ["A018", "A021", "A029"],
   "実際のディスパッチ処理でトップ・一覧の候補を1セットにする");
 assert.equal(combinedMessage.metrics.source, "merged-detection", "統合処理のsourceを記録する");
-assert.deepEqual(combinedMessage.metrics.sourcePages.sort(), ["collection", "homepage"],
+assert.deepEqual(Array.from(combinedMessage.metrics.sourcePages).sort(), ["collection", "homepage"],
   "統合に使ったページをログに記録する");
 
 const fallbackHarness = createDispatchHarness();
