@@ -122,7 +122,7 @@ async function fetchOfficialThumbnails() {
 
 async function load() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs"]);
+  const state = await chrome.storage.local.get(["enabled", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "dailyConfirmedDate"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -136,6 +136,9 @@ async function load() {
   $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
   $("#toggleMonitor").classList.toggle("armed", confirmedToday);
   $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
+  const reasonParts = [session.reason, !state.enabled ? state.status : ""].filter(Boolean);
+  $("#purchaseReason").textContent = reasonParts.join(" ／ ");
+  $("#purchaseReason").hidden = reasonParts.length === 0;
   $("#resetPurchase").disabled = !session.status || session.status === "idle";
   $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""]);
