@@ -26,6 +26,8 @@ jobs:
         run: node scripts/test-cart-validation.mjs
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
+      - name: Test homepage and collection comparison
+        run: node scripts/test-page-comparison.mjs
       - name: Check JavaScript syntax
         run: |
           node --check extension/background.js
