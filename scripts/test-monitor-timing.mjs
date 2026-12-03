@@ -55,6 +55,8 @@ assert.ok(source.includes("scheduleScan(true);") && source.includes('if (locatio
 assert.ok(source.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("retryDelays[failureCount - 1]"), "HTML取得失敗時に最初のバックオフ値から使う");
+assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");
+assert.ok(source.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
 assert.ok(source.includes("comparisonRetryDelays[collectionFailureCount - 1]"), "商品一覧失敗時に最初のバックオフ値から使う");
 assert.ok(source.includes("void probeAjaxProduct(items)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
