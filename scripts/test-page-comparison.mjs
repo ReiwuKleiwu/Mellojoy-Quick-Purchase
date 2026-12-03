@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const source = fs.readFileSync("extension/content.js", "utf8");
+const start = source.indexOf("function buildPageComparisonEvents(");
+const end = source.indexOf("\n  const comparisonSeen", start);
+assert.ok(start >= 0 && end > start, "本番のページ比較イベント生成関数を取得できる");
+const buildEvents = vm.runInNewContext(
+  "(" + source.slice(start, end).trim() + ")",
+  {}
+);
+
+const seen = new Map();
+const product = {
+  code: "z071-6",
+  name: "桜シーズン",
+  url: "https://www.mellojoyjapan.com/products/sakura",
+  state: "unknown"
+};
+const first = buildEvents("homepage", [product], seen, 1000);
+assert.equal(first.length, 1, "初回表示を1件記録する");
+assert.equal(first[0].event, "first-seen");
+assert.equal(first[0].productCode, "Z071-6");
+assert.equal(first[0].firstSeenAt, 1000);
+
+const repeated = buildEvents("homepage", [product], seen, 2000);
+assert.equal(repeated.length, 0, "同じ状態の繰り返しでは初回記録を重複させない");
+
+const changed = buildEvents("homepage", [{ ...product, state: "available" }], seen, 3000);
+assert.equal(changed.length, 1, "在庫表示の変化を記録する");
+assert.equal(changed[0].event, "stock-state-change");
+assert.equal(changed[0].firstSeenAt, 1000, "状態変化後も初回検知時刻を保持する");
+
+const collection = buildEvents("collection", [product], seen, 4000);
+assert.equal(collection.length, 1, "同じ商品でもページ別に初回検知を記録する");
+assert.equal(collection[0].pageType, "collection");
+assert.equal(collection[0].firstSeenAt, 4000);
+
+const noCode = buildEvents("homepage", [{
+  code: "", name: "コード未表示商品",
+  url: "https://www.mellojoyjapan.com/products/no-code",
+  state: "unknown"
+}], seen, 5000);
+assert.equal(noCode.length, 1, "商品コードがない場合は商品URLで識別する");
+
+console.log("ページ比較イベントテスト: 5ケース PASS");
+console.log("初回検知・重複抑制・在庫状態変化・ページ別分離・SKUなしURL識別を確認しました。");
+console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
