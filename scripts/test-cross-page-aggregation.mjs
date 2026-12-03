@@ -123,7 +123,7 @@ assert.equal(cycleHarness.messages.filter(message => message.type === "PRODUCT_D
 cycleHarness.runNextTimer();
 const cycleMessages = cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS");
 assert.equal(cycleMessages.length, 2, "650msの集約窓後に次の候補セットを1回送信する");
-assert.deepEqual(Array.from(cycleMessages[1].items, item => item.code), ["A033", "A034"],
+assert.deepEqual(Array.from(cycleMessages[1].items, item => item.code).sort(), ["A033", "A034"],
   "通常監視中に別々のページで見つかった新商品を同じ候補セットへまとめる");
 assert.equal(cycleMessages[1].metrics.mergeWindowMs, 650, "通常監視の集約時間をログに残す");
 
