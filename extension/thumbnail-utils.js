@@ -10,7 +10,7 @@
   }
   function isWithinOfficialWindow(hour, minute) {
     const totalMinutes = Number(hour) * 60 + Number(minute);
-    return Number.isFinite(totalMinutes) && totalMinutes >= 715 && totalMinutes <= 730;
+    return Number.isFinite(totalMinutes) && totalMinutes >= 715 && totalMinutes < 730;
   }
   function applyAuto(item, imageUrl) {
     if (!imageUrl || item.manualImageUrl) return item;
