@@ -7,8 +7,8 @@ function extract(startText, endText, label) {
   assert.ok(start >= 0 && end > start, label + "を本番コードから取得できる");
   return source.slice(start, end).trim();
 }
-const policy = vm.runInNewContext("(" + extract("function pollingResponsePolicy(", "\\n  function pollingFailureDecision(", "HTTP応答ポリシー") + ")", { URL, Number });
-const decide = vm.runInNewContext("(" + extract("function pollingFailureDecision(", "\\n  function stockState(", "再試行判定") + ")", { Math, Number, String });
+const policy = vm.runInNewContext("(" + extract("function pollingResponsePolicy(", "\n  function pollingFailureDecision(", "HTTP応答ポリシー") + ")", { URL, Number });
+const decide = vm.runInNewContext("(" + extract("function pollingFailureDecision(", "\n  function stockState(", "再試行判定") + ")", { Math, Number, String });
 for (const status of [400, 401, 403, 404, 429, 430]) assert.equal(policy(status, "https://www.mellojoyjapan.com/").stop, true, "HTTP " + status + " 即時停止");
 assert.equal(policy(503, "https://www.mellojoyjapan.com/").stop, false, "HTTP 503 再試行");
 assert.equal(policy(408, "https://www.mellojoyjapan.com/").stop, false, "HTTP 408 再試行");
