@@ -182,10 +182,12 @@ async function dispatch(harness, type, payload, tabUrl = "https://www.mellojoyja
 const wrongCart = await detect({
   candidates: variants,
   prioritySlots: slots,
-  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+  purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(wrongCart, "CART_PAGE_LOADED", {
-  bodyText: "ふわふわ肉球ミルクパフ ねっとりヨーグルト Z078-1"
+  cartData: { items: [{ sku: "Z078-1", product_title: "ふわふわ肉球ミルクパフ", variant_title: "ねっとりヨーグルト", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 12
 });
 assert.equal(wrongCart.state.purchaseSession.status, "stopped", "カート内の別SKUはチェックアウトへ進めない");
 assert.equal(wrongCart.tabMessages.length, 0, "別SKUのカートではチェックアウト指示を送らない");
@@ -193,22 +195,26 @@ assert.equal(wrongCart.tabMessages.length, 0, "別SKUのカートではチェッ
 const unexpectedCartCode = await detect({
   candidates: variants,
   prioritySlots: slots,
-  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+  purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(unexpectedCartCode, "CART_PAGE_LOADED", {
-  bodyText: "ふわふわ肉球ミルクパフ もちもちもち A036"
+  cartData: { items: [{ sku: "A036", product_title: "別商品", variant_title: "通常", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 10
 });
 assert.equal(unexpectedCartCode.state.purchaseSession.status, "stopped", "カート内に別商品のSKUがある場合も安全停止する");
 
 const correctCart = await detect({
   candidates: variants,
   prioritySlots: slots,
-  purchaseSession: { status: "adding-to-cart", code: "Z078-3", parentCode: "Z078", tabId: 7 }
+  purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(correctCart, "CART_PAGE_LOADED", {
-  bodyText: "ふわふわ肉球ミルクパフ もちもちもち Z078-3"
+  cartData: { items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartFetchStatus: 200,
+  cartFetchMs: 9
 });
-assert.equal(correctCart.state.purchaseSession.status, "checkout-opening", "正しい商品・触感・SKUならチェックアウトへ進む");
+assert.equal(correctCart.state.purchaseSession.status, "checkout-opening", "正しいSKU・商品名・触感・数量ならチェックアウトへ進む");
 assert.equal(correctCart.tabMessages[0]?.message.type, "GO_TO_CHECKOUT", "正しいカート内容のときだけチェックアウト指示を送る");
 
 const duplicateCartResult = await detect({
