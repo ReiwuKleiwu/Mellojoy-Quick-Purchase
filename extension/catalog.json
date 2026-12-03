@@ -14,27 +14,6 @@
     "enabledForPurchase": false
   },
   {
-    "code": "Z072-5",
-    "name": "ミディアム贅沢スフレ（旧候補）",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false
-  },
-  {
-    "code": "Z072-8",
-    "name": "いちごスフレ（旧候補）",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false
-  },
-  {
-    "code": "Z072-10",
-    "name": "抹茶スフレ",
-    "texture": "クリーミークリーム",
-    "status": "要確認",
-    "enabledForPurchase": false
-  },
-  {
     "code": "A034",
     "name": "トーストつみつみシリーズ",
     "texture": "ムースクリーム",
@@ -208,13 +187,6 @@
     "enabledForPurchase": false
   },
   {
-    "code": "Z067-2",
-    "name": "こんがり焼き餅（旧候補コード）",
-    "texture": "ぱんぱんパンケーキ",
-    "status": "コード不一致",
-    "enabledForPurchase": false
-  },
-  {
     "code": "A026",
     "name": "クリームまみれ大福シリーズ",
     "texture": "もちもちもち",
@@ -350,7 +322,7 @@
   },
   {
     "code": "Z001-3",
-    "name": "贅沢スフレ まっちゃ",
+    "name": "贅沢スフレ 抹茶",
     "texture": "クリーミークリーム",
     "status": "要確認",
     "enabledForPurchase": false,
