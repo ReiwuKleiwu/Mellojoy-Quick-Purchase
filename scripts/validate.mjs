@@ -250,9 +250,12 @@ assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得し�
 assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
 assert.ok(contentScript.includes("card?.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
-assert.ok(contentScript.includes("response.status === 429 || response.status >= 500"), "アクセス制限・サーバーエラー時にバックオフすること");
+assert.ok(contentScript.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
+assert.ok(contentScript.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
+assert.ok(contentScript.includes("response.status") && contentScript.includes("responsePolicy.stop"), "HTTP状態に応じて監視を制御すること");
 assert.ok(contentScript.includes("if (!response.ok) throw new Error"), "HTTPエラー時も再試行間隔を延ばすこと");
-assert.ok(contentScript.includes('new URL(response.url).origin !== "https://www.mellojoyjapan.com"'), "公式サイト外へ転送された応答を商品情報として扱わないこと");
+assert.ok(contentScript.includes('pollingResponsePolicy(response.status, response.url)'), "公式サイト外への転送を含む不正応答を検知すること");
+assert.ok(backgroundScript.includes('type: "MONITOR_ACCESS_BLOCKED"'), "通信条件による監視停止をバックグラウンドへ反映すること");
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
 
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
