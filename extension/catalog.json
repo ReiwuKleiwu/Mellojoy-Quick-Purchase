@@ -32,7 +32,11 @@
     "name": "カップケーキ（仮）",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "もちもちもち",
+      "ぱんぱんパンケーキ"
+    ]
   },
   {
     "code": "A030",
@@ -142,7 +146,11 @@
     "name": "贅沢スフレ",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "クリーミークリーム",
+      "ムースクリーム"
+    ]
   },
   {
     "code": "Z001-1",
@@ -251,7 +259,11 @@
     "name": "チーズベアー",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "もちもちもち",
+      "ねっとりヨーグルト"
+    ]
   },
   {
     "code": "Z028-4",
@@ -425,7 +437,11 @@
     "name": "ダブルブレッド極厚仕立て",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "もちもちもち",
+      "ねっとりヨーグルト"
+    ]
   },
   {
     "code": "Z060-1",
@@ -440,7 +456,12 @@
     "name": "バタークリームチーズ",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "もちもちもち",
+      "ぱんぱんパンケーキ",
+      "ムースクリーム"
+    ]
   },
   {
     "code": "Z063-2",
