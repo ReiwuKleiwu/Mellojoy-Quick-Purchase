@@ -50,7 +50,7 @@ async function saveCandidates(candidates) {
   refreshPopup();
 }
 
-// 監視中の商品一覧は15秒間隔で再読み込みし、サムネイル取得は手動実行時のみ行う。
+// DOM変化を即時検知し、公式ページの商品情報は毎秒条件付き再確認する。
 async function fetchOfficialThumbnails() {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
@@ -384,7 +384,7 @@ async function refreshPopup() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
   $("#statusDetail").textContent = confirmedToday
-    ? "本日の起動を確定済み。11:55から毎秒ページ変化を確認し、一覧・購入待ちページは15秒間隔で再読み込みします。翌日は自動で未確定に戻ります。"
+    ? "本日の起動を確定済み。11:55からDOM変化を即時検知し、公式ページの商品情報を毎秒再確認します。エラー時は通信間隔を自動で延ばします。翌日は自動で未確定に戻ります。"
     : "商品設定は保存されますが、毎日あらためて起動確定が必要です。未確定のままでは監視・購入処理を開始しません。";
   $("#statusDot").classList.toggle("on", confirmedToday);
   $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
