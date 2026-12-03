@@ -93,32 +93,53 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   }
   await startMonitoringForToday();
 });
-function validateCartSnapshot(cart, candidate) {
+function validateCartSnapshot(cart, candidates) {
   if (!cart || !Array.isArray(cart.items)) return { ok: false, reason: "カート情報を取得できませんでした" };
-  if (Number(cart.item_count) !== 1) return { ok: false, reason: "カート内の合計数量が1個ではありません" };
-  if (cart.items.length !== 1) return { ok: false, reason: "カート内に対象商品以外の商品、または複数の商品行があります" };
-  const item = cart.items[0];
-  const expectedCode = String(candidate?.code || "").trim().toUpperCase();
-  const actualSku = String(item?.sku || "").trim().toUpperCase();
-  if (!expectedCode || !actualSku) return { ok: false, reason: "カート内の商品SKUを確認できません" };
-  if (actualSku !== expectedCode) return { ok: false, reason: "カート内の商品SKUが希望商品と一致しません" };
-  const quantity = Number(item.quantity);
-  if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（1個）と一致しません" };
+  const expected = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
+  if (!expected.length) return { ok: false, reason: "検証対象の商品がありません" };
+  if (new Set(expected.map(item => String(item.code || "").trim().toUpperCase())).size !== expected.length) {
+    return { ok: false, reason: "検証対象の商品コードが重複しています" };
+  }
+  if (Number(cart.item_count) !== expected.length) {
+    return { ok: false, reason: "カート内の合計数量が希望商品数と一致しません" };
+  }
+  if (cart.items.length !== expected.length) {
+    return { ok: false, reason: "カート内の商品行数が希望商品数と一致しません" };
+  }
   const normalize = value => String(value || "").normalize("NFKC")
     .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
-  const expectedName = normalize(candidate?.name);
-  const actualName = normalize(item.product_title || item.title);
-  if (expectedName && actualName && !actualName.includes(expectedName) && !expectedName.includes(actualName)) {
-    return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
+  const expectedByCode = new Map(expected.map(candidate =>
+    [String(candidate.code || "").trim().toUpperCase(), candidate]));
+  const seen = new Set();
+  const verified = [];
+  for (const item of cart.items) {
+    const actualSku = String(item?.sku || "").trim().toUpperCase();
+    if (!actualSku || !expectedByCode.has(actualSku)) {
+      return { ok: false, reason: "カート内に希望商品以外の商品、またはSKU不明の商品があります" };
+    }
+    if (seen.has(actualSku)) return { ok: false, reason: "カート内に同一SKUの商品行が重複しています" };
+    seen.add(actualSku);
+    const candidate = expectedByCode.get(actualSku);
+    const quantity = Number(item.quantity);
+    if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
+    const expectedName = normalize(candidate.name);
+    const actualName = normalize(item.product_title || item.title);
+    if (!expectedName || !actualName || !actualName.includes(expectedName)) {
+      return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
+    }
+    const expectedVariant = normalize(candidate.variantName);
+    const actualVariant = normalize(item.variant_title);
+    const actualVariantParts = actualVariant.split(/[\/,]/).filter(Boolean);
+    if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
+        (!actualVariantParts.includes(expectedVariant) && actualVariant !== expectedVariant))) {
+      return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
+    }
+    verified.push({ sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
+      variantTitle: String(item.variant_title || "") });
   }
-  const expectedVariant = normalize(candidate?.variantName);
-  const actualVariant = normalize(item.variant_title);
-  if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-      (!actualVariant.includes(expectedVariant) && !expectedVariant.includes(actualVariant)))) {
-    return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
-  }
-  return { ok: true, sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
-    variantTitle: String(item.variant_title || "") };
+  const missing = expected.filter(candidate => !seen.has(String(candidate.code || "").trim().toUpperCase()));
+  if (missing.length) return { ok: false, reason: "希望商品の一部がカートに追加されていません: " + missing.map(item => item.code).join(", ") };
+  return { ok: true, sku: verified.map(item => item.sku).join(", "), quantity: verified.reduce((sum, item) => sum + item.quantity, 0), items: verified };
 }
 
 function normalizeMatchText(value) {
@@ -153,7 +174,7 @@ async function handleDetections(message, sender) {
     return wanted.length >= 4 && seen.length >= 4 && (seen.includes(wanted) || wanted.includes(seen));
   };
 
-  // 購入優先：保存・通知・新商品整理より先に、希望商品のページ遷移／購入判定を行う。
+  // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
   if (purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
     const candidate = candidates.find(item => item.code === purchaseSession.code);
     if (!candidate || candidate.status === "コード不一致") return;
@@ -178,50 +199,57 @@ async function handleDetections(message, sender) {
         await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
       }
     }
-    // 在庫不明・売り切れ表示の場合は商品ページに留まり、ページ変化／定期再読み込みを待つ。
   } else if (purchaseSession.status === "idle" && priorityCandidates.length) {
     const matches = [];
     for (let index = 0; index < priorityCandidates.length; index++) {
       const candidate = priorityCandidates[index];
-      const page = items.find(item => item.state !== "sold-out" && matchesCandidate(item, candidate));
-      if (page) matches.push({ candidate, page, priorityIndex: index });
+      const page = items.find(item =>
+        item.state !== "sold-out" &&
+        item.isProductPage !== true &&
+        /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(item.url || "")) &&
+        matchesCandidate(item, candidate)
+      );
+      if (page) matches.push({
+        candidate: {
+          ...candidate,
+          parentCode: parentOf(candidate),
+          variantName: candidate.variantName || page.variantName || ""
+        },
+        page,
+        priorityIndex: index
+      });
     }
     matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
-    const match = matches[0];
-    if (match) {
-      const session = {
-        status: match.page.isProductPage && match.page.state === "available" ? "adding-to-cart" : "opening-product",
-        code: match.candidate.code,
-        name: match.candidate.name,
-        variantName: match.candidate.variantName || match.page.variantName || "",
+    const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
+    if (uniqueMatches.length) {
+      const batchCandidates = uniqueMatches.map(match => ({
+        ...match.candidate,
         url: match.page.url,
+        detectedState: match.page.state
+      }));
+      const session = {
+        status: "adding-to-cart",
+        mode: "batch",
+        code: batchCandidates[0].code,
+        name: "一括購入（" + batchCandidates.length + "商品）",
+        batchCandidates,
+        batchSize: batchCandidates.length,
         sourceUrl: sender.tab.url || "",
         tabId: sender.tab.id,
         startedAt: Date.now()
       };
-      await chrome.storage.local.set({
-        purchaseSession: session,
-        status: session.status === "adding-to-cart" ? "購入処理中" :
-          (match.page.isProductPage ? "購入可能状態を確認中" : "希望商品ページへ移動中")
-      });
+      await chrome.storage.local.set({ purchaseSession: session, status: "複数商品を一括確認中" });
       try {
-        if (match.page.isProductPage) {
-          if (match.page.state === "available") {
-            await chrome.tabs.sendMessage(sender.tab.id, {
-              type: "START_PURCHASE",
-              candidate: { ...match.candidate, parentCode: parentOf(match.candidate), variantName: session.variantName },
-              detected: match.page
-            });
-          }
-        } else {
-          await chrome.tabs.update(sender.tab.id, { url: match.page.url });
-        }
+        await chrome.tabs.sendMessage(sender.tab.id, {
+          type: "START_BATCH_PURCHASE",
+          candidates: batchCandidates
+        });
       } catch {
         await chrome.storage.local.set({
-          purchaseSession: { ...session, status: "error", reason: "商品ページを開けませんでした" },
+          purchaseSession: { ...session, status: "error", reason: "一括購入処理を開始できませんでした" },
           status: "要確認"
         });
-        await notify("商品ページへ移動できません", "日本公式ショップで商品ページを手動で確認してください。");
+        await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
       }
     }
   }
@@ -346,8 +374,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
-      const candidate = candidates.find(item => item.code === purchaseSession.code);
-      if (!candidate) {
+      const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
+      const expectedCandidates = Array.isArray(purchaseSession.batchCandidates) && purchaseSession.batchCandidates.length
+        ? purchaseSession.batchCandidates
+        : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
+      if (!expectedCandidates.length) {
         await chrome.storage.local.set({
           purchaseSession: { ...purchaseSession, status: "stopped", reason: "希望商品情報を読み込めません" },
           status: "購入処理を要確認"
@@ -355,7 +386,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
         return;
       }
-      const result = validateCartSnapshot(message.cartData, { ...candidate, variantName: candidate.variantName || purchaseSession.variantName });
+      const result = validateCartSnapshot(message.cartData, expectedCandidates);
       const metric = {
         source: "cart-validation",
         status: Number(message.cartFetchStatus) || 0,
@@ -363,6 +394,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
         cartSku: result.sku || "",
         cartQuantity: result.quantity || 0,
+        expectedBatchCount: expectedCandidates.length,
         cartVerified: result.ok,
         error: result.ok ? "" : (message.cartError || result.reason)
       };
@@ -414,10 +446,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         addPerformanceMetric({
           source: "purchase-flow",
           detectionToCartMs,
-          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          batchCount: Number(message.metrics?.batchCount) || 1,
+          batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
+          skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
+          cartAddStatus: Number(message.metrics?.cartAddStatus) || 0,
+          cartAddResponseItems: Number(message.metrics?.cartAddResponseItems) || 0,
+          cartAddError: String(message.metrics?.cartAddError || "")
         }).catch(() => {});
       }
-      const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
+      const next = { ...purchaseSession, ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}), status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
       await chrome.storage.local.set({
         purchaseSession: { ...next, status: nextStatus },

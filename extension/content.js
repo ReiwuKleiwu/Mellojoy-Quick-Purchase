@@ -301,8 +301,198 @@
       chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
+  function buildBatchCartPayload(verifiedCandidates) {
+    if (!Array.isArray(verifiedCandidates) || verifiedCandidates.length < 1 || verifiedCandidates.length > 3) {
+      throw new Error("一括カート投入の商品数が不正です");
+    }
+    const ids = verifiedCandidates.map(item => Number(item?.variantId));
+    const skus = verifiedCandidates.map(item => String(item?.sku || "").trim().toUpperCase());
+    if (ids.some(id => !Number.isSafeInteger(id) || id <= 0) ||
+        skus.some(sku => !/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(sku))) {
+      throw new Error("一括カート投入に必要なIDまたはSKUが不足しています");
+    }
+    if (new Set(ids).size !== ids.length || new Set(skus).size !== skus.length) {
+      throw new Error("一括カート投入に重複したIDまたはSKUがあります");
+    }
+    return { items: ids.map(id => ({ id, quantity: 1 })) };
+  }
+  function shopifyAjaxPath(path) {
+    const configuredRoot = window.Shopify?.routes?.root;
+    const root = typeof configuredRoot === "string" &&
+      configuredRoot.startsWith("/") && configuredRoot.endsWith("/") &&
+      !configuredRoot.startsWith("//") ? configuredRoot : "/";
+    return root + String(path || "").replace(/^\/+/, "");
+  }
+  function normalizeBatchText(value) {
+    return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+  }
+  async function startBatchPurchase(candidates) {
+    if (purchaseBusy) return;
+    const purchaseStartedAt = performance.now();
+    purchaseBusy = true;
+    let addAttempted = false;
+    let verifiedCandidates = [];
+    try {
+      if (location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") {
+        throw new Error("一括購入は日本公式トップページからのみ開始できます");
+      }
+      if (!Array.isArray(candidates) || !candidates.length || candidates.length > 3) {
+        throw new Error("一括購入の商品数が不正です");
+      }
+      const baselineController = new AbortController();
+      const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
+      let baseline;
+      try {
+        const response = await fetch(shopifyAjaxPath("cart.js"), {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: { Accept: "application/json" }, signal: baselineController.signal
+        });
+        if (!response.ok || new URL(response.url).origin !== location.origin) {
+          throw new Error("購入前のカート状態を確認できません");
+        }
+        baseline = await response.json();
+      } finally { clearTimeout(baselineTimeout); }
+      if (!baseline || Number(baseline.item_count) !== 0 || !Array.isArray(baseline.items) || baseline.items.length !== 0) {
+        throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
+      }
+
+      const productRequests = new Map();
+      const loadProductJson = handle => {
+        if (!productRequests.has(handle)) {
+          productRequests.set(handle, (async () => {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 5000);
+            try {
+              const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
+                method: "GET", credentials: "same-origin", cache: "no-store",
+                headers: { Accept: "application/json" }, signal: controller.signal
+              });
+              if (!response.ok || new URL(response.url).origin !== location.origin) {
+                throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+              }
+              return await response.json();
+            } finally { clearTimeout(timeout); }
+          })());
+        }
+        return productRequests.get(handle);
+      };
+      const checks = await Promise.allSettled(candidates.map(async candidate => {
+        const code = String(candidate?.code || "").trim().toUpperCase();
+        if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
+          throw new Error(code + ": 商品コードが不正です");
+        }
+        const productUrl = new URL(String(candidate.url || ""));
+        const productPathMatch = productUrl.pathname.match(/(?:^|\/)products\/([a-z0-9][a-z0-9-]*)\/?$/i);
+        if (productUrl.origin !== location.origin || !productPathMatch) {
+          throw new Error(code + ": 公式商品ページURLを確認できません");
+        }
+        const handle = productPathMatch[1];
+        let product;
+        try {
+          product = await loadProductJson(handle);
+        } catch (error) {
+          throw new Error(code + ": " + String(error?.message || error));
+        }
+        if (!product || !Array.isArray(product.variants) || !product.variants.length) {
+          throw new Error(code + ": バリエーション情報を確認できません");
+        }
+        const actualTitle = normalizeBatchText(product.title);
+        const expectedTitle = normalizeBatchText(candidate.name);
+        if (!actualTitle || !expectedTitle ||
+            (!actualTitle.includes(expectedTitle) && !expectedTitle.includes(actualTitle))) {
+          throw new Error(code + ": 商品名が登録情報と一致しません");
+        }
+        const variants = product.variants.filter(variant =>
+          String(variant.sku || "").trim().toUpperCase() === code
+        );
+        if (variants.length !== 1) throw new Error(code + ": SKUが完全一致するバリエーションを一意に特定できません");
+        const variant = variants[0];
+        if (variant.available !== true) throw new Error(code + ": 現在購入可能な在庫がありません");
+        const wantedVariant = normalizeBatchText(candidate.variantName);
+        const variantNames = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])]
+          .map(normalizeBatchText).filter(Boolean);
+        const variantTokens = variantNames.flatMap(value => value.split(/[\/,]/).filter(Boolean));
+        if (wantedVariant && !variantNames.includes(wantedVariant) && !variantTokens.includes(wantedVariant)) {
+          throw new Error(code + ": 希望バリエーションと商品情報が一致しません");
+        }
+        const variantId = Number(variant.id);
+        if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+          throw new Error(code + ": バリエーションIDを確認できません");
+        }
+        return {
+          candidate: { ...candidate, name: product.title, variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
+          variantId,
+          sku: code,
+          variantTitle: String(variant.title || "")
+        };
+      }));
+      const rejected = checks
+        .map((result, index) => result.status === "rejected"
+          ? { code: candidates[index]?.code || "不明", reason: String(result.reason?.message || result.reason) }
+          : null)
+        .filter(Boolean);
+      verifiedCandidates = checks
+        .filter(result => result.status === "fulfilled")
+        .map(result => result.value);
+      if (!verifiedCandidates.length) {
+        throw new Error("購入可能と確認できた商品がありません。" + rejected.map(item => item.reason).join(" / "));
+      }
+      const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
+      const uniqueSkus = new Set(verifiedCandidates.map(item => item.sku));
+      if (uniqueIds.size !== verifiedCandidates.length || uniqueSkus.size !== verifiedCandidates.length) {
+        throw new Error("複数の商品が同じバリエーションIDまたはSKUに一致したため停止しました");
+      }
+
+      const addPayload = buildBatchCartPayload(verifiedCandidates);
+      const addController = new AbortController();
+      const addTimeout = setTimeout(() => addController.abort(), 5000);
+      let addStatus = 0, addResponseItemCount = 0, addError = "";
+      addAttempted = true;
+      try {
+        const response = await fetch(shopifyAjaxPath("cart/add.js"), {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(addPayload), signal: addController.signal
+        });
+        addStatus = response.status;
+        const result = await response.json().catch(() => null);
+        addResponseItemCount = Array.isArray(result?.items) ? result.items.length : 0;
+        if (!response.ok) addError = String(result?.description || result?.message || "HTTP " + response.status);
+      } catch (error) {
+        addError = String(error?.message || error);
+      } finally { clearTimeout(addTimeout); }
+
+      // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
+      // 必ずカート画面へ進み、実際の/cart.jsを照合してから判断する。
+      chrome.runtime.sendMessage({
+        type: "PURCHASE_RESULT",
+        status: "cart-added",
+        batchCandidates: verifiedCandidates.map(item => item.candidate),
+        metrics: {
+          cartProcessMs: performance.now() - purchaseStartedAt,
+          batchCount: verifiedCandidates.length,
+          batchSkus: verifiedCandidates.map(item => item.sku),
+          skippedCandidates: rejected,
+          cartAddStatus: addStatus,
+          cartAddResponseItems: addResponseItemCount,
+          cartAddError: addError
+        }
+      }).catch(() => {});
+    } catch (error) {
+      const reason = addAttempted
+        ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
+        : (error?.message || "一括購入の安全確認で停止しました");
+      chrome.runtime.sendMessage({
+        type: "PURCHASE_RESULT", status: "stopped", reason,
+        metrics: { cartProcessMs: performance.now() - purchaseStartedAt, batchCount: verifiedCandidates.length }
+      }).catch(() => {});
+    } finally {
+      purchaseBusy = false;
+    }
+  }
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "START_PURCHASE") startPurchase(message.candidate, message.detected);
+    if (message?.type === "START_BATCH_PURCHASE") startBatchPurchase(message.candidates);
     if (message?.type === "GO_TO_CHECKOUT" && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
@@ -350,7 +540,7 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
-        const response = await fetch("/cart.js", {
+        const response = await fetch(shopifyAjaxPath("cart.js"), {
           method: "GET", credentials: "same-origin", cache: "no-store",
           headers: { Accept: "application/json" }, signal: controller.signal
         });

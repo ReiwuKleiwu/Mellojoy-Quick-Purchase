@@ -75,7 +75,7 @@ function sessionLabel(session = {}) {
   const labels = {
     idle: "待機中",
     "opening-product": "商品ページへ移動中",
-    "adding-to-cart": "カート投入を確認中",
+    "adding-to-cart": session.mode === "batch" ? "複数商品を一括投入・確認中" : "カート投入を確認中",
     "cart-added": "カート追加済み",
     "checking-cart": "カート内容を照合中",
     "checkout-opening": "チェックアウトへ移動中",
@@ -447,7 +447,12 @@ async function refreshPopup() {
   $("#fetchThumbnails").title = confirmedToday ? "監視中は画像取得を停止します" : "";
   $("#toggleMonitor").textContent = confirmedToday ? "本日のBot作動をキャンセル" : "本日のBot作動を確定して監視予約";
   $("#toggleMonitor").classList.toggle("armed", confirmedToday);
-  $("#purchaseStatus").textContent = sessionLabel(session) + (session.code ? " · " + session.code : "");
+  const sessionCodes = session.mode === "batch" && Array.isArray(session.batchCandidates)
+    ? session.batchCandidates.map(item => item.code).filter(Boolean).join(" / ")
+    : (session.code || "");
+  $("#purchaseStatus").textContent = sessionLabel(session) +
+    (session.mode === "batch" ? " · " + (session.batchSize || session.batchCandidates?.length || 0) + "商品" : "") +
+    (sessionCodes ? " · " + sessionCodes : "");
   const reasonEl = $("#purchaseReason");
   const reasonText = session.reason || (session.status === "stopped" ? (state.status || "") : "");
   reasonEl.textContent = reasonText;
@@ -897,7 +902,7 @@ function downloadPerformanceData(format) {
         "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
         "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
         "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-        "cartSku", "cartQuantity", "cartVerified", "detectionToCartMs", "cartProcessMs",
+        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "detectionToCartMs", "cartProcessMs",
         "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
         "firstSeenAt", "observedAt", "comparisonEvent", "event", "error"
       ];
