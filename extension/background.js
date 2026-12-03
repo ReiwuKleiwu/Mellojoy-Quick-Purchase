@@ -268,6 +268,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     scheduleDailyStart(true).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
     return true;
   }
+  if (message?.type === "PERFORMANCE_METRICS") {
+    const metrics = message.metrics || {};
+    const parts = [
+      metrics.source || "scan",
+      "収集 " + Number(metrics.collectMs || 0).toFixed(1) + "ms",
+      metrics.parseMs !== undefined ? "解析 " + Number(metrics.parseMs).toFixed(1) + "ms" : "",
+      "変更 " + Number(metrics.changedCount || 0) + "/" + Number(metrics.totalCount || 0) + "件",
+      "BG " + Number(metrics.backgroundMs || 0).toFixed(1) + "ms",
+      "往復 " + Number(metrics.roundTripMs || 0).toFixed(1) + "ms"
+    ].filter(Boolean);
+    addCommunicationLog({ direction: "計測", message: parts.join(" / "), ms: Number(metrics.roundTripMs || 0) }).catch(() => {});
+    return false;
+  }
   if (message?.type === "PRODUCT_DETECTIONS") {
     const started = Number(message.sentAt) || Date.now();
     addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
