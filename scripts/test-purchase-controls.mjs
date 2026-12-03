@@ -18,7 +18,8 @@ const cases = [
   ["checkout-ready", true],
   ["stopped", true],
   ["error", true],
-  ["completed", true]
+  ["completed", true],
+  ["unknown-future-state", false]
 ];
 for (const [status, expected] of cases) {
   assert.equal(canResetPurchase(status), expected, status + "の解除可否");
