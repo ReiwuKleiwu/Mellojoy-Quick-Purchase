@@ -38,6 +38,11 @@
       <div class="section-head"><h2>商品カタログ</h2><span id="candidateCount" class="count">0件</span></div>
       <button id="fetchThumbnails" type="button" class="small-button thumbnail-fetch">公式画像を取得・更新</button>
       <p id="thumbnailStatus" class="hint">日本公式ショップの商品一覧からサムネイルを取得します。</p>
+      <div class="image-library-section">
+        <div class="section-head"><h3>取得画像ライブラリ</h3><span id="imageLibraryCount" class="count">0件</span></div>
+        <p class="hint">SKUが判定できない画像も保存されます。商品を選んで手動で割り当てできます。</p>
+        <div id="imageLibraryList" class="image-library-list"></div>
+      </div>
       <div id="candidateList" class="candidate-list"></div>
       <form id="addForm" class="add-form">
         <input id="productCode" placeholder="商品コード（例：Z001-1）" aria-label="商品コード" required>
@@ -52,6 +57,7 @@
     </section>
     <footer>Botの起動確定は毎日必要です。翌日に自動で再起動することはありません。注文・決済の認証は公式サイトの通常手順に従います。</footer>
   </main>
+  <script src="thumbnail-utils.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
