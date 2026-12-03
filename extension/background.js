@@ -90,11 +90,11 @@ function normalizeMatchText(value) {
 async function handleDetections(message, sender) {
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "lastDetections", "candidates",
-    "discoveredProducts", "purchaseSession", "prioritySlots"
+    "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots"
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
-    discoveredProducts = [], purchaseSession = { status: "idle" }, prioritySlots = []
+    discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = []
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() > "12:10" || !sender.tab?.id) return;
 
@@ -193,7 +193,10 @@ async function handleDetections(message, sender) {
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = [...discoveredProducts];
   let discoveriesChanged = false;
+  const deletedDiscoveryKeys = new Set(deletedDiscoveries);
   for (const item of items.filter(item => item.code)) {
+    const discoveryKey = String(item.code || "") + "|" + String(item.url || "");
+    if (deletedDiscoveryKeys.has(discoveryKey)) continue;
     const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
     if (index < 0) {
       discoveries.unshift({ ...item, catalogMatchCode: registered.has(item.code) ? item.code : "", firstSeenAt: Date.now(), lastSeenAt: Date.now() });
