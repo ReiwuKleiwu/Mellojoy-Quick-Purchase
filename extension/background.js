@@ -409,6 +409,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           message: "検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
             " / 商品ページ処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
         }).catch(() => {});
+        addPerformanceMetric({
+          source: "purchase-flow",
+          detectionToCartMs,
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null
+        }).catch(() => {});
       }
       const next = { ...purchaseSession, status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
       const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
