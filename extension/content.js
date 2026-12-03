@@ -376,7 +376,7 @@
               const apiController = new AbortController();
               const apiTimeout = setTimeout(() => apiController.abort(), 5000);
               try {
-                const apiPath = productUrl.pathname.replace(/\\/$/, "") + ".js";
+                const apiPath = "/products/" + productHandle + ".js";
                 const apiResponse = await fetch(apiPath, {
                   method: "GET", credentials: "same-origin", cache: "no-cache",
                   headers: { Accept: "application/json" }, signal: apiController.signal
