@@ -3,10 +3,15 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
+const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
 const handlerSource = source.slice(start, end);
+assert.ok(contentSource.includes("if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items);"),
+  "検知のみモードでは診断用Product JSON取得も抑止する");
+assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"])'),
+  "content scriptが検知のみモード設定を読み込む");
 
 function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
   const state = {
