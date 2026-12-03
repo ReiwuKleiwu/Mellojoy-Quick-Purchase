@@ -67,6 +67,10 @@ async function ensureSeedCatalog() {
     });
   }
 }
+function canResetPurchase(status) {
+  return !["idle", "opening-product", "adding-to-cart", "cart-added", "checking-cart", "checkout-opening"].includes(status);
+}
+
 function sessionLabel(session = {}) {
   const labels = {
     idle: "待機中",
@@ -440,8 +444,8 @@ async function refreshPopup() {
   const reasonText = session.reason || (session.status === "stopped" ? (state.status || "") : "");
   reasonEl.textContent = reasonText;
   reasonEl.hidden = !reasonText;
-  $("#resetPurchase").disabled = !session.status || session.status === "idle";
-  $("#markOrderComplete").disabled = !["checkout-ready", "checkout-opening"].includes(session.status);
+  $("#resetPurchase").disabled = !canResetPurchase(session.status);
+  $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
@@ -954,9 +958,14 @@ $("#markOrderComplete").addEventListener("click", async () => {
 });
 
 $("#resetPurchase").addEventListener("click", async () => {
-  const ok = confirm("現在のカート・チェックアウト状態を公式サイトで確認しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
+  const { enabled, purchaseSession } = await chrome.storage.local.get(["enabled", "purchaseSession"]);
+  if (!canResetPurchase(purchaseSession?.status)) {
+    alert("購入処理が進行中のため解除できません。処理結果が確定してから、公式サイトのカート状態を確認してください。");
+    await refreshPopup();
+    return;
+  }
+  const ok = confirm("公式サイトのカート・チェックアウト状態を確認し、必要な場合はカートを整理しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
   if (!ok) return;
-  const { enabled } = await chrome.storage.local.get("enabled");
   await chrome.storage.local.set({ purchaseSession: { status: "idle" }, status: enabled ? "監視中" : "停止中" });
   refreshPopup();
 });
