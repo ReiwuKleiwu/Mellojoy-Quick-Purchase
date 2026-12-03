@@ -59,7 +59,7 @@ async function runScenario(name, options = {}) {
       calls.push({ url, method: init.method || "GET", body: init.body });
       if (url.endsWith("/cart.js") && (init.method || "GET") === "GET") {
         return {
-          ok: true, status: 200, url,
+          ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => ({ item_count: 0, items: [] })
         };
       }
@@ -72,7 +72,7 @@ async function runScenario(name, options = {}) {
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
         return {
-          ok: true, status: 200, url,
+          ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => makeProduct(candidate, index)
         };
       }
@@ -81,13 +81,13 @@ async function runScenario(name, options = {}) {
         if (options.postFailure === "timeout") throw new Error("mock network timeout");
         if (options.postFailure === "422") {
           return {
-            ok: false, status: 422, url,
+            ok: false, status: 422, url: new URL(url, "https://www.mellojoyjapan.com/").href,
             json: async () => ({ description: "Insufficient inventory" })
           };
         }
         const payload = JSON.parse(init.body);
         return {
-          ok: true, status: 200, url,
+          ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => ({ items: payload.items })
         };
       }
