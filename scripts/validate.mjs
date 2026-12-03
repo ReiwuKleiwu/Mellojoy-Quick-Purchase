@@ -105,8 +105,8 @@ console.log(`検証OK: Manifest V3 / 商品台帳 ${catalog.length}件 / シリ�
 
 assert.ok(popupScript.includes("imageLibrary"), "取得画像を画像ライブラリに保存すること");
 assert.ok(popupScript.includes("renderImageLibrary"), "画像ライブラリをポップアップに表示すること");
-assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "ライブラリ画像を手動割り当てできること");
-assert.ok(popupScript.includes("MeloJoyThumbnailUtils.clearManual"), "手動割り当てを解除できること");
+assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "ライブラリ画像を手動割り当てできること");
+assert.ok(popupScript.includes("MellojoyThumbnailUtils.clearManual"), "手動割り当てを解除できること");
 assert.ok(thumbnailUtils.includes("if (!imageUrl || item.manualImageUrl) return item;"), "自動取得で手動割り当て画像を上書きしないこと");
 assert.ok(popupHtml.includes('id="imageLibraryList"'), "画像ライブラリ表示領域があること");
 assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通処理をポップアップから読み込むこと");
@@ -119,7 +119,7 @@ assert.ok(background.includes("for (const item of items.filter(item => item.code
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
 assert.ok(popupScript.includes("既存商品に割り当て"), "検出商品を既存商品へ割り当てられること");
 assert.ok(popupScript.includes("新規商品として登録"), "未登録商品をカタログへ追加できること");
-assert.ok(popupScript.includes("MeloJoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
+assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("resolution: \"linked\""), "既存商品への割り当て結果を記録すること");
 assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
