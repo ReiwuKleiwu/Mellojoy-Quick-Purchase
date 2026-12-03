@@ -70,6 +70,13 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
       ];
     }
   }
+  const timeStart = source.indexOf("function japanDate()");
+  const timeEnd = source.indexOf("\nfunction nextJapanStartEpoch", timeStart);
+  const timeFns = source.slice(timeStart, timeEnd);
+  const clockValues = vm.runInNewContext("(() => { " + timeFns + "; return [japanDate(), japanClock()]; })()", {
+    Intl: { DateTimeFormat: FakeDateTimeFormat }, Date
+  });
+  console.log("DETECTION TEST CLOCK", clockValues, "expected", dailyConfirmedDate, clock);
   const context = {
     chrome, console, Date, Map, Set, Object, Array, String, Number, Promise,
     Intl: { DateTimeFormat: FakeDateTimeFormat }
