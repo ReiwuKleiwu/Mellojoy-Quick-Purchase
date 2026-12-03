@@ -187,7 +187,7 @@ assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カー
 assert.ok(background.includes('message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening"'), "カート確認前のcheckout通知を拒否すること");
 assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
 assert.ok(background.includes("/checkouts?(?:[/?#]|$)/.test(sender.tab.url)"), "checkout通知の送信元URLを確認すること");
-assert.ok(background.includes("candidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
+assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
 assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
 assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
