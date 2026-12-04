@@ -21,4 +21,4 @@ assert.equal(normalize([{ ...product, variants: [{ id: 1, sku: "Z072-8", title: 
 assert.equal(normalize([product, { ...product, handle: "another-product" }]).length, 0, "同一SKUが複数handleなら除外する");
 assert.equal(normalize([{ ...product, variants: [{ ...product.variants[0], sku: "Z072-80" }] }])[0].code, "Z072-80", "Z072-8とZ072-80を混同しない");
 assert.equal(normalize([{ ...product, variants: [{ ...product.variants[0], sku: "" }] }]).length, 0, "SKU不明商品を候補にしない");
-console.log("Page state normalization tests passed: 12 assertions.");
+console.log("Page state normalization tests passed: 13 assertions.");
