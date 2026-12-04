@@ -173,7 +173,7 @@ assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果�
 const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidates) {");
 const validatorEnd = background.indexOf("\nfunction normalizeMatchText", validatorStart);
 assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
-const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;
+const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;")();
 
 const mappingBuilderStart = background.indexOf("function buildVerifiedVariantMappings(");
 const mappingBuilderEnd = background.indexOf("\nfunction normalizeMatchText", mappingBuilderStart);
@@ -191,7 +191,6 @@ assert.equal(buildVerifiedVariantMappings([learnedCandidate], [{ ...learnedCartI
 assert.equal(buildVerifiedVariantMappings([learnedCandidate], [learnedCartItem, learnedCartItem], {}, 123)["Z072-8"], undefined, "重複カート行から学習しないこと");
 assert.equal(buildVerifiedVariantMappings([{ ...learnedCandidate, variantId: 600000000099 }], [learnedCartItem], {}, 123)["Z072-8"], undefined, "候補IDとカートID不一致なら学習しないこと");
 assert.ok(contentScript.includes("variant_id: Number(item.variant_id) || null"), "カートJSONからvariant_idを引き継ぐこと");
-")();
 const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜" };
 const validCart = { item_count: 1, items: [{ sku: "Z071-6", product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
 assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "SKU・商品名・バリエーション・数量が一致するカートを許可すること");
