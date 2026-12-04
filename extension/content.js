@@ -626,6 +626,7 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
+    let preflightController = null;
     let verifiedCandidates = [];
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
@@ -642,7 +643,7 @@
       }
       // 購入前の読み取り通信をまとめて管理する。カート事前確認に失敗したら
       // 並行中の商品JSON取得も中断し、不要な通信を残さない。
-      const preflightController = new AbortController();
+      preflightController = new AbortController();
       // 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
       // 両方の完了前にカート追加POSTへ進まない。
       const baselinePromise = (async () => {
@@ -819,7 +820,7 @@
       }).catch(() => {});
     } catch (error) {
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
-      if (!addAttempted) preflightController.abort();
+      if (!addAttempted && preflightController) preflightController.abort();
       const reason = addAttempted
         ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
         : (error?.message || "一括購入の安全確認で停止しました");
