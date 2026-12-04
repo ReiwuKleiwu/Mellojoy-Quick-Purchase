@@ -207,6 +207,13 @@
     "parentCode": "Z001"
   },
   {
+    "code": "Z002",
+    "name": "バター",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false
+  },
+  {
     "code": "Z002-1",
     "name": "バター",
     "texture": "ムースクリーム",
@@ -543,6 +550,44 @@
     "texture": "ムースクリーム",
     "status": "要確認",
     "enabledForPurchase": false
+  },
+  {
+    "code": "Z072",
+    "name": "メロジョイ贅沢スフレ",
+    "texture": "複数",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "textureOptions": [
+      "クリーミークリーム",
+      "ムースクリーム"
+    ]
+  },
+  {
+    "code": "Z072-2",
+    "name": "メロジョイ贅沢スフレ ノーマル",
+    "parentCode": "Z072",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "ノーマル / ミディアムサイズ / ムースクリーム"
+  },
+  {
+    "code": "Z072-8",
+    "name": "メロジョイ贅沢スフレ いちご",
+    "parentCode": "Z072",
+    "texture": "クリーミークリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "いちご / ミディアムサイズ / クリーミークリーム"
+  },
+  {
+    "code": "Z072-15",
+    "name": "メロジョイ贅沢スフレ いちご",
+    "parentCode": "Z072",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "いちご / ミディアムサイズ / ムースクリーム"
   },
   {
     "code": "Z074",
