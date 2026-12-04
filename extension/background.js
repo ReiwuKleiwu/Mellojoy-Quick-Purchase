@@ -12,6 +12,27 @@ function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSe
     purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
 }
 function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+async function shouldRecordPageComparisonMetric(metrics) {
+  if (metrics?.source !== "page-comparison" || metrics?.event !== "first-seen") return true;
+  const pageType = String(metrics.pageType || "");
+  if (!["homepage", "collection"].includes(pageType)) return true;
+  let identity = String(metrics.productCode || "").trim().toUpperCase();
+  if (!identity) {
+    try { identity = new URL(String(metrics.productUrl || "")).pathname; } catch { return true; }
+  }
+  const today = japanDate();
+  const key = today + "|" + pageType + "|" + identity;
+  const stored = await chrome.storage.session.get("pageComparisonMetricKeys");
+  const keys = { ...(stored.pageComparisonMetricKeys || {}) };
+  if (keys[key]) return false;
+  for (const existingKey of Object.keys(keys)) {
+    if (!existingKey.startsWith(today + "|")) delete keys[existingKey];
+  }
+  keys[key] = Date.now();
+  const entries = Object.entries(keys).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonMetricKeys: Object.fromEntries(entries) });
+  return true;
+}
 function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
 }
@@ -142,6 +163,7 @@ chrome.runtime.onStartup.addListener(async () => {
   await scheduleDailyStart(true);
 });
 let communicationLogQueue = Promise.resolve();
+let pageComparisonMetricQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
 let purchaseQueue = Promise.resolve();
@@ -483,6 +505,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "PERFORMANCE_METRICS") {
     const metrics = message.metrics || {};
+    if (metrics.source === "page-comparison" && metrics.event === "first-seen") {
+      const task = pageComparisonMetricQueue.then(async () => {
+        const shouldRecord = await shouldRecordPageComparisonMetric(metrics);
+        if (shouldRecord) {
+          const parts = [
+            metrics.source, metrics.pageType || "",
+            metrics.productCode || metrics.productUrl || "",
+            metrics.documentStartedAt ? "document " + metrics.documentStartedAt : ""
+          ].filter(Boolean);
+          addCommunicationLog({ direction: "計測", message: parts.join(" / ") }).catch(() => {});
+          await addPerformanceMetric(metrics);
+        }
+        sendResponse({ ok: true, duplicate: !shouldRecord });
+      });
+      pageComparisonMetricQueue = task.catch(error => {
+        console.error("Mellojoy page comparison metric save failed", error);
+        sendResponse({ ok: false });
+      });
+      return true;
+    }
     const parts = [
       metrics.source || "scan",
       metrics.status !== undefined ? "HTTP " + metrics.status : "",
