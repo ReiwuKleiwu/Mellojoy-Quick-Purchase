@@ -324,6 +324,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       }
     }
   } else if (purchaseSession.status === "idle" && priorityCandidates.length) {
+    const candidateMatchingStartedAt = Date.now();
     const matches = [];
     for (let index = 0; index < priorityCandidates.length; index++) {
       const candidate = priorityCandidates[index];
@@ -346,6 +347,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     }
     matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
     const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
+    const candidateMatchingMs = Date.now() - candidateMatchingStartedAt;
     if (detectionOnlyMode) {
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
@@ -416,6 +418,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
             sentAt: Number(message.sentAt) || 0,
             backgroundReceivedAt,
             backgroundHandlingStartedAt,
+            candidateMatchingMs,
             candidateMatchedAt: Date.now()
           }
         });
@@ -659,6 +662,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             (Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
             " / 送信からJSON開始 " +
             (Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
+            " / 候補照合 " + (Number.isFinite(Number(message.metrics?.candidateMatchingMs)) ? Number(message.metrics.candidateMatchingMs).toFixed(1) + "ms" : "計測不可") +
+            " / 商品JSON並列 " + (Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs).toFixed(1) + "ms" : "計測不可") +
+            " / カート事前確認 " + (Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs).toFixed(1) + "ms" : "計測不可") +
+            " / SKU等検証 " + (Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs).toFixed(1) + "ms" : "計測不可") +
+            " / カート追加POST " + (Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs).toFixed(1) + "ms" : "計測不可") +
             " / 検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
             " / API照合・カート追加処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
         }).catch(() => {});
@@ -670,6 +678,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
           backgroundQueueMs: Number.isFinite(Number(message.metrics?.backgroundQueueMs)) ? Number(message.metrics.backgroundQueueMs) : null,
           backgroundHandlingMs: Number.isFinite(Number(message.metrics?.backgroundHandlingMs)) ? Number(message.metrics.backgroundHandlingMs) : null,
+          candidateMatchingMs: Number.isFinite(Number(message.metrics?.candidateMatchingMs)) ? Number(message.metrics.candidateMatchingMs) : null,
+          cartBaselineMs: Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs) : null,
+          productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
+          productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
+          productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
+          productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
+          variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
+          preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
+          cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
           batchCount: Number(message.metrics?.batchCount) || 1,
           batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
           skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],

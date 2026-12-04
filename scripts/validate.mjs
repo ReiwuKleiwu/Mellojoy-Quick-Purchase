@@ -260,6 +260,15 @@ assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
 assert.ok(thumbnailUtils.includes("totalMinutes < 730"), "画像取得も12:10ちょうどで終了すること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
+assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
+assert.ok(contentScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
+assert.ok(contentScript.includes("productJsonTotalMs"), "商品JSONリクエストの累積時間を計測すること");
+assert.ok(contentScript.includes("variantValidationMs"), "SKU・商品名・在庫・variantの検証時間を計測すること");
+assert.ok(contentScript.includes("cartAddRequestMs"), "一括カート追加POSTの時間を個別計測すること");
+assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状態までの時間を計測すること");
+assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
+assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
+assert.ok(contentScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");

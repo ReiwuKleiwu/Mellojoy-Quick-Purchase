@@ -526,6 +526,11 @@
     purchaseBusy = true;
     let addAttempted = false;
     let verifiedCandidates = [];
+    const phaseMetrics = {
+      cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
+      productJsonMaxMs: null, variantValidationMs: null, cartAddRequestMs: null,
+      preCartAddReadyMs: null
+    };
     try {
       if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
       if (location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") {
@@ -537,6 +542,7 @@
       // 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
       // 両方の完了前にカート追加POSTへ進まない。
       const baselinePromise = (async () => {
+        const baselineStartedAt = performance.now();
         const baselineController = new AbortController();
         const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
         let baseline;
@@ -549,7 +555,10 @@
             throw new Error("購入前のカート状態を確認できません");
           }
           baseline = await response.json();
-        } finally { clearTimeout(baselineTimeout); }
+        } finally {
+          clearTimeout(baselineTimeout);
+          phaseMetrics.cartBaselineMs = performance.now() - baselineStartedAt;
+        }
         if (!baseline || Number(baseline.item_count) !== 0 || !Array.isArray(baseline.items) || baseline.items.length !== 0) {
           throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
         }
@@ -563,9 +572,14 @@
       const backgroundReceivedAt = Number(detectionTiming.backgroundReceivedAt) || 0;
       const backgroundMatchedAt = Number(detectionTiming.candidateMatchedAt) || 0;
       const productRequests = new Map();
+      const productRequestDurations = new Map();
+      let productJsonWallStartedAt = null;
+      let productJsonWallEndedAt = null;
       const loadProductJson = handle => {
         if (!productRequests.has(handle)) {
           productRequests.set(handle, (async () => {
+            const requestStartedAt = performance.now();
+            if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
@@ -578,11 +592,17 @@
                 throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
               }
               return await response.json();
-            } finally { clearTimeout(timeout); }
+            } finally {
+              clearTimeout(timeout);
+              const requestFinishedAt = performance.now();
+              productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
+              productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
+            }
           })());
         }
         return productRequests.get(handle);
       };
+      let variantValidationTotalMs = 0;
       const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
         const code = String(candidate?.code || "").trim().toUpperCase();
         if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
@@ -602,6 +622,7 @@
         } catch (error) {
           throw new Error(code + ": " + String(error?.message || error));
         }
+        const validationStartedAt = performance.now();
         if (!product || !Array.isArray(product.variants) || !product.variants.length) {
           throw new Error(code + ": バリエーション情報を確認できません");
         }
@@ -633,6 +654,7 @@
         if (!Number.isSafeInteger(variantId) || variantId <= 0) {
           throw new Error(code + ": バリエーションIDを確認できません");
         }
+        variantValidationTotalMs += performance.now() - validationStartedAt;
         return {
           candidate: { ...candidate, name: product.title, variantId: Number(variant.id), variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
           variantId,
@@ -640,6 +662,11 @@
           variantTitle: String(variant.title || "")
         };
       }))]).then(([, results]) => results);
+      phaseMetrics.productJsonWallMs = productJsonWallStartedAt !== null && productJsonWallEndedAt !== null
+        ? productJsonWallEndedAt - productJsonWallStartedAt : 0;
+      phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((sum, value) => sum + value, 0);
+      phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
+      phaseMetrics.variantValidationMs = variantValidationTotalMs;
       const rejected = checks
         .map((result, index) => result.status === "rejected"
           ? { code: candidates[index]?.code || "不明", reason: String(result.reason?.message || result.reason) }
@@ -658,10 +685,12 @@
       }
 
       const addPayload = buildBatchCartPayload(verifiedCandidates);
+      phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       let addStatus = 0, addResponseItemCount = 0, addError = "";
       addAttempted = true;
+      const cartAddStartedAt = performance.now();
       try {
         const response = await fetch(shopifyAjaxPath("cart/add.js"), {
           method: "POST", credentials: "same-origin", cache: "no-store",
@@ -674,7 +703,10 @@
         if (!response.ok) addError = String(result?.description || result?.message || "HTTP " + response.status);
       } catch (error) {
         addError = String(error?.message || error);
-      } finally { clearTimeout(addTimeout); }
+      } finally {
+        clearTimeout(addTimeout);
+        phaseMetrics.cartAddRequestMs = performance.now() - cartAddStartedAt;
+      }
 
       // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
       // 必ずカート画面へ進み、実際の/cart.jsを照合してから判断する。
@@ -684,11 +716,15 @@
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
+          ...phaseMetrics,
+          productJsonRequestCount: productRequestDurations.size,
           detectionToJsonStartMs: detectionObservedAt && productJsonStartedAt ? productJsonStartedAt - detectionObservedAt : null,
           mergeDispatchToJsonStartMs: detectionSentAt && productJsonStartedAt ? productJsonStartedAt - detectionSentAt : null,
           backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
           backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
             ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
+          candidateMatchingMs: Number.isFinite(Number(detectionTiming.candidateMatchingMs))
+            ? Number(detectionTiming.candidateMatchingMs) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           batchVariantIds: verifiedCandidates.map(item => item.variantId),
@@ -704,7 +740,7 @@
         : (error?.message || "一括購入の安全確認で停止しました");
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "stopped", reason,
-        metrics: { cartProcessMs: performance.now() - purchaseStartedAt, batchCount: verifiedCandidates.length }
+        metrics: { cartProcessMs: performance.now() - purchaseStartedAt, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
       purchaseBusy = false;
