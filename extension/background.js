@@ -224,6 +224,7 @@ function normalizeMatchText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
 async function handleDetections(message, sender) {
+  const backgroundReceivedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
     "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots", "detectionOnlyMode"
@@ -363,7 +364,13 @@ async function handleDetections(message, sender) {
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
           type: "START_BATCH_PURCHASE",
-          candidates: batchCandidates
+          candidates: batchCandidates,
+          detectionTiming: {
+            detectionObservedAt: Number(message.metrics?.detectionObservedAt) || 0,
+            sentAt: Number(message.sentAt) || 0,
+            backgroundReceivedAt,
+            candidateMatchedAt: Date.now()
+          }
         });
       } catch {
         await chrome.storage.local.set({
@@ -580,13 +587,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
         addCommunicationLog({
           direction: "計測",
-          message: "検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
-            " / 商品ページ処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
+          message: "検知からJSON開始 " +
+            (Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
+            " / 送信からJSON開始 " +
+            (Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
+            " / 検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
+            " / API照合・カート追加処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
         }).catch(() => {});
         addPerformanceMetric({
           source: "purchase-flow",
           detectionToCartMs,
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          detectionToJsonStartMs: Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs) : null,
+          mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
+          backgroundQueueMs: Number.isFinite(Number(message.metrics?.backgroundQueueMs)) ? Number(message.metrics.backgroundQueueMs) : null,
           batchCount: Number(message.metrics?.batchCount) || 1,
           batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
           skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
