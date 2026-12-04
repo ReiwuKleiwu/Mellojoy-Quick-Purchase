@@ -28,8 +28,8 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function("location", contentScript.slice(
   contentScript.indexOf("function parseOfficialVariantId("),
-  contentScript.indexOf("\\n  function pollingResponsePolicy", contentScript.indexOf("function parseOfficialVariantId("))
-) + "\\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
+  contentScript.indexOf("\n  function pollingResponsePolicy", contentScript.indexOf("function parseOfficialVariantId("))
+) + "\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
