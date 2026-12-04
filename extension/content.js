@@ -136,7 +136,7 @@
       const stock = stockState(card, text, root !== document);
       const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
       const cardName = text.replace(/\s+/g, " ").slice(0, 160);
-      if (!codes.length) found.set("url:" + href.pathname, {
+      if (!codes.length) found.set("url:" + productUrl.pathname + "|variant:" + (detectedVariantId || ""), {
         code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
