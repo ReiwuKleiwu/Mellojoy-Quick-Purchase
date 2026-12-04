@@ -47,3 +47,34 @@ assert.equal(noCode.length, 1, "商品コードがない場合は商品URLで識
 console.log("ページ比較イベントテスト: 5ケース PASS");
 console.log("初回検知・重複抑制・在庫状態変化・ページ別分離・SKUなしURL識別を確認しました。");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
+
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+const helperStart = backgroundSource.indexOf("async function shouldRecordPageComparisonMetric(");
+const helperEnd = backgroundSource.indexOf("\nfunction japanClock(", helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, "バックグラウンドの永続重複判定関数を取得できる");
+const sessionState = {};
+const storage = {
+  session: {
+    get: async key => ({ [key]: sessionState[key] }),
+    set: async values => Object.assign(sessionState, values)
+  }
+};
+const dateStart = backgroundSource.indexOf("function japanDate()");
+const dateEnd = backgroundSource.indexOf("\nasync function shouldRecordPageComparisonMetric(", dateStart);
+assert.ok(dateStart >= 0 && dateEnd > dateStart, "日本時間の日付関数を取得できる");
+const japanDate = vm.runInNewContext(
+  "(" + backgroundSource.slice(dateStart, dateEnd).trim() + ")",
+  { Date, Intl }
+);
+const shouldRecord = vm.runInNewContext(
+  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
+  { chrome: { storage }, URL, Date, Object, String, Number, Intl, japanDate }
+);
+const metric = { source:"page-comparison", event:"first-seen", pageType:"homepage", productCode:"A035" };
+assert.equal(await shouldRecord(metric), true, "初回のページ比較イベントは記録する");
+assert.equal(await shouldRecord(metric), false, "同じ日の再読み込み後の同一イベントは永続ストレージで抑止する");
+assert.equal(await shouldRecord({ ...metric, pageType:"collection" }), true, "トップと一覧は別々に初回記録する");
+assert.equal(await shouldRecord({ ...metric, event:"stock-state-change" }), true, "在庫状態変化イベントは重複抑止しない");
+assert.equal(await shouldRecord({ ...metric, productCode:"A040" }), true, "別商品コードは初回記録する");
+assert.equal(Object.keys(sessionState.pageComparisonMetricKeys).length, 3, "同日分のイベントキーだけを保持する");
+console.log("バックグラウンド永続重複抑止テスト: PASS（再読み込み・ページ別・状態変化・別SKU）");

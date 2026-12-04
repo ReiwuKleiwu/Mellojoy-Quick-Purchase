@@ -421,6 +421,8 @@ await Promise.all([
   new Promise(resolve => duplicateDetection.listeners.message(duplicateDetectionMessage, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } }, resolve))
 ]);
 assert.equal(duplicateDetection.tabMessages.filter(item => item.message.type === "START_BATCH_PURCHASE").length, 1, "同時の商品検知通知が重なっても一括購入開始は一度だけ");
+assert.equal(duplicateDetection.state.discoveredProducts.filter(item => item.code === "Z078-3").length, 1,
+  "同じ商品コード・URLの検知通知が重なっても検出履歴は1件だけ保存する");
 
 console.log("送信元・重複通知テストOK: 偽カート通知 / 偽checkout通知 / 同時検知の二重遷移防止");
 

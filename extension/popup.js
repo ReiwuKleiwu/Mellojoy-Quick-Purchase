@@ -1070,7 +1070,7 @@ function downloadPerformanceData(format) {
         "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
         "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "detectionToCartMs", "cartProcessMs",
         "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
-        "firstSeenAt", "observedAt", "comparisonEvent", "event", "error"
+        "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error"
       ];
       const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
       const rows = performanceMetrics.map(entry => {
