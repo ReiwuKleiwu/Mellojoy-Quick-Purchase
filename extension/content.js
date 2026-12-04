@@ -512,7 +512,7 @@
         return baseline;
       })();
 
-      const productJsonStartedAt = Date.now();
+      let productJsonStartedAt = null;
       const detectionObservedAt = Number(detectionTiming.detectionObservedAt) || 0;
       const detectionSentAt = Number(detectionTiming.sentAt) || 0;
       const backgroundReceivedAt = Number(detectionTiming.backgroundReceivedAt) || 0;
@@ -524,6 +524,7 @@
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
+              if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
               const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
                 method: "GET", credentials: "same-origin", cache: "no-store",
                 headers: { Accept: "application/json" }, signal: controller.signal
@@ -631,8 +632,8 @@
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
-          detectionToJsonStartMs: detectionObservedAt ? productJsonStartedAt - detectionObservedAt : null,
-          mergeDispatchToJsonStartMs: detectionSentAt ? productJsonStartedAt - detectionSentAt : null,
+          detectionToJsonStartMs: detectionObservedAt && productJsonStartedAt ? productJsonStartedAt - detectionObservedAt : null,
+          mergeDispatchToJsonStartMs: detectionSentAt && productJsonStartedAt ? productJsonStartedAt - detectionSentAt : null,
           backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
           backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
             ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
