@@ -17,6 +17,8 @@ jobs:
           node-version: 24
       - name: Validate manifest and product catalog
         run: node scripts/validate.mjs
+      - name: Test backup restore and catalog export
+        run: node scripts/test-backup-utils.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
       - name: Test thumbnail assignment scenarios
