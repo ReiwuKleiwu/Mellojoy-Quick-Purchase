@@ -269,6 +269,8 @@ assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
 assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
 assert.ok(contentScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
+assert.ok(popupScript.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
+assert.ok(popupScript.includes('"productJsonWallMs"') && popupScript.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
