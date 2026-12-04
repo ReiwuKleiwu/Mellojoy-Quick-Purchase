@@ -20,6 +20,7 @@ function optionsVariantId(candidate, index) { return candidate.variantId || 9000
 
 function makeProduct(candidate, index) {
   return {
+    handle: new URL(candidate.url).pathname.split("/").filter(Boolean).pop(),
     title: candidate.name,
     variants: [{
       id: optionsVariantId(candidate, index),
