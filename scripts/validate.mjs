@@ -287,7 +287,7 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
 assert.ok(catalog.every(item => !["Z027", "Z027-5", "Z027-8"].includes(item.code)), "未発売のZ027シリーズを商品台帳に含めないこと");
-assert.ok(popupScript.includes('series.filter(item => !["Z027"].includes(item.code))'), "ローカルシリーズ一覧からZ027と旧Z072を除去すること");
+assert.ok(popupScript.includes('series.filter(item => !["Z027"].includes(item.code))'), "ローカルシリーズ一覧から未発売のZ027を除去すること");
 
 const expectedParentSeriesNames = {
   "Z001": "贅沢スフレ",
