@@ -42,7 +42,7 @@
     for (const item of Array.isArray(incoming) ? incoming : []) map.set(itemKey(key, item), clone(item));
     for (const item of Array.isArray(current) ? current : []) {
       const id = itemKey(key, item), old = map.get(id);
-      map.set(id, isObject(old) && isObject(item) ? { ...old, ...clone(item) } : clone(item));
+      map.set(id, isObject(old) && isObject(item) ? { ...clone(old), ...clone(item) } : clone(item));
     }
     const values = [...map.values()];
     const limit = ARRAY_LIMITS[key];
@@ -52,8 +52,12 @@
     if (!isObject(current) || !isObject(incoming)) throw new Error("復元データの形式が不正です。");
     const merged = { ...clone(incoming), ...clone(current) };
     for (const [key, value] of Object.entries(incoming)) {
-      if (Array.isArray(value) || Array.isArray(current[key])) merged[key] = mergeArray(key, current[key], value);
-      else if (isObject(value) && isObject(current[key])) merged[key] = { ...clone(value), ...clone(current[key]) };
+      if (key === "prioritySlots" && (Array.isArray(value) || Array.isArray(current[key]))) {
+        const hasSlots = slots => Array.isArray(slots) && slots.some(slot =>
+          typeof slot === "string" ? Boolean(slot) : Boolean(slot?.variantCode || slot?.groupCode));
+        merged[key] = clone(hasSlots(value) ? value : (current[key] || value));
+      } else if (Array.isArray(value) || Array.isArray(current[key])) merged[key] = mergeArray(key, current[key], value);
+      else if (isObject(value) && isObject(current[key])) merged[key] = { ...clone(current[key]), ...clone(value) };
       else if (current[key] === undefined) merged[key] = clone(value);
     }
     merged.enabled = false;
@@ -100,10 +104,10 @@
       "",
       "| 商品コード | 商品名 | 手触り | 確認ステータス | 親コード |",
       "|---|---|---|---|---|",
-      ...catalog.map(item => "| " + [item.code, item.name, item.texture || "未分類", item.status || "未確認", item.parentCode || "—"].map(v => String(v).replace(/\\|/g, "／").replace(/\\n/g, " ")).join(" | ") + " |"),
+      ...catalog.map(item => "| " + [item.code, item.name, item.texture || "未分類", item.status || "未確認", item.parentCode || "—"].map(v => String(v).replace(/\|/g, "／").replace(/\n/g, " ")).join(" | ") + " |"),
       "",
       "このファイルはChrome内データから生成したGit反映候補です。既存の正式カタログと差分確認してから反映してください。"
-    ].join("\\n");
+    ].join("\n");
     return { catalog, addedCodes: added, markdown };
   }
   window.MellojoyBackupUtils = Object.freeze({
