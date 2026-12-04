@@ -487,22 +487,28 @@
       if (!Array.isArray(candidates) || !candidates.length || candidates.length > 3) {
         throw new Error("一括購入の商品数が不正です");
       }
-      const baselineController = new AbortController();
-      const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
-      let baseline;
-      try {
-        const response = await fetch(shopifyAjaxPath("cart.js"), {
-          method: "GET", credentials: "same-origin", cache: "no-store",
-          headers: { Accept: "application/json" }, signal: baselineController.signal
-        });
-        if (!response.ok || new URL(response.url).origin !== location.origin) {
-          throw new Error("購入前のカート状態を確認できません");
+      // 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
+      // 両方の完了前にカート追加POSTへ進まない。
+      const baselinePromise = (async () => {
+        const baselineController = new AbortController();
+        const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
+        let baseline;
+        try {
+          const response = await fetch(shopifyAjaxPath("cart.js"), {
+            method: "GET", credentials: "same-origin", cache: "no-store",
+            headers: { Accept: "application/json" }, signal: baselineController.signal
+          });
+          if (!response.ok || new URL(response.url).origin !== location.origin) {
+            throw new Error("購入前のカート状態を確認できません");
+          }
+          baseline = await response.json();
+        } finally { clearTimeout(baselineTimeout); }
+        if (!baseline || Number(baseline.item_count) !== 0 || !Array.isArray(baseline.items) || baseline.items.length !== 0) {
+          throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
         }
-        baseline = await response.json();
-      } finally { clearTimeout(baselineTimeout); }
-      if (!baseline || Number(baseline.item_count) !== 0 || !Array.isArray(baseline.items) || baseline.items.length !== 0) {
-        throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
-      }
+
+        return baseline;
+      })();
 
       const productRequests = new Map();
       const loadProductJson = handle => {
@@ -524,7 +530,7 @@
         }
         return productRequests.get(handle);
       };
-      const checks = await Promise.allSettled(candidates.map(async candidate => {
+      const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
         const code = String(candidate?.code || "").trim().toUpperCase();
         if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
           throw new Error(code + ": 商品コードが不正です");
@@ -573,7 +579,7 @@
           sku: code,
           variantTitle: String(variant.title || "")
         };
-      }));
+      }))]).then(([, results]) => results);
       const rejected = checks
         .map((result, index) => result.status === "rejected"
           ? { code: candidates[index]?.code || "不明", reason: String(result.reason?.message || result.reason) }

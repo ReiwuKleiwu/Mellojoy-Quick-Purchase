@@ -29,19 +29,32 @@ function makeProduct(candidate, index) {
 async function runScenario(name, options = {}) {
   const calls = [];
   const messages = [];
+  const navigationCalls = [];
+  let currentHref = "https://www.mellojoyjapan.com" + (options.pathname || "/");
+  const mockLocation = {
+    origin: "https://www.mellojoyjapan.com",
+    pathname: options.pathname || "/",
+    assign: url => navigationCalls.push({ method: "assign", url }),
+    replace: url => navigationCalls.push({ method: "replace", url })
+  };
+  Object.defineProperty(mockLocation, "href", {
+    get: () => currentHref,
+    set: url => { navigationCalls.push({ method: "href", url }); currentHref = url; }
+  });
   let activeProducts = 0;
   let maxActiveProducts = 0;
   let postCount = 0;
+  let cartResolvedAt = null;
+  let firstProductStartedAt = null;
+  let productsResolved = 0;
+  let postStartedAt = null;
+  const clockStart = Date.now();
 
   const context = vm.createContext({
     stateCache: { detectionOnlyMode: false },
     window: { Shopify: { routes: { root: "/" } } },
-    location: {
-      origin: "https://www.mellojoyjapan.com",
-      pathname: "/",
-      href: "https://www.mellojoyjapan.com/"
-    },
-    performance: { now: () => Date.now() },
+    location: mockLocation,
+    performance: { now: () => Date.now() - clockStart },
     AbortController,
     URL,
     JSON,
@@ -57,8 +70,10 @@ async function runScenario(name, options = {}) {
     clearTimeout,
     fetch: async (input, init = {}) => {
       const url = String(input);
-      calls.push({ url, method: init.method || "GET", body: init.body });
+      calls.push({ url, method: init.method || "GET", body: init.body, at: Date.now() - clockStart });
       if (url.endsWith("/cart.js") && (init.method || "GET") === "GET") {
+        await new Promise(resolve => setTimeout(resolve, 25));
+        cartResolvedAt = Date.now() - clockStart;
         const cart = options.baselineCart || { item_count: 0, items: [] };
         return {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
@@ -66,10 +81,12 @@ async function runScenario(name, options = {}) {
         };
       }
       if (url.includes("/products/") && url.endsWith(".js")) {
+        if (firstProductStartedAt === null) firstProductStartedAt = Date.now() - clockStart;
         activeProducts++;
         maxActiveProducts = Math.max(maxActiveProducts, activeProducts);
         await new Promise(resolve => setTimeout(resolve, 12));
         activeProducts--;
+        productsResolved++;
         const candidate = candidates.find(item => url.includes(item.url.split("/").pop()));
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
@@ -84,6 +101,7 @@ async function runScenario(name, options = {}) {
         };
       }
       if (url.endsWith("/cart/add.js") && init.method === "POST") {
+        postStartedAt = Date.now() - clockStart;
         postCount++;
         if (options.postFailure === "timeout") throw new Error("mock network timeout");
         if (options.postFailure === "422") {
@@ -119,6 +137,10 @@ async function runScenario(name, options = {}) {
           return Promise.resolve({ ok: true });
         },
         onMessage: { addListener() {} }
+      },
+      tabs: {
+        update: async (tabId, properties) => navigationCalls.push({ method: "tabs.update", tabId, properties }),
+        create: async properties => navigationCalls.push({ method: "tabs.create", properties })
       }
     }
   });
@@ -135,12 +157,16 @@ async function runScenario(name, options = {}) {
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
-  return { calls, messages, result, postCount, maxActiveProducts };
+  return { calls, messages, result, postCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
 }
 
 const success = await runScenario("success");
 assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送る: " + JSON.stringify(success.result) + " calls=" + JSON.stringify(success.calls));
 assert.equal(success.maxActiveProducts, 2, "商品JSONを並列取得する");
+assert.ok(success.firstProductStartedAt < success.cartResolvedAt, "商品JSON取得はカート事前確認の完了を待たずに開始する");
+assert.equal(success.productsResolved, 2, "商品JSON照合がすべて完了している");
+assert.ok(success.postStartedAt >= success.cartResolvedAt, "カート事前確認の完了前にPOSTしない");
+assert.equal(success.postStartedAt >= success.cartResolvedAt && success.productsResolved === 2, true, "カート確認と全商品照合の両方が完了してからPOSTする");
 const addCall = success.calls.find(call => call.url.endsWith("/cart/add.js"));
 assert.ok(addCall, "一括追加APIを呼び出す");
 assert.deepEqual(JSON.parse(addCall.body), {
@@ -148,6 +174,23 @@ assert.deepEqual(JSON.parse(addCall.body), {
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
+assert.equal(success.navigationCalls.length, 0, "商品ページへの遷移・タブ作成・URL変更を一切行わない");
+assert.deepEqual(
+  success.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js"))
+    .map(call => new URL(call.url, "https://www.mellojoyjapan.com").pathname),
+  ["/products/sakura-a.js", "/products/donut-b.js"],
+  "商品ページHTMLではなくProduct JSONだけを取得する"
+);
+assert.equal(success.calls.some(call => call.url.includes("/products/") && !call.url.endsWith(".js")),
+  false, "商品ページ本体へのGETを行わない");
+assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既存カートを確認する");
+
+const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
+assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
+assert.equal(nonHomepage.calls.length, 0, "トップページ以外ではカート・商品APIへ通信しない");
+assert.equal(nonHomepage.postCount, 0, "トップページ以外ではカート追加しない");
+assert.equal(nonHomepage.navigationCalls.length, 0, "不正な開始元でもページ遷移しない");
+
 
 const rejected = await runScenario("HTTP 422", { postFailure: "422" });
 assert.equal(rejected.postCount, 1, "422でもPOSTを再送しない");
@@ -171,7 +214,8 @@ const occupiedCart = await runScenario("occupied baseline cart", {
 });
 assert.equal(occupiedCart.result.status, "stopped", "購入前カートに商品があれば停止する");
 assert.equal(occupiedCart.postCount, 0, "既存カートがある場合は追加POSTしない");
-assert.equal(occupiedCart.calls.some(call => call.url.includes("/products/")), false, "既存カート検出後は商品APIも呼ばない");
+assert.equal(occupiedCart.calls.some(call => call.url.endsWith("/cart.js")), true, "既存カートを確認する");
+assert.equal(occupiedCart.calls.some(call => call.url.includes("/products/")), true, "カート事前確認と並行して商品情報GETを開始してよい");
 
 const unavailable = await runScenario("all products unavailable", { unavailableAll: true });
 assert.equal(unavailable.result.status, "stopped", "全商品が在庫なしなら停止する");
@@ -196,7 +240,9 @@ assert.equal(malformedAdd.result.metrics.cartAddResponseItems, 0, "不正形式�
 assert.equal(malformedAdd.result.status, "cart-added", "不正形式の応答後も実カート照合へ進める");
 
 console.log("通信モック統合テスト: PASS");
-console.log("成功: Product JSON並列取得・複数商品1回POST・数量1固定");
+console.log("成功: トップページ起点・商品ページ遷移なし・カート事前確認＋Product JSON並列取得・両方の完了後に一括POST");
+console.log("開始元ガード: 商品ページ上からのAPI購入開始を拒否");
+console.log("並列化検証: 商品JSON開始 " + success.firstProductStartedAt + "ms / カート確認完了 " + success.cartResolvedAt + "ms / POST開始 " + success.postStartedAt + "ms");
 console.log("HTTP 422: 応答記録・再送なし・カート照合へ移行");
 console.log("POST timeout: 応答不明を記録・再送なし・カート照合へ移行");
 console.log("同時開始: purchaseBusyにより二重POSTを防止");

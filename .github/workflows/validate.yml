@@ -28,6 +28,8 @@ jobs:
         run: node scripts/test-batch-purchase.mjs
       - name: Test batch purchase communication with mocked network
         run: node scripts/test-batch-communication.mjs
+      - name: Benchmark simulated batch checkout flow
+        run: node scripts/benchmark-batch-flow.mjs
       - name: Test polling failure policy
         run: node scripts/test-polling-policy.mjs
       - name: Test product card boundaries
