@@ -340,6 +340,7 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     try {
+      if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
       if (!candidate?.code || candidate.status === "コード不一致") throw new Error("希望商品コードを特定できません");
       if (location.origin !== "https://www.mellojoyjapan.com" || !/\/products\//.test(location.pathname)) throw new Error("日本公式の商品ページではありません");
       const h1 = document.querySelector("h1"), heading = h1?.innerText || document.title;
@@ -479,6 +480,7 @@
     let addAttempted = false;
     let verifiedCandidates = [];
     try {
+      if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
       if (location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") {
         throw new Error("一括購入は日本公式トップページからのみ開始できます");
       }
@@ -641,9 +643,9 @@
       isMonitorOwner = message.isOwner === true;
       if (isMonitorOwner) scheduleScan(true);
     }
-    if (message?.type === "START_PURCHASE") startPurchase(message.candidate, message.detected);
-    if (message?.type === "START_BATCH_PURCHASE") startBatchPurchase(message.candidates);
-    if (message?.type === "GO_TO_CHECKOUT" && location.origin === "https://www.mellojoyjapan.com") {
+    if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) startPurchase(message.candidate, message.detected);
+    if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) startBatchPurchase(message.candidates);
+    if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
       if (button) button.click();
