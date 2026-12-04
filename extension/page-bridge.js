@@ -4,7 +4,7 @@
   if (window.__mellojoyPageStateBridgeLoaded) return;
   window.__mellojoyPageStateBridgeLoaded = true;
   const MAX_SCRIPT_COUNT = 60, MAX_SCRIPT_BYTES = 262144, MAX_PRODUCTS = 40, MAX_VARIANTS = 100;
-  let publishQueued = false, lastPublishedSignature = "";
+  let publishQueued = false, lastPublishedSignature = "", pendingForcePublish = false, pendingPublishReason = "";
   function isObject(value) { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }
   function normalizeProduct(value) {
     if (!isObject(value)) return null;
@@ -50,20 +50,27 @@
     }
     return [...products.values()].slice(0, MAX_PRODUCTS);
   }
-  function publish(reason) {
+  function publish(reason, force = false) {
     publishQueued = false;
     const startedAt = performance.now(), products = collectProducts(), extractMs = performance.now() - startedAt;
     let signature;
     try { signature = JSON.stringify(products); } catch { return; }
-    if (signature === lastPublishedSignature) return;
+    if (!force && signature === lastPublishedSignature) return;
     lastPublishedSignature = signature;
     try { window.postMessage({ source: SOURCE, type: "snapshot", reason: String(reason || "unknown"),
       observedAt: Date.now(), extractMs, products }, location.origin); } catch {}
   }
-  function schedulePublish(reason) {
+  function schedulePublish(reason, force = false) {
+    pendingPublishReason = String(reason || pendingPublishReason || "unknown");
+    pendingForcePublish = pendingForcePublish || force;
     if (publishQueued) return;
     publishQueued = true;
-    requestAnimationFrame(() => publish(reason));
+    requestAnimationFrame(() => {
+      const nextReason = pendingPublishReason, nextForce = pendingForcePublish;
+      pendingPublishReason = "";
+      pendingForcePublish = false;
+      publish(nextReason, nextForce);
+    });
   }
   function hasJsonScript(node) {
     if (!node || node.nodeType !== 1) return false;
@@ -79,6 +86,13 @@
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   }
   observe();
+  window.addEventListener("message", event => {
+    const data = event.data;
+    if (event.source === window && event.origin === location.origin &&
+        data?.source === "mellojoy-content-script" && data.type === "request-page-state") {
+      schedulePublish("content-script-request", true);
+    }
+  }, false);
   document.addEventListener("DOMContentLoaded", () => schedulePublish("dom-content-loaded"), { once: true });
   window.addEventListener("load", () => schedulePublish("window-load"), { once: true });
   schedulePublish("document-start");
