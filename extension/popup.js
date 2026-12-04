@@ -842,8 +842,9 @@ async function refreshPopup() {
       if (current.some(candidate => candidate.code === code)) { alert("同じ商品コードが登録済みです。既存商品への統合を選択してください。"); return; }
       if (kind.value === "series") {
         if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください。"); return; }
-        if (!parentName && !name) { alert("親シリーズ名を入力してください。"); return; }
-        await chrome.storage.local.set({ productSeries: [...series.filter(entry => entry.code !== code), {code,name,updatedAt:Date.now()}] });
+        const seriesName = parentName || name;
+        if (!seriesName) { alert("親シリーズ名を入力してください。"); return; }
+        await chrome.storage.local.set({ productSeries: [...series.filter(entry => entry.code !== code), {code,name:seriesName,updatedAt:Date.now()}] });
         await markDiscoveryRegistered(latest.discoveredProducts || [], item, "series-registered");
         await refreshPopup(); return;
       }
