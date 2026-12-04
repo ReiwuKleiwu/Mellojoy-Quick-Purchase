@@ -762,12 +762,12 @@ async function refreshPopup() {
       refreshMatches();
     });
     nameInput.addEventListener("input", refreshMatches);
-    branchSelect.addEventListener("change", () => {
-      if (selectedParent && branchSelect.value) { codeInput.value = selectedParent + "-" + branchSelect.value; refreshMatches(); }
-    });
-    manualBranch.addEventListener("input", () => {
-      if (selectedParent && manualBranch.value) { codeInput.value = selectedParent + "-" + manualBranch.value; refreshMatches(); }
-    });
+    const updateBranchCode = value => {
+      const prefix = selectedParent || codeInput.value.trim().toUpperCase().split("-")[0];
+      if (prefix && value) { codeInput.value = prefix + "-" + value; refreshMatches(); }
+    };
+    branchSelect.addEventListener("change", () => updateBranchCode(branchSelect.value));
+    manualBranch.addEventListener("input", () => updateBranchCode(manualBranch.value));
 
     const syncFields = () => {
       const isVariant = kind.value === "variant";
@@ -779,6 +779,12 @@ async function refreshPopup() {
       if (isVariant && !selectedParent && codeInput.value.includes("-")) {
         const inferred = codeInput.value.split("-")[0].toUpperCase();
         if (seriesEntries.has(inferred)) setParent(inferred);
+      }
+      if (isVariant && !branchSelect.options.length) {
+        const blank = document.createElement("option"); blank.value = ""; blank.textContent = "枝番を選択"; branchSelect.append(blank);
+        for (let number = 1; number <= 20; number++) {
+          const option = document.createElement("option"); option.value = String(number); option.textContent = String(number).padStart(2,"0"); branchSelect.append(option);
+        }
       }
       if (isSeries) codeInput.placeholder = "親シリーズコード（例：Z089）";
       else if (isVariant) codeInput.placeholder = "親コード＋枝番（例：Z089-1）";
