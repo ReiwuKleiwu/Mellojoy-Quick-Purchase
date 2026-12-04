@@ -34,6 +34,7 @@ async function runScenario(name, options = {}) {
   let postCount = 0;
 
   const context = vm.createContext({
+    stateCache: { detectionOnlyMode: false },
     window: { Shopify: { routes: { root: "/" } } },
     location: {
       origin: "https://www.mellojoyjapan.com",
