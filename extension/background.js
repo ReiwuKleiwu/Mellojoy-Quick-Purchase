@@ -270,7 +270,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     .filter(item => item && item.status !== "コード不一致" &&
       !candidates.some(other => other.code !== item.code && parentOf(other) === item.code));
   const matchesCandidate = (page, candidate) => {
-    // SKUが検出できた場合はSKUを最優先し、別バリエーションを商品名だけで誤認しない。
+    const detectedVariantId = Number(page.variantId) || null;
+    const registeredVariantId = Number(candidate.variantId) || null;
+    // URLでvariant IDを検出できた場合、登録IDと異なる商品はコード・名称が似ていても除外する。
+    if (detectedVariantId && registeredVariantId) return detectedVariantId === registeredVariantId;
+    // SKUが検出できた場合はSKUを優先し、別バリエーションを商品名だけで誤認しない。
     if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);
     // SKUが表示されない商品一覧に限り、商品名で候補を補完する。
     const wanted = normalizeMatchText(candidate.name);
@@ -317,7 +321,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidate: {
           ...candidate,
           parentCode: parentOf(candidate),
-          variantName: candidate.variantName || page.variantName || ""
+          variantName: candidate.variantName || page.variantName || "",
+          variantId: Number(candidate.variantId || page.variantId) || null
         },
         page,
         priorityIndex: index
@@ -329,6 +334,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
+        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state
       }));
       const testRun = {
@@ -341,7 +347,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         initialMergeFallback: message.metrics?.initialMergeFallback === true,
         candidates: batchCandidates.map(item => ({
           code: item.code, name: item.name, variantName: item.variantName || "",
-          url: item.url, detectedState: item.detectedState
+          url: item.url, variantId: item.variantId || null, detectedState: item.detectedState
         }))
       };
       const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
@@ -359,6 +365,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         source: "detection-only-test",
         candidateCount: batchCandidates.length,
         candidateCodes: batchCandidates.map(item => item.code),
+        candidateVariantIds: batchCandidates.map(item => item.variantId || null),
         sourcePages: testRun.sourcePages,
         sourceSnapshotCount: testRun.sourceSnapshotCount,
         sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
@@ -369,6 +376,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
+        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state
       }));
       const session = {
