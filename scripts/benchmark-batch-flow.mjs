@@ -45,12 +45,12 @@ function percentile(values, p) {
 
 console.log("仮想購入フロー計測（実ネットワーク・実ショップには接続しない）");
 console.log("前提(ms): " + JSON.stringify(CONFIG));
-console.log("各商品数×各方式を5回実行。時間は検知集約開始から公式チェックアウト到達相当まで。");
+console.log("各商品数×各方式を3回実行。時間は検知集約開始から公式チェックアウト到達相当まで。");
 console.log("商品数 | 旧順序 p50 | 並列化後 p50 | 短縮(ms) | 旧順序範囲 | 並列化後範囲");
 for (const count of [1, 2, 3]) {
   const oldRuns = [];
   const newRuns = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     oldRuns.push(await simulatePurchaseFlow(count, false));
     newRuns.push(await simulatePurchaseFlow(count, true));
   }
