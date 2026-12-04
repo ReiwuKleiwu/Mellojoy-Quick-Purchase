@@ -214,7 +214,7 @@
         if (!identity) continue;
         const previous = merged.get(identity);
         if (!previous || snapshot.observedAt > previous.observedAt) {
-          merged.set(identity, { item: { ...item }, observedAt: snapshot.observedAt });
+          merged.set(identity, { item: { ...item, detectedAt: snapshot.observedAt }, observedAt: snapshot.observedAt });
         } else if (snapshot.observedAt === previous.observedAt && previous.item.state !== item.state) {
           // 同時刻にページ間で在庫表示が食い違う場合はunknownに倒し、Product JSONで再確認する。
           previous.item = { ...previous.item, state: "unknown", available: false };
@@ -633,7 +633,9 @@
           cartProcessMs: performance.now() - purchaseStartedAt,
           detectionToJsonStartMs: detectionObservedAt ? productJsonStartedAt - detectionObservedAt : null,
           mergeDispatchToJsonStartMs: detectionSentAt ? productJsonStartedAt - detectionSentAt : null,
-          backgroundQueueMs: backgroundReceivedAt && backgroundMatchedAt ? backgroundMatchedAt - backgroundReceivedAt : null,
+          backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
+          backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
+            ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           skippedCandidates: rejected,
