@@ -69,7 +69,8 @@ async function ensureSeedCatalog() {
       name
     }))
   ];
-  const syncedCandidates = syncPurchaseFlags(merged, cleanedSlots);\n  const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(syncedCandidates);
+  const syncedCandidates = syncPurchaseFlags(merged, cleanedSlots);
+  const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(syncedCandidates);
 
   if (candidatesChanged || !state.candidatesSeeded || slotsChanged ||
       JSON.stringify(series) !== JSON.stringify(withSakura)) {
