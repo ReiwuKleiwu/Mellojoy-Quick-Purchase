@@ -170,7 +170,8 @@
         type: "PERFORMANCE_METRICS",
         metrics: { source: "page-comparison", pageUrl: pageType === "homepage"
           ? "https://www.mellojoyjapan.com/"
-          : "https://www.mellojoyjapan.com/collections/all", ...event }
+          : "https://www.mellojoyjapan.com/collections/all",
+          documentStartedAt: Math.round(performance.timeOrigin), ...event }
       }).catch(() => {});
     }
   }
