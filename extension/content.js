@@ -144,7 +144,7 @@
         for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, imageUrl,
+        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
       });
       if (!codes.length) found.set("product:" + location.pathname, {
