@@ -876,7 +876,7 @@ async function refreshPopup() {
       } else if (code.includes("-")) { alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
       const newCandidate = {
         code, name, ...(parentCode ? {parentCode} : {}),
-        texture, status:"未確認", enabledForPurchase:false, priority:current.length,
+        texture, status: "未確認", enabledForPurchase: false, priority: current.length,
         ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
       };
       await chrome.storage.local.set({ candidates:[...current,newCandidate], productSeries:series });
