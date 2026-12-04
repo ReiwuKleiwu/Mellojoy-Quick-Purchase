@@ -43,7 +43,7 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
 }
 assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
-assert.ok(contentScript.includes("Number(variant.id) === expectedVariantId"), "商品JSONのvariant IDとSKUを同時照合すること");
+assert.ok(contentScript.includes("Number(variant.id) === Number(expectedVariantId)") && contentScript.includes("variant?.sku || \"\""), "商品JSONのvariant IDとSKUを同時照合すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 
 
@@ -174,6 +174,23 @@ const validatorStart = background.indexOf("function validateCartSnapshot(cart, c
 const validatorEnd = background.indexOf("\nfunction normalizeMatchText", validatorStart);
 assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
 const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;")();
+
+const mappingBuilderStart = background.indexOf("function buildVerifiedVariantMappings(");
+const mappingBuilderEnd = background.indexOf("\nfunction normalizeMatchText", mappingBuilderStart);
+assert.ok(mappingBuilderStart >= 0 && mappingBuilderEnd > mappingBuilderStart, "学習済みID保存関数を独立してテストできること");
+const buildVerifiedVariantMappings = new Function(background.slice(mappingBuilderStart, mappingBuilderEnd) + "\nreturn buildVerifiedVariantMappings;")();
+const learnedCandidate = { code: "Z072-8", name: "メロジョイ贅沢スフレ いちご", url: "https://www.mellojoyjapan.com/products/mellojoy-souffle" };
+const learnedCartItem = { sku: "Z072-8", variantId: 600000000001, title: "メロジョイ贅沢スフレ いちご", variantTitle: "いちご / ミディアムサイズ / クリーミークリーム", quantity: 1 };
+const learnedMappings = buildVerifiedVariantMappings([learnedCandidate], [learnedCartItem], { A035: { variantId: 49705257763056 } }, 123456);
+assert.equal(learnedMappings["Z072-8"].variantId, 600000000001, "カート照合済みvariant IDを保存すること");
+assert.equal(learnedMappings["Z072-8"].source, "official-product-json+verified-cart", "公式JSONとカート両方を根拠として記録すること");
+assert.equal(learnedMappings["Z072-8"].observedAt, 123456, "観測日時を保存すること");
+assert.equal(learnedMappings.A035.variantId, 49705257763056, "他商品の既存マッピングを保持すること");
+assert.equal(buildVerifiedVariantMappings([{ ...learnedCandidate, url: "https://evil.example/products/mellojoy-souffle" }], [learnedCartItem], {}, 123)["Z072-8"], undefined, "公式外URLから学習しないこと");
+assert.equal(buildVerifiedVariantMappings([learnedCandidate], [{ ...learnedCartItem, sku: "Z072-15" }], {}, 123)["Z072-8"], undefined, "別SKUから学習しないこと");
+assert.equal(buildVerifiedVariantMappings([learnedCandidate], [learnedCartItem, learnedCartItem], {}, 123)["Z072-8"], undefined, "重複カート行から学習しないこと");
+assert.equal(buildVerifiedVariantMappings([{ ...learnedCandidate, variantId: 600000000099 }], [learnedCartItem], {}, 123)["Z072-8"], undefined, "候補IDとカートID不一致なら学習しないこと");
+assert.ok(contentScript.includes("variant_id: Number(item.variant_id) || null"), "カートJSONからvariant_idを引き継ぐこと");
 const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜" };
 const validCart = { item_count: 1, items: [{ sku: "Z071-6", product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
 assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "SKU・商品名・バリエーション・数量が一致するカートを許可すること");
@@ -262,6 +279,35 @@ assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopi
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
+
+// 商品JSONの動的variant照合テスト（通信・カート追加なし）。
+const resolverStart = contentScript.indexOf("  function normalizeBatchText(value) {");
+const resolverEnd = contentScript.indexOf("\n  async function startBatchPurchase", resolverStart);
+assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
+const resolverBundle = new Function(contentScript.slice(resolverStart, resolverEnd) +
+  "\nreturn { resolveProductVariant, resolveProductVariantWithLearnedId };")();
+const dynamicCandidate = { code: "Z072-8", name: "メロジョイ贅沢スフレ いちご", variantName: "いちご / ミディアムサイズ / クリーミークリーム" };
+const dynamicVariant = { id: 600000000001, sku: "Z072-8", title: "いちご / ミディアムサイズ / クリーミークリーム", options: ["いちご", "ミディアムサイズ", "クリーミークリーム"], available: true };
+const dynamicProduct = { handle: "mellojoy-souffle", title: "メロジョイ贅沢スフレ いちご", variants: [dynamicVariant] };
+const dynamicMatch = resolverBundle.resolveProductVariant(dynamicCandidate, dynamicProduct, null, "mellojoy-souffle");
+assert.equal(dynamicMatch.status, "matched", "variant ID未登録でもSKUと商品情報から特定できること");
+assert.equal(dynamicMatch.variantId, 600000000001, "JSON内のvariant IDを返すこと");
+assert.ok(dynamicMatch.matchedFields.includes("sku") && dynamicMatch.matchedFields.includes("variantName"), "照合根拠を記録すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, handle: "other" }, null, "mellojoy-souffle").status, "failed", "商品ハンドル不一致を拒否すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, title: "別の商品" }, null, "mellojoy-souffle").reasonCode, "product-title-mismatch", "商品名不一致を拒否すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle").reasonCode, "sku-not-found", "似た商品名でも別SKUを拒否すること");
+assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, code: "Z002" }, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z002-1" }] }, null, "mellojoy-souffle").status, "failed", "Z002とZ002-1を混同しないこと");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle").status, "failed", "SKU欠落を拒否すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, available: false }] }, null, "mellojoy-souffle").reasonCode, "not-available", "在庫なしを拒否すること");
+assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "抹茶" }, dynamicProduct, null, "mellojoy-souffle").reasonCode, "variant-name-mismatch", "希望バリエーション名不一致を拒否すること");
+const ambiguousProduct = { ...dynamicProduct, variants: [dynamicVariant, { ...dynamicVariant, id: 600000000002, title: "別オプション" }] };
+assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "複数候補は曖昧として停止すること");
+assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "failed", "SKUがない場合に名称だけで選ばないこと");
+const staleMapping = resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle");
+assert.equal(staleMapping.status, "matched", "古い学習IDはSKU・バリエーション名で再照合できること");
+assert.equal(staleMapping.learnedMappingStale, true, "古い学習IDを更新対象として識別すること");
+assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致は自動上書きしないこと");
+
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
 

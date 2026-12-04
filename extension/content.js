@@ -520,6 +520,50 @@
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
+  function resolveProductVariant(candidate, product, expectedVariantId = null, expectedHandle = "") {
+    const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
+    const code = String(candidate?.code || "").trim().toUpperCase();
+    if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
+    if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
+    const actualTitle = normalizeBatchText(product.title);
+    const expectedTitle = normalizeBatchText(candidate.name);
+    if (!actualTitle || !expectedTitle || (!actualTitle.includes(expectedTitle) && !expectedTitle.includes(actualTitle))) return result("failed", "product-title-mismatch", "商品名が登録情報と一致しません");
+    const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
+    if (!skuMatches.length) return result("failed", "sku-not-found", "商品コードと完全一致するSKUがありません");
+    let matches = skuMatches;
+    if (expectedVariantId) {
+      matches = matches.filter(variant => Number(variant.id) === Number(expectedVariantId));
+      if (!matches.length) return result("failed", "variant-id-mismatch", "variant IDとSKUが一致するバリエーションがありません");
+    }
+    const wantedVariant = normalizeBatchText(candidate.variantName);
+    if (wantedVariant) {
+      const wantedTokens = wantedVariant.split(/[\/,]/).filter(Boolean);
+      matches = matches.filter(variant => {
+        const names = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])].map(normalizeBatchText).filter(Boolean);
+        const tokens = names.flatMap(value => value.split(/[\/,]/).filter(Boolean));
+        return names.includes(wantedVariant) || (wantedTokens.length > 0 && wantedTokens.every(token => names.includes(token) || tokens.includes(token)));
+      });
+      if (!matches.length) return result("failed", "variant-name-mismatch", "希望バリエーション名が一致しません");
+    }
+    if (matches.length > 1) return result("ambiguous", "multiple-variants", "SKU・ID・バリエーション名に一致する候補が複数あります");
+    if (!matches.length) return result("failed", "variant-not-found", "一致するバリエーションがありません");
+    const variant = matches[0];
+    if (variant.available !== true) return result("failed", "not-available", "在庫ありを確認できません");
+    const variantId = Number(variant.id);
+    if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "バリエーションIDを確認できません");
+    return { status: "matched", reasonCode: "matched", reason: "", variant, variantId,
+      matchedFields: ["productHandle", "productTitle", "sku", "variantId", ...(wantedVariant ? ["variantName"] : [])] };
+  }
+  function resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
+    const primary = resolveProductVariant(candidate, product, hardExpectedVariantId || learnedVariantId || null, expectedHandle);
+    if (primary.status === "failed" && primary.reasonCode === "variant-id-mismatch" && !hardExpectedVariantId && learnedVariantId) {
+      const refreshed = resolveProductVariant(candidate, product, null, expectedHandle);
+      if (refreshed.status === "matched") return { ...refreshed, learnedMappingStale: true };
+      return refreshed;
+    }
+    return primary;
+  }
   async function startBatchPurchase(candidates, detectionTiming = {}) {
     if (purchaseBusy) return;
     const purchaseStartedAt = performance.now();
@@ -612,51 +656,23 @@
         if (!handle) throw new Error(code + ": 公式商品ページURLを確認できません");
         const urlVariantId = parseOfficialVariantId(candidate.url, location.origin);
         const configuredVariantId = Number(candidate.variantId) || null;
-        if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) {
-          throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
-        }
-        const expectedVariantId = configuredVariantId || urlVariantId;
+        if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
+        const hardExpectedVariantId = configuredVariantId || urlVariantId;
+        const learnedVariantId = Number(candidate.learnedVariantId) || null;
         let product;
-        try {
-          product = await loadProductJson(handle);
-        } catch (error) {
-          throw new Error(code + ": " + String(error?.message || error));
-        }
+        try { product = await loadProductJson(handle); }
+        catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
         const validationStartedAt = performance.now();
-        if (!product || !Array.isArray(product.variants) || !product.variants.length) {
-          throw new Error(code + ": バリエーション情報を確認できません");
+        const resolution = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
+        if (resolution.status !== "matched") {
+          const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
+          throw new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
         }
-        const actualTitle = normalizeBatchText(product.title);
-        const expectedTitle = normalizeBatchText(candidate.name);
-        if (!actualTitle || !expectedTitle ||
-            (!actualTitle.includes(expectedTitle) && !expectedTitle.includes(actualTitle))) {
-          throw new Error(code + ": 商品名が登録情報と一致しません");
-        }
-        const variants = product.variants.filter(variant =>
-          String(variant.sku || "").trim().toUpperCase() === code &&
-          (!expectedVariantId || Number(variant.id) === expectedVariantId)
-        );
-        if (variants.length !== 1) {
-          throw new Error(code + (expectedVariantId
-            ? ": variant IDとSKUが一致するバリエーションを一意に特定できません"
-            : ": SKUが完全一致するバリエーションを一意に特定できません"));
-        }
-        const variant = variants[0];
-        if (variant.available !== true) throw new Error(code + ": 現在購入可能な在庫がありません");
-        const wantedVariant = normalizeBatchText(candidate.variantName);
-        const variantNames = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])]
-          .map(normalizeBatchText).filter(Boolean);
-        const variantTokens = variantNames.flatMap(value => value.split(/[\/,]/).filter(Boolean));
-        if (wantedVariant && !variantNames.includes(wantedVariant) && !variantTokens.includes(wantedVariant)) {
-          throw new Error(code + ": 希望バリエーションと商品情報が一致しません");
-        }
-        const variantId = Number(variant.id);
-        if (!Number.isSafeInteger(variantId) || variantId <= 0) {
-          throw new Error(code + ": バリエーションIDを確認できません");
-        }
+        const variant = resolution.variant;
+        const variantId = resolution.variantId;
         variantValidationTotalMs += performance.now() - validationStartedAt;
         return {
-          candidate: { ...candidate, name: product.title, variantId: Number(variant.id), variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
+          candidate: { ...candidate, name: product.title, variantId: Number(variant.id), variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title), variantMatchStatus: "matched", variantMatchFields: resolution.matchedFields, learnedMappingStale: resolution.learnedMappingStale === true },
           variantId,
           sku: code,
           variantTitle: String(variant.title || "")
@@ -817,6 +833,7 @@
             product_title: String(item.product_title || ""),
             title: String(item.title || ""),
             variant_title: String(item.variant_title || ""),
+            variant_id: Number(item.variant_id) || null,
             quantity: Number(item.quantity) || 0
           })) : null
         };

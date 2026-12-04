@@ -15,7 +15,7 @@ function extract(source, startText, endText, label) {
 const validatorSource = extract(
   background,
   "function validateCartSnapshot(",
-  "\n\nfunction normalizeMatchText",
+  "\n\nfunction buildVerifiedVariantMappings",
   "一括カート検証関数"
 );
 const validateCartSnapshot = vm.runInNewContext(
