@@ -228,6 +228,10 @@
 
   // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
   // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
+  function requestPageStateSnapshot() {
+    if (!isMonitorOwner || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
+    window.postMessage({ source: "mellojoy-content-script", type: "request-page-state" }, location.origin);
+  }
   function receivePageStateSnapshot(event) {
     if (event.source !== window || event.origin !== location.origin ||
         location.origin !== "https://www.mellojoyjapan.com" ||
@@ -814,7 +818,10 @@
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       isMonitorOwner = message.isOwner === true;
-      if (isMonitorOwner) scheduleScan(true);
+      if (isMonitorOwner) {
+        requestPageStateSnapshot();
+        scheduleScan(true);
+      }
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) startPurchase(message.candidate, message.detected);
     if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
@@ -1157,6 +1164,7 @@
       stateCache = { ...stateCache, ...state };
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         isMonitorOwner = result?.isOwner === true;
+        if (isMonitorOwner) requestPageStateSnapshot();
         scheduleScan(true);
         if (isMonitorOwner && location.pathname === "/") {
           pollOfficialPage();
