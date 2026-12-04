@@ -44,6 +44,7 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
 }
 assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
 assert.ok(contentScript.includes("Number(variant.id) === expectedVariantId"), "商品JSONのvariant IDとSKUを同時照合すること");
+assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 
 
 
