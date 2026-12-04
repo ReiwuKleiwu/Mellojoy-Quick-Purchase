@@ -153,21 +153,19 @@ chrome.runtime.onInstalled.addListener(async () => {
   const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
   const catalogSeed = await catalogResponse.json();
   const catalogByCode = new Map(catalogSeed.map(item => [item.code, item]));
-  if (!current.candidatesSeeded) {
-    await chrome.storage.local.set({
-      candidates: current.candidates?.length ? current.candidates : catalogSeed,
-      candidatesSeeded: true
-    });
-  } else if (Array.isArray(current.candidates)) {
-    // 既存ユーザーの購入設定・優先順位・手入力項目を保ったまま、コード側で追加されたvariant IDだけを移行する。
-    let candidatesChanged = false;
-    const migratedCandidates = current.candidates.map(candidate => {
-      const catalogItem = catalogByCode.get(candidate.code);
-      if (!catalogItem?.variantId || Number(candidate.variantId) === Number(catalogItem.variantId)) return candidate;
-      candidatesChanged = true;
-      return { ...candidate, variantId: catalogItem.variantId };
-    });
-    if (candidatesChanged) await chrome.storage.local.set({ candidates: migratedCandidates });
+  // 既存ユーザーの購入設定・優先順位・手入力項目を保ったまま、コード側で追加されたvariant IDだけを移行する。
+  const sourceCandidates = Array.isArray(current.candidates) && current.candidates.length
+    ? current.candidates : catalogSeed;
+  let candidatesChanged = !current.candidatesSeeded || !Array.isArray(current.candidates) ||
+    current.candidates.length !== sourceCandidates.length;
+  const migratedCandidates = sourceCandidates.map(candidate => {
+    const catalogItem = catalogByCode.get(candidate.code);
+    if (!catalogItem?.variantId || Number(candidate.variantId) === Number(catalogItem.variantId)) return candidate;
+    candidatesChanged = true;
+    return { ...candidate, variantId: catalogItem.variantId };
+  });
+  if (candidatesChanged) {
+    await chrome.storage.local.set({ candidates: migratedCandidates, candidatesSeeded: true });
   }
   await chrome.alarms.clear("mellojoy-minute-check");
   if (current.enabled) await scheduleDailyStart(true);
