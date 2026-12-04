@@ -280,7 +280,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const selectedCodes = prioritySlots
     .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
     .filter(Boolean);
-  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
+  const parentOf = item => item.parentCode || "";
   const priorityCandidates = selectedCodes
     .map(code => candidates.find(item => item.code === code))
     .filter(item => item && item.status !== "コード不一致" &&
