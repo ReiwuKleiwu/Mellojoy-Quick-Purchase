@@ -42,7 +42,7 @@
     for (const item of Array.isArray(incoming) ? incoming : []) map.set(itemKey(key, item), clone(item));
     for (const item of Array.isArray(current) ? current : []) {
       const id = itemKey(key, item), old = map.get(id);
-      map.set(id, isObject(old) && isObject(item) ? { ...clone(old), ...clone(item) } : clone(item));
+      map.set(id, isObject(old) && isObject(item) ? { ...clone(item), ...clone(old) } : clone(item));
     }
     const values = [...map.values()];
     const limit = ARRAY_LIMITS[key];
