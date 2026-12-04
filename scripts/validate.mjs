@@ -109,6 +109,24 @@ const flagFixture = [
   { code: "Z048-10", status: "コード不一致" },
   { code: "Z001", status: "未確認" }
 ];
+
+const independentCodeFixture = [
+  { code: "Z002", name: "バター", status: "未確認" },
+  { code: "Z002-1", name: "バター", status: "未確認" }
+];
+assert.deepEqual(
+  syncPurchaseFlags(independentCodeFixture, [{ groupCode: "Z002", variantCode: "Z002" }]).map(item => [item.code, item.enabledForPurchase]),
+  [["Z002", true], ["Z002-1", false]],
+  "parentCode未設定のZ002とZ002-1を独立商品として扱い、希望したZ002だけを購入ONにすること"
+);
+assert.deepEqual(
+  syncPurchaseFlags(independentCodeFixture, [{ groupCode: "Z002-1", variantCode: "Z002-1" }]).map(item => [item.code, item.enabledForPurchase]),
+  [["Z002", false], ["Z002-1", true]],
+  "parentCode未設定の枝番付き商品Z002-1も独立して希望登録できること"
+);
+assert.ok(background.includes('const parentOf = item => item.parentCode || "";'), "購入候補の親子判定は明示的なparentCodeだけを使うこと");
+assert.ok(!background.includes('item.code.split("-")[0]'), "購入候補の親子判定で商品コードのハイフンから親を推測しないこと");
+
 assert.deepEqual(
   syncPurchaseFlags(flagFixture, [{ groupCode: "Z072", variantCode: "Z072-2" }, "A035"]).map(item => [item.code, item.enabledForPurchase]),
   [["A035", true], ["Z002", false], ["Z072", false], ["Z072-2", true], ["Z048-10", false], ["Z001", false]],
