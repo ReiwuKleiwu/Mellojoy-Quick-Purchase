@@ -30,7 +30,7 @@ for (const [label, block] of [["トップページ", homepagePoll], ["商品一�
   assert.ok(block.includes('failureStage = "response-body"'), label + "の応答本文取得段階を記録する");
   assert.ok(block.includes('failureStage = "parse"'), label + "のHTML解析段階を記録する");
   assert.ok(block.includes('failureStage = "collect"'), label + "の商品抽出段階を記録する");
-  assert.ok(/\\bfailureCount\\s*[, :]/.test(block), label + "の連続失敗回数を記録する");
+  assert.ok(block.includes("failureCount"), label + "の連続失敗回数を記録する");
   assert.ok(block.includes("retryDelayMs:"), label + "の再試行待機時間を記録する");
   assert.ok(block.includes("responseStatus"), label + "のHTTP応答状態を記録する");
   assert.ok(block.includes("online:"), label + "のブラウザ接続状態を記録する");
