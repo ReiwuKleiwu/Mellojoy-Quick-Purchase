@@ -71,7 +71,8 @@
     "name": "ミニランド",
     "texture": "その他",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 49705257763056
   },
   {
     "code": "A036",
@@ -211,7 +212,8 @@
     "name": "バター",
     "texture": "もちもちもち",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 47712223985904
   },
   {
     "code": "Z002-1",
@@ -569,7 +571,8 @@
     "texture": "ムースクリーム",
     "status": "未確認",
     "enabledForPurchase": false,
-    "variantName": "ノーマル / ミディアムサイズ / ムースクリーム"
+    "variantName": "ノーマル / ミディアムサイズ / ムースクリーム",
+    "variantId": 49841091936496
   },
   {
     "code": "Z072-8",
