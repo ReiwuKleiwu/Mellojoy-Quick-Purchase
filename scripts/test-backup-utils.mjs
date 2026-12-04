@@ -27,10 +27,11 @@ assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不�
 const current = { candidates: [{ code: "A035", name: "ローカル編集名" }], imageLibrary: [{ id: "local-image" }], communicationLogs: [] };
 const merged = api.mergeBackupData(current, envelope.data);
 assert.equal(merged.candidates.length, 2, "既存とバックアップの商品をコード単位で統合する");
-assert.equal(merged.candidates.find(x => x.code === "A035").name, "ローカル編集名", "現在の編集内容を優先する");
+assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニランド", "バックアップの候補データを復元する");
 assert.equal(merged.imageLibrary.length, 2, "画像ライブラリを統合する");
 assert.equal(merged.enabled, false);
 assert.equal(merged.purchaseSession.status, "idle");
+assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの希望枠を復元する");
 const summary = api.summarizeBackup(envelope.data);
 assert.equal(summary.candidates, 1);
 assert.equal(summary.discoveredProducts, 1);
@@ -44,4 +45,5 @@ assert.equal(proposal.catalog.find(x => x.code === "A035").name, "ミニラン�
 assert.equal(proposal.catalog.find(x => x.code === "Z099").parentCode, "Z090", "明示的な親コードだけ保持する");
 assert.deepEqual(Array.from(proposal.addedCodes), ["Z099"]);
 assert.ok(proposal.markdown.includes("| Z099 | 新商品 |"));
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: { huge: "x".repeat(8 * 1024 * 1024) } }), /大きすぎます/);
 console.log("Backup and catalog export tests passed: 20 assertions.");
