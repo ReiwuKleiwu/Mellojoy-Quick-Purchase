@@ -17,9 +17,9 @@ assert.ok(communicationTest.includes("商品ページ本体へのGETを行わな
 
 // 回帰条件: 観測時刻→マージ送信→バックグラウンド→JSON開始の計測情報が連結される。
 assert.ok(content.includes("detectionObservedAt: newestSnapshotAt || null"), "検知元ページの観測時刻を保持する");
-assert.ok(content.includes("const productJsonStartedAt = Date.now()"), "Product JSON開始時刻を記録する");
+assert.ok(content.includes("if (productJsonStartedAt === null) productJsonStartedAt = Date.now()"), "最初のProduct JSON fetch直前の時刻を記録する");
 assert.ok(content.includes("detectionToJsonStartMs:"), "検知からJSON開始までの所要時間を算出する");
-assert.ok(background.includes("detectionObservedAt: Number(message.metrics?.detectionObservedAt)"), "背景処理へ観測時刻を渡す");
+assert.ok(background.includes("detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt)"), "一致した商品ごとの観測時刻を背景処理から渡す");
 assert.ok(background.includes("candidateMatchedAt: Date.now()"), "候補一致時刻を記録する");
 assert.ok(background.includes("backgroundHandlingMs:"), "背景処理時間を記録する");
 
