@@ -573,10 +573,13 @@
       const backgroundMatchedAt = Number(detectionTiming.candidateMatchedAt) || 0;
       const productRequests = new Map();
       const productRequestDurations = new Map();
+      let productJsonWallStartedAt = null;
+      let productJsonWallEndedAt = null;
       const loadProductJson = handle => {
         if (!productRequests.has(handle)) {
           productRequests.set(handle, (async () => {
             const requestStartedAt = performance.now();
+            if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
@@ -591,13 +594,14 @@
               return await response.json();
             } finally {
               clearTimeout(timeout);
-              productRequestDurations.set(handle, performance.now() - requestStartedAt);
+              const requestFinishedAt = performance.now();
+              productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
+              productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
             }
           })());
         }
         return productRequests.get(handle);
       };
-      const productJsonWallStartedAt = performance.now();
       let variantValidationTotalMs = 0;
       const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
         const code = String(candidate?.code || "").trim().toUpperCase();
@@ -658,7 +662,8 @@
           variantTitle: String(variant.title || "")
         };
       }))]).then(([, results]) => results);
-      phaseMetrics.productJsonWallMs = performance.now() - productJsonWallStartedAt;
+      phaseMetrics.productJsonWallMs = productJsonWallStartedAt !== null && productJsonWallEndedAt !== null
+        ? productJsonWallEndedAt - productJsonWallStartedAt : 0;
       phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((sum, value) => sum + value, 0);
       phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
       phaseMetrics.variantValidationMs = variantValidationTotalMs;
@@ -718,6 +723,8 @@
           backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
           backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
             ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
+          candidateMatchingMs: Number.isFinite(Number(detectionTiming.candidateMatchingMs))
+            ? Number(detectionTiming.candidateMatchingMs) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           batchVariantIds: verifiedCandidates.map(item => item.variantId),
