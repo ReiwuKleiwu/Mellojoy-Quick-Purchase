@@ -46,8 +46,9 @@
     let url;
     try { url = new URL(String(rawUrl || "")); } catch { return null; }
     if (url.origin !== expectedOrigin) return null;
-    const raw = url.searchParams.get("variant");
-    if (!raw || !/^\d+$/.test(raw)) return null;
+    const values = url.searchParams.getAll("variant");
+    if (values.length !== 1 || !/^\d+$/.test(values[0])) return null;
+    const raw = values[0];
     const id = Number(raw);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   }
