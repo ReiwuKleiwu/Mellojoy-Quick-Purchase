@@ -3,7 +3,7 @@ const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
 async function ensureSeedCatalog() {
   // Retired candidates use the corrected Z072 codes. Z027 was never a released product; remove any stale local entries too.
-  const obsoleteCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
+  const obsoleteCodes = new Set(["Z072-5", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
@@ -18,7 +18,8 @@ async function ensureSeedCatalog() {
       ...item,
       ...old,
       parentCode: item.parentCode,
-      variantName: old.variantName || item.variantName || ""
+      ...(item.code === "Z072-8" ? { name: item.name, texture: item.texture, status: item.status, variantName: item.variantName || "" } : {}),
+      variantName: item.code === "Z072-8" ? (item.variantName || "") : (old.variantName || item.variantName || "")
     };
   });
   const customCandidates = existing.filter(item => !seedCodes.has(item.code));
@@ -34,7 +35,7 @@ async function ensureSeedCatalog() {
   });
   const slotsChanged = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
   const series = Array.isArray(state.productSeries) ? state.productSeries : [];
-  const withoutRetiredSeries = series.filter(item => !["Z072", "Z027"].includes(item.code));
+  const withoutRetiredSeries = series.filter(item => !["Z027"].includes(item.code));
   const managedSeries = [
     ["A029", "カップケーキ（仮）"],
     ["A033", "ながーいシリーズ"],
@@ -43,7 +44,8 @@ async function ensureSeedCatalog() {
     ["Z060", "ダブルブレッド極厚仕立て"],
     ["Z062", "バタークリームチーズ"],
     ["Z071", "桜シーズン"],
-    ["Z079", "アイス"]
+    ["Z079", "アイス"],
+    ["Z072", "メロジョイ贅沢スフレ"]
   ];
   const managedCodes = new Set(managedSeries.map(([code]) => code));
   const withSakura = [
