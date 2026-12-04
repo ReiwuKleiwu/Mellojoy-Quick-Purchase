@@ -63,7 +63,7 @@ for (const script of manifest.content_scripts || []) {
 assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && script.run_at === "document_start" && script.js.includes("page-bridge.js")), "ページ内データブリッジをMAIN worldのdocument_startで実行すること");
 assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
-assert.ok(!/\\bfetch\\s*\\(/.test(pageBridge) && !/XMLHttpRequest/.test(pageBridge), "ページブリッジから追加通信を行わないこと");
+assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
 assert.ok(contentScript.includes("pageStateToJsonStartMs") && contentScript.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
 assert.ok(pageStateUtils.includes('state: "unknown"') && pageStateUtils.includes("variantId: null"), "ページ状態データを在庫・variant IDの購入根拠にしないこと");
 const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
