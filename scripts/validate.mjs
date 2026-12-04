@@ -26,6 +26,21 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
 assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
+const parseOfficialVariantId = new Function("location", contentScript.slice(
+  contentScript.indexOf("function parseOfficialVariantId("),
+  contentScript.indexOf("\\n  function pollingResponsePolicy", contentScript.indexOf("function parseOfficialVariantId("))
+) + "\\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://evil.example/?variant=49705257763056"), null, "公式ドメイン以外のvariant IDを拒否すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=abc"), null, "数値以外のvariant IDを拒否すること");
+for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z072-2": 49841091936496 })) {
+  assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
+}
+assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
+assert.ok(contentScript.includes("Number(variant.id) === expectedVariantId"), "商品JSONのvariant IDとSKUを同時照合すること");
+
 
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
