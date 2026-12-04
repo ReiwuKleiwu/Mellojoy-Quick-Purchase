@@ -42,6 +42,15 @@
         !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle)) return null;
     return handle;
   }
+  function parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) {
+    let url;
+    try { url = new URL(String(rawUrl || "")); } catch { return null; }
+    if (url.origin !== expectedOrigin) return null;
+    const raw = url.searchParams.get("variant");
+    if (!raw || !/^\\d+$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
   function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
     let responseOrigin = "";
     try { responseOrigin = new URL(responseUrl).origin; } catch {}
@@ -111,7 +120,7 @@
         code: "", name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
-        code, name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+        code, name: cardName, url: href.href, variantId: parseOfficialVariantId(href.href), imageUrl, ...stock, isProductPage: false
       });
     }
     if (/\/products\//.test(page.pathname)) {
@@ -140,7 +149,7 @@
       });
       if (!codes.length) found.set("product:" + location.pathname, {
         code: "", name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
-        url: location.href, imageUrl, ...stock, isProductPage: true
+        url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl, ...stock, isProductPage: true
       });
     }
     return [...found.values()];
@@ -560,6 +569,12 @@
         }
         const handle = parseOfficialProductHandle(candidate.url, location.origin);
         if (!handle) throw new Error(code + ": 公式商品ページURLを確認できません");
+        const urlVariantId = parseOfficialVariantId(candidate.url, location.origin);
+        const configuredVariantId = Number(candidate.variantId) || null;
+        if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) {
+          throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
+        }
+        const expectedVariantId = configuredVariantId || urlVariantId;
         let product;
         try {
           product = await loadProductJson(handle);
@@ -576,9 +591,14 @@
           throw new Error(code + ": 商品名が登録情報と一致しません");
         }
         const variants = product.variants.filter(variant =>
-          String(variant.sku || "").trim().toUpperCase() === code
+          String(variant.sku || "").trim().toUpperCase() === code &&
+          (!expectedVariantId || Number(variant.id) === expectedVariantId)
         );
-        if (variants.length !== 1) throw new Error(code + ": SKUが完全一致するバリエーションを一意に特定できません");
+        if (variants.length !== 1) {
+          throw new Error(code + (expectedVariantId
+            ? ": variant IDとSKUが一致するバリエーションを一意に特定できません"
+            : ": SKUが完全一致するバリエーションを一意に特定できません"));
+        }
         const variant = variants[0];
         if (variant.available !== true) throw new Error(code + ": 現在購入可能な在庫がありません");
         const wantedVariant = normalizeBatchText(candidate.variantName);
@@ -593,7 +613,7 @@
           throw new Error(code + ": バリエーションIDを確認できません");
         }
         return {
-          candidate: { ...candidate, name: product.title, variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
+          candidate: { ...candidate, name: product.title, variantId: Number(variant.id), variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
           variantId,
           sku: code,
           variantTitle: String(variant.title || "")
@@ -650,6 +670,7 @@
             ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
+          batchVariantIds: verifiedCandidates.map(item => item.variantId),
           skippedCandidates: rejected,
           cartAddStatus: addStatus,
           cartAddResponseItems: addResponseItemCount,
