@@ -151,3 +151,28 @@ Mellojoy日本公式ショップで登録商品の在庫確認と購入フロー
 - 学習済みマッピングは chrome.storage.local.variantMappings に商品コード、handle、商品名、SKU、variant ID、バリエーション名、照合根拠、観測日時とともに保存する。これはパッケージ内 catalog.json を書き換えるものではなく、ユーザー端末上の補助台帳。
 - 保存はProduct JSONの照合だけでは行わず、公式カート全体のSKU・商品名・variant ID・数量が一致した後に限定する。
 - 注文確定や決済は行わず、既存の公式チェックアウト上の本人確認・注文確定フローは変更しない。
+
+
+## ローカルバックアップ・Gitカタログ反映
+
+### 保存先の役割
+- extension/catalog.json はGitで管理する共通の商品マスター。商品コード・名称・手触り・確認状態・明示的なparentCodeなどを保持する。
+- chrome.storage.local はPCごとの動的データ。候補、発見商品、画像ライブラリ、画像URL、希望枠、variantMappings、ログ、計測値、設定を保持する。
+- バックアップJSONは chrome.storage.local のデータを移行するためのファイルであり、Gitの商品マスターとは別物とする。
+
+### バックアップ仕様
+- フォーマット名 mellojoy-quick-purchase-backup、schemaVersion 1。
+- 全local storageキーをJSONに含め、将来追加されたキーも可能な範囲で保持する。
+- ファイル出力・復元は監視停止かつ購入セッションidleのときだけ許可する。
+- 復元前に形式・バージョン・データ構造・ファイルサイズを検証し、検証に失敗した場合はstorageを書き換えない。
+- 復元は既存データとのマージ方式。配列はcode/idなどの安定キーで重複排除し、現在PCの値を優先する。
+- 復元後は enabled=false、dailyConfirmedDate=""、monitorOwnerTabId=null、purchaseSession.status="idle" に固定する。
+- 8MBを超えるバックアップは出力・復元を拒否する。ログは既存上限（通信ログ100件、計測5000件）を維持する。
+- データはローカルファイルとして扱い、外部サーバー・GitHubへ自動送信しない。
+
+### Gitカタログ反映候補
+- 正式カタログを読み込み、現在の candidates から正式カタログに存在しない有効な商品コードのみ候補化する。
+- 既存コードは上書きせず、商品コード形式・商品名を検証し、明示的なparentCodeだけを保持する。
+- 追加候補は enabledForPurchase=false とし、希望枠・注文履歴・個人設定・画像ライブラリ・variantMappingsはGit商品マスターへ混入させない。
+- JSONとMarkdownをローカル出力し、差分確認後にGitへ反映する。拡張機能からGitHubへ自動pushはしない。
+- 購入処理のコードパス、監視タイマー、商品検知、Product JSON、Cart APIには接続しない。
