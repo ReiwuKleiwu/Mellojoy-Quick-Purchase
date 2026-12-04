@@ -1,6 +1,6 @@
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
-  lastDetections: {}, discoveredProducts: [], purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
+  lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
 function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
   if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
@@ -258,6 +258,40 @@ function validateCartSnapshot(cart, candidates) {
   return { ok: true, sku: verified.map(item => item.sku).join(", "), quantity: verified.reduce((sum, item) => sum + item.quantity, 0), items: verified };
 }
 
+function buildVerifiedVariantMappings(expectedCandidates, verifiedCartItems, existingMappings = {}, observedAt = Date.now()) {
+  const next = { ...(existingMappings || {}) };
+  for (const candidate of Array.isArray(expectedCandidates) ? expectedCandidates : []) {
+    const code = String(candidate?.code || "").trim().toUpperCase();
+    if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code)) continue;
+    const matches = (Array.isArray(verifiedCartItems) ? verifiedCartItems : []).filter(item => String(item?.sku || "").trim().toUpperCase() === code);
+    if (matches.length !== 1) continue;
+    const item = matches[0];
+    const variantId = Number(item.variantId);
+    if (!Number.isSafeInteger(variantId) || variantId <= 0) continue;
+    if (Number(candidate.variantId) && Number(candidate.variantId) !== variantId) continue;
+    let productHandle = "";
+    try {
+      const url = new URL(String(candidate.url || ""));
+      if (url.origin !== "https://www.mellojoyjapan.com") continue;
+      const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
+      if (!match) continue;
+      productHandle = decodeURIComponent(match[1]);
+      if (!productHandle || productHandle.includes("/") || productHandle.includes("\\")) continue;
+    } catch { continue; }
+    const productTitle = String(item.title || candidate.name || "").trim();
+    if (!productTitle) continue;
+    const variantName = String(item.variantTitle || candidate.variantName || "").trim();
+    next[code] = {
+      code, productHandle, productTitle, sku: code, variantId,
+      variantName: /^default title$/i.test(variantName) ? "" : variantName,
+      source: "official-product-json+verified-cart",
+      matchedFields: ["productHandle", "productTitle", "sku", "variantId", "cart", ...(variantName && !/^default title$/i.test(variantName) ? ["variantName"] : [])],
+      observedAt, lastVerifiedAt: observedAt
+    };
+  }
+  return next;
+}
+
 function normalizeMatchText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
@@ -265,11 +299,12 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
-    "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots", "detectionOnlyMode"
+    "discoveredProducts", "deletedDiscoveries", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
-    discoveredProducts = [], deletedDiscoveries = [], purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
+    discoveredProducts = [], deletedDiscoveries = [], variantMappings = {},
+    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
       !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
@@ -284,7 +319,12 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const priorityCandidates = selectedCodes
     .map(code => candidates.find(item => item.code === code))
     .filter(item => item && item.status !== "コード不一致" &&
-      !candidates.some(other => other.code !== item.code && parentOf(other) === item.code));
+      !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
+    .map(item => ({
+      ...item,
+      // カタログにIDがない商品だけ、公式JSONとカートで確認済みのIDを補助情報として渡す。
+      learnedVariantId: Number(item.variantId) ? null : (Number(variantMappings?.[item.code]?.variantId) || null)
+    }));
   const matchesCandidate = (page, candidate) => {
     const detectedVariantId = Number(page.variantId) || null;
     const registeredVariantId = Number(candidate.variantId) || null;
@@ -589,7 +629,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.then(async () => {
-      const { purchaseSession, candidates = [] } = await chrome.storage.local.get(["purchaseSession", "candidates"]);
+      const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
@@ -631,6 +671,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         message: "カート照合成功 / SKU " + result.sku + " / 数量 " + result.quantity +
           " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
       }).catch(() => {});
+      // 商品JSONだけでなく、公式カートでもSKU・商品・variant ID・数量が一致した結果だけを保存する。
+      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
+      if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
+        await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
+      }
       await chrome.storage.local.set({
         purchaseSession: { ...purchaseSession, status: "checkout-opening", cartVerifiedAt: Date.now(),
           cartSku: result.sku, cartQuantity: result.quantity, updatedAt: Date.now() },
