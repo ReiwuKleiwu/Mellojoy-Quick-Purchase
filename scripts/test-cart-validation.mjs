@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 // store access, cart mutation, checkout, or payment.
 const source = fs.readFileSync("extension/background.js", "utf8");
 const start = source.indexOf("function validateCartSnapshot(");
-const end = source.indexOf("\n\nfunction normalizeMatchText", start);
+const end = source.indexOf("\n\nfunction buildVerifiedVariantMappings", start);
 assert.ok(start >= 0 && end > start, "本番のカート検証関数を取得できる");
 const validateCartSnapshot = vm.runInNewContext(
   "(" + source.slice(start, end).trim() + ")",
