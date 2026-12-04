@@ -1237,15 +1237,17 @@ $("#importFullBackup").addEventListener("change", async event => {
     const summary = MellojoyBackupUtils.summarizeBackup(incoming);
     const confirmText = "バックアップを現在のデータへ統合します。\n商品候補 " + summary.candidates +
       "件／新規発見 " + summary.discoveredProducts + "件／画像 " + summary.imageLibrary +
-      "件／計測 " + summary.performanceMetrics + "件。\n現在のデータは優先して保持し、監視と購入処理は停止状態になります。続行しますか？";
+      "件／計測 " + summary.performanceMetrics + "件。\n同一コードの商品はバックアップ側の情報で復元し、現在PCにしかない商品は保持します。監視と購入処理は停止状態になります。続行しますか？";
     if (!confirm(confirmText)) return;
     const current = await chrome.storage.local.get(null);
     const merged = MellojoyBackupUtils.mergeBackupData(current, incoming);
+    const estimatedBytes = new Blob([JSON.stringify(merged)]).size;
+    if (estimatedBytes > 9 * 1024 * 1024) throw new Error("復元後のデータ量が安全上限（9MB）を超えるため、保存を中止しました。");
     await chrome.storage.local.set(merged);
     status.textContent = "復元しました。既存データと統合済みです。監視は停止中です。";
     await refreshPopup();
   } catch (error) {
-    status.textContent = "復元できませんでした。既存データは変更していません: " + String(error.message || error);
+    status.textContent = "復元できませんでした。保存状態を確認してください: " + String(error.message || error);
     alert(status.textContent);
   } finally {
     event.target.value = "";
