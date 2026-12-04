@@ -214,7 +214,7 @@
         if (!identity) continue;
         const previous = merged.get(identity);
         if (!previous || snapshot.observedAt > previous.observedAt) {
-          merged.set(identity, { item: { ...item }, observedAt: snapshot.observedAt });
+          merged.set(identity, { item: { ...item, detectedAt: snapshot.observedAt }, observedAt: snapshot.observedAt });
         } else if (snapshot.observedAt === previous.observedAt && previous.item.state !== item.state) {
           // 同時刻にページ間で在庫表示が食い違う場合はunknownに倒し、Product JSONで再確認する。
           previous.item = { ...previous.item, state: "unknown", available: false };
@@ -279,6 +279,8 @@
         sourcePages,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? Date.now() - newestSnapshotAt : null,
+        detectionObservedAt: newestSnapshotAt || null,
+        mergeFlushedAt: Date.now(),
         mergeWindowMs,
         initialMergeFallback: initialTimeout
       }, flushForce);
@@ -473,7 +475,7 @@
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
-  async function startBatchPurchase(candidates) {
+  async function startBatchPurchase(candidates, detectionTiming = {}) {
     if (purchaseBusy) return;
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
@@ -510,6 +512,11 @@
         return baseline;
       })();
 
+      let productJsonStartedAt = null;
+      const detectionObservedAt = Number(detectionTiming.detectionObservedAt) || 0;
+      const detectionSentAt = Number(detectionTiming.sentAt) || 0;
+      const backgroundReceivedAt = Number(detectionTiming.backgroundReceivedAt) || 0;
+      const backgroundMatchedAt = Number(detectionTiming.candidateMatchedAt) || 0;
       const productRequests = new Map();
       const loadProductJson = handle => {
         if (!productRequests.has(handle)) {
@@ -517,6 +524,7 @@
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
+              if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
               const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
                 method: "GET", credentials: "same-origin", cache: "no-store",
                 headers: { Accept: "application/json" }, signal: controller.signal
@@ -624,6 +632,11 @@
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
+          detectionToJsonStartMs: detectionObservedAt && productJsonStartedAt ? productJsonStartedAt - detectionObservedAt : null,
+          mergeDispatchToJsonStartMs: detectionSentAt && productJsonStartedAt ? productJsonStartedAt - detectionSentAt : null,
+          backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
+          backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
+            ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           skippedCandidates: rejected,
@@ -650,7 +663,9 @@
       if (isMonitorOwner) scheduleScan(true);
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) startPurchase(message.candidate, message.detected);
-    if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) startBatchPurchase(message.candidates);
+    if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
+      startBatchPurchase(message.candidates, message.detectionTiming || {});
+    }
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");

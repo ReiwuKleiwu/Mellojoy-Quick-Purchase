@@ -31,6 +31,8 @@ jobs:
         run: node scripts/test-batch-communication.mjs
       - name: Benchmark simulated batch checkout flow
         run: node scripts/benchmark-batch-flow.mjs
+      - name: Benchmark detection-to-Product-JSON start latency
+        run: node scripts/benchmark-detection-to-json.mjs
       - name: Test polling failure policy
         run: node scripts/test-polling-policy.mjs
       - name: Test product card boundaries
