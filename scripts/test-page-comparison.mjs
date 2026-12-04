@@ -59,9 +59,16 @@ const storage = {
     set: async values => Object.assign(sessionState, values)
   }
 };
+const dateStart = backgroundSource.indexOf("function japanDate()");
+const dateEnd = backgroundSource.indexOf("\nasync function shouldRecordPageComparisonMetric(", dateStart);
+assert.ok(dateStart >= 0 && dateEnd > dateStart, "日本時間の日付関数を取得できる");
+const japanDate = vm.runInNewContext(
+  "(" + backgroundSource.slice(dateStart, dateEnd).trim() + ")",
+  { Date, Intl }
+);
 const shouldRecord = vm.runInNewContext(
   "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
-  { chrome: { storage }, URL, Date, Object, String, Number, Intl }
+  { chrome: { storage }, URL, Date, Object, String, Number, Intl, japanDate }
 );
 const metric = { source:"page-comparison", event:"first-seen", pageType:"homepage", productCode:"A035" };
 assert.equal(await shouldRecord(metric), true, "初回のページ比較イベントは記録する");
