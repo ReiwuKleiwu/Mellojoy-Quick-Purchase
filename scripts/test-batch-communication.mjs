@@ -162,11 +162,11 @@ assert.equal(success.result.status, "cart-added", "追加後はカート照合�
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
 assert.equal(success.navigationCalls.length, 0, "商品ページへの遷移・タブ作成・URL変更を一切行わない");
 assert.deepEqual(
-  success.calls.filter(call => /\\/products\\/[^/]+\\.js(?:\\?|$)/.test(call.url)).map(call => new URL(call.url).pathname),
+  success.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).map(call => new URL(call.url).pathname),
   ["/products/sakura-a.js", "/products/donut-b.js"],
   "商品ページHTMLではなくProduct JSONだけを取得する"
 );
-assert.equal(success.calls.some(call => /\\/products\\/(?:sakura-a|donut-b)$/.test(new URL(call.url).pathname)),
+assert.equal(success.calls.some(call => call.url.includes("/products/") && !call.url.endsWith(".js")),
   false, "商品ページ本体へのGETを行わない");
 assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "商品JSON取得より先に既存カートを確認する");
 
