@@ -35,6 +35,10 @@ assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=4771
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://evil.example/?variant=49705257763056"), null, "公式ドメイン以外のvariant IDを拒否すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=abc"), null, "数値以外のvariant IDを拒否すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056&variant=47712223985904"), null, "重複したvariant IDを拒否すること");
+assert.ok(contentScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
+assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
+
 for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z072-2": 49841091936496 })) {
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
 }
