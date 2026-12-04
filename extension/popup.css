@@ -86,3 +86,31 @@
 .candidate-actions{display:flex;gap:4px;align-items:center}
 
 .detection-test{margin-top:12px;padding:10px;border:1px solid #d9e5dc;border-radius:8px;background:#f5f8f5;font-size:11px}.detection-test strong{display:block;color:#31543d}.detection-test .hint{margin:5px 0}.detection-test .test-mode-on{background:#e5f1e8;border-color:#9dbba5;color:#245235;font-weight:700}
+
+/* 発見商品：照合から登録までを一画面で完結 */
+.discovery-workflow{display:grid;grid-template-columns:1fr;gap:8px;padding-top:7px}
+.discovery-field{display:grid;gap:4px;min-width:0}
+.discovery-field>label{font-size:10px;font-weight:700;color:#666}
+.discovery-field input,.discovery-field select{width:100%;min-width:0;border:1px solid #dcdcd6;border-radius:6px;background:#fff;padding:8px;font-size:11px;color:#222}
+.discovery-field[hidden]{display:none}
+.discovery-picker{position:relative;display:grid;gap:4px}
+.discovery-picker-trigger{width:100%;text-align:left;border:1px solid #ddd;border-radius:6px;background:#fff;padding:8px;font-size:11px;color:#333}
+.discovery-picker-options{display:grid;gap:4px;max-height:180px;overflow:auto;padding:5px;border:1px solid #e3e3dd;border-radius:7px;background:#fff}
+.discovery-picker-options[hidden],.discovery-picker[hidden]{display:none}
+.discovery-choice{display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:center;width:100%;padding:5px;border:0;border-radius:5px;background:#fafaf8;text-align:left;cursor:pointer;color:#222}
+.discovery-choice:hover,.discovery-choice:focus{background:#edf3ee;outline:none}
+.discovery-choice img{width:34px;height:34px;object-fit:cover;border-radius:5px;background:#eee}
+.discovery-choice img[hidden]{display:none}
+.discovery-choice strong,.discovery-choice small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discovery-choice strong{font-size:10px}
+.discovery-choice small{font-size:9px;color:#888;margin-top:2px}
+.discovery-selected{font-size:10px;color:#777;margin:0}
+.discovery-branch-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.discovery-primary{border:0;border-radius:6px;background:#252925;color:#fff;padding:9px;font-size:11px;font-weight:700;cursor:pointer}
+.discovery-primary:disabled{opacity:.35;cursor:not-allowed}
+.discovery-workflow .discovery-image-option{font-size:10px}
+.discovery-workflow>button:not(.discovery-primary){border:1px solid #ddd;border-radius:6px;background:#fff;padding:7px;font-size:10px}
+.discovery-card{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px}
+.discovery-card>.candidate-thumb{grid-row:1;grid-column:1}
+.discovery-card>.discovery-body{grid-row:1;grid-column:2}
+.discovery-card>.discovery-controls{grid-column:1/-1}
