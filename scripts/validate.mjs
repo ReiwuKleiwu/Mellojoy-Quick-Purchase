@@ -340,6 +340,7 @@ for (const [code, [name, texture]] of Object.entries(addedCatalogExpectations)) 
 const expectedTextureOptions = {
   "A029": ["もちもちもち", "ぱんぱんパンケーキ"],
   "Z001": ["クリーミークリーム", "ムースクリーム"],
+  "Z072": ["クリーミークリーム", "ムースクリーム"],
   "Z028": ["もちもちもち", "ねっとりヨーグルト"],
   "Z060": ["もちもちもち", "ねっとりヨーグルト"],
   "Z062": ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム"]
@@ -350,6 +351,7 @@ for (const [code, textures] of Object.entries(expectedTextureOptions)) {
 assert.equal(catalog.find(item => item.code === "Z028-4").parentCode, "Z028", "Z028-4をチーズベアーシリーズに紐付けること");
 assert.equal(catalog.find(item => item.code === "Z060-1").parentCode, "Z060", "Z060-1をダブルブレッドシリーズに紐付けること");
 assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.parentCode), ["Z072", "Z072", "Z072"], "Z072の3バリエーションを親シリーズへ紐付けること");
+assert.ok(popupScript.includes('item.code === "Z072-8"'), "既存ローカルデータの旧Z072-8情報を正しい商品情報へ更新すること");
 assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.variantName), [
   "ノーマル / ミディアムサイズ / ムースクリーム",
   "いちご / ミディアムサイズ / クリーミークリーム",
