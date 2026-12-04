@@ -1,6 +1,19 @@
 const $ = selector => document.querySelector(selector);
 const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
 
+function syncPurchaseFlags(candidates, slots) {
+  const list = Array.isArray(candidates) ? candidates : [];
+  const selectedCodes = new Set((Array.isArray(slots) ? slots : [])
+    .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
+    .filter(Boolean));
+  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
+  const eligibleCodes = new Set(list
+    .filter(item => selectedCodes.has(item.code) && item.status !== "コード不一致" &&
+      !list.some(other => other.code !== item.code && parentOf(other) === item.code))
+    .map(item => item.code));
+  return list.map(item => ({ ...item, enabledForPurchase: eligibleCodes.has(item.code) }));
+}
+
 async function ensureSeedCatalog() {
   // Retired candidates use the corrected Z072 codes. Z027 was never a released product; remove any stale local entries too.
   const obsoleteCodes = new Set(["Z072-5", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
@@ -56,12 +69,13 @@ async function ensureSeedCatalog() {
       name
     }))
   ];
-  const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(merged);
+  const syncedCandidates = syncPurchaseFlags(merged, cleanedSlots);
+  const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(syncedCandidates);
 
   if (candidatesChanged || !state.candidatesSeeded || slotsChanged ||
       JSON.stringify(series) !== JSON.stringify(withSakura)) {
     await chrome.storage.local.set({
-      candidates: merged,
+      candidates: syncedCandidates,
       candidatesSeeded: true,
       prioritySlots: cleanedSlots,
       productSeries: withSakura,
@@ -90,7 +104,8 @@ function sessionLabel(session = {}) {
 }
 
 async function saveCandidates(candidates) {
-  await chrome.storage.local.set({ candidates });
+  const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
+  await chrome.storage.local.set({ candidates: syncPurchaseFlags(candidates, prioritySlots) });
   refreshPopup();
 }
 
@@ -398,8 +413,8 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
     preview.append(image, caption);
     groupSelect.addEventListener("change", async () => {
       const chosen = groups.find(item => item.code === groupSelect.value);
-      const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
-      const next = normalizePrioritySlots(prioritySlots, candidates);
+      const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
+      const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
       groupSelect.setCustomValidity("");
       const autoVariant = chosen?.variants.length === 1 ? chosen.variants[0].code : "";
       if (autoVariant && next.some((item, i) => i !== index && item.variantCode === autoVariant)) {
@@ -409,13 +424,13 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
         return;
       }
       next[index] = { groupCode: chosen?.code || "", variantCode: autoVariant };
-      await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.storage.local.set({ candidates: syncPurchaseFlags(latest.candidates || candidates, next), prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       refreshPopup();
     });
     variant.addEventListener("change", async () => {
-      const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
-      const next = normalizePrioritySlots(prioritySlots, candidates);
+      const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
+      const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
       if (variant.value && next.some((item, i) => i !== index && item.variantCode === variant.value)) {
         variant.setCustomValidity("同じSKUコードの商品は複数の希望枠に指定できません。");
         variant.reportValidity();
@@ -424,7 +439,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
       }
       variant.setCustomValidity("");
       next[index] = { groupCode: groupSelect.value, variantCode: variant.value };
-      await chrome.storage.local.set({ prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.storage.local.set({ candidates: syncPurchaseFlags(latest.candidates || candidates, next), prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       refreshPopup();
     });
@@ -498,7 +513,7 @@ async function refreshPopup() {
     const title = document.createElement("strong");
     title.textContent = item.code + " · " + item.name;
     const detail = document.createElement("small");
-    detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "");
+    detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "") + (item.enabledForPurchase ? " ／ 購入ON（希望登録）" : " ／ 購入OFF（希望未登録）");
     info.append(title, detail);
     // 商品カタログは参照専用。バリエーション名などの自由入力欄は表示しない。
     const actions = document.createElement("div");
@@ -524,7 +539,7 @@ async function refreshPopup() {
       const slots = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || []).map(slot =>
         slot.variantCode === item.code ? { groupCode: "", variantCode: "" } : slot
       );
-      await chrome.storage.local.set({ candidates: updated, prioritySlots: slots, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      await chrome.storage.local.set({ candidates: syncPurchaseFlags(updated, slots), prioritySlots: slots, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       await refreshPopup();
     });
