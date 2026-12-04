@@ -99,8 +99,8 @@ assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購�
 
 const syncPurchaseFlags = new Function(popupScript.slice(
   popupScript.indexOf("function syncPurchaseFlags("),
-  popupScript.indexOf("\\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
-) + "\\nreturn syncPurchaseFlags;")();
+  popupScript.indexOf("\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
+) + "\nreturn syncPurchaseFlags;")();
 const flagFixture = [
   { code: "A035", status: "未確認" },
   { code: "Z002", status: "未確認" },
