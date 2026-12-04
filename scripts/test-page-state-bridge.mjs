@@ -38,4 +38,4 @@ scripts[1].textContent = JSON.stringify({ product: { handle: "mellojoy-cake", ti
 observers[0].callback([{ type: "childList", target: scripts[1], addedNodes: [] }]);
 assert.equal(messages.length, 4, "既存JSON scriptの内容変更も検知する");
 assert.equal(messages[3].message.products.length, 3, "更新されたJSON scriptの内容を再取得する");
-console.log("Page state bridge tests passed: 11 assertions.");
+console.log("Page state bridge tests passed: 13 assertions.");
