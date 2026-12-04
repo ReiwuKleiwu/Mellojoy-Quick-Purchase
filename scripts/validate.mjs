@@ -40,7 +40,7 @@ for (const directory of ["products/items", "products/series"]) {
     assert.ok(memo.toUpperCase().includes(code), directory + "/" + filename + " の本文にファイル名と同じ商品コードがあること");
     const memoStatus = memo.match(/確認ステータス:\*\*\s*(未確認|要確認|確認済み|コード不一致)/)?.[1];
     if (memoStatus) assert.equal(memoStatus, catalog.find(item => item.code === code)?.status, directory + "/" + filename + " の確認ステータスが現行カタログと一致すること");
-    assert.ok(!/\b(?:Z067-2|Z072-5|Z072-8|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
+    assert.ok(!/\b(?:Z067-2|Z072-5|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
   }
 }
 
@@ -265,13 +265,13 @@ assert.ok(!popupScript.includes("item.parentCode ? imageByCode.get"), "親シリ
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
-const retiredCandidateCodes = new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2"]);
+const retiredCandidateCodes = new Set(["Z072-5", "Z072-10", "Z067-2"]);
 assert.ok(catalog.every(item => !retiredCandidateCodes.has(item.code)), "整理済みの旧候補コードを商品台帳に残さないこと");
 const souffleMatcha = catalog.find(item => item.code === "Z001-3");
 assert.ok(souffleMatcha && souffleMatcha.parentCode === "Z001" && souffleMatcha.name.includes("抹茶"), "贅沢スフレの抹茶をZ001シリーズに登録すること");
 const sakuraCodes = new Set(catalog.filter(item => item.code === "Z071" || item.parentCode === "Z071").map(item => item.code));
 assert.deepEqual([...sakuraCodes].sort(), ["Z071", "Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの親商品と4バリエーションを保持すること");
-assert.ok(popupScript.includes('new Set(["Z072-5", "Z072-8", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"])'), "正しいZ072旧候補と未発売Z027の既存データを移行削除すること");
+assert.ok(popupScript.includes('new Set(["Z072-5", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"])'), "正しいZ072旧候補と未発売Z027の既存データを移行削除すること");
 assert.ok(popupScript.includes("const withSakura"), "桜シリーズを既存のローカルシリーズ一覧にも反映すること");
 
 
@@ -287,10 +287,11 @@ assert.deepEqual(z071Series.map(item => [item.code, item.name, item.texture]), [
 for (const item of z071Series) assert.equal(item.enabledForPurchase, false, `Z071追加商品は初期購入OFF: ${item.code}`);
 
 assert.ok(catalog.every(item => !["Z027", "Z027-5", "Z027-8"].includes(item.code)), "未発売のZ027シリーズを商品台帳に含めないこと");
-assert.ok(popupScript.includes('series.filter(item => !["Z072", "Z027"].includes(item.code))'), "ローカルシリーズ一覧からZ027と旧Z072を除去すること");
+assert.ok(popupScript.includes('series.filter(item => !["Z027"].includes(item.code))'), "ローカルシリーズ一覧からZ027と旧Z072を除去すること");
 
 const expectedParentSeriesNames = {
   "Z001": "贅沢スフレ",
+  "Z072": "メロジョイ贅沢スフレ",
   "Z024": "クリームワッフル",
   "Z050": "フルーツマーケット",
   "Z058": "バレンタイン限定メロロマンス",
@@ -315,7 +316,12 @@ const addedCatalogExpectations = {
   "A029": ["カップケーキ（仮）", "複数"],
   "A033": ["ながーいシリーズ", "もちもちもち"],
   "Z001": ["贅沢スフレ", "複数"],
+  "Z002": ["バター", "もちもちもち"],
   "Z002-1": ["バター", "ムースクリーム"],
+  "Z072": ["メロジョイ贅沢スフレ", "複数"],
+  "Z072-2": ["メロジョイ贅沢スフレ ノーマル", "ムースクリーム"],
+  "Z072-8": ["メロジョイ贅沢スフレ いちご", "クリーミークリーム"],
+  "Z072-15": ["メロジョイ贅沢スフレ いちご", "ムースクリーム"],
   "Z028": ["チーズベアー", "複数"],
   "Z038": ["ターキーパーティー", "もちもちもち"],
   "Z049": ["ソーセージ姫", "もちもちもち"],
@@ -343,6 +349,13 @@ for (const [code, textures] of Object.entries(expectedTextureOptions)) {
 }
 assert.equal(catalog.find(item => item.code === "Z028-4").parentCode, "Z028", "Z028-4をチーズベアーシリーズに紐付けること");
 assert.equal(catalog.find(item => item.code === "Z060-1").parentCode, "Z060", "Z060-1をダブルブレッドシリーズに紐付けること");
+assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.parentCode), ["Z072", "Z072", "Z072"], "Z072の3バリエーションを親シリーズへ紐付けること");
+assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.variantName), [
+  "ノーマル / ミディアムサイズ / ムースクリーム",
+  "いちご / ミディアムサイズ / クリーミークリーム",
+  "いちご / ミディアムサイズ / ムースクリーム"
+], "Z072の味・サイズ・手触りをそのまま保持すること");
+
 assert.ok(popupScript.includes('["A029", "カップケーキ（仮）"]') && popupScript.includes('["A033", "ながーいシリーズ"]'), "A029・A033の親シリーズをローカル一覧へ移行すること");
 assert.ok(popupScript.includes('["Z028", "チーズベアー"]') && popupScript.includes('["Z060", "ダブルブレッド極厚仕立て"]') && popupScript.includes('["Z062", "バタークリームチーズ"]'), "Z028・Z060・Z062の親シリーズをローカル一覧へ移行すること");
 
