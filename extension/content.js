@@ -140,7 +140,7 @@
         code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
-        code, name: cardName, url: href.href, variantId: parseOfficialVariantId(href.href), imageUrl, ...stock, isProductPage: false
+        code, name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
     }
     if (/\/products\//.test(page.pathname)) {
