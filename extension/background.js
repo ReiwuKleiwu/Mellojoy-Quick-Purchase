@@ -223,8 +223,8 @@ function validateCartSnapshot(cart, candidates) {
 function normalizeMatchText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
-async function handleDetections(message, sender) {
-  const backgroundReceivedAt = Date.now();
+async function handleDetections(message, sender, backgroundReceivedAt = Date.now()) {
+  const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
     "discoveredProducts", "deletedDiscoveries", "purchaseSession", "prioritySlots", "detectionOnlyMode"
@@ -366,9 +366,10 @@ async function handleDetections(message, sender) {
           type: "START_BATCH_PURCHASE",
           candidates: batchCandidates,
           detectionTiming: {
-            detectionObservedAt: Number(message.metrics?.detectionObservedAt) || 0,
+            detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
             sentAt: Number(message.sentAt) || 0,
             backgroundReceivedAt,
+            backgroundHandlingStartedAt,
             candidateMatchedAt: Date.now()
           }
         });
@@ -504,7 +505,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_DETECTIONS") {
     const started = Number(message.sentAt) || Date.now();
     addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
-    const task = detectionQueue.then(() => handleDetections(message, sender));
+    const backgroundReceivedAt = Date.now();
+    const task = detectionQueue.then(() => handleDetections(message, sender, backgroundReceivedAt));
     detectionQueue = task.catch(() => {});
     task.then(() => {
       const ms = Date.now() - started;
