@@ -222,6 +222,10 @@ function validateCartSnapshot(cart, candidates) {
     const candidate = expectedByCode.get(actualSku);
     const quantity = Number(item.quantity);
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
+    const expectedVariantId = Number(candidate.variantId) || null;
+    if (expectedVariantId && Number(item.variant_id) !== expectedVariantId) {
+      return { ok: false, reason: "カート内のvariant IDが希望商品と一致しません" };
+    }
     const expectedName = normalize(candidate.name);
     const actualName = normalize(item.product_title || item.title);
     if (!expectedName || !actualName || !actualName.includes(expectedName)) {
@@ -234,7 +238,7 @@ function validateCartSnapshot(cart, candidates) {
         (!actualVariantParts.includes(expectedVariant) && actualVariant !== expectedVariant))) {
       return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
     }
-    verified.push({ sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
+    verified.push({ sku: actualSku, variantId: Number(item.variant_id) || null, quantity, title: String(item.product_title || item.title || ""),
       variantTitle: String(item.variant_title || "") });
   }
   const missing = expected.filter(candidate => !seen.has(String(candidate.code || "").trim().toUpperCase()));
