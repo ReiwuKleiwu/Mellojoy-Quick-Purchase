@@ -72,15 +72,19 @@
       publish(nextReason, nextForce);
     });
   }
+  const JSON_SCRIPT_SELECTOR = 'script[type="application/json"], script[type="application/ld+json"], script[data-product-json]';
+  function isJsonScript(node) {
+    return Boolean(node?.nodeType === 1 && node.matches?.(JSON_SCRIPT_SELECTOR));
+  }
   function hasJsonScript(node) {
     if (!node || node.nodeType !== 1) return false;
-    if (node.matches?.('script[type="application/json"], script[type="application/ld+json"], script[data-product-json]')) return true;
-    return Boolean(node.querySelector?.('script[type="application/json"], script[type="application/ld+json"], script[data-product-json]'));
+    if (isJsonScript(node)) return true;
+    return Boolean(node.querySelector?.(JSON_SCRIPT_SELECTOR));
   }
   function observe() {
     if (!document.documentElement) { document.addEventListener("DOMContentLoaded", observe, { once: true }); return; }
     const observer = new MutationObserver(records => {
-      if (records.some(record => hasJsonScript(record.target) ||
+      if (records.some(record => isJsonScript(record.target) ||
         [...(record.addedNodes || [])].some(hasJsonScript) ||
         (record.type === "characterData" && hasJsonScript(record.target?.parentElement)))) schedulePublish("json-script-added");
     });
