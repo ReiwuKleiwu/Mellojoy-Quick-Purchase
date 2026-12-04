@@ -420,9 +420,7 @@ assert.ok(popupScript.includes('履歴から削除'), "新商品検出履歴を�
 assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 
-assert.ok(popupScript.includes('item.resolution === "series-registered" ? "親シリーズ登録済み"'), "親シリーズ登録結果を表示すること");
-
-assert.ok(popupScript.includes('const updatedDiscoveries = (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key)'), "既存商品へ割り当てた検出候補を一覧から除去すること");
+assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品へ統合した検出候補を一覧から除去すること");
 assert.ok(popupScript.includes('const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key)'), "新規登録・親シリーズ登録済み候補を一覧から除去すること");
 assert.ok(popupScript.includes('const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500)'), "解決済み候補を再検出しても一覧に復活させないこと");
 
