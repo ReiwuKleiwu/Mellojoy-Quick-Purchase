@@ -96,6 +96,28 @@ for (const item of catalog) {
 
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
+
+const syncPurchaseFlags = new Function(popupScript.slice(
+  popupScript.indexOf("function syncPurchaseFlags("),
+  popupScript.indexOf("\\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
+) + "\\nreturn syncPurchaseFlags;")();
+const flagFixture = [
+  { code: "A035", status: "未確認" },
+  { code: "Z002", status: "未確認" },
+  { code: "Z072", status: "未確認" },
+  { code: "Z072-2", parentCode: "Z072", status: "未確認" },
+  { code: "Z048-10", status: "コード不一致" },
+  { code: "Z001", status: "未確認" }
+];
+assert.deepEqual(
+  syncPurchaseFlags(flagFixture, [{ groupCode: "Z072", variantCode: "Z072-2" }, "A035"]).map(item => [item.code, item.enabledForPurchase]),
+  [["A035", true], ["Z002", false], ["Z072", false], ["Z072-2", true], ["Z048-10", false], ["Z001", false]],
+  "希望枠に登録した有効な個別商品だけを購入ONにし、親シリーズ・不一致・未希望商品はOFFにすること"
+);
+assert.ok(popupScript.includes("candidates: syncedCandidates"), "起動時のカタログ同期で希望枠に基づく購入ON/OFFを反映すること");
+assert.ok(popupScript.includes("syncPurchaseFlags(latest.candidates || candidates, next)"), "希望枠変更時に購入ON/OFFを同時更新すること");
+assert.ok(popupScript.includes("購入OFF（希望未登録）"), "商品一覧に希望登録に基づく購入状態を表示すること");
+
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
 assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
