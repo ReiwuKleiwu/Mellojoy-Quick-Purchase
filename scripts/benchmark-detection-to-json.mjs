@@ -46,3 +46,38 @@ assert.ok(300 + backgroundHandlingMs + productJsonStartupMs < 650 + backgroundHa
 assert.ok(fasterIncluded < currentIncluded, "短縮でページ間統合率が下がる場合は無条件採用しない");
 console.log("判定: 300msへの一律短縮は採用しない。現行650msを維持し、実測ログを蓄積してから調整する。");
 console.log("注意: 到着差は仮定値。実店舗の応答速度・在庫確保・購入成立時間を示すものではありません。");
+
+
+const networkCases = [
+  { label: "軽い", cart: 60, products: [90, 85, 95] },
+  { label: "標準", cart: 140, products: [180, 160, 175] },
+  { label: "混雑", cart: 280, products: [360, 330, 350] },
+  { label: "遅延", cart: 520, products: [680, 610, 650] },
+  { label: "高遅延", cart: 900, products: [1150, 1080, 1120] }
+];
+const percentile = (values, p) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
+};
+console.log("\\nカート事前確認とProduct JSONの並列化比較（可変遅延モデル）");
+console.log("商品数 | 逐次 p50/p95(ms) | 並列 p50/p95(ms) | p50短縮");
+for (const count of [1, 2, 3]) {
+  const sequential = networkCases.map(sample =>
+    sample.cart + Math.max(...sample.products.slice(0, count))
+  );
+  const parallel = networkCases.map(sample =>
+    Math.max(sample.cart, ...sample.products.slice(0, count))
+  );
+  assert.ok(parallel.every((value, index) => value <= sequential[index]),
+    "並列化が逐次処理より遅くならない");
+  assert.ok(parallel.some((value, index) => value < sequential[index]),
+    "並列化で少なくとも一部の遅延を短縮する");
+  const p50Sequential = percentile(sequential, 0.5);
+  const p95Sequential = percentile(sequential, 0.95);
+  const p50Parallel = percentile(parallel, 0.5);
+  const p95Parallel = percentile(parallel, 0.95);
+  console.log(count + " | " + p50Sequential + "/" + p95Sequential +
+    " | " + p50Parallel + "/" + p95Parallel +
+    " | " + (p50Sequential - p50Parallel));
+}
+console.log("可変遅延モデルの値も仮定入力であり、実測したショップの通信時間ではありません。");
