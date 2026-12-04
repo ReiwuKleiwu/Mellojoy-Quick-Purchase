@@ -80,7 +80,8 @@
   function observe() {
     if (!document.documentElement) { document.addEventListener("DOMContentLoaded", observe, { once: true }); return; }
     const observer = new MutationObserver(records => {
-      if (records.some(record => [...(record.addedNodes || [])].some(hasJsonScript) ||
+      if (records.some(record => hasJsonScript(record.target) ||
+        [...(record.addedNodes || [])].some(hasJsonScript) ||
         (record.type === "characterData" && hasJsonScript(record.target?.parentElement)))) schedulePublish("json-script-added");
     });
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
