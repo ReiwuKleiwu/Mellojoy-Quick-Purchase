@@ -459,7 +459,9 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
             backgroundReceivedAt,
             backgroundHandlingStartedAt,
             candidateMatchingMs,
-            candidateMatchedAt: Date.now()
+            candidateMatchedAt: Date.now(),
+            detectionSourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+            pageStateObservedAt: Number(message.metrics?.pageStateObservedAt) || 0
           }
         });
       } catch {

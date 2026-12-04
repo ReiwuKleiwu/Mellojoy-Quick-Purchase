@@ -10,6 +10,8 @@
   let isMonitorOwner = false;
   const lastItemSignatures = new Map();
   let forceNextDispatch = true;
+  let pendingMutationObservedAt = 0;
+  let pendingMutationRecordCount = 0;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   function visible(element) {
@@ -223,6 +225,31 @@
     recordPageComparison("collection", items, observedAt);
     dispatchDetections(items, { ...metrics, source: "collection-html" });
   }
+
+  // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
+  // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
+  function receivePageStateSnapshot(event) {
+    if (event.source !== window || event.origin !== location.origin ||
+        location.origin !== "https://www.mellojoyjapan.com" ||
+        location.pathname !== "/" || !isMonitorOwner || !stateCache.enabled) return;
+    const payload = event.data;
+    if (!payload || payload.source !== "mellojoy-page-state-bridge" ||
+        payload.type !== "snapshot" || !Array.isArray(payload.products)) return;
+    const receivedAt = Date.now(), observedAt = Number(payload.observedAt);
+    if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 1000) return;
+    const normalizer = window.__mellojoyPageStateUtils?.normalizePageStateProducts;
+    const items = typeof normalizer === "function" ? normalizer(payload.products, location.origin) : [];
+    const metrics = {
+      source: "page-state-snapshot", pageUrl: location.href,
+      pageStateExtractMs: Number(payload.extractMs) || null, pageStateProductCount: items.length,
+      pageStateReason: String(payload.reason || ""), pageStateObservedAt: observedAt,
+      pageStateReceivedAt: receivedAt, pageStateMessageLatencyMs: Math.max(0, receivedAt - observedAt)
+    };
+    chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
+    if (items.length) dispatchDetections(items, { ...metrics, source: "page-state", observedAt });
+  }
+  window.addEventListener("message", receivePageStateSnapshot, false);
+
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -248,7 +275,7 @@
   function mergeDetectionSnapshots(snapshots, now = Date.now()) {
     const merged = new Map();
     for (const snapshot of snapshots || []) {
-      if (!snapshot || !["homepage", "collection"].includes(snapshot.source) ||
+      if (!snapshot || !["homepage", "collection", "page-state"].includes(snapshot.source) ||
           !Number.isFinite(snapshot.observedAt) || now - snapshot.observedAt < 0 ||
           now - snapshot.observedAt > DETECTION_SNAPSHOT_TTL_MS) continue;
       for (const item of Array.isArray(snapshot.items) ? snapshot.items : []) {
@@ -294,10 +321,11 @@
   }
 
   function dispatchDetections(items, metrics = {}, force = false) {
-    const source = metrics.source === "collection-html" ? "collection" : "homepage";
-    const observedAt = Date.now();
+    const source = metrics.source === "collection-html" ? "collection" :
+      metrics.source === "page-state" ? "page-state" : "homepage";
+    const observedAt = Number(metrics.observedAt) || Date.now();
     latestDetectionSnapshots.set(source, {
-      source, items: Array.isArray(items) ? items : [], observedAt
+      source, items: Array.isArray(items) ? items : [], observedAt, metrics: { ...metrics }
     });
     pendingDetectionMetrics = metrics;
     pendingDetectionForce = pendingDetectionForce || force;
@@ -318,10 +346,19 @@
       const mergedItems = mergeDetectionSnapshots(freshSnapshots, Date.now());
       const sourcePages = freshSnapshots.map(snapshot => snapshot.source);
       const newestSnapshotAt = Math.max(0, ...freshSnapshots.map(snapshot => snapshot.observedAt));
+      const pageStateSnapshot = freshSnapshots.find(snapshot => snapshot.source === "page-state");
+      const domSnapshot = freshSnapshots.find(snapshot => snapshot.source === "homepage" && snapshot.metrics?.source === "dom");
       sendDetectionItems(mergedItems, {
         ...flushMetrics,
         source: "merged-detection",
         sourcePages,
+        pageStateObservedAt: pageStateSnapshot?.observedAt || null,
+        pageStateExtractMs: Number(pageStateSnapshot?.metrics?.pageStateExtractMs) || null,
+        pageStateProductCount: Number(pageStateSnapshot?.metrics?.pageStateProductCount) || 0,
+        domMutationObservedAt: Number(domSnapshot?.metrics?.domMutationObservedAt) || null,
+        domMutationToScanMs: Number.isFinite(Number(domSnapshot?.metrics?.domMutationToScanMs))
+          ? Number(domSnapshot.metrics.domMutationToScanMs) : null,
+        mutationRecordCount: Number(domSnapshot?.metrics?.mutationRecordCount) || 0,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? Date.now() - newestSnapshotAt : null,
         detectionObservedAt: newestSnapshotAt || null,
@@ -370,13 +407,22 @@
         const allowedPage = location.pathname === "/" ||
           (/^\/products\//.test(location.pathname) && session.status === "opening-product");
         if (!isMonitorOwner || !allowedPage) return;
+        const mutationObservedAt = pendingMutationObservedAt;
+        const mutationRecordCount = pendingMutationRecordCount;
+        pendingMutationObservedAt = 0;
+        pendingMutationRecordCount = 0;
         const collectStartedAt = performance.now();
         const items = collect();
         const collectMs = performance.now() - collectStartedAt;
         if (withinWindow && location.pathname === "/") recordPageComparison("homepage", items);
         const force = forceNextDispatch;
         forceNextDispatch = false;
-        dispatchDetections(items, { collectMs, source: "dom" }, force);
+        dispatchDetections(items, {
+          collectMs, source: "dom",
+          domMutationObservedAt: mutationObservedAt || null,
+          domMutationToScanMs: mutationObservedAt ? Math.max(0, Date.now() - mutationObservedAt) : null,
+          mutationRecordCount
+        }, force);
       } finally {
         scanQueued = false;
       }
@@ -735,6 +781,9 @@
           ...phaseMetrics,
           productJsonRequestCount: productRequestDurations.size,
           detectionToJsonStartMs: detectionObservedAt && productJsonStartedAt ? productJsonStartedAt - detectionObservedAt : null,
+          pageStateToJsonStartMs: Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
+            ? productJsonStartedAt - Number(detectionTiming.pageStateObservedAt) : null,
+          detectionSourcePages: Array.isArray(detectionTiming.detectionSourcePages) ? detectionTiming.detectionSourcePages : [],
           mergeDispatchToJsonStartMs: detectionSentAt && productJsonStartedAt ? productJsonStartedAt - detectionSentAt : null,
           backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
           backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
@@ -799,7 +848,14 @@
     return false;
   }
   const observer = new MutationObserver(records => {
-    if (records.some(relevantMutation)) scheduleScan();
+    if (!records.some(relevantMutation)) return;
+    const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
+    const withinWindow = stateCache.enabled && clock >= (stateCache.monitorStart || "11:55") && clock < "12:10:00";
+    const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+    if (!isMonitorOwner || (!withinWindow && !purchaseInProgress)) return;
+    if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
+    pendingMutationRecordCount += records.length;
+    scheduleScan();
   });
   observer.observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
