@@ -22,3 +22,24 @@ assert.equal(decide(blocked, 1).stop, true, "429は即時停止");
 assert.equal((source.match(/type: "MONITOR_ACCESS_BLOCKED"/g) || []).length, 2, "両監視経路で停止を通知");
 console.log("通信再試行ポリシー: PASS（401/403/404/429/430・不正URL即時停止、408/5xx・通信障害は段階再試行、3回連続で停止）");
 console.log("オフライン実行: 実ショップ・カート・注文・決済には接続していません。");
+
+const homepagePoll = source.slice(source.indexOf("async function pollOfficialPage()"), source.indexOf("async function pollComparisonCollection()"));
+const collectionPoll = source.slice(source.indexOf("async function pollComparisonCollection()"), source.indexOf('chrome.storage.local.get(["enabled"'));
+for (const [label, block] of [["トップページ", homepagePoll], ["商品一覧", collectionPoll]]) {
+  assert.ok(block.includes('failureStage = "fetch"'), label + "の通信開始段階を記録する");
+  assert.ok(block.includes('failureStage = "response-body"'), label + "の応答本文取得段階を記録する");
+  assert.ok(block.includes('failureStage = "parse"'), label + "のHTML解析段階を記録する");
+  assert.ok(block.includes('failureStage = "collect"'), label + "の商品抽出段階を記録する");
+  assert.ok(block.includes("failureCount:"), label + "の連続失敗回数を記録する");
+  assert.ok(block.includes("retryDelayMs:"), label + "の再試行待機時間を記録する");
+  assert.ok(block.includes("responseStatus"), label + "のHTTP応答状態を記録する");
+  assert.ok(block.includes("online:"), label + "のブラウザ接続状態を記録する");
+  assert.ok(block.includes("visibilityState:"), label + "のページ表示状態を記録する");
+  assert.ok(block.includes("errorName:"), label + "のエラー種別を記録する");
+}
+assert.ok(homepagePoll.indexOf("const decision = pollingFailureDecision") < homepagePoll.indexOf("failureCount,"),
+  "トップページは再試行判定後の回数・待機時間を記録する");
+assert.ok(collectionPoll.indexOf("const decision = pollingFailureDecision") < collectionPoll.indexOf("failureCount: collectionFailureCount"),
+  "商品一覧は再試行判定後の回数・待機時間を記録する");
+console.log("通信失敗診断ログ: PASS（失敗段階・HTTP状態・連続失敗回数・再試行待機・オンライン状態・表示状態）");
+
