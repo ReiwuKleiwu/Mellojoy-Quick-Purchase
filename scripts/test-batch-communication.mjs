@@ -146,13 +146,20 @@ async function runScenario(name, options = {}) {
   });
   vm.runInContext(executable, context, { timeout: 2000 });
 
+  const detectionTiming = options.detectionTiming || {
+    detectionObservedAt: Date.now() - 120,
+    sentAt: Date.now() - 60,
+    backgroundReceivedAt: Date.now() - 45,
+    backgroundHandlingStartedAt: Date.now() - 35,
+    candidateMatchedAt: Date.now() - 20
+  };
   if (options.concurrentStart) {
     await Promise.all([
-      context.__runBatch(candidates),
-      context.__runBatch(candidates)
+      context.__runBatch(candidates, detectionTiming),
+      context.__runBatch(candidates, detectionTiming)
     ]);
   } else {
-    await context.__runBatch(candidates);
+    await context.__runBatch(candidates, detectionTiming);
   }
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
@@ -174,6 +181,18 @@ assert.deepEqual(JSON.parse(addCall.body), {
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
+assert.ok(Number.isFinite(success.result.metrics.detectionToJsonStartMs) &&
+  success.result.metrics.detectionToJsonStartMs >= 0,
+  "検知観測から最初のProduct JSON fetchまでの遅延を記録する");
+assert.ok(Number.isFinite(success.result.metrics.mergeDispatchToJsonStartMs) &&
+  success.result.metrics.mergeDispatchToJsonStartMs >= 0,
+  "候補送信から最初のProduct JSON fetchまでの遅延を記録する");
+assert.ok(Number.isFinite(success.result.metrics.backgroundQueueMs) &&
+  success.result.metrics.backgroundQueueMs >= 0,
+  "バックグラウンドキュー待ち時間を記録する");
+assert.ok(Number.isFinite(success.result.metrics.backgroundHandlingMs) &&
+  success.result.metrics.backgroundHandlingMs >= 0,
+  "バックグラウンド候補処理時間を記録する");
 assert.equal(success.navigationCalls.length, 0, "商品ページへの遷移・タブ作成・URL変更を一切行わない");
 assert.deepEqual(
   success.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js"))
