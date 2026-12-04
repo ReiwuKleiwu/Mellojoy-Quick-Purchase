@@ -96,7 +96,8 @@ async function runScenario(name, options = {}) {
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
         if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
-        const product = makeProduct(candidate, index);\n        if (options.variantMismatchFor === candidate.code) product.variants[0].id += 1;
+        const product = makeProduct(candidate, index);
+        if (options.variantMismatchFor === candidate.code) product.variants[0].id += 1;
         if (options.unavailableAll || options.unavailableFor === candidate.code) {
           product.variants[0].available = false;
         }
