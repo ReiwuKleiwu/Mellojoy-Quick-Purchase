@@ -640,17 +640,19 @@
       if (!Array.isArray(candidates) || !candidates.length || candidates.length > 3) {
         throw new Error("一括購入の商品数が不正です");
       }
+      // 購入前の読み取り通信をまとめて管理する。カート事前確認に失敗したら
+      // 並行中の商品JSON取得も中断し、不要な通信を残さない。
+      const preflightController = new AbortController();
       // 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
       // 両方の完了前にカート追加POSTへ進まない。
       const baselinePromise = (async () => {
         const baselineStartedAt = performance.now();
-        const baselineController = new AbortController();
-        const baselineTimeout = setTimeout(() => baselineController.abort(), 5000);
+        const baselineTimeout = setTimeout(() => preflightController.abort(), 5000);
         let baseline;
         try {
           const response = await fetch(shopifyAjaxPath("cart.js"), {
             method: "GET", credentials: "same-origin", cache: "no-store",
-            headers: { Accept: "application/json" }, signal: baselineController.signal
+            headers: { Accept: "application/json" }, signal: preflightController.signal
           });
           if (!response.ok || new URL(response.url).origin !== location.origin) {
             throw new Error("購入前のカート状態を確認できません");
@@ -665,7 +667,10 @@
         }
 
         return baseline;
-      })();
+      })().catch(error => {
+        preflightController.abort();
+        throw error;
+      });
 
       let productJsonStartedAt = null;
       const detectionObservedAt = Number(detectionTiming.detectionObservedAt) || 0;
@@ -681,7 +686,8 @@
           productRequests.set(handle, (async () => {
             const requestStartedAt = performance.now();
             if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
-            const controller = new AbortController();
+            const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
+            const controller = linkedRequest.controller;
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
               if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
@@ -695,6 +701,7 @@
               return await response.json();
             } finally {
               clearTimeout(timeout);
+              linkedRequest.cleanup();
               const requestFinishedAt = performance.now();
               productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
               productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
@@ -811,6 +818,8 @@
         }
       }).catch(() => {});
     } catch (error) {
+      // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
+      if (!addAttempted) preflightController.abort();
       const reason = addAttempted
         ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
         : (error?.message || "一括購入の安全確認で停止しました");
