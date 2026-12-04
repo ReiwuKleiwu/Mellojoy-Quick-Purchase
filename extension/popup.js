@@ -808,6 +808,18 @@ async function refreshPopup() {
     ignore.addEventListener("click", async () => {
       if (confirm("この検出商品を対象外にしますか？")) await updateDiscoveryResolution(item, "ignored");
     });
+    const deleteDiscovery = document.createElement("button");
+    deleteDiscovery.type = "button"; deleteDiscovery.textContent = "履歴から削除";
+    deleteDiscovery.addEventListener("click", async () => {
+      if (!confirm("この検出履歴を削除しますか？同じ商品が再検出されても自動で一覧に戻しません。")) return;
+      const key = discoveryKey(item);
+      const latest = await chrome.storage.local.get(["discoveredProducts", "deletedDiscoveries"]);
+      await chrome.storage.local.set({
+        discoveredProducts: (latest.discoveredProducts || []).filter(entry => discoveryKey(entry) !== key),
+        deletedDiscoveries: [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500)
+      });
+      await refreshPopup();
+    });
     linkButton.addEventListener("click", async () => {
       if (!selectedTarget) { alert("統合先の商品を選択してください。"); return; }
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries"]);
@@ -871,7 +883,7 @@ async function refreshPopup() {
       await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
       await refreshPopup();
     });
-    controls.append(kindField, codeField, nameField, matchField, targetField, linkButton, parentField, parentNameField, branchField, textureField, applyImageLabel, register, hold, ignore);
+    controls.append(kindField, codeField, nameField, matchField, targetField, linkButton, parentField, parentNameField, branchField, textureField, applyImageLabel, register, hold, ignore, deleteDiscovery);
     row.append(thumb, body, controls);
     $("#discoveredList").append(row);
     refreshMatches();
