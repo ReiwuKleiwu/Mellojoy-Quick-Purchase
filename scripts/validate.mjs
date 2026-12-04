@@ -39,7 +39,7 @@ assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=4970
 assert.ok(contentScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
 assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
 
-for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, Z048-10: 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280 })) {
+for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280 })) {
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
 }
 assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
