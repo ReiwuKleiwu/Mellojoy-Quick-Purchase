@@ -701,6 +701,7 @@ async function refreshPopup() {
     let selectedParent = "";
     const setTarget = code => {
       selectedTarget = code;
+      linkButton.disabled = !code;
       const candidate = candidatesByCode.get(code);
       targetSummary.textContent = candidate ? code + " · " + candidate.name : "既存商品を選択";
       targetOptions.hidden = true;
@@ -792,7 +793,6 @@ async function refreshPopup() {
     linkButton.disabled = true;
     const updateLinkState = () => { linkButton.disabled = !selectedTarget; };
     targetSummary.addEventListener("click", updateLinkState);
-    const originalSetTarget = setTarget;
     // Keep the selected target explicit; typing a possible duplicate never auto-merges it.
     const hold = document.createElement("button");
     hold.type = "button"; hold.textContent = "保留";
@@ -1146,19 +1146,5 @@ $("#resetPurchase").addEventListener("click", async () => {
   refreshPopup();
 });
 
-$("#addForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const code = $("#productCode").value.trim().toUpperCase();
-  if (!CODE_PATTERN.test(code)) {
-    $("#productCode").setCustomValidity("A000またはZ000-0形式で入力してください。");
-    $("#productCode").reportValidity(); return;
-  }
-  $("#productCode").setCustomValidity("");
-  const { candidates = [] } = await chrome.storage.local.get("candidates");
-  if (!candidates.some(item => item.code === code)) {
-    candidates.push({ code, name: "名称未登録", texture: "未分類", status: "未確認", enabledForPurchase: false, priority: candidates.length });
-    await chrome.storage.local.set({ candidates });
-  }
-  $("#productCode").value = ""; refreshPopup();
-});
+// 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。
 refreshPopup();
