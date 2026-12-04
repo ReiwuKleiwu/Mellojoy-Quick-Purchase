@@ -6,6 +6,7 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
@@ -72,6 +73,9 @@ for (const script of manifest.content_scripts || []) {
 }
 assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && script.run_at === "document_start" && script.js.includes("page-bridge.js")), "ページ内データブリッジをMAIN worldのdocument_startで実行すること");
 assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("purchase-network-utils.js") < script.js.indexOf("content.js")), "購入通信ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(contentScript.includes("MellojoyPurchaseNetwork.linkAbortController(preflightController.signal)") && contentScript.includes("preflightController.abort()"), "購入前の通信を親AbortSignalで連携し、事前確認失敗時に中断すること");
+assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
 assert.ok(contentScript.includes("pageStateToJsonStartMs") && contentScript.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");

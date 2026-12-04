@@ -3,13 +3,14 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
+const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const parserStart = source.indexOf("function parseOfficialProductHandle(");
 const parserEnd = source.indexOf("\n  function pollingResponsePolicy", parserStart);
 assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析関数を本番コードから抽出できる");
 const start = source.indexOf("function buildBatchCartPayload(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "一括購入関数群を本番コードから抽出できる");
-const executable = "let purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = networkUtils + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -50,6 +51,7 @@ async function runScenario(name, options = {}) {
   let activeProducts = 0;
   let maxActiveProducts = 0;
   let postCount = 0;
+  let productAbortCount = 0;
   let cartResolvedAt = null;
   let firstProductStartedAt = null;
   let productsResolved = 0;
@@ -78,6 +80,10 @@ async function runScenario(name, options = {}) {
       const url = String(input);
       calls.push({ url, method: init.method || "GET", body: init.body, at: Date.now() - clockStart });
       if (url.endsWith("/cart.js") && (init.method || "GET") === "GET") {
+        if (options.baselineFailure) {
+          await new Promise(resolve => setTimeout(resolve, 5));
+          return { ok: false, status: 503, url: new URL(url, "https://www.mellojoyjapan.com/").href, json: async () => ({}) };
+        }
         await new Promise(resolve => setTimeout(resolve, 25));
         cartResolvedAt = Date.now() - clockStart;
         const cart = options.baselineCart || { item_count: 0, items: [] };
@@ -90,6 +96,13 @@ async function runScenario(name, options = {}) {
         if (firstProductStartedAt === null) firstProductStartedAt = Date.now() - clockStart;
         activeProducts++;
         maxActiveProducts = Math.max(maxActiveProducts, activeProducts);
+        if (options.waitProductForAbort) {
+          await new Promise((resolve, reject) => {
+            const abort = () => { productAbortCount++; activeProducts--; reject(new Error("mock AbortError")); };
+            if (init.signal?.aborted) return abort();
+            init.signal?.addEventListener("abort", abort, { once: true });
+          });
+        }
         await new Promise(resolve => setTimeout(resolve, 12));
         activeProducts--;
         productsResolved++;
@@ -171,7 +184,7 @@ async function runScenario(name, options = {}) {
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
-  return { calls, messages, result, postCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
+  return { calls, messages, result, postCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
 }
 
 const success = await runScenario("success");
@@ -252,6 +265,13 @@ assert.equal(occupiedCart.result.status, "stopped", "購入前カートに商品
 assert.equal(occupiedCart.postCount, 0, "既存カートがある場合は追加POSTしない");
 assert.equal(occupiedCart.calls.some(call => call.url.endsWith("/cart.js")), true, "既存カートを確認する");
 assert.equal(occupiedCart.calls.some(call => call.url.includes("/products/")), true, "カート事前確認と並行して商品情報GETを開始してよい");
+
+const baselineFailure = await runScenario("cart baseline failure cancels product reads", {
+  baselineFailure: true, waitProductForAbort: true
+});
+assert.equal(baselineFailure.result.status, "stopped", "カート事前確認失敗時は購入前に停止する");
+assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追加POSTしない");
+assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
 
 const unavailable = await runScenario("all products unavailable", { unavailableAll: true });
 assert.equal(unavailable.result.status, "stopped", "全商品が在庫なしなら停止する");

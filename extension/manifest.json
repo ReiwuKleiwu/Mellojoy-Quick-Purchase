@@ -12,6 +12,6 @@
   },
   "content_scripts": [
     { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["page-bridge.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["page-state-utils.js", "content.js"], "run_at": "document_idle" }
+    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["purchase-network-utils.js", "page-state-utils.js", "content.js"], "run_at": "document_idle" }
   ]
 }

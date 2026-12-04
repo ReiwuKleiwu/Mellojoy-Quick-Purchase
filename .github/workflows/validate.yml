@@ -27,6 +27,8 @@ jobs:
         run: node scripts/test-fast-flow.mjs
       - name: Test production cart validation scenarios
         run: node scripts/test-cart-validation.mjs
+      - name: Test purchase request cancellation utility
+        run: node scripts/test-purchase-network.mjs
       - name: Test batch purchase and multi-item cart validation
         run: node scripts/test-batch-purchase.mjs
       - name: Test batch purchase communication with mocked network
@@ -63,6 +65,7 @@ jobs:
         run: |
           node --check extension/background.js
           node --check extension/content.js
+          node --check extension/purchase-network-utils.js
           node --check extension/page-bridge.js
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
