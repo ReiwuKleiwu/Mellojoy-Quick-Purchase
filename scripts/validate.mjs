@@ -6,6 +6,8 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
+const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
@@ -58,6 +60,12 @@ assert.ok(fs.existsSync("extension/" + manifest.action.default_popup), "Manifest
 for (const script of manifest.content_scripts || []) {
   for (const filename of script.js || []) assert.ok(fs.existsSync("extension/" + filename), "Content Scriptファイルが存在すること: " + filename);
 }
+assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && script.run_at === "document_start" && script.js.includes("page-bridge.js")), "ページ内データブリッジをMAIN worldのdocument_startで実行すること");
+assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
+assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
+assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
+assert.ok(contentScript.includes("pageStateToJsonStartMs") && contentScript.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
+assert.ok(pageStateUtils.includes('state: "unknown"') && pageStateUtils.includes("variantId: null"), "ページ状態データを在庫・variant IDの購入根拠にしないこと");
 const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(new Set(popupIds).size, popupIds.length, "ポップアップHTMLのIDが重複しないこと");
 const popupSelectors = [...popupScript.matchAll(/\$\("#([^"]+)"\)/g)].map(match => match[1]);

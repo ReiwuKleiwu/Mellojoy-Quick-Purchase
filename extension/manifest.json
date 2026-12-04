@@ -10,9 +10,8 @@
     "default_title": "Mellojoy Quick Purchase",
     "default_popup": "popup.html"
   },
-  "content_scripts": [{
-    "matches": ["https://www.mellojoyjapan.com/*"],
-    "js": ["content.js"],
-    "run_at": "document_idle"
-  }]
+  "content_scripts": [
+    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["page-bridge.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["page-state-utils.js", "content.js"], "run_at": "document_idle" }
+  ]
 }

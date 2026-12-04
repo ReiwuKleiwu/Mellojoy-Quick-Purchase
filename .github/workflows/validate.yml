@@ -53,10 +53,16 @@ jobs:
         run: node scripts/test-purchase-controls.mjs
       - name: Test monitoring timing and JSON diagnostic
         run: node scripts/test-monitor-timing.mjs
+      - name: Test MAIN world page state bridge
+        run: node scripts/test-page-state-bridge.mjs
+      - name: Test page state candidate normalization
+        run: node scripts/test-page-state-utils.mjs
       - name: Check JavaScript syntax
         run: |
           node --check extension/background.js
           node --check extension/content.js
+          node --check extension/page-bridge.js
+          node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs

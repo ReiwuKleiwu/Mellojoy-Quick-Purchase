@@ -33,6 +33,9 @@ Mellojoy日本公式ショップで登録商品の在庫確認と購入フロー
 - 商品情報の記録・通知は非同期で行い、商品候補の照合・一括追加を待たせない
 - 購入対象の照合に必要な情報だけを取得し、画像・長い説明文などは読み込まない
 - 11:55:00以上・12:10:00未満はMutationObserverで商品カード・商品フォームに関係するDOM変化を検知し、変化時だけ商品一覧を走査する
+- MAIN worldの読み取り専用ページブリッジはShopifyAnalytics.meta.product / meta.productとJSON scriptだけを確認し、SKU付き候補情報をContent Scriptへ送る。任意globalの総当たり・ページ関数呼び出し・非公開API通信は行わない
+- ページ内データは発見ヒントのみ。variant ID・available・在庫表示を購入判断に使わず、SKUとhandleの形式を確認した後も公式Product JSONで商品名・SKU・バリエーション・available=trueを再検証する
+- DOM MutationObserver・HTMLポーリング・ページ内データの候補は同じBackground候補統合へ渡し、SKU/URLで重複排除する。ページ内データが欠けても既存DOM/HTML方式を継続する
 - 監視状態は初回読み込み後にstorage変更イベントでキャッシュを更新し、DOMスキャンごとのstorage読み込みを行わない
 - MutationObserverで商品カード・商品フォームのDOM変化を即時検知し、変化時だけ現在のDOMを走査する
 - 監視開始時刻は日本時間11:55:00、終了時刻は12:10:00（終了時刻を含まない）とし、公式トップページを開き、トップページHTMLと `/collections/all` の商品一覧HTMLをトップページのcontent scriptからそれぞれリクエスト開始時刻基準で約1秒間隔で取得して掲載タイミングを比較する。商品一覧の別タブでは独立した監視・購入検知を行わない。各ページの取得は同時に1件までとし、応答が1秒を超える場合は重複取得せず実際の間隔を延ばす

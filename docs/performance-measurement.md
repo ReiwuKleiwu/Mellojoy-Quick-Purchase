@@ -261,6 +261,31 @@ CSVにも両項目を追加した。JSONは既存どおり全計測レコード�
 `.github/workflows/validate.yml` は `main` へのpush、`main` 向けPull Request、および `workflow_dispatch` で実行する。Actionsの実行ログでは、通信モック統合テストと1〜3商品別の仮想ベンチマークを確認する。失敗時は失敗したステップのログを確認し、原因を修正して再実行する。全ステップが成功しても、実Chrome・実ショップの通信や注文・決済を検証したことにはならない。
 
 
+## DOM監視・ページ内商品データの計測
+
+Content ScriptのMutationObserverは既存のまま維持し、ページ内の初期データ調査を追加した。Manifest V3のMAIN worldブリッジは次の読み取り専用ソースだけを参照する。
+
+- `window.ShopifyAnalytics.meta.product`
+- `window.meta.product`
+- `script[type="application/json"]` / `script[type="application/ld+json"]` / `script[data-product-json]` のJSON
+
+JSON scriptの追加・DOMContentLoaded・window loadをきっかけにスナップショットを作る。任意のwindow globalを総当たりしたり、ページ関数を呼び出したり、非公開APIを呼んだりしない。データは同一オリジンのwindow messageでContent Scriptへ渡す。
+
+ページ内データは候補発見のヒントに限定する。variant IDとavailableは購入可否の根拠にせず、在庫状態は常にunknownとして統合する。SKUが正規の商品コードと完全一致し、handleが安全な形式である場合だけ候補化する。同じSKUが複数handleに出る場合は曖昧として候補から除外する。最終的な商品名・SKU・variant title・availableは従来どおり公式Product JSONで照合する。
+
+追加された性能項目:
+
+- `domMutationObservedAt`: 関連DOM変化を最初に観測した時刻
+- `domMutationToScanMs`: DOM変化観測からContent ScriptのDOM走査完了まで
+- `mutationRecordCount`: まとめて処理したMutationRecord数
+- `pageStateExtractMs`: MAIN world側の商品データ抽出時間
+- `pageStateProductCount`: 正規化後の商品候補数
+- `pageStateMessageLatencyMs`: ページ側観測からContent Script受信まで
+- `pageStateObservedAt`: ページ内データを観測した時刻
+- `pageStateToJsonStartMs`: ページ内データ観測から購入候補Product JSON取得開始まで
+
+これらは計測コードの追加であり、実Chrome・実店舗での速度改善は未実測。page-stateにデータが存在しない場合も正常な結果として記録し、既存DOM/HTML方式で検知を続ける。ページ側メッセージは候補ヒントとして扱い、偽装・欠落・古いデータがあってもProduct JSONとカート照合を通過しない限りカート追加しない。
+
 ## 検知からProduct JSON取得開始までの計測
 
 今回の計測では、既存の一括購入ルートを変更せず、次の時刻を記録する。

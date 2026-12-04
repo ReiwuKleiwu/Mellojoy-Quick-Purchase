@@ -27,6 +27,7 @@ function createDispatchHarness() {
     Date,
     performance: { now: () => Date.now() },
     lastItemSignatures: new Map(),
+    latestDomMutationMetrics: null,
     setTimeout: callback => { const id = nextTimerId++; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id),
     chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); } } }
@@ -76,6 +77,15 @@ const expiredMerge = merge([
   { source: "collection", observedAt: 6000, items: collection }
 ], 12500);
 assert.deepEqual(Array.from(expiredMerge, item => item.code), ["A018", "A021"], "古いページ結果を購入候補セットから除外する");
+
+const pageStateOnly = [{ source: "page-state", observedAt: 13000, items: [
+  { code: "Z072-8", name: "メロジョイ", url: "https://www.mellojoyjapan.com/products/mellojoy", state: "unknown", available: false }
+] }];
+assert.equal(hasPair(pageStateOnly, 13000), false, "ページ内データだけではトップ・一覧の初回ペア完了とみなさない");
+const pageStateMerged = merge(pageStateOnly, 13000);
+assert.equal(pageStateMerged.length, 1, "ページ内商品データも候補統合に取り込む");
+assert.equal(pageStateMerged[0].code, "Z072-8", "ページ内商品データのSKUを保持する");
+assert.equal(pageStateMerged[0].state, "unknown", "ページ内データの在庫状態をunknownのまま維持する");
 
 const urlOnly = merge([
   { source: "homepage", observedAt: 20000, items: [{ code: "", name: "コードなし商品", url: "https://www.mellojoyjapan.com/products/no-code", state: "unknown" }] },

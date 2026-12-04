@@ -1089,6 +1089,10 @@ function downloadPerformanceData(format) {
         "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
         "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount",
         "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
+        "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
+        "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
+        "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
+        "detectionObservedAt", "detectionSourcePages", "sourcePages",
         "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
         "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error"
       ];
