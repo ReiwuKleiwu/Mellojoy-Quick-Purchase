@@ -40,6 +40,16 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
 }
 assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
 assert.ok(contentScript.includes("Number(variant.id) === expectedVariantId"), "商品JSONのvariant IDとSKUを同時照合すること");
+const cartValidatorStart = background.indexOf("function validateCartSnapshot(");
+const cartValidatorEnd = background.indexOf("\n\nfunction normalizeMatchText", cartValidatorStart);
+assert.ok(cartValidatorStart >= 0 && cartValidatorEnd > cartValidatorStart, "カート照合関数を単体テストできること");
+const validateCartSnapshot = new Function(background.slice(cartValidatorStart, cartValidatorEnd) + "\nreturn validateCartSnapshot;")();
+const cartCandidate = { code: "A035", name: "ミニランド", variantName: "2 * ボックス", variantId: 49705257763056 };
+const matchingCart = { item_count: 1, items: [{ sku: "A035", variant_id: 49705257763056, quantity: 1, product_title: "Mellojoy ミニランド A035", variant_title: "2 * ボックス" }] };
+assert.equal(validateCartSnapshot(matchingCart, [cartCandidate]).ok, true, "SKU・variant ID・商品名・バリエーションが一致するカートを許可すること");
+const wrongVariantCart = { item_count: 1, items: [{ ...matchingCart.items[0], variant_id: 50438587187440 }] };
+assert.equal(validateCartSnapshot(wrongVariantCart, [cartCandidate]).ok, false, "variant IDが異なるカートを拒否すること");
+
 
 
 
