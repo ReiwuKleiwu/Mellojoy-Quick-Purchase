@@ -24,10 +24,11 @@ assert.equal(api.validateBackupEnvelope(JSON.parse(JSON.stringify(envelope))).ca
 assert.throws(() => api.validateBackupEnvelope({}), /バックアップではありません/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /未対応/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
-const current = { candidates: [{ code: "A035", name: "ローカル編集名" }], imageLibrary: [{ id: "local-image" }], communicationLogs: [] };
+const current = { candidates: [{ code: "A035", name: "ローカル編集名" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image" }], communicationLogs: [] };
 const merged = api.mergeBackupData(current, envelope.data);
 assert.equal(merged.candidates.length, 2, "既存とバックアップの商品をコード単位で統合する");
 assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニランド", "バックアップの候補データを復元する");
+assert.equal(merged.candidates.find(x => x.code === "A040").name, "現在PCだけの商品", "現在PCにしかない候補を保持する");
 assert.equal(merged.imageLibrary.length, 2, "画像ライブラリを統合する");
 assert.equal(merged.enabled, false);
 assert.equal(merged.purchaseSession.status, "idle");
