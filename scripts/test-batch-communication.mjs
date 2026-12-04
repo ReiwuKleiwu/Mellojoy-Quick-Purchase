@@ -13,14 +13,16 @@ const executable = "let purchaseBusy = false;\n" + source.slice(parserStart, par
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
-  { code: "A035", name: "A035 Product", variantName: "Mini", url: "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1" }
+  { code: "A035", name: "A035 Product", variantName: "Mini", variantId: 49705257763056, url: "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=49705257763056" }
 ];
+
+function optionsVariantId(candidate, index) { return candidate.variantId || 9000 + index; }
 
 function makeProduct(candidate, index) {
   return {
     title: candidate.name,
     variants: [{
-      id: 9000 + index,
+      id: optionsVariantId(candidate, index),
       sku: candidate.code,
       available: true,
       title: candidate.variantName,
@@ -90,11 +92,11 @@ async function runScenario(name, options = {}) {
         await new Promise(resolve => setTimeout(resolve, 12));
         activeProducts--;
         productsResolved++;
-        const candidate = candidates.find(item => url.includes(item.url.split("/").pop()));
+        const candidate = candidates.find(item => url.includes(new URL(item.url).pathname.split("/").pop()));
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
         if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
-        const product = makeProduct(candidate, index);
+        const product = makeProduct(candidate, index);\n        if (options.variantMismatchFor === candidate.code) product.variants[0].id += 1;
         if (options.unavailableAll || options.unavailableFor === candidate.code) {
           product.variants[0].available = false;
         }
@@ -180,10 +182,10 @@ assert.equal(success.postStartedAt >= success.cartResolvedAt && success.products
 const addCall = success.calls.find(call => call.url.endsWith("/cart/add.js"));
 assert.ok(addCall, "一括追加APIを呼び出す");
 assert.deepEqual(JSON.parse(addCall.body), {
-  items: [{ id: 9000, quantity: 1 }, { id: 9001, quantity: 1 }]
+  items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }]
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
-assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
+assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");\nassert.deepEqual(success.result.metrics.batchVariantIds, [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
 assert.ok(Number.isFinite(success.result.metrics.detectionToJsonStartMs) &&
   success.result.metrics.detectionToJsonStartMs >= 0,
   "検知観測から最初のProduct JSON fetchまでの遅延を記録する");
@@ -207,7 +209,14 @@ assert.equal(success.calls.some(call => call.url.includes("/products/") && !call
   false, "商品ページ本体へのGETを行わない");
 assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既存カートを確認する");
 
-const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
+\nconst variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
+assert.equal(variantMismatch.postCount, 1, "variant ID不一致の商品は除外し、他の確認済み候補だけを処理する");
+assert.equal(variantMismatch.result.metrics.skippedCandidates.length, 1, "variant ID不一致を除外理由として記録する");
+assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /variant IDとSKUが一致/);
+assert.deepEqual(JSON.parse(variantMismatch.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
+  items: [{ id: 9000, quantity: 1 }]
+}, "variant IDが異なるA035をカート追加payloadに含めない");
+\nconst nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
 assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
 assert.equal(nonHomepage.calls.length, 0, "トップページ以外ではカート・商品APIへ通信しない");
 assert.equal(nonHomepage.postCount, 0, "トップページ以外ではカート追加しない");
@@ -248,7 +257,7 @@ const partialProductFailure = await runScenario("one product API failure", {
 });
 assert.equal(partialProductFailure.postCount, 1, "一部の商品API失敗後も確認済み商品だけを1回POSTする");
 const partialPayload = JSON.parse(partialProductFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body);
-assert.deepEqual(partialPayload, { items: [{ id: 9001, quantity: 1 }] }, "API取得に失敗した商品を一括payloadから除外する");
+assert.deepEqual(partialPayload, { items: [{ id: 49705257763056, quantity: 1 }] }, "API取得に失敗した商品を一括payloadから除外する");
 assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 1, "除外商品と理由を記録する");
 
 const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
