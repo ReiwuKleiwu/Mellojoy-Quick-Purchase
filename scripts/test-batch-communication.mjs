@@ -29,6 +29,18 @@ function makeProduct(candidate, index) {
 async function runScenario(name, options = {}) {
   const calls = [];
   const messages = [];
+  const navigationCalls = [];
+  let currentHref = "https://www.mellojoyjapan.com" + (options.pathname || "/");
+  const mockLocation = {
+    origin: "https://www.mellojoyjapan.com",
+    pathname: options.pathname || "/",
+    assign: url => navigationCalls.push({ method: "assign", url }),
+    replace: url => navigationCalls.push({ method: "replace", url })
+  };
+  Object.defineProperty(mockLocation, "href", {
+    get: () => currentHref,
+    set: url => { navigationCalls.push({ method: "href", url }); currentHref = url; }
+  });
   let activeProducts = 0;
   let maxActiveProducts = 0;
   let postCount = 0;
@@ -41,11 +53,7 @@ async function runScenario(name, options = {}) {
   const context = vm.createContext({
     stateCache: { detectionOnlyMode: false },
     window: { Shopify: { routes: { root: "/" } } },
-    location: {
-      origin: "https://www.mellojoyjapan.com",
-      pathname: "/",
-      href: "https://www.mellojoyjapan.com/"
-    },
+    location: mockLocation,
     performance: { now: () => Date.now() - clockStart },
     AbortController,
     URL,
@@ -129,6 +137,10 @@ async function runScenario(name, options = {}) {
           return Promise.resolve({ ok: true });
         },
         onMessage: { addListener() {} }
+      },
+      tabs: {
+        update: async (tabId, properties) => navigationCalls.push({ method: "tabs.update", tabId, properties }),
+        create: async properties => navigationCalls.push({ method: "tabs.create", properties })
       }
     }
   });
@@ -145,7 +157,7 @@ async function runScenario(name, options = {}) {
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
-  return { calls, messages, result, postCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt };
+  return { calls, messages, result, postCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
 }
 
 const success = await runScenario("success");
@@ -162,6 +174,23 @@ assert.deepEqual(JSON.parse(addCall.body), {
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
+assert.equal(success.navigationCalls.length, 0, "商品ページへの遷移・タブ作成・URL変更を一切行わない");
+assert.deepEqual(
+  success.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js"))
+    .map(call => new URL(call.url, "https://www.mellojoyjapan.com").pathname),
+  ["/products/sakura-a.js", "/products/donut-b.js"],
+  "商品ページHTMLではなくProduct JSONだけを取得する"
+);
+assert.equal(success.calls.some(call => call.url.includes("/products/") && !call.url.endsWith(".js")),
+  false, "商品ページ本体へのGETを行わない");
+assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既存カートを確認する");
+
+const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
+assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
+assert.equal(nonHomepage.calls.length, 0, "トップページ以外ではカート・商品APIへ通信しない");
+assert.equal(nonHomepage.postCount, 0, "トップページ以外ではカート追加しない");
+assert.equal(nonHomepage.navigationCalls.length, 0, "不正な開始元でもページ遷移しない");
+
 
 const rejected = await runScenario("HTTP 422", { postFailure: "422" });
 assert.equal(rejected.postCount, 1, "422でもPOSTを再送しない");
@@ -211,7 +240,8 @@ assert.equal(malformedAdd.result.metrics.cartAddResponseItems, 0, "不正形式�
 assert.equal(malformedAdd.result.status, "cart-added", "不正形式の応答後も実カート照合へ進める");
 
 console.log("通信モック統合テスト: PASS");
-console.log("成功: カート事前確認＋Product JSON並列取得・両方の完了後に一括POST・数量1固定");
+console.log("成功: トップページ起点・商品ページ遷移なし・カート事前確認＋Product JSON並列取得・両方の完了後に一括POST");
+console.log("開始元ガード: 商品ページ上からのAPI購入開始を拒否");
 console.log("並列化検証: 商品JSON開始 " + success.firstProductStartedAt + "ms / カート確認完了 " + success.cartResolvedAt + "ms / POST開始 " + success.postStartedAt + "ms");
 console.log("HTTP 422: 応答記録・再送なし・カート照合へ移行");
 console.log("POST timeout: 応答不明を記録・再送なし・カート照合へ移行");
