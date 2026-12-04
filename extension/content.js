@@ -534,7 +534,7 @@
     let matches = skuMatches;
     if (expectedVariantId) {
       matches = matches.filter(variant => Number(variant.id) === Number(expectedVariantId));
-      if (!matches.length) return result("failed", "variant-id-mismatch", "variant IDがSKUと一致しません");
+      if (!matches.length) return result("failed", "variant-id-mismatch", "variant IDとSKUが一致するバリエーションがありません");
     }
     const wantedVariant = normalizeBatchText(candidate.variantName);
     if (wantedVariant) {
