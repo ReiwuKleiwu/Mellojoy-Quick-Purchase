@@ -12,6 +12,7 @@
   let forceNextDispatch = true;
   let pendingMutationObservedAt = 0;
   let pendingMutationRecordCount = 0;
+  let latestDomMutationMetrics = null;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   function visible(element) {
@@ -226,33 +227,7 @@
     dispatchDetections(items, { ...metrics, source: "collection-html" });
   }
 
-  // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
-  // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
-  function requestPageStateSnapshot() {
-    if (!isMonitorOwner || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
-    window.postMessage({ source: "mellojoy-content-script", type: "request-page-state" }, location.origin);
-  }
-  function receivePageStateSnapshot(event) {
-    if (event.source !== window || event.origin !== location.origin ||
-        location.origin !== "https://www.mellojoyjapan.com" ||
-        location.pathname !== "/" || !isMonitorOwner || !stateCache.enabled) return;
-    const payload = event.data;
-    if (!payload || payload.source !== "mellojoy-page-state-bridge" ||
-        payload.type !== "snapshot" || !Array.isArray(payload.products)) return;
-    const receivedAt = Date.now(), observedAt = Number(payload.observedAt);
-    if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 1000) return;
-    const normalizer = window.__mellojoyPageStateUtils?.normalizePageStateProducts;
-    const items = typeof normalizer === "function" ? normalizer(payload.products, location.origin) : [];
-    const metrics = {
-      source: "page-state-snapshot", pageUrl: location.href,
-      pageStateExtractMs: Number(payload.extractMs) || null, pageStateProductCount: items.length,
-      pageStateReason: String(payload.reason || ""), pageStateObservedAt: observedAt,
-      pageStateReceivedAt: receivedAt, pageStateMessageLatencyMs: Math.max(0, receivedAt - observedAt)
-    };
-    chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
-    if (items.length) dispatchDetections(items, { ...metrics, source: "page-state", observedAt });
-  }
-  window.addEventListener("message", receivePageStateSnapshot, false);
+
 
   function japanClock() {
     return new Intl.DateTimeFormat("en-GB", {
@@ -352,6 +327,9 @@
       const newestSnapshotAt = Math.max(0, ...freshSnapshots.map(snapshot => snapshot.observedAt));
       const pageStateSnapshot = freshSnapshots.find(snapshot => snapshot.source === "page-state");
       const domSnapshot = freshSnapshots.find(snapshot => snapshot.source === "homepage" && snapshot.metrics?.source === "dom");
+      const domMetrics = domSnapshot?.metrics || latestDomMutationMetrics;
+      const domMetricsFresh = Number(domMetrics?.domMutationObservedAt) > 0 &&
+        Date.now() - Number(domMetrics.domMutationObservedAt) <= DETECTION_SNAPSHOT_TTL_MS;
       sendDetectionItems(mergedItems, {
         ...flushMetrics,
         source: "merged-detection",
@@ -359,10 +337,10 @@
         pageStateObservedAt: pageStateSnapshot?.observedAt || null,
         pageStateExtractMs: Number(pageStateSnapshot?.metrics?.pageStateExtractMs) || null,
         pageStateProductCount: Number(pageStateSnapshot?.metrics?.pageStateProductCount) || 0,
-        domMutationObservedAt: Number(domSnapshot?.metrics?.domMutationObservedAt) || null,
-        domMutationToScanMs: Number.isFinite(Number(domSnapshot?.metrics?.domMutationToScanMs))
-          ? Number(domSnapshot.metrics.domMutationToScanMs) : null,
-        mutationRecordCount: Number(domSnapshot?.metrics?.mutationRecordCount) || 0,
+        domMutationObservedAt: domMetricsFresh ? Number(domMetrics.domMutationObservedAt) : null,
+        domMutationToScanMs: domMetricsFresh && Number.isFinite(Number(domMetrics.domMutationToScanMs))
+          ? Number(domMetrics.domMutationToScanMs) : null,
+        mutationRecordCount: domMetricsFresh ? Number(domMetrics.mutationRecordCount) || 0 : 0,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? Date.now() - newestSnapshotAt : null,
         detectionObservedAt: newestSnapshotAt || null,
@@ -421,17 +399,46 @@
         if (withinWindow && location.pathname === "/") recordPageComparison("homepage", items);
         const force = forceNextDispatch;
         forceNextDispatch = false;
-        dispatchDetections(items, {
-          collectMs, source: "dom",
-          domMutationObservedAt: mutationObservedAt || null,
-          domMutationToScanMs: mutationObservedAt ? Math.max(0, Date.now() - mutationObservedAt) : null,
+        const domMutationMetrics = mutationObservedAt ? {
+          domMutationObservedAt: mutationObservedAt,
+          domMutationToScanMs: Math.max(0, Date.now() - mutationObservedAt),
           mutationRecordCount
-        }, force);
+        } : null;
+        if (domMutationMetrics) latestDomMutationMetrics = domMutationMetrics;
+        dispatchDetections(items, { collectMs, source: "dom", ...(domMutationMetrics || {}) }, force);
       } finally {
         scanQueued = false;
       }
     });
   }
+  // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
+  // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
+  function requestPageStateSnapshot() {
+    if (!isMonitorOwner || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
+    window.postMessage({ source: "mellojoy-content-script", type: "request-page-state" }, location.origin);
+  }
+  function receivePageStateSnapshot(event) {
+    if (event.source !== window || event.origin !== location.origin ||
+        location.origin !== "https://www.mellojoyjapan.com" ||
+        location.pathname !== "/" || !isMonitorOwner || !stateCache.enabled) return;
+    const payload = event.data;
+    if (!payload || payload.source !== "mellojoy-page-state-bridge" ||
+        payload.type !== "snapshot" || !Array.isArray(payload.products)) return;
+    const receivedAt = Date.now(), observedAt = Number(payload.observedAt);
+    if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 1000) return;
+    const normalizer = window.__mellojoyPageStateUtils?.normalizePageStateProducts;
+    const items = typeof normalizer === "function" ? normalizer(payload.products, location.origin) : [];
+    const metrics = {
+      source: "page-state-snapshot", pageUrl: location.href,
+      pageStateExtractMs: Number(payload.extractMs) || null, pageStateProductCount: items.length,
+      pageStateReason: String(payload.reason || ""), pageStateObservedAt: observedAt,
+      pageStateReceivedAt: receivedAt, pageStateMessageLatencyMs: Math.max(0, receivedAt - observedAt)
+    };
+    chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
+    if (items.length) dispatchDetections(items, { ...metrics, source: "page-state", observedAt });
+  }
+  window.addEventListener("message", receivePageStateSnapshot, false);
+
   async function startPurchase(candidate, detected) {
     if (purchaseBusy) return;
     const purchaseStartedAt = performance.now();
