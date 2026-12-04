@@ -33,4 +33,9 @@ observers[0].callback([{ type: "childList", addedNodes: [scripts[1]] }]);
 assert.equal(messages.length, 3, "JSON script追加後に新しいsnapshotを通知する");
 assert.equal(messages[2].message.products.length, 2, "追加された商品情報を含める");
 assert.equal(messages[2].message.reason, "json-script-added", "更新理由を記録する");
-console.log("Page state bridge tests passed: 9 assertions.");
+scripts[1].textContent = JSON.stringify({ product: { handle: "mellojoy-cake", title: "Mellojoy Cake",
+  variants: [{ id: 99999, sku: "Z048-10", title: "ケーキ", available: true }] } });
+observers[0].callback([{ type: "childList", target: scripts[1], addedNodes: [] }]);
+assert.equal(messages.length, 4, "既存JSON scriptの内容変更も検知する");
+assert.equal(messages[3].message.products.length, 3, "更新されたJSON scriptの内容を再取得する");
+console.log("Page state bridge tests passed: 11 assertions.");
