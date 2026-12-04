@@ -117,7 +117,7 @@
       const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
       const cardName = text.replace(/\s+/g, " ").slice(0, 160);
       if (!codes.length) found.set("url:" + href.pathname, {
-        code: "", name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+        code: "", name: cardName, url: href.href, variantId: parseOfficialVariantId(href.href), imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
         code, name: cardName, url: href.href, variantId: parseOfficialVariantId(href.href), imageUrl, ...stock, isProductPage: false
