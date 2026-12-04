@@ -30,6 +30,22 @@
         <p id="detectionTestSummary" class="hint">テスト結果はまだありません。</p>
       </div>
     </section>
+    <section class="backup-section">
+      <div class="section-head"><h2>バックアップ・データ移行</h2></div>
+      <p class="hint">商品候補・新規発見商品・画像URL・希望枠・学習済みID・ログなどをJSONに保存します。復元は既存データと統合し、監視・購入処理は必ず停止状態になります。</p>
+      <div class="backup-actions">
+        <button id="exportFullBackup" type="button" class="small-button">全データをバックアップ</button>
+        <label class="small-button backup-file-label" for="importFullBackup">バックアップを復元</label>
+        <input id="importFullBackup" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="backupStatus" class="hint">バックアップはこのPC内で生成されます。GitHubや外部サーバーへ自動送信しません。</p>
+      <div class="section-head"><h3>Gitカタログ反映用データ</h3></div>
+      <p class="hint">既存カタログを維持し、登録済みの新商品候補だけをコード順に整理したJSON・Markdownを出力します。出力内容を確認してからGitへ反映します。</p>
+      <div class="backup-actions">
+        <button id="exportCatalogJson" type="button" class="small-button">カタログJSONを出力</button>
+        <button id="exportCatalogMarkdown" type="button" class="small-button">カタログMarkdownを出力</button>
+      </div>
+    </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
       <p class="hint">商品設定は翌日以降も保存されます。希望商品を変更すると、その日の起動確定は自動解除されます。</p>
