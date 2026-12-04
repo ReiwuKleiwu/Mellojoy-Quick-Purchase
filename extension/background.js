@@ -600,7 +600,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
           detectionToJsonStartMs: Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs) : null,
           mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
-          backgroundQueueMs: Number.isFinite(Number(message.metrics?.backgroundQueueMs)) ? Number(message.metrics.backgroundQueueMs) : null,
+          backgroundHandlingMs: Number.isFinite(Number(message.metrics?.backgroundHandlingMs)) ? Number(message.metrics.backgroundHandlingMs) : null,
           batchCount: Number(message.metrics?.batchCount) || 1,
           batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
           skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
