@@ -12,6 +12,14 @@ assert.ok(contentSource.includes("if (!stateCache.detectionOnlyMode) void probeA
   "検知のみモードでは診断用Product JSON取得も抑止する");
 assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"])'),
   "content scriptが検知のみモード設定を読み込む");
+assert.ok(contentSource.includes('if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");'),
+  "単品・一括購入関数の内部でも検知のみモードを遮断する");
+assert.ok(contentSource.includes('message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode'),
+  "検知のみモード中は単品購入開始メッセージを受け付けない");
+assert.ok(contentSource.includes('message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode'),
+  "検知のみモード中は一括購入開始メッセージを受け付けない");
+assert.ok(contentSource.includes('message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode'),
+  "検知のみモード中はチェックアウト遷移メッセージを受け付けない");
 
 function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
   const state = {
@@ -84,5 +92,5 @@ assert.equal(live.sent.length, 1, "通常モードの購入開始メッセージ
 assert.equal(live.sent[0].message.type, "START_BATCH_PURCHASE", "通常モードでは従来の一括購入処理へ渡す");
 
 console.log("検知のみモード統合テスト: PASS");
-console.log("確認: 複数ページ候補保存・sourcePages記録・購入セッション未開始・購入メッセージ遮断・通常モード維持");
+console.log("確認: 複数ページ候補保存・sourcePages記録・購入セッション未開始・background/content両側の購入開始/チェックアウト遮断・通常モード維持");
 console.log("オフライン実行: 実ショップ、商品JSON、カート、注文、決済には接続していません。");
