@@ -211,14 +211,16 @@ assert.equal(success.calls.some(call => call.url.includes("/products/") && !call
   false, "商品ページ本体へのGETを行わない");
 assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既存カートを確認する");
 
-\nconst variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
+
+const variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
 assert.equal(variantMismatch.postCount, 1, "variant ID不一致の商品は除外し、他の確認済み候補だけを処理する");
 assert.equal(variantMismatch.result.metrics.skippedCandidates.length, 1, "variant ID不一致を除外理由として記録する");
 assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /variant IDとSKUが一致/);
 assert.deepEqual(JSON.parse(variantMismatch.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
   items: [{ id: 9000, quantity: 1 }]
 }, "variant IDが異なるA035をカート追加payloadに含めない");
-\nconst nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
+
+const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
 assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
 assert.equal(nonHomepage.calls.length, 0, "トップページ以外ではカート・商品APIへ通信しない");
 assert.equal(nonHomepage.postCount, 0, "トップページ以外ではカート追加しない");
