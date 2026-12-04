@@ -27,6 +27,7 @@ function createDispatchHarness() {
     Date,
     performance: { now: () => Date.now() },
     lastItemSignatures: new Map(),
+    latestDomMutationMetrics: null,
     setTimeout: callback => { const id = nextTimerId++; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id),
     chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); } } }
