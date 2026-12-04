@@ -6,7 +6,7 @@ function syncPurchaseFlags(candidates, slots) {
   const selectedCodes = new Set((Array.isArray(slots) ? slots : [])
     .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
     .filter(Boolean));
-  const parentOf = item => item.parentCode || (item.code?.includes("-") ? item.code.split("-")[0] : "");
+  const parentOf = item => item.parentCode || "";
   const eligibleCodes = new Set(list
     .filter(item => selectedCodes.has(item.code) && item.status !== "コード不一致" &&
       !list.some(other => other.code !== item.code && parentOf(other) === item.code))
