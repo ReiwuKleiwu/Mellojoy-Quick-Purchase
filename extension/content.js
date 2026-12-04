@@ -28,6 +28,20 @@
         ? url.href : "";
     } catch { return ""; }
   }
+  // Shopifyの商品ハンドルは日本語を含む場合があるため、URLパスの1セグメントを一度だけデコードして検証する。
+  function parseOfficialProductHandle(rawUrl, expectedOrigin = location.origin) {
+    let url;
+    try { url = new URL(String(rawUrl || "")); } catch { return null; }
+    if (url.origin !== expectedOrigin) return null;
+    const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
+    if (!match) return null;
+    let handle;
+    try { handle = decodeURIComponent(match[1]); } catch { return null; }
+    if (!handle || handle === "." || handle === ".." ||
+        /[\/\\%\u0000-\u001f\u007f]/u.test(handle) ||
+        !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle)) return null;
+    return handle;
+  }
   function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
     let responseOrigin = "";
     try { responseOrigin = new URL(responseUrl).origin; } catch {}
@@ -544,12 +558,8 @@
         if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
           throw new Error(code + ": 商品コードが不正です");
         }
-        const productUrl = new URL(String(candidate.url || ""));
-        const productPathMatch = productUrl.pathname.match(/(?:^|\/)products\/([a-z0-9][a-z0-9-]*)\/?$/i);
-        if (productUrl.origin !== location.origin || !productPathMatch) {
-          throw new Error(code + ": 公式商品ページURLを確認できません");
-        }
-        const handle = productPathMatch[1];
+        const handle = parseOfficialProductHandle(candidate.url, location.origin);
+        if (!handle) throw new Error(code + ": 公式商品ページURLを確認できません");
         let product;
         try {
           product = await loadProductJson(handle);

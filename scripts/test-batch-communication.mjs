@@ -3,14 +3,17 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
+const parserStart = source.indexOf("function parseOfficialProductHandle(");
+const parserEnd = source.indexOf("\n  function pollingResponsePolicy", parserStart);
+assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析関数を本番コードから抽出できる");
 const start = source.indexOf("function buildBatchCartPayload(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "一括購入関数群を本番コードから抽出できる");
-const executable = "let purchaseBusy = false;\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = "let purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
-  { code: "A041", name: "Donut Series", variantName: "Cream", url: "https://www.mellojoyjapan.com/products/donut-b" }
+  { code: "A035", name: "A035 Product", variantName: "Mini", url: "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1" }
 ];
 
 function makeProduct(candidate, index) {
@@ -197,7 +200,7 @@ assert.equal(success.navigationCalls.length, 0, "商品ページへの遷移・�
 assert.deepEqual(
   success.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js"))
     .map(call => new URL(call.url, "https://www.mellojoyjapan.com").pathname),
-  ["/products/sakura-a.js", "/products/donut-b.js"],
+  ["/products/sakura-a.js", "/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1.js"],
   "商品ページHTMLではなくProduct JSONだけを取得する"
 );
 assert.equal(success.calls.some(call => call.url.includes("/products/") && !call.url.endsWith(".js")),

@@ -9,6 +9,24 @@ const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
+ 
+// Shopify商品ハンドルのURL解析テスト（通信・購入処理は行わない）。
+const handleParserStart = contentScript.indexOf("function parseOfficialProductHandle(");
+const handleParserEnd = contentScript.indexOf("\n  function pollingResponsePolicy", handleParserStart);
+assert.ok(handleParserStart >= 0 && handleParserEnd > handleParserStart, "商品ハンドル解析関数を独立してテストできること");
+const parseOfficialProductHandle = new Function("location", contentScript.slice(handleParserStart, handleParserEnd) + "\nreturn parseOfficialProductHandle;")({ origin: "https://www.mellojoyjapan.com" });
+const a035Handle = "mellojoy-qqq-12歳以上対象";
+const a035Url = "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50438587187440";
+assert.equal(parseOfficialProductHandle(a035Url, "https://www.mellojoyjapan.com"), a035Handle, "A035の日本語パーセントエンコードURLを正しくデコードすること");
+assert.equal(encodeURIComponent(parseOfficialProductHandle(a035Url, "https://www.mellojoyjapan.com")), "mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1", "商品JSON取得時にハンドルを一度だけURLエンコードできること");
+assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035"), "mellojoy-a035", "通常の英数字ハンドルも引き続き受け付けること");
+assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/%E0%A4%A"), null, "不正なパーセントエンコードを拒否すること");
+assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/%2Fadmin"), null, "デコード後にスラッシュを含むハンドルを拒否すること");
+assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/../cart"), null, "商品パス以外への正規化を拒否すること");
+assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
+assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
+assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
+
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
 assert.equal(manifest.background.service_worker, "background.js");
