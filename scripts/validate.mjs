@@ -12,9 +12,9 @@ const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
  
 // Shopify商品ハンドルのURL解析テスト（通信・購入処理は行わない）。
 const handleParserStart = contentScript.indexOf("function parseOfficialProductHandle(");
-const handleParserEnd = contentScript.indexOf("\\n  function pollingResponsePolicy", handleParserStart);
+const handleParserEnd = contentScript.indexOf("\n  function pollingResponsePolicy", handleParserStart);
 assert.ok(handleParserStart >= 0 && handleParserEnd > handleParserStart, "商品ハンドル解析関数を独立してテストできること");
-const parseOfficialProductHandle = new Function("location", contentScript.slice(handleParserStart, handleParserEnd) + "\\nreturn parseOfficialProductHandle;")({ origin: "https://www.mellojoyjapan.com" });
+const parseOfficialProductHandle = new Function("location", contentScript.slice(handleParserStart, handleParserEnd) + "\nreturn parseOfficialProductHandle;")({ origin: "https://www.mellojoyjapan.com" });
 const a035Handle = "mellojoy-qqq-12歳以上対象";
 const a035Url = "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50438587187440";
 assert.equal(parseOfficialProductHandle(a035Url, "https://www.mellojoyjapan.com"), a035Handle, "A035の日本語パーセントエンコードURLを正しくデコードすること");
