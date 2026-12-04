@@ -42,6 +42,16 @@
         !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle)) return null;
     return handle;
   }
+  function parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) {
+    let url;
+    try { url = new URL(String(rawUrl || "")); } catch { return null; }
+    if (url.origin !== expectedOrigin) return null;
+    const values = url.searchParams.getAll("variant");
+    if (values.length !== 1 || !/^\d+$/.test(values[0])) return null;
+    const raw = values[0];
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
   function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
     let responseOrigin = "";
     try { responseOrigin = new URL(responseUrl).origin; } catch {}
@@ -77,41 +87,61 @@
   function findProductCard(link, pageUrl) {
     const pageOrigin = new URL(pageUrl).origin;
     const target = new URL(link.href || link.getAttribute("href") || "", pageUrl);
-    if (target.origin !== pageOrigin || !/^\/products\//.test(target.pathname)) return null;
+    if (target.origin !== pageOrigin) return null;
+    const targetVariantId = parseOfficialVariantId(target.href, pageOrigin);
+    const isProductPath = /^\/products\/[^/]+\/?$/.test(target.pathname);
+    if (!isProductPath && !(target.pathname === "/" && targetVariantId)) return null;
     const selector = '[data-product-card], product-card, .product-card, .card-wrapper, .product-grid__item, .grid__item, .card, li, article';
     let current = link.parentElement;
     for (let depth = 0; current && depth < 7; depth += 1, current = current.parentElement) {
       if (!current.matches?.(selector)) continue;
       const productPaths = new Set();
-      for (const anchor of current.querySelectorAll('a[href*="/products/"]')) {
+      const variantIds = new Set();
+      for (const anchor of current.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
         try {
           const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
-          if (url.origin === pageOrigin && /^\/products\//.test(url.pathname)) productPaths.add(url.pathname);
+          if (url.origin !== pageOrigin) continue;
+          if (/^\/products\/[^/]+\/?$/.test(url.pathname)) productPaths.add(url.pathname);
+          const variantId = parseOfficialVariantId(url.href, pageOrigin);
+          if (variantId) variantIds.add(variantId);
         } catch {}
       }
-      if (productPaths.size === 1 && productPaths.has(target.pathname)) return current;
+      if (isProductPath && productPaths.size === 1 && productPaths.has(target.pathname)) return current;
+      if (!isProductPath && variantIds.size === 1 && variantIds.has(targetVariantId)) return current;
     }
     return null;
   }
   function collect(root = document, pageUrl = location.href) {
     const found = new Map();
     const page = new URL(pageUrl);
-    for (const link of root.querySelectorAll('a[href*="/products/"]')) {
+    for (const link of root.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
       const href = new URL(link.href, pageUrl);
       if (href.origin !== location.origin) continue;
       const card = findProductCard(link, pageUrl);
       // 商品リンクを一意に含むカードを特定できない場合は、隣接商品との誤紐付けを避けるため除外する。
       if (!card) continue;
+      const productLinks = [...card.querySelectorAll('a[href*="/products/"]')].map(anchor => {
+        try {
+          const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
+          return url.origin === location.origin && /^\/products\/[^/]+\/?$/.test(url.pathname) ? url : null;
+        } catch { return null; }
+      }).filter(Boolean);
+      const productPaths = new Map(productLinks.map(url => [url.pathname, url]));
+      const productUrl = /^\/products\/[^/]+\/?$/.test(href.pathname)
+        ? href : productPaths.size === 1 ? [...productPaths.values()][0] : null;
+      // variantリンクだけで商品ハンドルを特定できない場合は、商品JSON照合ができないため候補にしない。
+      if (!productUrl) continue;
+      const detectedVariantId = parseOfficialVariantId(href.href) || parseOfficialVariantId(productUrl.href);
       const text = (card.innerText || card.textContent || "").trim();
       const codes = [...new Set(text.match(CODE_RE) || [])];
       const stock = stockState(card, text, root !== document);
       const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
       const cardName = text.replace(/\s+/g, " ").slice(0, 160);
-      if (!codes.length) found.set("url:" + href.pathname, {
-        code: "", name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+      if (!codes.length) found.set("url:" + productUrl.pathname + "|variant:" + (detectedVariantId || ""), {
+        code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
-        code, name: cardName, url: href.href, imageUrl, ...stock, isProductPage: false
+        code, name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
     }
     if (/\/products\//.test(page.pathname)) {
@@ -135,12 +165,12 @@
         for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, imageUrl,
+        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
       });
       if (!codes.length) found.set("product:" + location.pathname, {
         code: "", name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
-        url: location.href, imageUrl, ...stock, isProductPage: true
+        url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl, ...stock, isProductPage: true
       });
     }
     return [...found.values()];
@@ -560,6 +590,12 @@
         }
         const handle = parseOfficialProductHandle(candidate.url, location.origin);
         if (!handle) throw new Error(code + ": 公式商品ページURLを確認できません");
+        const urlVariantId = parseOfficialVariantId(candidate.url, location.origin);
+        const configuredVariantId = Number(candidate.variantId) || null;
+        if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) {
+          throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
+        }
+        const expectedVariantId = configuredVariantId || urlVariantId;
         let product;
         try {
           product = await loadProductJson(handle);
@@ -576,9 +612,14 @@
           throw new Error(code + ": 商品名が登録情報と一致しません");
         }
         const variants = product.variants.filter(variant =>
-          String(variant.sku || "").trim().toUpperCase() === code
+          String(variant.sku || "").trim().toUpperCase() === code &&
+          (!expectedVariantId || Number(variant.id) === expectedVariantId)
         );
-        if (variants.length !== 1) throw new Error(code + ": SKUが完全一致するバリエーションを一意に特定できません");
+        if (variants.length !== 1) {
+          throw new Error(code + (expectedVariantId
+            ? ": variant IDとSKUが一致するバリエーションを一意に特定できません"
+            : ": SKUが完全一致するバリエーションを一意に特定できません"));
+        }
         const variant = variants[0];
         if (variant.available !== true) throw new Error(code + ": 現在購入可能な在庫がありません");
         const wantedVariant = normalizeBatchText(candidate.variantName);
@@ -593,7 +634,7 @@
           throw new Error(code + ": バリエーションIDを確認できません");
         }
         return {
-          candidate: { ...candidate, name: product.title, variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
+          candidate: { ...candidate, name: product.title, variantId: Number(variant.id), variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title) },
           variantId,
           sku: code,
           variantTitle: String(variant.title || "")
@@ -650,6 +691,7 @@
             ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
+          batchVariantIds: verifiedCandidates.map(item => item.variantId),
           skippedCandidates: rejected,
           cartAddStatus: addStatus,
           cartAddResponseItems: addResponseItemCount,

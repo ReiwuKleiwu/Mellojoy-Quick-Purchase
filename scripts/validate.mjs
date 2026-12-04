@@ -26,6 +26,28 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
 assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
+const parseOfficialVariantId = new Function("location", contentScript.slice(
+  contentScript.indexOf("function parseOfficialVariantId("),
+  contentScript.indexOf("\n  function pollingResponsePolicy", contentScript.indexOf("function parseOfficialVariantId("))
+) + "\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
+assert.equal(parseOfficialVariantId("https://evil.example/?variant=49705257763056"), null, "公式ドメイン以外のvariant IDを拒否すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=abc"), null, "数値以外のvariant IDを拒否すること");
+assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056&variant=47712223985904"), null, "重複したvariant IDを拒否すること");
+assert.ok(contentScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
+assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
+
+for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z072-2": 49841091936496 })) {
+  assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
+}
+assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
+assert.ok(contentScript.includes("Number(variant.id) === expectedVariantId"), "商品JSONのvariant IDとSKUを同時照合すること");
+assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
+
+
+
 
 
 assert.equal(manifest.manifest_version, 3, "Manifest V3であること");
@@ -123,6 +145,12 @@ assert.equal(validateCartSnapshot({ item_count: 2, items: [{ ...validCart.items[
 assert.equal(validateCartSnapshot({ item_count: 2, items: [validCart.items[0], { ...validCart.items[0], sku: "A018" }] }, cartCandidate).ok, false, "他商品が同梱されたカートを拒否すること");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], sku: "" }] }, cartCandidate).ok, false, "SKU不明のカートを拒否すること");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "浴衣" }] }, cartCandidate).ok, false, "別バリエーションを拒否すること");
+
+const variantCartCandidate = { code: "A035", name: "ミニランド", variantName: "2 * ボックス", variantId: 49705257763056 };
+const matchingCart = { item_count: 1, items: [{ sku: "A035", variant_id: 49705257763056, quantity: 1, product_title: "Mellojoy ミニランド A035", variant_title: "2 * ボックス" }] };
+assert.equal(validateCartSnapshot(matchingCart, [variantCartCandidate]).ok, true, "SKU・variant ID・商品名・バリエーションが一致するカートを許可すること");
+const wrongVariantCart = { item_count: 1, items: [{ ...matchingCart.items[0], variant_id: 50438587187440 }] };
+assert.equal(validateCartSnapshot(wrongVariantCart, [variantCartCandidate]).ok, false, "variant IDが異なるカートを拒否すること");
 
 assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
 assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");

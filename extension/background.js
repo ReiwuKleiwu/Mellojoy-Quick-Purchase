@@ -150,10 +150,22 @@ chrome.runtime.onInstalled.addListener(async () => {
   const missing = {};
   for (const [key, value] of Object.entries(DEFAULTS)) if (current[key] === undefined) missing[key] = value;
   if (Object.keys(missing).length) await chrome.storage.local.set(missing);
-  if (!current.candidatesSeeded) {
-    const response = await fetch(chrome.runtime.getURL("catalog.json"));
-    const seed = await response.json();
-    await chrome.storage.local.set({ candidates: current.candidates?.length ? current.candidates : seed, candidatesSeeded: true });
+  const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
+  const catalogSeed = await catalogResponse.json();
+  const catalogByCode = new Map(catalogSeed.map(item => [item.code, item]));
+  // 既存ユーザーの購入設定・優先順位・手入力項目を保ったまま、コード側で追加されたvariant IDだけを移行する。
+  const sourceCandidates = Array.isArray(current.candidates) && current.candidates.length
+    ? current.candidates : catalogSeed;
+  let candidatesChanged = !current.candidatesSeeded || !Array.isArray(current.candidates) ||
+    current.candidates.length !== sourceCandidates.length;
+  const migratedCandidates = sourceCandidates.map(candidate => {
+    const catalogItem = catalogByCode.get(candidate.code);
+    if (!catalogItem?.variantId || Number(candidate.variantId) === Number(catalogItem.variantId)) return candidate;
+    candidatesChanged = true;
+    return { ...candidate, variantId: catalogItem.variantId };
+  });
+  if (candidatesChanged) {
+    await chrome.storage.local.set({ candidates: migratedCandidates, candidatesSeeded: true });
   }
   await chrome.alarms.clear("mellojoy-minute-check");
   if (current.enabled) await scheduleDailyStart(true);
@@ -222,6 +234,10 @@ function validateCartSnapshot(cart, candidates) {
     const candidate = expectedByCode.get(actualSku);
     const quantity = Number(item.quantity);
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
+    const expectedVariantId = Number(candidate.variantId) || null;
+    if (expectedVariantId && Number(item.variant_id) !== expectedVariantId) {
+      return { ok: false, reason: "カート内のvariant IDが希望商品と一致しません" };
+    }
     const expectedName = normalize(candidate.name);
     const actualName = normalize(item.product_title || item.title);
     if (!expectedName || !actualName || !actualName.includes(expectedName)) {
@@ -234,7 +250,7 @@ function validateCartSnapshot(cart, candidates) {
         (!actualVariantParts.includes(expectedVariant) && actualVariant !== expectedVariant))) {
       return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
     }
-    verified.push({ sku: actualSku, quantity, title: String(item.product_title || item.title || ""),
+    verified.push({ sku: actualSku, variantId: Number(item.variant_id) || null, quantity, title: String(item.product_title || item.title || ""),
       variantTitle: String(item.variant_title || "") });
   }
   const missing = expected.filter(candidate => !seen.has(String(candidate.code || "").trim().toUpperCase()));
@@ -270,7 +286,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     .filter(item => item && item.status !== "コード不一致" &&
       !candidates.some(other => other.code !== item.code && parentOf(other) === item.code));
   const matchesCandidate = (page, candidate) => {
-    // SKUが検出できた場合はSKUを最優先し、別バリエーションを商品名だけで誤認しない。
+    const detectedVariantId = Number(page.variantId) || null;
+    const registeredVariantId = Number(candidate.variantId) || null;
+    // URLでvariant IDを検出できた場合、登録IDと異なる商品はコード・名称が似ていても除外する。
+    if (detectedVariantId && registeredVariantId) return detectedVariantId === registeredVariantId;
+    // SKUが検出できた場合はSKUを優先し、別バリエーションを商品名だけで誤認しない。
     if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);
     // SKUが表示されない商品一覧に限り、商品名で候補を補完する。
     const wanted = normalizeMatchText(candidate.name);
@@ -317,7 +337,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidate: {
           ...candidate,
           parentCode: parentOf(candidate),
-          variantName: candidate.variantName || page.variantName || ""
+          variantName: candidate.variantName || page.variantName || "",
+          variantId: Number(candidate.variantId || page.variantId) || null
         },
         page,
         priorityIndex: index
@@ -329,6 +350,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
+        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state
       }));
       const testRun = {
@@ -341,7 +363,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         initialMergeFallback: message.metrics?.initialMergeFallback === true,
         candidates: batchCandidates.map(item => ({
           code: item.code, name: item.name, variantName: item.variantName || "",
-          url: item.url, detectedState: item.detectedState
+          url: item.url, variantId: item.variantId || null, detectedState: item.detectedState
         }))
       };
       const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
@@ -359,6 +381,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         source: "detection-only-test",
         candidateCount: batchCandidates.length,
         candidateCodes: batchCandidates.map(item => item.code),
+        candidateVariantIds: batchCandidates.map(item => item.variantId || null),
         sourcePages: testRun.sourcePages,
         sourceSnapshotCount: testRun.sourceSnapshotCount,
         sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
@@ -369,6 +392,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       const batchCandidates = uniqueMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
+        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state
       }));
       const session = {
