@@ -279,6 +279,8 @@
         sourcePages,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? Date.now() - newestSnapshotAt : null,
+        detectionObservedAt: newestSnapshotAt || null,
+        mergeFlushedAt: Date.now(),
         mergeWindowMs,
         initialMergeFallback: initialTimeout
       }, flushForce);
@@ -473,7 +475,7 @@
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
-  async function startBatchPurchase(candidates) {
+  async function startBatchPurchase(candidates, detectionTiming = {}) {
     if (purchaseBusy) return;
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
@@ -510,6 +512,11 @@
         return baseline;
       })();
 
+      const productJsonStartedAt = Date.now();
+      const detectionObservedAt = Number(detectionTiming.detectionObservedAt) || 0;
+      const detectionSentAt = Number(detectionTiming.sentAt) || 0;
+      const backgroundReceivedAt = Number(detectionTiming.backgroundReceivedAt) || 0;
+      const backgroundMatchedAt = Number(detectionTiming.candidateMatchedAt) || 0;
       const productRequests = new Map();
       const loadProductJson = handle => {
         if (!productRequests.has(handle)) {
@@ -624,6 +631,9 @@
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
+          detectionToJsonStartMs: detectionObservedAt ? productJsonStartedAt - detectionObservedAt : null,
+          mergeDispatchToJsonStartMs: detectionSentAt ? productJsonStartedAt - detectionSentAt : null,
+          backgroundQueueMs: backgroundReceivedAt && backgroundMatchedAt ? backgroundMatchedAt - backgroundReceivedAt : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           skippedCandidates: rejected,
@@ -650,7 +660,9 @@
       if (isMonitorOwner) scheduleScan(true);
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) startPurchase(message.candidate, message.detected);
-    if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) startBatchPurchase(message.candidates);
+    if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
+      startBatchPurchase(message.candidates, message.detectionTiming || {});
+    }
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
