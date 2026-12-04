@@ -66,5 +66,7 @@ jobs:
           node --check extension/page-bridge.js
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
+          node --check extension/backup-utils.js
+          node --check scripts/test-backup-utils.mjs
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
