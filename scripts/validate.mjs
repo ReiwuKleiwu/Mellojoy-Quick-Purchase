@@ -11,6 +11,16 @@ const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
+
+const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
+assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
+assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
+assert.ok(popupHtml.includes('src="backup-utils.js"'), "バックアップ処理を購入処理とは別ファイルで読み込むこと");
+assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
+assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
+assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元後に監視と購入セッションを必ず停止すること");
+assert.ok(backupUtils.includes("function buildCatalogProposal") && backupUtils.includes("enabledForPurchase: false"), "Gitカタログ候補は既存データを保持し購入OFFで生成すること");
+
  
 // Shopify商品ハンドルのURL解析テスト（通信・購入処理は行わない）。
 const handleParserStart = contentScript.indexOf("function parseOfficialProductHandle(");

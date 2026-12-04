@@ -1,0 +1,117 @@
+(() => {
+  "use strict";
+  const BACKUP_FORMAT = "mellojoy-quick-purchase-backup";
+  const BACKUP_VERSION = 1;
+  const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 5000, detectionTestRuns: 100 };
+  const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const clone = value => JSON.parse(JSON.stringify(value));
+  function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
+    if (!isObject(storage)) throw new Error("保存データを読み取れません。");
+    const data = clone(storage);
+    data.enabled = false;
+    data.dailyConfirmedDate = "";
+    data.monitorOwnerTabId = null;
+    data.purchaseSession = { status: "idle" };
+    data.status = "バックアップから復元済み（監視停止）";
+    return {
+      format: BACKUP_FORMAT,
+      schemaVersion: BACKUP_VERSION,
+      exportedAt,
+      extension: "Mellojoy Quick Purchase",
+      data
+    };
+  }
+  function validateBackupEnvelope(value) {
+    if (!isObject(value) || value.format !== BACKUP_FORMAT) throw new Error("Mellojoy拡張機能のバックアップではありません。");
+    if (value.schemaVersion !== BACKUP_VERSION) throw new Error("未対応のバックアップ形式です。対応形式: " + BACKUP_VERSION);
+    if (!isObject(value.data)) throw new Error("バックアップ内の保存データが不正です。");
+    if (JSON.stringify(value).length > 8 * 1024 * 1024) throw new Error("バックアップが大きすぎます（8MB超）。");
+    return clone(value.data);
+  }
+  function itemKey(key, item) {
+    if (!isObject(item)) return JSON.stringify(item);
+    if (item.code) return "code:" + String(item.code).toUpperCase();
+    if (item.id) return "id:" + String(item.id);
+    if (key === "variantMappings") return [item.sku, item.handle, item.title].join("|");
+    if (item.url) return "url:" + item.url;
+    if (item.at || item.timestamp) return "time:" + String(item.at || item.timestamp) + ":" + JSON.stringify(item);
+    return JSON.stringify(item);
+  }
+  function mergeArray(key, current, incoming) {
+    const map = new Map();
+    for (const item of Array.isArray(incoming) ? incoming : []) map.set(itemKey(key, item), clone(item));
+    for (const item of Array.isArray(current) ? current : []) {
+      const id = itemKey(key, item), old = map.get(id);
+      map.set(id, isObject(old) && isObject(item) ? { ...clone(item), ...clone(old) } : clone(item));
+    }
+    const values = [...map.values()];
+    const limit = ARRAY_LIMITS[key];
+    return limit ? values.slice(-limit) : values;
+  }
+  function mergeBackupData(current, incoming) {
+    if (!isObject(current) || !isObject(incoming)) throw new Error("復元データの形式が不正です。");
+    const merged = { ...clone(incoming), ...clone(current) };
+    for (const [key, value] of Object.entries(incoming)) {
+      if (key === "prioritySlots" && (Array.isArray(value) || Array.isArray(current[key]))) {
+        const hasSlots = slots => Array.isArray(slots) && slots.some(slot =>
+          typeof slot === "string" ? Boolean(slot) : Boolean(slot?.variantCode || slot?.groupCode));
+        merged[key] = clone(hasSlots(value) ? value : (current[key] || value));
+      } else if (Array.isArray(value) || Array.isArray(current[key])) merged[key] = mergeArray(key, current[key], value);
+      else if (isObject(value) && isObject(current[key])) merged[key] = { ...clone(current[key]), ...clone(value) };
+      else if (current[key] === undefined) merged[key] = clone(value);
+    }
+    merged.enabled = false;
+    merged.dailyConfirmedDate = "";
+    merged.monitorOwnerTabId = null;
+    merged.purchaseSession = { status: "idle" };
+    merged.status = "バックアップから復元済み（監視停止）";
+    return merged;
+  }
+  function summarizeBackup(data) {
+    const count = key => Array.isArray(data[key]) ? data[key].length : 0;
+    return {
+      candidates: count("candidates"),
+      discoveredProducts: count("discoveredProducts"),
+      imageLibrary: count("imageLibrary"),
+      variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
+      prioritySlots: count("prioritySlots"),
+      performanceMetrics: count("performanceMetrics")
+    };
+  }
+  function buildCatalogProposal(canonicalCatalog, candidates) {
+    if (!Array.isArray(canonicalCatalog) || !Array.isArray(candidates)) throw new Error("商品台帳の形式が不正です。");
+    const byCode = new Map(canonicalCatalog.map(item => [String(item.code).toUpperCase(), clone(item)]));
+    const added = [];
+    for (const candidate of candidates) {
+      const code = String(candidate?.code || "").trim().toUpperCase();
+      if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || byCode.has(code)) continue;
+      const entry = {
+        code,
+        name: String(candidate.name || candidate.productName || "").trim(),
+        texture: String(candidate.texture || "未分類"),
+        status: ["未確認", "要確認", "確認済み", "コード不一致"].includes(candidate.status) ? candidate.status : "未確認",
+        enabledForPurchase: false,
+        ...(candidate.parentCode ? { parentCode: String(candidate.parentCode) } : {}),
+        ...(candidate.variantName ? { variantName: String(candidate.variantName) } : {})
+      };
+      if (!entry.name) continue;
+      byCode.set(code, entry);
+      added.push(code);
+    }
+    const catalog = [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+    const markdown = [
+      "# 商品カタログ（Git反映候補）",
+      "",
+      "| 商品コード | 商品名 | 手触り | 確認ステータス | 親コード |",
+      "|---|---|---|---|---|",
+      ...catalog.map(item => "| " + [item.code, item.name, item.texture || "未分類", item.status || "未確認", item.parentCode || "—"].map(v => String(v).replace(/\|/g, "／").replace(/\n/g, " ")).join(" | ") + " |"),
+      "",
+      "このファイルはChrome内データから生成したGit反映候補です。既存の正式カタログと差分確認してから反映してください。"
+    ].join("\n");
+    return { catalog, addedCodes: added, markdown };
+  }
+  window.MellojoyBackupUtils = Object.freeze({
+    BACKUP_FORMAT, BACKUP_VERSION, createBackupEnvelope, validateBackupEnvelope,
+    mergeBackupData, summarizeBackup, buildCatalogProposal
+  });
+})();

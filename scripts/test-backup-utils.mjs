@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const window = {};
+vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), { window, Date, JSON, Map, Set, Array, Object, String, Number, RegExp, Error });
+const api = window.MellojoyBackupUtils;
+const original = {
+  enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
+  purchaseSession: { status: "adding-to-cart" }, status: "監視中",
+  candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.example/a.webp" }],
+  discoveredProducts: [{ id: "d1", code: "Z099", url: "https://shop.example/products/z099" }],
+  imageLibrary: [{ id: "img1", imageUrl: "https://cdn.example/z.webp" }],
+  variantMappings: { Z099: { variantId: 999, verifiedAt: 123 } },
+  prioritySlots: [{ groupCode: "A035", variantCode: "A035" }],
+  communicationLogs: [{ at: 1 }], performanceMetrics: [{ at: 2, metrics: { fetchMs: 10 } }]
+};
+const envelope = api.createBackupEnvelope(original, "2026-12-04T00:00:00.000Z");
+assert.equal(envelope.format, "mellojoy-quick-purchase-backup");
+assert.equal(envelope.schemaVersion, 1);
+assert.equal(envelope.data.enabled, false, "監視ON状態を復元しない");
+assert.equal(envelope.data.purchaseSession.status, "idle", "購入セッションを待機状態にする");
+assert.equal(envelope.data.candidates[0].imageUrl, original.candidates[0].imageUrl, "画像URLを保持する");
+assert.equal(api.validateBackupEnvelope(JSON.parse(JSON.stringify(envelope))).candidates.length, 1);
+assert.throws(() => api.validateBackupEnvelope({}), /バックアップではありません/);
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /未対応/);
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
+const current = { candidates: [{ code: "A035", name: "ローカル編集名" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image" }], communicationLogs: [] };
+const merged = api.mergeBackupData(current, envelope.data);
+assert.equal(merged.candidates.length, 2, "既存とバックアップの商品をコード単位で統合する");
+assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニランド", "バックアップの候補データを復元する");
+assert.equal(merged.candidates.find(x => x.code === "A040").name, "現在PCだけの商品", "現在PCにしかない候補を保持する");
+assert.equal(merged.imageLibrary.length, 2, "画像ライブラリを統合する");
+assert.equal(merged.enabled, false);
+assert.equal(merged.purchaseSession.status, "idle");
+assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの希望枠を復元する");
+const summary = api.summarizeBackup(envelope.data);
+assert.equal(summary.candidates, 1);
+assert.equal(summary.discoveredProducts, 1);
+assert.equal(summary.imageLibrary, 1);
+const proposal = api.buildCatalogProposal(
+  [{ code: "A035", name: "ミニランド", status: "未確認", enabledForPurchase: false }],
+  [{ code: "A035", name: "上書きしない" }, { code: "Z099", name: "新商品", parentCode: "Z090" }, { code: "invalid", name: "bad" }, { code: "Z098", name: "" }]
+);
+assert.equal(proposal.catalog.length, 2, "既存商品を保持して有効な新商品だけ追加する");
+assert.equal(proposal.catalog.find(x => x.code === "A035").name, "ミニランド", "既存カタログを上書きしない");
+assert.equal(proposal.catalog.find(x => x.code === "Z099").parentCode, "Z090", "明示的な親コードだけ保持する");
+assert.deepEqual(Array.from(proposal.addedCodes), ["Z099"]);
+assert.ok(proposal.markdown.includes("| Z099 | 新商品 |"));
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: { huge: "x".repeat(8 * 1024 * 1024) } }), /大きすぎます/);
+console.log("Backup and catalog export tests passed: 20 assertions.");

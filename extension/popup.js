@@ -1189,5 +1189,106 @@ $("#resetPurchase").addEventListener("click", async () => {
   refreshPopup();
 });
 
+
+function downloadLocalJson(filename, value) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function ensureDataToolsIdle() {
+  const { enabled, purchaseSession = { status: "idle" } } = await chrome.storage.local.get(["enabled", "purchaseSession"]);
+  if (enabled || purchaseSession.status !== "idle") {
+    alert("データ操作は監視停止中かつ購入処理が待機中の場合のみ実行できます。");
+    return false;
+  }
+  return true;
+}
+$("#exportFullBackup").addEventListener("click", async () => {
+  if (!await ensureDataToolsIdle()) return;
+  const status = $("#backupStatus");
+  try {
+    const storage = await chrome.storage.local.get(null);
+    const envelope = MellojoyBackupUtils.createBackupEnvelope(storage);
+    const serialized = JSON.stringify(envelope, null, 2);
+    if (new Blob([serialized]).size > 8 * 1024 * 1024) throw new Error("バックアップが8MBを超えています。不要な古いログを整理してから再実行してください。");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    downloadLocalJson("mellojoy-full-backup-" + stamp + ".json", envelope);
+    const summary = MellojoyBackupUtils.summarizeBackup(envelope.data);
+    status.textContent = "バックアップを作成しました。候補 " + summary.candidates + "件／新規発見 " +
+      summary.discoveredProducts + "件／画像 " + summary.imageLibrary + "件／計測 " + summary.performanceMetrics + "件。";
+  } catch (error) {
+    status.textContent = "バックアップ失敗: " + String(error.message || error);
+    alert(status.textContent);
+  }
+});
+$("#importFullBackup").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("#backupStatus");
+  try {
+    if (!await ensureDataToolsIdle()) return;
+    if (file.size > 8 * 1024 * 1024) throw new Error("ファイルが8MBを超えています。");
+    const envelope = JSON.parse(await file.text());
+    const incoming = MellojoyBackupUtils.validateBackupEnvelope(envelope);
+    const summary = MellojoyBackupUtils.summarizeBackup(incoming);
+    const confirmText = "バックアップを現在のデータへ統合します。\n商品候補 " + summary.candidates +
+      "件／新規発見 " + summary.discoveredProducts + "件／画像 " + summary.imageLibrary +
+      "件／計測 " + summary.performanceMetrics + "件。\n同一コードの商品はバックアップ側の情報で復元し、現在PCにしかない商品は保持します。監視と購入処理は停止状態になります。続行しますか？";
+    if (!confirm(confirmText)) return;
+    const current = await chrome.storage.local.get(null);
+    const merged = MellojoyBackupUtils.mergeBackupData(current, incoming);
+    const estimatedBytes = new Blob([JSON.stringify(merged)]).size;
+    if (estimatedBytes > 9 * 1024 * 1024) throw new Error("復元後のデータ量が安全上限（9MB）を超えるため、保存を中止しました。");
+    await chrome.storage.local.set(merged);
+    status.textContent = "復元しました。既存データと統合済みです。監視は停止中です。";
+    await refreshPopup();
+  } catch (error) {
+    status.textContent = "復元できませんでした。保存状態を確認してください: " + String(error.message || error);
+    alert(status.textContent);
+  } finally {
+    event.target.value = "";
+  }
+});
+async function exportCatalogProposal(format) {
+  if (!await ensureDataToolsIdle()) return;
+  const status = $("#backupStatus");
+  try {
+    const [{ candidates = [] }, response] = await Promise.all([
+      chrome.storage.local.get("candidates"),
+      fetch(chrome.runtime.getURL("catalog.json"))
+    ]);
+    if (!response.ok) throw new Error("正式カタログを読み込めません。");
+    const canonical = await response.json();
+    const proposal = MellojoyBackupUtils.buildCatalogProposal(canonical, candidates);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "json") {
+      downloadLocalJson("mellojoy-catalog-proposal-" + stamp + ".json", {
+        generatedAt: new Date().toISOString(),
+        baseCatalogCount: canonical.length,
+        addedCodes: proposal.addedCodes,
+        catalog: proposal.catalog
+      });
+    } else {
+      const blob = new Blob(["\\uFEFF", proposal.markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url;
+      link.download = "mellojoy-product-catalog-proposal-" + stamp + ".md";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    status.textContent = "Gitカタログ反映候補を出力しました。新規追加候補: " + proposal.addedCodes.length +
+      "件（" + (proposal.addedCodes.join("、") || "なし") + "）。正式カタログへの反映前に差分確認してください。";
+  } catch (error) {
+    status.textContent = "カタログ出力失敗: " + String(error.message || error);
+    alert(status.textContent);
+  }
+}
+$("#exportCatalogJson").addEventListener("click", () => exportCatalogProposal("json"));
+$("#exportCatalogMarkdown").addEventListener("click", () => exportCatalogProposal("markdown"));
+
 // 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。
 refreshPopup();
