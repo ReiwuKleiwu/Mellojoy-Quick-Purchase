@@ -301,7 +301,8 @@
     "name": "いちごショートケーキホール",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 49494150086896
   },
   {
     "code": "Z049",
@@ -590,7 +591,8 @@
     "texture": "ムースクリーム",
     "status": "未確認",
     "enabledForPurchase": false,
-    "variantName": "いちご / ミディアムサイズ / ムースクリーム"
+    "variantName": "いちご / ミディアムサイズ / ムースクリーム",
+    "variantId": 51213673431280
   },
   {
     "code": "Z074",
