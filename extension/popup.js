@@ -548,6 +548,7 @@ async function refreshPopup() {
 
   $("#discoveryCount").textContent = discoveries.length + "件";
   $("#discoveredList").replaceChildren();
+  const textureChoices = ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム", "ねっとりヨーグルト", "クリーミークリーム", "その他", "未分類"];
   for (const item of discoveries.slice(0, 40)) {
     const row = document.createElement("article");
     row.className = "candidate discovery-card";
@@ -565,67 +566,103 @@ async function refreshPopup() {
     link.textContent = (item.code || "SKU未確認") + " · " + (item.name || "商品名未確認");
     const detail = document.createElement("small");
     detail.className = "discovery-state";
-    const stateLabel = item.state === "available" ? "在庫あり表示を検知" :
-      item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定";
-    const resolutionLabel = item.resolution === "linked" ? "既存商品に割り当て済み：" + item.matchedCandidateCode :
-      item.resolution === "registered" ? "新規登録済み" :
-      item.resolution === "series-registered" ? "親シリーズ登録済み" :
-      item.resolution === "ignored" ? "対象外" :
-      item.resolution === "hold" ? "保留中" : "未処理";
-    detail.textContent = stateLabel + " ／ " + resolutionLabel;
+    detail.textContent = (item.state === "available" ? "在庫あり表示を検知" : item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定") + " ／ 登録前の照合候補";
     body.append(link, detail);
+
     const controls = document.createElement("div");
-    controls.className = "discovery-controls";
+    controls.className = "discovery-controls discovery-workflow";
+    const section = (labelText) => {
+      const wrap = document.createElement("div");
+      wrap.className = "discovery-field";
+      const label = document.createElement("label");
+      label.textContent = labelText;
+      wrap.append(label);
+      return wrap;
+    };
+    const kindField = section("登録方法");
     const kind = document.createElement("select");
     kind.className = "discovery-kind";
-    kind.innerHTML = '<option value="single">単品として登録</option><option value="variant">親シリーズから派生登録</option><option value="series">親シリーズとして登録</option>';
-    const nameInput = document.createElement("input");
-    nameInput.className = "discovery-name";
-    nameInput.type = "text";
-    nameInput.placeholder = "商品名";
-    nameInput.value = item.name || "";
+    kind.innerHTML = '<option value="single">単品として登録（枝番なし）</option><option value="series">親シリーズとして登録</option><option value="variant">既存・新規の親シリーズに子商品を追加</option>';
+    kindField.append(kind);
+
+    const codeField = section("商品コード");
     const codeInput = document.createElement("input");
     codeInput.className = "discovery-code";
-    codeInput.type = "text";
-    codeInput.placeholder = "個別商品コード（例：A089-1）";
     codeInput.value = item.code || "";
-    const parentInput = document.createElement("input");
-    parentInput.className = "discovery-parent";
-    parentInput.type = "text";
-    parentInput.placeholder = "親シリーズコード（例：A089）";
-    parentInput.value = item.code && item.code.includes("-") ? item.code.split("-")[0] : "";
+    codeInput.placeholder = "例：Z089 / Z089-1";
+    codeInput.autocomplete = "off";
+    codeField.append(codeInput);
+
+    const nameField = section("商品名");
+    const nameInput = document.createElement("input");
+    nameInput.className = "discovery-name";
+    nameInput.value = item.name || "";
+    nameInput.placeholder = "商品名";
+    nameField.append(nameInput);
+
+    const matchField = section("既存カタログとの照合候補");
+    const matchList = document.createElement("div");
+    matchList.className = "discovery-picker";
+    matchList.hidden = true;
+    const selectedMatch = document.createElement("p");
+    selectedMatch.className = "discovery-selected";
+    selectedMatch.textContent = "コードまたは商品名を入力すると、既存商品を候補表示します。";
+    matchField.append(selectedMatch, matchList);
+
+    const targetField = section("統合先（既存商品）");
+    const targetPicker = document.createElement("div");
+    targetPicker.className = "discovery-picker";
+    const targetSummary = document.createElement("button");
+    targetSummary.type = "button";
+    targetSummary.className = "discovery-picker-trigger";
+    targetSummary.textContent = "既存商品を選択";
+    const targetOptions = document.createElement("div");
+    targetOptions.className = "discovery-picker-options";
+    targetOptions.hidden = true;
+    targetPicker.append(targetSummary, targetOptions);
+    targetField.append(targetPicker);
+
+    const parentField = section("親シリーズ");
+    const parentPicker = document.createElement("div");
+    parentPicker.className = "discovery-picker";
+    const parentSummary = document.createElement("button");
+    parentSummary.type = "button";
+    parentSummary.className = "discovery-picker-trigger";
+    parentSummary.textContent = "親シリーズを選択";
+    const parentOptions = document.createElement("div");
+    parentOptions.className = "discovery-picker-options";
+    parentOptions.hidden = true;
+    parentPicker.append(parentSummary, parentOptions);
+    parentField.append(parentPicker);
+
+    const parentNameField = section("新しい親シリーズ名");
     const parentNameInput = document.createElement("input");
     parentNameInput.className = "discovery-parent-name";
-    parentNameInput.type = "text";
-    parentNameInput.placeholder = "親シリーズ名（新規の場合）";
-    const textureInput = document.createElement("input");
-    textureInput.className = "discovery-texture";
-    textureInput.type = "text";
-    textureInput.placeholder = "バリエーション・触感（任意）";
-    const syncRegistrationFields = () => {
-      const isVariant = kind.value === "variant";
-      const isSeries = kind.value === "series";
-      parentInput.hidden = !isVariant;
-      parentNameInput.hidden = !isVariant && !isSeries;
-      textureInput.hidden = !isVariant;
-      codeInput.placeholder = isSeries ? "親シリーズコード（例：A089）" : (isVariant ? "個別商品コード（例：A089-1）" : "単品コード（例：A039）");
-      if (isVariant && !parentInput.value && codeInput.value.includes("-")) parentInput.value = codeInput.value.split("-")[0];
-    };
-    kind.addEventListener("change", syncRegistrationFields);
-    syncRegistrationFields();
-    const target = document.createElement("select");
-    target.className = "discovery-target";
-    const blank = document.createElement("option");
-    blank.value = "";
-    blank.textContent = "既存商品へ割り当て";
-    target.append(blank);
-    for (const candidate of candidates) {
-      const option = document.createElement("option");
-      option.value = candidate.code;
-      option.textContent = candidate.code + " · " + candidate.name;
-      if (candidate.code === item.code) option.selected = true;
-      target.append(option);
-    }
+    parentNameInput.placeholder = "新規作成する場合の親シリーズ名";
+    parentNameField.append(parentNameInput);
+
+    const branchField = section("枝番");
+    const branchRow = document.createElement("div");
+    branchRow.className = "discovery-branch-row";
+    const branchSelect = document.createElement("select");
+    branchSelect.className = "discovery-branch-select";
+    const manualBranch = document.createElement("input");
+    manualBranch.className = "discovery-branch-manual";
+    manualBranch.type = "number";
+    manualBranch.min = "1"; manualBranch.max = "99"; manualBranch.step = "1";
+    manualBranch.placeholder = "手入力";
+    branchRow.append(branchSelect, manualBranch);
+    branchField.append(branchRow);
+
+    const textureField = section("種類・手触り");
+    const textureSelect = document.createElement("select");
+    textureSelect.className = "discovery-texture-select";
+    textureSelect.innerHTML = '<option value="">種類を選択（任意）</option>' + textureChoices.map(value => '<option value="' + value + '">' + value + '</option>').join("");
+    const textureManual = document.createElement("input");
+    textureManual.className = "discovery-texture-manual";
+    textureManual.placeholder = "一覧にない種類は入力";
+    textureField.append(textureSelect, textureManual);
+
     const applyImageLabel = document.createElement("label");
     applyImageLabel.className = "discovery-image-option";
     const applyImage = document.createElement("input");
@@ -633,106 +670,204 @@ async function refreshPopup() {
     applyImage.checked = Boolean(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl));
     applyImage.disabled = !item.imageUrl || !MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl);
     applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
+
+    const candidatesByCode = new Map(candidates.map(candidate => [candidate.code, candidate]));
+    const seriesEntries = new Map((productSeries || []).map(entry => [entry.code, entry]));
+    for (const candidate of candidates) {
+      const parent = candidate.parentCode || candidate.code;
+      if (candidate.parentCode && !seriesEntries.has(parent)) seriesEntries.set(parent, { code: parent, name: candidate.name.replace(/\s+[A-Z]?\d{3}-\d+$/, ""), inferred: true });
+    }
+    const seriesImage = code => {
+      const parentCandidate = candidatesByCode.get(code);
+      if (parentCandidate?.imageUrl) return parentCandidate.imageUrl;
+      return candidates.find(candidate => candidate.parentCode === code && candidate.imageUrl)?.imageUrl || "";
+    };
+    const makeChoice = (entry, imageUrl, meta, onChoose) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "discovery-choice";
+      const image = document.createElement("img");
+      image.alt = ""; image.loading = "lazy"; image.src = imageUrl || ""; image.hidden = !imageUrl;
+      const copy = document.createElement("span");
+      const strong = document.createElement("strong");
+      strong.textContent = entry.code + " · " + entry.name;
+      const small = document.createElement("small");
+      small.textContent = meta || "";
+      copy.append(strong, small); button.append(image, copy);
+      button.addEventListener("click", onChoose);
+      return button;
+    };
+    let selectedTarget = "";
+    let selectedParent = "";
+    const setTarget = code => {
+      selectedTarget = code;
+      const candidate = candidatesByCode.get(code);
+      targetSummary.textContent = candidate ? code + " · " + candidate.name : "既存商品を選択";
+      targetOptions.hidden = true;
+    };
+    const setParent = code => {
+      selectedParent = code;
+      const entry = seriesEntries.get(code);
+      parentSummary.textContent = entry ? code + " · " + entry.name : "親シリーズを選択";
+      parentOptions.hidden = true;
+      const prefix = code + "-";
+      const used = new Set(candidates.filter(candidate => candidate.parentCode === code || candidate.code.startsWith(prefix)).map(candidate => Number(candidate.code.split("-").at(-1))).filter(Number.isInteger));
+      const currentSuffix = codeInput.value.startsWith(prefix) ? Number(codeInput.value.slice(prefix.length)) : 0;
+      const options = Array.from({length:20}, (_, index) => index + 1).filter(number => !used.has(number) || number === currentSuffix);
+      branchSelect.replaceChildren();
+      const blankOption = document.createElement("option"); blankOption.value = ""; blankOption.textContent = "枝番を選択"; branchSelect.append(blankOption);
+      for (const number of options) {
+        const option = document.createElement("option"); option.value = String(number); option.textContent = String(number).padStart(2,"0") + (used.has(number) ? "（入力中）" : "（未使用）"); branchSelect.append(option);
+      }
+      branchSelect.value = currentSuffix && options.includes(currentSuffix) ? String(currentSuffix) : "";
+      if (branchSelect.value) manualBranch.value = "";
+      if (!codeInput.value || !codeInput.value.includes("-")) codeInput.value = code + (branchSelect.value ? "-" + branchSelect.value : "");
+    };
+    const existingChoices = candidates.map(candidate => makeChoice(
+      { code: candidate.code, name: candidate.name }, candidate.imageUrl,
+      (candidate.parentCode ? "親：" + candidate.parentCode + " ／ " : "") + (candidate.texture || "種類未登録"),
+      () => { setTarget(candidate.code); setParent(candidate.parentCode || candidate.code); }
+    ));
+    for (const choice of existingChoices) targetOptions.append(choice);
+    targetSummary.addEventListener("click", () => { targetOptions.hidden = !targetOptions.hidden; });
+    for (const entry of [...seriesEntries.values()].sort((a,b) => a.code.localeCompare(b.code,"en",{numeric:true}))) {
+      parentOptions.append(makeChoice(entry, seriesImage(entry.code), "親シリーズ", () => setParent(entry.code)));
+    }
+    parentSummary.addEventListener("click", () => { parentOptions.hidden = !parentOptions.hidden; });
+
+    const refreshMatches = () => {
+      const query = (codeInput.value + " " + nameInput.value).trim().toLocaleLowerCase("ja");
+      const terms = query.split(/\s+/).filter(Boolean);
+      const matches = candidates.filter(candidate => terms.some(term =>
+        String(candidate.code || "").toLocaleLowerCase("ja").includes(term) ||
+        String(candidate.name || "").toLocaleLowerCase("ja").includes(term)
+      )).slice(0, 8);
+      matchList.replaceChildren();
+      for (const candidate of matches) {
+        matchList.append(makeChoice({code:candidate.code,name:candidate.name}, candidate.imageUrl, candidate.texture || "種類未登録", () => {
+          setTarget(candidate.code);
+          selectedMatch.textContent = "統合候補：" + candidate.code + " · " + candidate.name;
+          matchList.hidden = true;
+        }));
+      }
+      matchList.hidden = !matches.length;
+      if (!matches.length) selectedMatch.textContent = query ? "一致する既存商品はありません。新規登録できます。" : "コードまたは商品名を入力すると、既存商品を候補表示します。";
+    };
+    codeInput.addEventListener("input", () => {
+      if (kind.value === "variant" && codeInput.value.includes("-") && !selectedParent) {
+        const inferredParent = codeInput.value.split("-")[0].toUpperCase();
+        if (seriesEntries.has(inferredParent)) setParent(inferredParent);
+      }
+      refreshMatches();
+    });
+    nameInput.addEventListener("input", refreshMatches);
+    branchSelect.addEventListener("change", () => {
+      if (selectedParent && branchSelect.value) { codeInput.value = selectedParent + "-" + branchSelect.value; refreshMatches(); }
+    });
+    manualBranch.addEventListener("input", () => {
+      if (selectedParent && manualBranch.value) { codeInput.value = selectedParent + "-" + manualBranch.value; refreshMatches(); }
+    });
+
+    const syncFields = () => {
+      const isVariant = kind.value === "variant";
+      const isSeries = kind.value === "series";
+      parentField.hidden = !isVariant;
+      parentNameField.hidden = !isVariant && !isSeries;
+      branchField.hidden = !isVariant;
+      textureField.hidden = !isVariant;
+      if (isVariant && !selectedParent && codeInput.value.includes("-")) {
+        const inferred = codeInput.value.split("-")[0].toUpperCase();
+        if (seriesEntries.has(inferred)) setParent(inferred);
+      }
+      if (isSeries) codeInput.placeholder = "親シリーズコード（例：Z089）";
+      else if (isVariant) codeInput.placeholder = "親コード＋枝番（例：Z089-1）";
+      else codeInput.placeholder = "単品コード（例：Z089）";
+    };
+    kind.addEventListener("change", syncFields);
+    syncFields();
+
     const linkButton = document.createElement("button");
-    linkButton.type = "button";
-    linkButton.textContent = "既存商品に割り当て";
-    linkButton.disabled = item.resolution === "linked";
+    linkButton.type = "button"; linkButton.textContent = "選択した既存商品に統合";
+    linkButton.className = "discovery-primary";
+    linkButton.disabled = true;
+    const updateLinkState = () => { linkButton.disabled = !selectedTarget; };
+    targetSummary.addEventListener("click", updateLinkState);
+    const originalSetTarget = setTarget;
+    // Keep the selected target explicit; typing a possible duplicate never auto-merges it.
+    const hold = document.createElement("button");
+    hold.type = "button"; hold.textContent = "保留";
+    hold.addEventListener("click", async () => updateDiscoveryResolution(item, "hold"));
+    const ignore = document.createElement("button");
+    ignore.type = "button"; ignore.textContent = "対象外";
+    ignore.addEventListener("click", async () => {
+      if (confirm("この検出商品を対象外にしますか？")) await updateDiscoveryResolution(item, "ignored");
+    });
     linkButton.addEventListener("click", async () => {
-      if (!target.value) { alert("割り当て先の商品を選択してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts"]);
-      const selected = (latest.candidates || []).find(candidate => candidate.code === target.value);
-      if (!selected) { alert("割り当て先の商品が見つかりません。"); return; }
+      if (!selectedTarget) { alert("統合先の商品を選択してください。"); return; }
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries"]);
+      const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
+      if (!selected) { alert("統合先の商品が見つかりません。"); return; }
       const updatedCandidates = (latest.candidates || []).map(candidate =>
-        candidate.code === target.value && applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
-          ? MellojoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code })
-          : candidate
+        candidate.code === selectedTarget && applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+          ? MellojoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code }) : candidate
       );
       const key = discoveryKey(item);
-      const updatedDiscoveries = (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key);
-      const deletedDiscoveries = [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500);
-      await chrome.storage.local.set({ candidates: updatedCandidates, discoveredProducts: updatedDiscoveries, deletedDiscoveries });
+      await chrome.storage.local.set({
+        candidates: updatedCandidates,
+        discoveredProducts: (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key),
+        deletedDiscoveries: [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500)
+      });
       await refreshPopup();
     });
+
     const register = document.createElement("button");
-    register.type = "button";
-    register.textContent = "新規商品として登録";
-    register.disabled = !item.code || candidates.some(candidate => candidate.code === item.code) || item.resolution === "registered";
+    register.type = "button"; register.textContent = "新規登録";
+    register.className = "discovery-primary";
     register.addEventListener("click", async () => {
       const code = codeInput.value.trim().toUpperCase();
       const name = nameInput.value.trim();
-      const parentCode = parentInput.value.trim().toUpperCase();
       const parentName = parentNameInput.value.trim();
+      const texture = textureManual.value.trim() || textureSelect.value || "未分類";
       if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
       if (!name) { alert("商品名を入力してください。"); return; }
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries"]);
-      const currentCandidates = latest.candidates || [];
-      const series = latest.productSeries || [];
+      const current = latest.candidates || [];
+      const series = [...(latest.productSeries || [])];
+      if (current.some(candidate => candidate.code === code)) { alert("同じ商品コードが登録済みです。既存商品への統合を選択してください。"); return; }
       if (kind.value === "series") {
-        if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください（例：A089）。"); return; }
-        if (currentCandidates.some(candidate => candidate.code === code)) { alert("このコードは商品カタログに個別商品として登録済みです。単品と親シリーズを混同しないよう確認してください。"); return; }
-        const nextSeries = [...series.filter(entry => entry.code !== code), { code, name, updatedAt: Date.now() }];
-        await chrome.storage.local.set({ productSeries: nextSeries });
+        if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください。"); return; }
+        if (!parentName && !name) { alert("親シリーズ名を入力してください。"); return; }
+        await chrome.storage.local.set({ productSeries: [...series.filter(entry => entry.code !== code), {code,name,updatedAt:Date.now()}] });
         await markDiscoveryRegistered(latest.discoveredProducts || [], item, "series-registered");
-        await refreshPopup();
-        return;
+        await refreshPopup(); return;
       }
-      if (currentCandidates.some(candidate => candidate.code === code)) { alert("同じ個別商品コードは既に登録されています。既存商品への割り当てを選択してください。"); return; }
-      let parent = "";
+      let parentCode = "";
       if (kind.value === "variant") {
-        if (!parentCode || code !== parentCode + "-" + code.split("-").at(-1) || !/^\d{1,2}$/.test(code.split("-").at(-1))) {
-          alert("派生商品のコードは親シリーズコード＋枝番（例：A089-1）にしてください。"); return;
+        parentCode = selectedParent || code.split("-")[0];
+        const suffix = code.split("-")[1];
+        if (!parentCode || !suffix || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { alert("親シリーズを選び、枝番を選択または手入力してください。"); return; }
+        if (series.some(entry => entry.code === parentCode)) {
+          // Existing parent is already defined.
+        } else {
+          const inferredParent = current.find(candidate => candidate.code === parentCode || candidate.parentCode === parentCode);
+          const resolvedParentName = parentName || (inferredParent?.code === parentCode ? inferredParent.name : inferredParent?.name?.replace(/\s+[A-Z]?\d{3}-\d+$/, ""));
+          if (!resolvedParentName) { alert("新しい親シリーズ名を入力してください。"); return; }
+          series.push({code:parentCode,name:resolvedParentName,updatedAt:Date.now()});
         }
-        if (parentCode.includes("-")) { alert("親シリーズコードに枝番は使用できません。"); return; }
-        parent = parentCode;
-        if (!series.some(entry => entry.code === parentCode)) {
-          const existingChild = currentCandidates.find(candidate => candidate.parentCode === parentCode);
-          const existingParent = currentCandidates.find(candidate => candidate.code === parentCode);
-          const inferredName = existingChild?.name || existingParent?.name || parentName;
-          if (!inferredName) { alert("新しい親シリーズの場合は親シリーズ名も入力してください。"); return; }
-          series.push({ code: parentCode, name: inferredName, updatedAt: Date.now(), inferred: !parentName && Boolean(existingChild || existingParent) });
-        }
-      } else if (code.includes("-")) {
-        alert("枝番付きコードは「親シリーズから派生登録」を選択してください。"); return;
-      }
-      const nextCandidates = [...currentCandidates, {
-        code, name, ...(parent ? { parentCode: parent } : {}),
-        texture: textureInput.value.trim() || "未分類", status: "未確認",
-        enabledForPurchase: false, priority: currentCandidates.length,
-        ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
-          ? { imageUrl: item.imageUrl, thumbnailSource: "official-discovery" } : {})
-      }];
-      await chrome.storage.local.set({ candidates: nextCandidates, productSeries: series });
+      } else if (code.includes("-")) { alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
+      const newCandidate = {
+        code, name, ...(parentCode ? {parentCode} : {}),
+        texture, status:"未確認", enabledForPurchase:false, priority:current.length,
+        ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
+      };
+      await chrome.storage.local.set({ candidates:[...current,newCandidate], productSeries:series });
       await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
       await refreshPopup();
     });
-    const hold = document.createElement("button");
-    hold.type = "button";
-    hold.textContent = item.resolution === "hold" ? "保留中" : "保留";
-    hold.disabled = item.resolution === "hold";
-    hold.addEventListener("click", async () => updateDiscoveryResolution(item, "hold"));
-    const ignore = document.createElement("button");
-    ignore.type = "button";
-    ignore.textContent = item.resolution === "ignored" ? "対象外済み" : "対象外";
-    ignore.disabled = item.resolution === "ignored";
-    ignore.addEventListener("click", async () => {
-      if (!confirm("この検出商品を対象外にしますか？商品カタログや希望順位は変更されません。")) return;
-      await updateDiscoveryResolution(item, "ignored");
-    });
-    const deleteDiscovery = document.createElement("button");
-    deleteDiscovery.type = "button";
-    deleteDiscovery.textContent = "履歴から削除";
-    deleteDiscovery.addEventListener("click", async () => {
-      if (!confirm("この検出履歴を削除しますか？同じ商品が再検出されても自動で履歴に戻さないようにします。")) return;
-      const key = discoveryKey(item);
-      const latest = await chrome.storage.local.get(["discoveredProducts", "deletedDiscoveries"]);
-      const next = (latest.discoveredProducts || []).filter(entry => discoveryKey(entry) !== key);
-      const tombstones = [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500);
-      await chrome.storage.local.set({ discoveredProducts: next, deletedDiscoveries: tombstones });
-      await refreshPopup();
-    });
-    controls.append(kind, nameInput, codeInput, parentInput, parentNameInput, textureInput, target, applyImageLabel, linkButton, register, hold, ignore, deleteDiscovery);
+    controls.append(kindField, codeField, nameField, matchField, targetField, linkButton, parentField, parentNameField, branchField, textureField, applyImageLabel, register, hold, ignore);
     row.append(thumb, body, controls);
     $("#discoveredList").append(row);
+    refreshMatches();
   }
 }
 
