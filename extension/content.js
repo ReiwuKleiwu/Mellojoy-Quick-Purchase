@@ -819,6 +819,8 @@
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const requestStartedAtEpoch = Date.now();
       const requestStartedAt = performance.now();
+      let failureStage = "fetch";
+      let responseStatus = 0;
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
         const response = await fetch(location.href, {
@@ -828,6 +830,8 @@
           headers: { Accept: "text/html" },
           signal: controller.signal
         });
+        responseStatus = response.status;
+        failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
         if (responsePolicy.stop) {
           const policyError = new Error(responsePolicy.reason);
@@ -837,12 +841,15 @@
         if (!response.ok) throw new Error("公式ページの取得に失敗");
         const html = await response.text();
         const fetchMs = performance.now() - requestStartedAt;
+        failureStage = "parse";
         const parseStartedAt = performance.now();
         const parsed = new DOMParser().parseFromString(html, "text/html");
         const parseMs = performance.now() - parseStartedAt;
+        failureStage = "collect";
         const collectStartedAt = performance.now();
         const items = collect(parsed, location.href);
         const collectMs = performance.now() - collectStartedAt;
+        failureStage = "dispatch";
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
@@ -855,13 +862,27 @@
         failureCount = 0;
         nextPollAt = requestStartedAtEpoch + 1000;
       } catch (error) {
-        chrome.runtime.sendMessage({
-          type: "PERFORMANCE_METRICS",
-          metrics: { source: "poll-html", fetchMs: performance.now() - requestStartedAt,
-            error: String(error?.message || error) }
-        }).catch(() => {});
         failureCount += 1;
         const decision = pollingFailureDecision(error, failureCount);
+        chrome.runtime.sendMessage({
+          type: "PERFORMANCE_METRICS",
+          metrics: {
+            source: "poll-html",
+            fetchMs: performance.now() - requestStartedAt,
+            elapsedMs: performance.now() - requestStartedAt,
+            requestStartedAt: requestStartedAtEpoch,
+            failedAt: Date.now(),
+            responseStatus,
+            failureStage,
+            failureCount,
+            retryDelayMs: decision.delayMs,
+            stopped: decision.stop,
+            online: typeof navigator !== "undefined" ? navigator.onLine : null,
+            visibilityState: typeof document !== "undefined" ? document.visibilityState : "",
+            errorName: String(error?.name || "Error"),
+            error: String(error?.message || error)
+          }
+        }).catch(() => {});
         if (decision.stop) {
           isMonitorOwner = false;
           nextPollAt = Number.MAX_SAFE_INTEGER;
@@ -889,12 +910,16 @@
       const startedAtEpoch = Date.now();
       const startedAt = performance.now();
       let observedAt = Date.now();
+      let failureStage = "fetch";
+      let responseStatus = 0;
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
         const response = await fetch(collectionUrl, {
           method: "GET", credentials: "same-origin", cache: "no-cache",
           headers: { Accept: "text/html" }, signal: controller.signal
         });
+        responseStatus = response.status;
+        failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
         if (responsePolicy.stop) {
           const policyError = new Error(responsePolicy.reason);
@@ -904,12 +929,15 @@
         if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
         const html = await response.text();
         const fetchMs = performance.now() - startedAt;
+        failureStage = "parse";
         const parseStartedAt = performance.now();
         const parsed = new DOMParser().parseFromString(html, "text/html");
         const parseMs = performance.now() - parseStartedAt;
+        failureStage = "collect";
         const collectStartedAt = performance.now();
         const items = collect(parsed, collectionUrl);
         const collectMs = performance.now() - collectStartedAt;
+        failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
@@ -929,17 +957,29 @@
         collectionFailureCount = 0;
         nextCollectionPollAt = startedAtEpoch + 1000;
       } catch (error) {
+        collectionFailureCount += 1;
+        const decision = pollingFailureDecision(error, collectionFailureCount);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: "https://www.mellojoyjapan.com/collections/all",
             fetchMs: performance.now() - startedAt,
-            observedAt, error: String(error?.message || error)
+            elapsedMs: performance.now() - startedAt,
+            requestStartedAt: startedAtEpoch,
+            failedAt: Date.now(),
+            observedAt,
+            responseStatus,
+            failureStage,
+            failureCount: collectionFailureCount,
+            retryDelayMs: decision.delayMs,
+            stopped: decision.stop,
+            online: typeof navigator !== "undefined" ? navigator.onLine : null,
+            visibilityState: typeof document !== "undefined" ? document.visibilityState : "",
+            errorName: String(error?.name || "Error"),
+            error: String(error?.message || error)
           }
         }).catch(() => {});
-        collectionFailureCount += 1;
-        const decision = pollingFailureDecision(error, collectionFailureCount);
         if (decision.stop) {
           isMonitorOwner = false;
           nextPollAt = Number.MAX_SAFE_INTEGER;
