@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
+const networkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 const start = source.indexOf("async function probeAjaxProduct(items, generation) {");
 const end = source.indexOf("\n    async function pollOfficialPage()", start);
 assert.ok(start >= 0 && end > start, "本番のAjax診断関数を取得できる");
@@ -33,16 +34,21 @@ const sandbox = {
   },
   chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve(); } } }
 };
-const probe = vm.runInNewContext(
-  "(function(){ let ajaxProbeDone = false; " + helper + "; return probeAjaxProduct; })()",
+const harness = vm.runInNewContext(
+  networkUtils + "; (function(){ const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate(); " +
+    "function isMonitorRequestCurrent(request){ return request.isCurrent(); } " +
+    "let ajaxProbeDone = false; " + helper +
+    "; return { probeAjaxProduct, monitorRequestGate }; })()",
   sandbox
 );
+const probe = harness.probeAjaxProduct;
+const generation = harness.monitorRequestGate.getGeneration();
 
-await probe([]);
+await probe([], generation);
 assert.equal(calls.length, 0, "商品URLがない場合は診断リクエストを送らない");
 const sample = [{ url: "https://www.mellojoyjapan.com/products/sample" }];
-await probe(sample);
-await probe(sample);
+await probe(sample, generation);
+await probe(sample, generation);
 assert.equal(calls.length, 1, "同じページ内でAjax診断は1回だけ");
 assert.equal(calls[0].url, "/products/sample.js", "公式商品URLから同一オリジンの診断URLを作る");
 assert.equal(messages.length, 1, "診断結果を1件記録する");
