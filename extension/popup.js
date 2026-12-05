@@ -1094,7 +1094,9 @@ function downloadPerformanceData(format) {
         "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
         "detectionObservedAt", "detectionSourcePages", "sourcePages",
         "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
-        "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error"
+        "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
+        "productHandle", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
+        "responseBodyTruncated", "errorName", "errorMessage", "elapsedMs"
       ];
       const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
       const rows = performanceMetrics.map(entry => {

@@ -6,6 +6,7 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
@@ -76,6 +77,12 @@ assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && scr
 assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("purchase-network-utils.js") < script.js.indexOf("content.js")), "購入通信ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-network-utils.js") < script.js.indexOf("content.js")), "監視通信ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
+assert.ok(contentScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
+assert.ok(contentScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
+assert.ok(contentScript.includes("error?.name !== \"AbortError\" || timedOut"), "親Abortによる正常キャンセルを診断エラーにしないこと");
+assert.ok(popupScript.includes('"requestUrl"') && popupScript.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
 assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.includes("invalidateMonitorRequests()"), "監視リクエストを世代単位で開始・中断すること");
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
@@ -305,7 +312,7 @@ assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入�
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(contentScript.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数があること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
-assert.ok(contentScript.includes('fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "商品JSONを候補ごとに取得すること");
+assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
 

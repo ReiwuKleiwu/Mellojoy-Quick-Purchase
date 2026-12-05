@@ -3,15 +3,46 @@
   "name": "Mellojoy Quick Purchase",
   "version": "0.1.0",
   "description": "Mellojoy日本公式ショップの商品出現・在庫確認を補助します。",
-  "permissions": ["storage", "alarms", "notifications", "tabs", "activeTab"],
-  "host_permissions": ["https://www.mellojoyjapan.com/*"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "tabs",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://www.mellojoyjapan.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_title": "Mellojoy Quick Purchase",
     "default_popup": "popup.html"
   },
   "content_scripts": [
-    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["page-bridge.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["https://www.mellojoyjapan.com/*"], "js": ["purchase-network-utils.js", "monitor-network-utils.js", "page-state-utils.js", "content.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
+        "page-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
+        "purchase-network-utils.js",
+        "monitor-network-utils.js",
+        "page-state-utils.js",
+        "product-json-diagnostics.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
   ]
 }
