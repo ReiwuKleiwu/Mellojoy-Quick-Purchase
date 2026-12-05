@@ -9,7 +9,7 @@ on:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -74,6 +74,12 @@ jobs:
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
           node --check extension/backup-utils.js
-          node --check scripts/test-backup-utils.mjs
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
+          node --check scripts/test-chromium-e2e.mjs
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright@1.57.0
+      - name: Install Chromium for extension E2E
+        run: npx playwright install --with-deps chromium
+      - name: Run Chromium extension E2E
+        run: xvfb-run -a node scripts/test-chromium-e2e.mjs
