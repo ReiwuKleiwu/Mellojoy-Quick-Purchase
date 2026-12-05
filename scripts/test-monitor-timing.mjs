@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
-const start = source.indexOf("async function probeAjaxProduct(items) {");
+const start = source.indexOf("async function probeAjaxProduct(items, generation) {");
 const end = source.indexOf("\n    async function pollOfficialPage()", start);
 assert.ok(start >= 0 && end > start, "本番のAjax診断関数を取得できる");
 const helper = source.slice(start, end).trim();
@@ -59,7 +59,7 @@ assert.ok(source.includes("failureCount >= 3"), "連続失敗が3回に達した
 assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");
 assert.ok(source.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
 assert.ok(source.includes("pollingFailureDecision(error, collectionFailureCount)"), "商品一覧取得失敗時も共通の再試行判定を使う");
-assert.ok(source.includes("void probeAjaxProduct(items)"), "JSON診断をHTML監視から切り離して実行する");
+assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
 assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
 console.log("監視タイミング・Ajax診断テスト: PASS");
