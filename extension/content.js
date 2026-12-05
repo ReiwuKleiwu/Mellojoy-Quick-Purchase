@@ -15,6 +15,29 @@
   let latestDomMutationMetrics = null;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
+  const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
+  function isMonitorRequestCurrent(request) {
+    if (!request?.isCurrent() || !isMonitorOwner) return false;
+    const state = stateCache;
+    const session = state.purchaseSession || { status: "idle" };
+    const clock = japanClock();
+    const withinWindow = state.enabled &&
+      clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
+    return withinWindow && isMonitorablePage(location.pathname, session.status) &&
+      !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+  }
+  function invalidateMonitorRequests() {
+    monitorRequestGate.invalidate();
+    if (typeof detectionMergeTimer !== "undefined" && detectionMergeTimer !== null) {
+      clearTimeout(detectionMergeTimer);
+      detectionMergeTimer = null;
+    }
+    if (typeof latestDetectionSnapshots !== "undefined") latestDetectionSnapshots.clear();
+    if (typeof pendingDetectionMetrics !== "undefined") pendingDetectionMetrics = {};
+    if (typeof pendingDetectionForce !== "undefined") pendingDetectionForce = false;
+    if (typeof hasSentInitialDetectionSnapshot !== "undefined") hasSentInitialDetectionSnapshot = false;
+    forceNextDispatch = true;
+  }
   function visible(element) {
     if (!element) return false;
     const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
@@ -834,14 +857,24 @@
   }
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "MONITOR_OWNER_CHANGED") {
-      isMonitorOwner = message.isOwner === true;
+      const nextOwner = message.isOwner === true;
+      if (isMonitorOwner && !nextOwner) invalidateMonitorRequests();
+      isMonitorOwner = nextOwner;
       if (isMonitorOwner) {
         requestPageStateSnapshot();
         scheduleScan(true);
       }
     }
-    if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) startPurchase(message.candidate, message.detected);
+    if (message?.type === "MONITOR_ACCESS_BLOCKED") {
+      isMonitorOwner = false;
+      invalidateMonitorRequests();
+    }
+    if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) {
+      invalidateMonitorRequests();
+      startPurchase(message.candidate, message.detected);
+    }
     if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
+      invalidateMonitorRequests();
       startBatchPurchase(message.candidates, message.detectionTiming || {});
     }
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
@@ -887,9 +920,14 @@
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
+    let monitorStateChanged = false;
     for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
-      if (changes[key]) stateCache[key] = changes[key].newValue;
+      if (changes[key]) {
+        stateCache[key] = changes[key].newValue;
+        monitorStateChanged = true;
+      }
     }
+    if (monitorStateChanged) invalidateMonitorRequests();
     scheduleScan(true);
   });
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
@@ -943,32 +981,39 @@
     let collectionFailureCount = 0;
     const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
-    async function probeAjaxProduct(items) {
+    async function probeAjaxProduct(items, generation) {
       if (ajaxProbeDone) return;
+      const request = monitorRequestGate.begin(generation);
+      if (!request || !isMonitorRequestCurrent(request)) { request?.finish(); return; }
       const sample = items.find(item => item.url);
-      if (!sample) return;
+      if (!sample) { request.finish(); return; }
       ajaxProbeDone = true;
       const productUrl = new URL(sample.url, location.href);
       const productPathParts = productUrl.pathname.split("/").filter(Boolean);
       const productHandle = productPathParts.length === 2 && productPathParts[0] === "products" ? productPathParts[1] : "";
-      if (productUrl.origin !== "https://www.mellojoyjapan.com" || !/^[a-z0-9][a-z0-9-]*$/i.test(productHandle)) return;
+      if (productUrl.origin !== "https://www.mellojoyjapan.com" || !/^[a-z0-9][a-z0-9-]*$/i.test(productHandle)) {
+        request.finish();
+        return;
+      }
       const apiStartedAt = performance.now();
-      const apiController = new AbortController();
-      const apiTimeout = setTimeout(() => apiController.abort(), 5000);
+      const apiTimeout = setTimeout(() => request.controller.abort(), 5000);
       try {
         const apiPath = "/products/" + productHandle + ".js";
         const apiResponse = await fetch(apiPath, {
           method: "GET", credentials: "same-origin", cache: "no-cache",
-          headers: { Accept: "application/json" }, signal: apiController.signal
+          headers: { Accept: "application/json" }, signal: request.controller.signal
         });
+        if (!isMonitorRequestCurrent(request)) return;
         if (!apiResponse.ok || new URL(apiResponse.url).origin !== "https://www.mellojoyjapan.com") {
           throw new Error("Ajax Product APIの応答を確認できません");
         }
         const apiText = await apiResponse.text();
+        if (!isMonitorRequestCurrent(request)) return;
         const apiFetchMs = performance.now() - apiStartedAt;
         const apiParseStartedAt = performance.now();
         const productJson = JSON.parse(apiText);
         const apiParseMs = performance.now() - apiParseStartedAt;
+        if (!isMonitorRequestCurrent(request)) return;
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -981,6 +1026,7 @@
           }
         }).catch(() => {});
       } catch (apiError) {
+        if (request.isInvalidated()) return;
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: { source: "ajax-product-json", fetchMs: performance.now() - apiStartedAt,
@@ -988,6 +1034,7 @@
         }).catch(() => {});
       } finally {
         clearTimeout(apiTimeout);
+        request.finish();
       }
     }
     async function pollOfficialPage() {
@@ -1001,7 +1048,8 @@
           pollInFlight || Date.now() < nextPollAt) return;
 
       pollInFlight = true;
-      const controller = new AbortController();
+      const request = monitorRequestGate.begin();
+      const controller = request.controller;
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const requestStartedAtEpoch = Date.now();
       const requestStartedAt = performance.now();
@@ -1016,6 +1064,7 @@
           headers: { Accept: "text/html" },
           signal: controller.signal
         });
+        if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
@@ -1026,6 +1075,7 @@
         }
         if (!response.ok) throw new Error("公式ページの取得に失敗");
         const html = await response.text();
+        if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - requestStartedAt;
         failureStage = "parse";
         const parseStartedAt = performance.now();
@@ -1035,6 +1085,7 @@
         const collectStartedAt = performance.now();
         const items = collect(parsed, location.href);
         const collectMs = performance.now() - collectStartedAt;
+        if (!isMonitorRequestCurrent(request)) return;
         failureStage = "dispatch";
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
@@ -1048,6 +1099,7 @@
         failureCount = 0;
         nextPollAt = requestStartedAtEpoch + 1000;
       } catch (error) {
+        if (request.isInvalidated()) return;
         failureCount += 1;
         const decision = pollingFailureDecision(error, failureCount);
         chrome.runtime.sendMessage({
@@ -1071,12 +1123,14 @@
         }).catch(() => {});
         if (decision.stop) {
           isMonitorOwner = false;
+          invalidateMonitorRequests();
           nextPollAt = Number.MAX_SAFE_INTEGER;
           nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
           chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "poll-html" }).catch(() => {});
         } else nextPollAt = Date.now() + decision.delayMs;
       } finally {
         clearTimeout(timeoutId);
+        request.finish();
         pollInFlight = false;
       }
     }
@@ -1091,7 +1145,8 @@
           collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
 
       collectionPollInFlight = true;
-      const controller = new AbortController();
+      const request = monitorRequestGate.begin();
+      const controller = request.controller;
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const startedAtEpoch = Date.now();
       const startedAt = performance.now();
@@ -1104,6 +1159,7 @@
           method: "GET", credentials: "same-origin", cache: "no-cache",
           headers: { Accept: "text/html" }, signal: controller.signal
         });
+        if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
@@ -1114,6 +1170,7 @@
         }
         if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
         const html = await response.text();
+        if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - startedAt;
         failureStage = "parse";
         const parseStartedAt = performance.now();
@@ -1123,6 +1180,7 @@
         const collectStartedAt = performance.now();
         const items = collect(parsed, collectionUrl);
         const collectMs = performance.now() - collectStartedAt;
+        if (!isMonitorRequestCurrent(request)) return;
         failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
@@ -1130,7 +1188,7 @@
           collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
           totalCount: items.length, pageUrl: collectionUrl
         }, observedAt);
-        if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items);
+        if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items, request.generation);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -1143,6 +1201,7 @@
         collectionFailureCount = 0;
         nextCollectionPollAt = startedAtEpoch + 1000;
       } catch (error) {
+        if (request.isInvalidated()) return;
         collectionFailureCount += 1;
         const decision = pollingFailureDecision(error, collectionFailureCount);
         chrome.runtime.sendMessage({
@@ -1168,12 +1227,14 @@
         }).catch(() => {});
         if (decision.stop) {
           isMonitorOwner = false;
+          invalidateMonitorRequests();
           nextPollAt = Number.MAX_SAFE_INTEGER;
           nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
           chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-html" }).catch(() => {});
         } else nextCollectionPollAt = Date.now() + decision.delayMs;
       } finally {
         clearTimeout(timeoutId);
+        request.finish();
         collectionPollInFlight = false;
       }
     }
