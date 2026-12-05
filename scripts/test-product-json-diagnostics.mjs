@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
-const context = { URL, globalThis: null };
+const context = { URL, TextDecoder, globalThis: null };
 context.globalThis = context;
 vm.runInNewContext(source, context);
 const api = context.MellojoyProductJsonDiagnostics;
@@ -36,6 +36,7 @@ assert.equal(metric.responseBodyPreview, body);
 assert.equal(metric.responseBodyTruncated, false);
 assert.equal(metric.errorName, "HttpError");
 assert.equal(metric.errorMessage, "HTTP 404");
+assert.equal(metric.error, "HTTP 404");
 assert.equal(metric.elapsedMs, 12.5);
 
 const longBody = "x".repeat(api.MAX_BODY_PREVIEW_CHARS + 100);
@@ -46,6 +47,27 @@ const truncated = await api.createFailureMetric({
 });
 assert.equal(truncated.responseBodyPreview.length, api.MAX_BODY_PREVIEW_CHARS);
 assert.equal(truncated.responseBodyTruncated, true);
+
+let streamCancelled = false;
+const streamed = await api.createFailureMetric({
+  productCode: "A035",
+  response: {
+    status: 404,
+    url: response.url,
+    headers: { get: () => "text/html" },
+    clone: () => ({
+      body: {
+        getReader: () => ({
+          async read() { return { value: new TextEncoder().encode("y".repeat(2048)), done: false }; },
+          async cancel() { streamCancelled = true; }
+        })
+      }
+    })
+  }
+});
+assert.equal(streamed.responseBodyPreview.length, api.MAX_BODY_PREVIEW_CHARS);
+assert.equal(streamed.responseBodyTruncated, true);
+assert.equal(streamCancelled, true, "上限到達後はレスポンス本文ストリームをキャンセルする");
 
 const networkFailure = await api.createFailureMetric({
   productCode: "A035",
