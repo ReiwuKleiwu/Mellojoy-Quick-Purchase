@@ -11,17 +11,40 @@
     };
   }
 
+  async function readBoundedBody(response, limit) {
+    if (!response || typeof response.clone !== "function") return { text: "", truncated: false };
+    try {
+      const clone = response.clone();
+      const reader = clone.body?.getReader?.();
+      if (reader) {
+        const decoder = new TextDecoder();
+        let text = "";
+        let finished = false;
+        while (text.length <= limit) {
+          const part = await reader.read();
+          if (part.done) {
+            finished = true;
+            break;
+          }
+          text += decoder.decode(part.value, { stream: true });
+          if (text.length > limit) {
+            await reader.cancel().catch(() => {});
+            break;
+          }
+        }
+        text += decoder.decode();
+        return { text: text.slice(0, limit), truncated: !finished || text.length > limit };
+      }
+      return { text: await clone.text(), truncated: false };
+    } catch {
+      return { text: "", truncated: false };
+    }
+  }
+
   async function createFailureMetric(input = {}) {
     const response = input.response || null;
-    let body = "";
-    if (response && typeof response.clone === "function") {
-      try {
-        body = await response.clone().text();
-      } catch {
-        body = "";
-      }
-    }
-    const normalized = normalizePreview(body);
+    const body = await readBoundedBody(response, MAX_BODY_PREVIEW_CHARS);
+    const normalized = normalizePreview(body.text);
     let responseUrl = "";
     try {
       responseUrl = response?.url ? new URL(response.url).href : "";
@@ -39,9 +62,10 @@
       status: Number.isFinite(status) && status > 0 ? status : null,
       contentType: String(contentType).slice(0, 160),
       responseBodyPreview: normalized.preview,
-      responseBodyTruncated: normalized.truncated,
+      responseBodyTruncated: body.truncated || normalized.truncated,
       errorName: String(input.error?.name || "").slice(0, 80),
       errorMessage: String(input.error?.message || input.error || "").slice(0, 240),
+      error: String(input.error?.message || input.error || "").slice(0, 240),
       elapsedMs: Number.isFinite(Number(input.elapsedMs)) ? Math.max(0, Number(input.elapsedMs)) : null
     };
   }
