@@ -17,6 +17,8 @@ jobs:
           node-version: 24
       - name: Validate manifest and product catalog
         run: node scripts/validate.mjs
+      - name: Reproduce A035 Product JSON HTTP 404 URL path with mocked fetch
+        run: node scripts/test-a035-product-json-404.mjs
       - name: Test backup restore and catalog export
         run: node scripts/test-backup-utils.mjs
       - name: Test product detection scenarios
