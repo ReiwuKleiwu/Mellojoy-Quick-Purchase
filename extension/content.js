@@ -705,17 +705,21 @@
       const productRequestDurations = new Map();
       let productJsonWallStartedAt = null;
       let productJsonWallEndedAt = null;
-      const loadProductJson = handle => {
+      const loadProductJson = (handle, productCode) => {
         if (!productRequests.has(handle)) {
           productRequests.set(handle, (async () => {
             const requestStartedAt = performance.now();
             if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
             const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
             const controller = linkedRequest.controller;
-            const timeout = setTimeout(() => controller.abort(), 5000);
+            let timedOut = false;
+            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 5000);
+            const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js");
+            const requestUrl = new URL(requestPath, location.origin).href;
+            let response = null;
             try {
               if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
-              const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
+              response = await fetch(requestPath, {
                 method: "GET", credentials: "same-origin", cache: "no-store",
                 headers: { Accept: "application/json" }, signal: controller.signal
               });
@@ -723,6 +727,21 @@
                 throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
               }
               return await response.json();
+            } catch (error) {
+              // 親preflightによる意図的な中断は診断エラーとして記録しない。
+              // HTTP失敗・JSON解析失敗・ネットワーク失敗・個別タイムアウトのみ記録する。
+              if (error?.name !== "AbortError" || timedOut) {
+                try {
+                  const metrics = await MellojoyProductJsonDiagnostics.createFailureMetric({
+                    productCode, handle, requestUrl, response, error,
+                    elapsedMs: performance.now() - requestStartedAt
+                  });
+                  chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
+                } catch (diagnosticError) {
+                  console.warn("Mellojoy Product JSON diagnostic failed", diagnosticError);
+                }
+              }
+              throw error;
             } finally {
               clearTimeout(timeout);
               linkedRequest.cleanup();
@@ -748,7 +767,7 @@
         const hardExpectedVariantId = configuredVariantId || urlVariantId;
         const learnedVariantId = Number(candidate.learnedVariantId) || null;
         let product;
-        try { product = await loadProductJson(handle); }
+        try { product = await loadProductJson(handle, code); }
         catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
         const validationStartedAt = performance.now();
         const resolution = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
