@@ -405,9 +405,9 @@ assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.include
 assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("isMonitorOwner && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
 assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
-assert.ok(contentScript.includes("async function probeAjaxProduct(items)"), "Ajax診断を独立した非同期処理に分離すること");
+assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
 assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の古い監視分岐を残さないこと");
-assert.ok(contentScript.includes("void probeAjaxProduct(items)"), "Ajax診断をHTML監視の完了待ちにしないこと");
+assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
 assert.ok(popupScript.includes('chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status"'), "ポップアップが本日の起動確定日をstorageから読み込むこと");
 assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
