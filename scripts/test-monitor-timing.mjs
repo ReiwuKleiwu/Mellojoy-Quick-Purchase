@@ -3,7 +3,8 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
-const start = source.indexOf("async function probeAjaxProduct(items) {");
+const networkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const start = source.indexOf("async function probeAjaxProduct(items, generation) {");
 const end = source.indexOf("\n    async function pollOfficialPage()", start);
 assert.ok(start >= 0 && end > start, "本番のAjax診断関数を取得できる");
 const helper = source.slice(start, end).trim();
@@ -33,16 +34,21 @@ const sandbox = {
   },
   chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve(); } } }
 };
-const probe = vm.runInNewContext(
-  "(function(){ let ajaxProbeDone = false; " + helper + "; return probeAjaxProduct; })()",
+const harness = vm.runInNewContext(
+  networkUtils + "; (function(){ const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate(); " +
+    "function isMonitorRequestCurrent(request){ return request.isCurrent(); } " +
+    "let ajaxProbeDone = false; " + helper +
+    "; return { probeAjaxProduct, monitorRequestGate }; })()",
   sandbox
 );
+const probe = harness.probeAjaxProduct;
+const generation = harness.monitorRequestGate.getGeneration();
 
-await probe([]);
+await probe([], generation);
 assert.equal(calls.length, 0, "商品URLがない場合は診断リクエストを送らない");
 const sample = [{ url: "https://www.mellojoyjapan.com/products/sample" }];
-await probe(sample);
-await probe(sample);
+await probe(sample, generation);
+await probe(sample, generation);
 assert.equal(calls.length, 1, "同じページ内でAjax診断は1回だけ");
 assert.equal(calls[0].url, "/products/sample.js", "公式商品URLから同一オリジンの診断URLを作る");
 assert.equal(messages.length, 1, "診断結果を1件記録する");
@@ -59,7 +65,7 @@ assert.ok(source.includes("failureCount >= 3"), "連続失敗が3回に達した
 assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");
 assert.ok(source.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
 assert.ok(source.includes("pollingFailureDecision(error, collectionFailureCount)"), "商品一覧取得失敗時も共通の再試行判定を使う");
-assert.ok(source.includes("void probeAjaxProduct(items)"), "JSON診断をHTML監視から切り離して実行する");
+assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
 assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
 console.log("監視タイミング・Ajax診断テスト: PASS");

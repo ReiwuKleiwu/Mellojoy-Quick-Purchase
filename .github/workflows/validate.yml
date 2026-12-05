@@ -39,6 +39,8 @@ jobs:
         run: node scripts/benchmark-detection-to-json.mjs
       - name: Test polling failure policy
         run: node scripts/test-polling-policy.mjs
+      - name: Test monitoring request cancellation and stale response guards
+        run: node scripts/test-monitor-network-cancellation.mjs
       - name: Test product card boundaries
         run: node scripts/test-product-card-boundaries.mjs
       - name: Test monitoring page selection
@@ -66,6 +68,8 @@ jobs:
           node --check extension/background.js
           node --check extension/content.js
           node --check extension/purchase-network-utils.js
+          node --check extension/monitor-network-utils.js
+          node --check scripts/test-monitor-network-cancellation.mjs
           node --check extension/page-bridge.js
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
