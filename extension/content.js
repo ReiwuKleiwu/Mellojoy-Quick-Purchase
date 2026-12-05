@@ -1034,6 +1034,7 @@
         }).catch(() => {});
       } finally {
         clearTimeout(apiTimeout);
+        if (request.isInvalidated()) ajaxProbeDone = false;
         request.finish();
       }
     }
