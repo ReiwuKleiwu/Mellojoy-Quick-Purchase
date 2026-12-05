@@ -122,7 +122,8 @@
     "name": "メロジョイの日",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 51085871874288
   },
   {
     "code": "A089-1",
@@ -879,20 +880,23 @@
     "name": "クリスマスジンジャーブレッドシリーズ",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 51244933808368
   },
   {
     "code": "Z095-1",
     "name": "クリスマスイブの大変身！",
     "texture": "もちもちもち",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 51245492535536
   },
   {
     "code": "Z095-2",
     "name": "クリスマスストッキングのクリームわん",
     "texture": "もちもちもち",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 51245719388400
   }
 ]
