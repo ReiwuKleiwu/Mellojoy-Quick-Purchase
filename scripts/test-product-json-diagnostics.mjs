@@ -32,7 +32,7 @@ assert.equal(metric.requestUrl, response.url);
 assert.equal(metric.responseUrl, response.url);
 assert.equal(metric.status, 404);
 assert.equal(metric.contentType, "text/html; charset=utf-8");
-assert.equal(metric.responseBodyPreview, body);
+assert.equal(metric.responseBodyPreview, "<html> Product not found </html>");
 assert.equal(metric.responseBodyTruncated, false);
 assert.equal(metric.errorName, "HttpError");
 assert.equal(metric.errorMessage, "HTTP 404");
