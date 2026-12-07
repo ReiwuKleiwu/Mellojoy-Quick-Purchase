@@ -267,7 +267,7 @@ assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
-assert.ok(background.includes("カート内に希望商品以外の商品"), "SKU不一致時にチェックアウトへ進まないこと");
+assert.ok(background.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
 assert.ok(background.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
 assert.ok(background.includes("cart.items.length !== expected.length"), "不足・余分な商品行があるカートを停止すること");
 assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
@@ -294,21 +294,21 @@ assert.equal(buildVerifiedVariantMappings([learnedCandidate], [{ ...learnedCartI
 assert.equal(buildVerifiedVariantMappings([learnedCandidate], [learnedCartItem, learnedCartItem], {}, 123)["Z072-8"], undefined, "重複カート行から学習しないこと");
 assert.equal(buildVerifiedVariantMappings([{ ...learnedCandidate, variantId: 600000000099 }], [learnedCartItem], {}, 123)["Z072-8"], undefined, "候補IDとカートID不一致なら学習しないこと");
 assert.ok(contentScript.includes("variant_id: Number(item.variant_id) || null"), "カートJSONからvariant_idを引き継ぐこと");
-const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜" };
-const validCart = { item_count: 1, items: [{ sku: "Z071-6", product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
-assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "SKU・商品名・バリエーション・数量が一致するカートを許可すること");
+const cartCandidate = { code: "Z071-6", name: "桜シーズン", variantName: "桜", variantId: 710006 };
+const validCart = { item_count: 1, items: [{ sku: "Z071-6", variant_id: 710006, product_title: "桜シーズン", title: "桜シーズン - 桜", variant_title: "桜", quantity: 1 }] };
+assert.equal(validateCartSnapshot(validCart, cartCandidate).ok, true, "variant ID・商品名・数量が一致するカートを許可すること");
 assert.equal(validateCartSnapshot({ item_count: 2, items: validCart.items }, cartCandidate).ok, false, "カート全体の合計数量が2個なら拒否すること");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "Default Title" }] }, cartCandidate).ok, false, "希望バリエーションがDefault Titleに置き換わった場合は拒否すること");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "" }] }, cartCandidate).ok, false, "希望バリエーション情報が欠落した場合は拒否すること");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], sku: "Z071-7" }] }, cartCandidate).ok, false, "別SKUを拒否すること");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "Default Title" }] }, cartCandidate).ok, true, "variant ID一致時はDefault Titleだけでは拒否しないこと");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "" }] }, cartCandidate).ok, true, "variant title欠落だけでは拒否しないこと");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], sku: "Z071-7" }] }, cartCandidate).ok, true, "variant ID一致時は別SKUだけでは拒否しないこと");
 assert.equal(validateCartSnapshot({ item_count: 2, items: [{ ...validCart.items[0], quantity: 2 }] }, cartCandidate).ok, false, "数量2個を拒否すること");
 assert.equal(validateCartSnapshot({ item_count: 2, items: [validCart.items[0], { ...validCart.items[0], sku: "A018" }] }, cartCandidate).ok, false, "他商品が同梱されたカートを拒否すること");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], sku: "" }] }, cartCandidate).ok, false, "SKU不明のカートを拒否すること");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "浴衣" }] }, cartCandidate).ok, false, "別バリエーションを拒否すること");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], sku: "" }] }, cartCandidate).ok, true, "SKU欠落だけでは拒否しないこと");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...validCart.items[0], variant_title: "浴衣" }] }, cartCandidate).ok, true, "variant ID一致時はvariant title不一致だけでは拒否しないこと");
 
 const variantCartCandidate = { code: "A035", name: "ミニランド", variantName: "2 * ボックス", variantId: 49705257763056 };
 const matchingCart = { item_count: 1, items: [{ sku: "A035", variant_id: 49705257763056, quantity: 1, product_title: "Mellojoy ミニランド A035", variant_title: "2 * ボックス" }] };
-assert.equal(validateCartSnapshot(matchingCart, [variantCartCandidate]).ok, true, "SKU・variant ID・商品名・バリエーションが一致するカートを許可すること");
+assert.equal(validateCartSnapshot(matchingCart, [variantCartCandidate]).ok, true, "variant ID・商品名・数量が一致するカートを許可すること");
 const wrongVariantCart = { item_count: 1, items: [{ ...matchingCart.items[0], variant_id: 50438587187440 }] };
 assert.equal(validateCartSnapshot(wrongVariantCart, [variantCartCandidate]).ok, false, "variant IDが異なるカートを拒否すること");
 
