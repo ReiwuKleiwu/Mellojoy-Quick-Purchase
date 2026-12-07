@@ -62,7 +62,7 @@ export function validateVariantIdDocumentation(catalog, markdown) {
   const section = markdown.slice(sectionIndex);
   const documented = new Map();
   for (const line of section.split("\n")) {
-    const match = line.match(/^\|\s*([AZ]\d{3}(?:-\d{1,2})?)（[^|]*）\s*\|\s*(\d+)\s*\|/);
+    const match = line.match(/^\|\s*([ADZ]\d{3}(?:-\d{1,2})?)（[^|]*）\s*\|\s*(\d+)\s*\|/);
     if (!match) continue;
     const [, code, idText] = match;
     if (documented.has(code)) throw new Error("variant IDの記載が重複しています: " + code);
