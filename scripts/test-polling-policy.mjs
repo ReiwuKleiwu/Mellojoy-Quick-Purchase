@@ -2,13 +2,13 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/content.js", "utf8");
-function extract(startText, endText, label) {
-  const start = source.indexOf(startText), end = source.indexOf(endText, start);
-  assert.ok(start >= 0 && end > start, label + "を本番コードから取得できる");
-  return source.slice(start, end).trim();
-}
-const policy = vm.runInNewContext("(" + extract("function pollingResponsePolicy(", "\n  function pollingFailureDecision(", "HTTP応答ポリシー") + ")", { URL, Number });
-const decide = vm.runInNewContext("(" + extract("function pollingFailureDecision(", "\n  function stockState(", "再試行判定") + ")", { Math, Number, String });
+const utility = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const context = vm.createContext({ URL, AbortController });
+vm.runInContext(utility, context, { timeout: 1000 });
+const policy = context.MellojoyMonitorNetwork.pollingResponsePolicy;
+const decide = context.MellojoyMonitorNetwork.pollingFailureDecision;
+assert.equal(typeof policy, "function", "HTTP応答ポリシーを監視通信ユーティリティから取得できる");
+assert.equal(typeof decide, "function", "再試行判定を監視通信ユーティリティから取得できる");
 for (const status of [400, 401, 403, 404, 429, 430]) assert.equal(policy(status, "https://www.mellojoyjapan.com/").stop, true, "HTTP " + status + " 即時停止");
 assert.equal(policy(503, "https://www.mellojoyjapan.com/").stop, false, "HTTP 503 再試行");
 assert.equal(policy(408, "https://www.mellojoyjapan.com/").stop, false, "HTTP 408 再試行");
