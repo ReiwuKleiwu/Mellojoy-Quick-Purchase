@@ -1088,7 +1088,7 @@ function downloadPerformanceData(format) {
         "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
         "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
         "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "detectionToCartMs", "cartProcessMs",
+        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
         "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
         "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount",
         "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
@@ -1224,7 +1224,7 @@ $("#exportFullBackup").addEventListener("click", async () => {
     downloadLocalJson("mellojoy-full-backup-" + stamp + ".json", envelope);
     const summary = MellojoyBackupUtils.summarizeBackup(envelope.data);
     status.textContent = "バックアップを作成しました。候補 " + summary.candidates + "件／新規発見 " +
-      summary.discoveredProducts + "件／画像 " + summary.imageLibrary + "件／計測 " + summary.performanceMetrics + "件。";
+      summary.discoveredProducts + "件／画像 " + summary.imageLibrary + "件／計測 " + summary.performanceMetrics + "件（通常 " + summary.normalPerformanceMetrics + "／重要 " + summary.criticalPerformanceMetrics + "）。";
   } catch (error) {
     status.textContent = "バックアップ失敗: " + String(error.message || error);
     alert(status.textContent);
