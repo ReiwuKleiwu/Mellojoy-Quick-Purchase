@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/content.js", "utf8");
 const parserStart = source.indexOf("function parseOfficialVariantId(");
-const parserEnd = source.indexOf("\n  function pollingResponsePolicy", parserStart);
+const parserEnd = source.indexOf("\n  function stockState", parserStart);
 const start = source.indexOf("function findProductCard("), end = source.indexOf("\n  function collect(", start);
 assert.ok(parserStart >= 0 && parserEnd > parserStart, "本番のvariant ID解析関数を取得できる");
 assert.ok(start >= 0 && end > start, "本番の商品カード判定関数を取得できる");
