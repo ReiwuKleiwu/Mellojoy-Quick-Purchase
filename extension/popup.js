@@ -201,8 +201,9 @@ async function fetchOfficialThumbnails() {
         if (ambiguous || codes.length !== 1) ambiguousCards++;
         const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
         if (sourceCode) imageByCode.set(sourceCode, imageUrl);
-        const codeAlreadyHasImage = sourceCode && candidates.some(candidate =>
-          String(candidate.code || "").toUpperCase() === sourceCode && !candidate.manualImageUrl
+        const codeAlreadyHasImage = sourceCode && seedCodes.has(sourceCode) && candidates.some(candidate =>
+          String(candidate.code || "").toUpperCase() === sourceCode &&
+          Boolean(candidate.imageUrl || candidate.manualImageUrl || candidate.autoImageUrl)
         );
         if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;
         const id = href + "|" + imageUrl;
