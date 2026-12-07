@@ -100,10 +100,15 @@
   }
 
   function summarize(storage) {
-    const normal = Array.isArray(storage?.performanceMetrics) ? storage.performanceMetrics.length : 0;
-    const critical = Array.isArray(storage?.criticalPerformanceMetrics) ? storage.criticalPerformanceMetrics.length : 0;
-    const legacy = storage?.performanceMetricsSchemaVersion === SCHEMA_VERSION ? 0 : 0;
-    return { normal, critical, total: normal + critical + legacy };
+    const buckets = storage?.performanceMetricsSchemaVersion === SCHEMA_VERSION
+      ? {
+          performanceMetrics: Array.isArray(storage.performanceMetrics) ? storage.performanceMetrics : [],
+          criticalPerformanceMetrics: Array.isArray(storage.criticalPerformanceMetrics) ? storage.criticalPerformanceMetrics : []
+        }
+      : partitionLegacyMetrics(storage?.performanceMetrics, storage?.criticalPerformanceMetrics);
+    const normal = buckets.performanceMetrics.length;
+    const critical = buckets.criticalPerformanceMetrics.length;
+    return { normal, critical, total: normal + critical };
   }
 
   globalThis.MellojoyPerformanceLogUtils = Object.freeze({
