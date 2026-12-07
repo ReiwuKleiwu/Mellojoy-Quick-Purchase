@@ -39,27 +39,5 @@
     }
     return next;
   }
-  function assignedImageUrls(candidates) {
-    const urls = new Set();
-    for (const item of Array.isArray(candidates) ? candidates : []) {
-      for (const value of [item?.imageUrl, item?.manualImageUrl, item?.autoImageUrl]) {
-        if (typeof value === "string" && value.trim()) urls.add(value.trim());
-      }
-    }
-    return urls;
-  }
-  function pruneAssignedImages(images, candidates) {
-    const assigned = assignedImageUrls(candidates);
-    const seen = new Set();
-    return (Array.isArray(images) ? images : []).filter(image => {
-      const url = typeof image?.url === "string" ? image.url.trim() : "";
-      if (!url || assigned.has(url) || seen.has(url)) return false;
-      seen.add(url);
-      return true;
-    });
-  }
-  root.MellojoyThumbnailUtils = Object.freeze({
-    isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual,
-    assignedImageUrls, pruneAssignedImages
-  });
+  root.MellojoyThumbnailUtils = Object.freeze({ isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual });
 })(globalThis);

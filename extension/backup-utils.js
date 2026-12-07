@@ -8,8 +8,6 @@
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
-    const thumbnailUtils = globalThis.MellojoyThumbnailUtils;
-    if (thumbnailUtils) data.imageLibrary = thumbnailUtils.pruneAssignedImages(data.imageLibrary, data.candidates);
     const logUtils = globalThis.MellojoyPerformanceLogUtils;
     if (logUtils) Object.assign(data, logUtils.partitionLegacyMetrics(
       data.performanceMetrics, data.criticalPerformanceMetrics
@@ -86,8 +84,6 @@
     merged.monitorOwnerTabId = null;
     merged.purchaseSession = { status: "idle" };
     merged.status = "バックアップから復元済み（監視停止）";
-    const thumbnailUtils = globalThis.MellojoyThumbnailUtils;
-    if (thumbnailUtils) merged.imageLibrary = thumbnailUtils.pruneAssignedImages(merged.imageLibrary, merged.candidates);
     const logUtils = globalThis.MellojoyPerformanceLogUtils;
     if (logUtils) Object.assign(merged, logUtils.partitionLegacyMetrics(
       merged.performanceMetrics, merged.criticalPerformanceMetrics

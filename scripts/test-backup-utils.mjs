@@ -38,7 +38,7 @@ assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニラン�
 assert.equal(merged.candidates.find(x => x.code === "A040").name, "現在PCだけの商品", "現在PCにしかない候補を保持する");
 assert.equal(merged.imageLibrary.length, 1, "復元時に割り当て済み画像を除外し、未割り当て画像だけ統合する");
 assert.equal(merged.imageLibrary[0].id, "unassigned-image", "未割り当て画像は復元後も保持する");
-assert.equal(merged.candidates.find(x => x.code === "A035").imageUrl, original.candidates[0].imageUrl, "商品に割り当てた画像URLはバックアップから復元する");
+assert.equal(merged.candidates.find(x => x.code === "A035").imageUrl, "https://cdn.shopify.com/s/files/1/0000/local.webp", "現在PCの商品画像URLを保持する");
 assert.equal(merged.productJsonSnapshots.length, 1, "商品JSON履歴をhandle単位で重複排除する");
 assert.equal(merged.productJsonSnapshots[0].versions.length, 2, "別PCで取得した商品JSON履歴を統合する");
 assert.equal(merged.enabled, false);

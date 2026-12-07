@@ -139,8 +139,7 @@ async function fetchOfficialThumbnails() {
     const seed = await catalogResponse.json();
     const seedCodes = new Set(seed.map(item => String(item.code).toUpperCase()));
     const imageByCode = new Map();
-    const assignedImageUrls = MellojoyThumbnailUtils.assignedImageUrls(candidates);
-    const libraryById = new Map(MellojoyThumbnailUtils.pruneAssignedImages(imageLibrary, candidates).map(item => [item.id, item]));
+    const libraryById = new Map((imageLibrary || []).map(item => [item.id, item]));
     const seen = new Set();
     let pagesRead = 0;
     let ambiguousCards = 0;
@@ -200,11 +199,6 @@ async function fetchOfficialThumbnails() {
         const sourceCode = !ambiguous && codes.length === 1 ? codes[0] : "";
         if (ambiguous || codes.length !== 1) ambiguousCards++;
         const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
-        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
-        const codeAlreadyHasImage = sourceCode && candidates.some(candidate =>
-          String(candidate.code || "").toUpperCase() === sourceCode && !candidate.manualImageUrl
-        );
-        if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;
         const id = href + "|" + imageUrl;
         const previous = libraryById.get(id) || {};
         libraryById.set(id, {
@@ -219,6 +213,7 @@ async function fetchOfficialThumbnails() {
           addedAt: previous.addedAt || Date.now(),
           lastSeenAt: Date.now()
         });
+        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
       }
 
       pagesRead++;
@@ -235,8 +230,7 @@ async function fetchOfficialThumbnails() {
       if (item.imageUrl !== imageUrl) updated++;
       return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
-    const nextLibrary = MellojoyThumbnailUtils.pruneAssignedImages([...libraryById.values()], next)
-      .sort((a, b) => (b.lastSeenAt || b.addedAt || 0) - (a.lastSeenAt || a.addedAt || 0));
+    const nextLibrary = [...libraryById.values()].sort((a, b) => (b.lastSeenAt || b.addedAt || 0) - (a.lastSeenAt || a.addedAt || 0));
     await chrome.storage.local.set({
       candidates: next,
       imageLibrary: nextLibrary,
@@ -535,10 +529,7 @@ async function refreshPopup() {
       if (!cleanName) { alert("商品名を空欄にはできません。"); return; }
       const latest = await chrome.storage.local.get("candidates");
       const updated = (latest.candidates || []).map(candidate => candidate.code === item.code ? { ...candidate, name: cleanName } : candidate);
-      await chrome.storage.local.set({
-        candidates: updated,
-        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
-      });
+      await chrome.storage.local.set({ candidates: updated });
       await refreshPopup();
     });
     const remove = document.createElement("button");
@@ -850,7 +841,7 @@ async function refreshPopup() {
     });
     linkButton.addEventListener("click", async () => {
       if (!selectedTarget) { alert("統合先の商品を選択してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries", "imageLibrary"]);
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries"]);
       const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
       if (!selected) { alert("統合先の商品が見つかりません。"); return; }
       const updatedCandidates = (latest.candidates || []).map(candidate =>
@@ -860,9 +851,6 @@ async function refreshPopup() {
       const key = discoveryKey(item);
       await chrome.storage.local.set({
         candidates: updatedCandidates,
-        imageLibrary: applyImage.checked
-          ? MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updatedCandidates)
-          : (latest.imageLibrary || []),
         discoveredProducts: (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key),
         deletedDiscoveries: [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500)
       });
@@ -879,7 +867,7 @@ async function refreshPopup() {
       const texture = textureManual.value.trim() || textureSelect.value || "未分類";
       if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
       if (!name) { alert("商品名を入力してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries"]);
       const current = latest.candidates || [];
       const series = [...(latest.productSeries || [])];
       if (current.some(candidate => candidate.code === code)) { alert("同じ商品コードが登録済みです。既存商品への統合を選択してください。"); return; }
@@ -910,12 +898,7 @@ async function refreshPopup() {
         texture, status: "未確認", enabledForPurchase: false, priority: current.length,
         ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
       };
-      const updatedCandidates = [...current, newCandidate];
-      await chrome.storage.local.set({
-        candidates: updatedCandidates,
-        productSeries: series,
-        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updatedCandidates)
-      });
+      await chrome.storage.local.set({ candidates:[...current,newCandidate], productSeries:series });
       await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
       await refreshPopup();
     });
@@ -1046,7 +1029,7 @@ function renderImageLibrary(images, candidates) {
     assign.disabled = !image.url || !MellojoyThumbnailUtils.isOfficialImageUrl(image.url);
     assign.addEventListener("click", async () => {
       if (!select.value) { alert("割り当て先の商品を選択してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "imageLibrary"]);
+      const latest = await chrome.storage.local.get("candidates");
       const target = (latest.candidates || []).find(candidate => candidate.code === select.value);
       if (!target) { alert("割り当て先の商品が見つかりません。"); return; }
       const updated = latest.candidates.map(candidate =>

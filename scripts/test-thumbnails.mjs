@@ -37,18 +37,4 @@ const autoUpdated = utils.applyAuto({ code: "A036" }, autoUrl);
 assert.equal(autoUpdated.imageUrl, autoUrl, "SKU完全一致の自動画像を登録する");
 assert.equal(autoUpdated.thumbnailSource, "official-exact-sku", "自動画像の取得元を記録する");
 
-const assignedSet = utils.assignedImageUrls([
-  { imageUrl: autoUrl, manualImageUrl: manualUrl },
-  { autoImageUrl: "https://cdn.shopify.com/s/files/1/0000/legacy.jpg" }
-]);
-assert.equal(assignedSet.has(autoUrl), true, "自動画像URLを割り当て済みとして扱う");
-assert.equal(assignedSet.has(manualUrl), true, "手動画像URLを割り当て済みとして扱う");
-const pruned = utils.pruneAssignedImages([
-  { id: "assigned-auto", url: autoUrl },
-  { id: "assigned-manual", url: manualUrl },
-  { id: "unassigned", url: "https://cdn.shopify.com/s/files/1/0000/new.jpg" },
-  { id: "duplicate", url: "https://cdn.shopify.com/s/files/1/0000/new.jpg" }
-], [{ imageUrl: autoUrl, manualImageUrl: manualUrl }, { autoImageUrl: "https://cdn.shopify.com/s/files/1/0000/legacy.jpg" }]);
-assert.deepEqual(Array.from(pruned, item => item.id), ["unassigned"], "割り当て済み・重複URLをライブラリから除外する");
-
-console.log("サムネイルテストOK: 公式URL制限 / 手動割り当て / 自動上書き防止 / 割り当て解除 / 画像ライブラリ重複排除");
+console.log("サムネイルテストOK: 公式URL制限 / 手動割り当て / 自動上書き防止 / 割り当て解除 / 自動画像復元");
