@@ -535,10 +535,7 @@ async function refreshPopup() {
       if (!cleanName) { alert("商品名を空欄にはできません。"); return; }
       const latest = await chrome.storage.local.get("candidates");
       const updated = (latest.candidates || []).map(candidate => candidate.code === item.code ? { ...candidate, name: cleanName } : candidate);
-      await chrome.storage.local.set({
-        candidates: updated,
-        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
-      });
+      await chrome.storage.local.set({ candidates: updated });
       await refreshPopup();
     });
     const remove = document.createElement("button");
@@ -1052,7 +1049,10 @@ function renderImageLibrary(images, candidates) {
       const updated = latest.candidates.map(candidate =>
         candidate.code === select.value ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
       );
-      await chrome.storage.local.set({ candidates: updated });
+      await chrome.storage.local.set({
+        candidates: updated,
+        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
+      });
       await refreshPopup();
     });
     card.append(preview, info, select, assign);
