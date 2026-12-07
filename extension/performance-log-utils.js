@@ -28,7 +28,20 @@
       const removed = result.shift();
       if (removed !== undefined) bytes -= recordBytes(removed);
     }
-    return result;
+    return { records: result, bytes: Math.max(2, bytes) };
+  }
+
+  function appendToBucket(records, entry, maxCount, maxBytes, knownBytes) {
+    const result = Array.isArray(records) ? records.slice() : [];
+    result.push(entry);
+    let bytes = Number.isFinite(knownBytes) && knownBytes >= 2
+      ? knownBytes + recordBytes(entry)
+      : result.reduce((sum, item) => sum + recordBytes(item), 2);
+    while (result.length > maxCount || bytes > maxBytes) {
+      const removed = result.shift();
+      if (removed !== undefined) bytes -= recordBytes(removed);
+    }
+    return { records: result, bytes: Math.max(2, bytes) };
   }
 
   function partitionLegacyMetrics(records, existingCritical = []) {
@@ -37,9 +50,13 @@
     for (const entry of Array.isArray(records) ? records : []) {
       (isCriticalMetric(entry?.metrics) ? critical : normal).push(entry);
     }
+    const normalBucket = trimBucket(normal, NORMAL_LIMIT, NORMAL_BYTE_LIMIT);
+    const criticalBucket = trimBucket(critical, CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT);
     return {
-      performanceMetrics: trimBucket(normal, NORMAL_LIMIT, NORMAL_BYTE_LIMIT),
-      criticalPerformanceMetrics: trimBucket(critical, CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT),
+      performanceMetrics: normalBucket.records,
+      performanceMetricsBytes: normalBucket.bytes,
+      criticalPerformanceMetrics: criticalBucket.records,
+      criticalPerformanceMetricsBytes: criticalBucket.bytes,
       performanceMetricsSchemaVersion: SCHEMA_VERSION
     };
   }
@@ -49,19 +66,23 @@
     const migrated = base.performanceMetricsSchemaVersion === SCHEMA_VERSION
       ? {
           performanceMetrics: Array.isArray(base.performanceMetrics) ? base.performanceMetrics : [],
+          performanceMetricsBytes: base.performanceMetricsBytes,
           criticalPerformanceMetrics: Array.isArray(base.criticalPerformanceMetrics) ? base.criticalPerformanceMetrics : [],
+          criticalPerformanceMetricsBytes: base.criticalPerformanceMetricsBytes,
           performanceMetricsSchemaVersion: SCHEMA_VERSION
         }
       : partitionLegacyMetrics(base.performanceMetrics, base.criticalPerformanceMetrics);
     const critical = isCriticalMetric(entry?.metrics);
     if (critical) {
-      migrated.criticalPerformanceMetrics = trimBucket(
-        [...migrated.criticalPerformanceMetrics, entry], CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT
-      );
+      const bucket = appendToBucket(migrated.criticalPerformanceMetrics, entry,
+        CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT, migrated.criticalPerformanceMetricsBytes);
+      migrated.criticalPerformanceMetrics = bucket.records;
+      migrated.criticalPerformanceMetricsBytes = bucket.bytes;
     } else {
-      migrated.performanceMetrics = trimBucket(
-        [...migrated.performanceMetrics, entry], NORMAL_LIMIT, NORMAL_BYTE_LIMIT
-      );
+      const bucket = appendToBucket(migrated.performanceMetrics, entry,
+        NORMAL_LIMIT, NORMAL_BYTE_LIMIT, migrated.performanceMetricsBytes);
+      migrated.performanceMetrics = bucket.records;
+      migrated.performanceMetricsBytes = bucket.bytes;
     }
     return migrated;
   }
