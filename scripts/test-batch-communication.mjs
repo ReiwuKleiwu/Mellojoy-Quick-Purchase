@@ -274,9 +274,12 @@ assert.equal(baselineFailure.result.status, "stopped", "カート事前確認失
 assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追加POSTしない");
 assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
 
-const unavailable = await runScenario("all products unavailable", { unavailableAll: true });
-assert.equal(unavailable.result.status, "stopped", "全商品が在庫なしなら停止する");
-assert.equal(unavailable.postCount, 0, "在庫なし商品を追加POSTしない");
+const unavailable = await runScenario("all products report unavailable", { unavailableAll: true });
+assert.equal(unavailable.result.status, "cart-added", "全商品がavailable=falseでも商品識別情報が一致すればCart API追加を試みる");
+assert.equal(unavailable.postCount, 1, "在庫状態を確認せず1回だけ追加POSTする");
+assert.equal(unavailable.result.metrics.batchVariantIds.length, 2, "在庫なし表示でも確定したVariant IDをpayloadに含める");
+assert.ok(unavailable.result.metrics.variantMatches.every(item => item.observations?.availabilityValues?.[0]?.available === false),
+  "available=falseの観測値を購入判定とは分離して診断ログへ残す");
 
 const partialProductFailure = await runScenario("one product API failure", {
   productFailureFor: candidates[0].code

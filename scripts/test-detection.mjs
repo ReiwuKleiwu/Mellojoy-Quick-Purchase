@@ -168,10 +168,12 @@ const soldOut = await detect({
     state: "sold-out", isProductPage: false
   }]
 });
-assert.equal(soldOut.tabUpdates.length, 0, "売り切れ商品では商品ページ遷移を開始しない");
-assert.equal(soldOut.state.purchaseSession.status, "idle", "売り切れ商品では購入セッションを開始しない");
+assert.equal(soldOut.tabUpdates.length, 0, "売り切れ表示の商品も商品ページへ個別遷移しない");
+assert.equal(soldOut.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "売り切れ表示だけでは候補検知を止めない");
+assert.equal(soldOut.state.purchaseSession.status, "adding-to-cart", "在庫表示が売り切れでも商品識別情報の照合へ進む");
+assert.equal(soldOut.state.purchaseSession.batchCandidates[0]?.detectedState, "sold-out", "売り切れ表示は診断情報として候補に保持する");
 
-console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位順の複数候補 / 売り切れ除外");
+console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位順の複数候補 / 在庫表示非ゲート");
 
 
 const bothVariants = await detect({

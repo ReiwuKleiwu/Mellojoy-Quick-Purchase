@@ -361,7 +361,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const candidate = candidates.find(item => item.code === purchaseSession.code);
     if (!candidate || candidate.status === "コード不一致") return;
     const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
-    if (productPage?.state === "available") {
+    if (productPage) {
       const readyCandidate = {
         ...candidate,
         parentCode: parentOf(candidate),
@@ -387,7 +387,6 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     for (let index = 0; index < priorityCandidates.length; index++) {
       const candidate = priorityCandidates[index];
       const page = items.find(item =>
-        item.state !== "sold-out" &&
         item.isProductPage !== true &&
         /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(item.url || "")) &&
         matchesCandidate(item, candidate)
@@ -411,7 +410,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         ...match.candidate,
         url: match.page.url,
         variantId: Number(match.candidate.variantId || match.page.variantId) || null,
-        detectedState: match.page.state
+        detectedState: match.page.state,
+        inventoryGate: "not-checked"
       }));
       const testRun = {
         at: Date.now(),
