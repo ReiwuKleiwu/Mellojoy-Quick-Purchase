@@ -76,6 +76,13 @@ const wrongVariantId = simulateFastPurchaseFlow({
 assert.equal(wrongVariantId.ok, false, "別variant IDのカートは停止する");
 assert.equal(wrongVariantId.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "variant ID不一致でチェックアウトへ進まない");
 
+const mismatchedProductVariant = simulateFastPurchaseFlow({
+  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
+  variantMatches: false
+});
+assert.equal(mismatchedProductVariant.ok, false, "Product JSON上のvariant ID不一致は停止する");
+assert.equal(mismatchedProductVariant.stages.some(stage => stage.name === "カート投入"), false, "variant ID不一致ではカート追加を試みない");
+
 const skuMismatchOnly = simulateFastPurchaseFlow({
   stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
   cart: { itemCount: 1, variantId: 710006, sku: "Z071-7", quantity: 1 }
@@ -83,9 +90,10 @@ const skuMismatchOnly = simulateFastPurchaseFlow({
 assert.equal(skuMismatchOnly.ok, true, "variant IDが一致していればSKU不一致だけでは停止しない");
 
 const unavailableButIdentified = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 }
+  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
+  inventoryAvailable: false
 });
-assert.equal(unavailableButIdentified.ok, true, "在庫情報が取得不能でも商品とvariant IDを特定できればチェックアウトへ進む");
+assert.equal(unavailableButIdentified.ok, true, "available=falseでも商品とvariant IDを特定できればチェックアウトへ進む");
 assert.equal(unavailableButIdentified.stages.some(stage => stage.name === "カート投入"), true, "在庫状態の確認を待たずにカート追加を試みる");
 
 console.log("3秒以内・高速購入フロー模擬テスト");
