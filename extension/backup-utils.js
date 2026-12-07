@@ -2,7 +2,7 @@
   "use strict";
   const BACKUP_FORMAT = "mellojoy-quick-purchase-backup";
   const BACKUP_VERSION = 1;
-  const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 5000, detectionTestRuns: 100 };
+  const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 20000, criticalPerformanceMetrics: 5000, detectionTestRuns: 100 };
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const clone = value => JSON.parse(JSON.stringify(value));
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
@@ -65,6 +65,10 @@
     merged.monitorOwnerTabId = null;
     merged.purchaseSession = { status: "idle" };
     merged.status = "バックアップから復元済み（監視停止）";
+    const logUtils = globalThis.MellojoyPerformanceLogUtils;
+    if (logUtils) Object.assign(merged, logUtils.partitionLegacyMetrics(
+      merged.performanceMetrics, merged.criticalPerformanceMetrics
+    ));
     return merged;
   }
   function summarizeBackup(data) {
@@ -75,7 +79,7 @@
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),
-      performanceMetrics: count("performanceMetrics")
+      performanceMetrics: count("performanceMetrics") + count("criticalPerformanceMetrics"),\n      normalPerformanceMetrics: count("performanceMetrics"),\n      criticalPerformanceMetrics: count("criticalPerformanceMetrics")
     };
   }
   function buildCatalogProposal(canonicalCatalog, candidates) {
