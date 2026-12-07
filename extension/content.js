@@ -212,12 +212,12 @@
     }
     return [...found.values()];
   }
+  const STOCK_STATE_CONFIRMATION_COUNT = 2;
+  const STOCK_STATE_CONFIRMATION_WINDOW_MS = 5000;
   function isMonitorablePage(pathname, sessionStatus) {
     return pathname === "/" ||
       (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
-  const STOCK_STATE_CONFIRMATION_COUNT = 2;
-  const STOCK_STATE_CONFIRMATION_WINDOW_MS = 5000;
   function buildPageComparisonEvents(pageType, items, seen, observedAt) {
     const events = [];
     for (const item of items || []) {
