@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector);
-const CODE_PATTERN = /^(?:A|Z)\d{3}(?:-\d{1,2})?$/i;
+const CODE_PATTERN = /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/i;
 
 function syncPurchaseFlags(candidates, slots) {
   const list = Array.isArray(candidates) ? candidates : [];
@@ -171,7 +171,7 @@ async function fetchOfficialThumbnails() {
           if (images.length !== 1) continue;
           const candidateImage = images[0];
           const candidateText = [card.textContent || "", candidateImage.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
-          const candidateCodes = [...new Set([...candidateText.matchAll(/(?:A|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
+          const candidateCodes = [...new Set([...candidateText.matchAll(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
           if (!image) { image = candidateImage; cardText = candidateText; }
           if (candidateCodes.length > 1) { ambiguous = true; break; }
           if (candidateCodes.length === 1) {
