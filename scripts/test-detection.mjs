@@ -422,8 +422,9 @@ const wrongCheckoutSource = await detect({
 await dispatch(wrongCheckoutSource, "PURCHASE_RESULT", { status: "checkout-ready" }, "https://www.mellojoyjapan.com/products/paw-puff");
 assert.equal(wrongCheckoutSource.state.purchaseSession.status, "checkout-opening", "商品ページからの偽checkout通知を拒否する");
 
+const duplicateDetectionCandidates = variants.map(candidate => candidate.code === "Z078-3" ? { ...candidate, name: "別名の登録候補" } : candidate);
 const duplicateDetection = await detect({
-  candidates: variants,
+  candidates: duplicateDetectionCandidates,
   prioritySlots: slots,
   items: []
 });
