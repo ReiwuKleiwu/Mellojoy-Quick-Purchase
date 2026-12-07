@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
@@ -41,6 +42,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
   };
   const sent = [], logs = [], metrics = [];
   const context = {
+    URL,
     chrome: {
       storage: { local: {
         get: async () => ({ ...state }),
@@ -57,6 +59,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     notify: async () => {},
     Date, String, Number, Map, Set, Array, Object, Promise
   };
+  vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
   vm.runInNewContext(handlerSource, context);
   return { state, sent, logs, metrics, run: context.handleDetections };
 }
