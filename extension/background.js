@@ -1,3 +1,4 @@
+importScripts("performance-log-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -189,9 +190,15 @@ function addCommunicationLog(entry) {
 }
 function addPerformanceMetric(metrics) {
   communicationLogQueue = communicationLogQueue.then(async () => {
-    const { performanceMetrics = [] } = await chrome.storage.local.get("performanceMetrics");
-    performanceMetrics.push({ at: Date.now(), metrics: { ...metrics } });
-    await chrome.storage.local.set({ performanceMetrics: performanceMetrics.slice(-5000) });
+    const storage = await chrome.storage.local.get([
+      "performanceMetrics", "criticalPerformanceMetrics",
+      "performanceMetricsBytes", "criticalPerformanceMetricsBytes",
+      "performanceMetricsSchemaVersion"
+    ]);
+    const next = MellojoyPerformanceLogUtils.appendMetric(storage, {
+      at: Date.now(), metrics: { ...metrics }
+    });
+    await chrome.storage.local.set(next);
   });
   return communicationLogQueue;
 }
