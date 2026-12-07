@@ -691,7 +691,7 @@ async function refreshPopup() {
     applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
 
     const candidatesByCode = new Map(candidates.map(candidate => [candidate.code, candidate]));
-    const seriesEntries = new Map((productSeries || []).map(entry => [entry.code, entry]));
+    const seriesEntries = new Map((state.productSeries || []).map(entry => [entry.code, entry]));
     for (const candidate of candidates) {
       const parent = candidate.parentCode || candidate.code;
       if (candidate.parentCode && !seriesEntries.has(parent)) seriesEntries.set(parent, { code: parent, name: candidate.name.replace(/\s+[A-Z]?\d{3}-\d+$/, ""), inferred: true });
