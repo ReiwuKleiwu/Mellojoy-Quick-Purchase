@@ -401,7 +401,7 @@ assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamic
 const differentSkuOnly = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle");
 assert.equal(differentSkuOnly.status, "matched", "SKU不一致だけでは停止せず一意variantを候補にできること");
 assert.equal(differentSkuOnly.observations.skuMatchesCode, false, "SKU不一致を診断情報に残すこと");
-assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, code: "Z002" }, { ...dynamicProduct, title: "メロジョイ贅沢スフレ Z002-1", variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle").reasonCode, "product-code-mismatch", "公式商品名に明示されたZ002-1をZ002と混同しないこと");
+assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, code: "Z002" }, { ...dynamicProduct, title: "メロジョイ贅沢スフレ いちご Z002-1", variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle").reasonCode, "product-code-mismatch", "公式商品名に明示されたZ002-1をZ002と混同しないこと");
 const noSkuMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle");
 assert.equal(noSkuMatch.status, "matched", "SKUが全variantで欠落していても商品名・variant属性が一致すれば第2ルートで照合すること");
 assert.equal(noSkuMatch.matchMode, "unique-variant-option-hint", "SKUなしでは一意variantと取得できたoptionを補助情報として使うこと");
