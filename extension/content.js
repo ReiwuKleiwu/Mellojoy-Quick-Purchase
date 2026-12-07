@@ -630,8 +630,12 @@
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
     const actualTitle = normalizeBatchText(product.title);
-    const expectedTitle = normalizeBatchText(candidate.name);
-    if (!actualTitle || !expectedTitle || (!actualTitle.includes(expectedTitle) && !expectedTitle.includes(actualTitle))) return result("failed", "product-title-mismatch", "商品名が登録情報と一致しません");
+    const expectedTitles = [candidate.name, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
+      .map(normalizeBatchText).filter(title => title.length >= 4);
+    if (!actualTitle || !expectedTitles.some(expectedTitle =>
+      actualTitle.includes(expectedTitle) || expectedTitle.includes(actualTitle))) {
+      return result("failed", "product-title-mismatch", "商品名が登録情報と一致しません");
+    }
     const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
     if (!skuMatches.length) return result("failed", "sku-not-found", "商品コードと完全一致するSKUがありません");
     let matches = skuMatches;
@@ -657,6 +661,27 @@
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "バリエーションIDを確認できません");
     return { status: "matched", reasonCode: "matched", reason: "", variant, variantId,
       matchedFields: ["productHandle", "productTitle", "sku", "variantId", ...(wantedVariant ? ["variantName"] : [])] };
+  }
+  function buildVariantFailureDiagnostic(candidate, product, resolution, expectedVariantId) {
+    const variants = Array.isArray(product?.variants) ? product.variants : [];
+    return {
+      reasonCode: String(resolution?.reasonCode || "unknown").slice(0, 64),
+      productHandle: String(product?.handle || "").slice(0, 180),
+      productTitle: String(product?.title || "").slice(0, 240),
+      expectedName: String(candidate?.name || "").slice(0, 180),
+      expectedTitleAliases: (Array.isArray(candidate?.productTitleAliases) ? candidate.productTitleAliases : [])
+        .slice(0, 4).map(value => String(value || "").slice(0, 120)),
+      expectedVariantId: Number(expectedVariantId) || null,
+      expectedVariantName: String(candidate?.variantName || "").slice(0, 180),
+      variantCount: variants.length,
+      variants: variants.slice(0, 20).map(variant => ({
+        id: Number(variant?.id) || null,
+        sku: String(variant?.sku || "").slice(0, 64),
+        title: String(variant?.title || "").slice(0, 120),
+        options: Array.isArray(variant?.options) ? variant.options.slice(0, 6).map(value => String(value || "").slice(0, 80)) : [],
+        available: variant?.available === true ? true : variant?.available === false ? false : null
+      }))
+    };
   }
   function resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
     const primary = resolveProductVariant(candidate, product, hardExpectedVariantId || learnedVariantId || null, expectedHandle);
@@ -797,7 +822,9 @@
         const resolution = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
         if (resolution.status !== "matched") {
           const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
-          throw new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
+          const error = new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
+          error.variantDiagnostic = buildVariantFailureDiagnostic(candidate, product, resolution, hardExpectedVariantId);
+          throw error;
         }
         const variant = resolution.variant;
         const variantId = resolution.variantId;
@@ -816,7 +843,11 @@
       phaseMetrics.variantValidationMs = variantValidationTotalMs;
       rejectedCandidates = checks
         .map((result, index) => result.status === "rejected"
-          ? { code: candidates[index]?.code || "不明", reason: String(result.reason?.message || result.reason) }
+          ? {
+              code: candidates[index]?.code || "不明",
+              reason: String(result.reason?.message || result.reason),
+              diagnostic: result.reason?.variantDiagnostic || null
+            }
           : null)
         .filter(Boolean);
       verifiedCandidates = checks
