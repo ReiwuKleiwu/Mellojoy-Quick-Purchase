@@ -34,7 +34,7 @@ assert.ok(backupUtils.includes("function buildCatalogProposal") && backupUtils.i
  
 // Shopify商品ハンドルのURL解析テスト（通信・購入処理は行わない）。
 const handleParserStart = contentScript.indexOf("function parseOfficialProductHandle(");
-const handleParserEnd = contentScript.indexOf("\n  function pollingResponsePolicy", handleParserStart);
+const handleParserEnd = contentScript.indexOf("\n  function parseOfficialVariantId", handleParserStart);
 assert.ok(handleParserStart >= 0 && handleParserEnd > handleParserStart, "商品ハンドル解析関数を独立してテストできること");
 const parseOfficialProductHandle = new Function("location", contentScript.slice(handleParserStart, handleParserEnd) + "\nreturn parseOfficialProductHandle;")({ origin: "https://www.mellojoyjapan.com" });
 const a035Handle = "mellojoy-qqq-12歳以上対象";
@@ -50,7 +50,7 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function("location", contentScript.slice(
   contentScript.indexOf("function parseOfficialVariantId("),
-  contentScript.indexOf("\n  function pollingResponsePolicy", contentScript.indexOf("function parseOfficialVariantId("))
+  contentScript.indexOf("\n  function stockState", contentScript.indexOf("function parseOfficialVariantId("))
 ) + "\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
@@ -436,8 +436,8 @@ assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得し�
 assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
 assert.ok(contentScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
-assert.ok(contentScript.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
-assert.ok(contentScript.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
+assert.ok(monitorNetworkUtils.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
+assert.ok(monitorNetworkUtils.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
 assert.ok(contentScript.includes("response.status") && contentScript.includes("responsePolicy.stop"), "HTTP状態に応じて監視を制御すること");
 assert.ok(contentScript.includes("if (!response.ok) throw new Error"), "HTTPエラー時も再試行間隔を延ばすこと");
 assert.ok(contentScript.includes('pollingResponsePolicy(response.status, response.url)'), "公式サイト外への転送を含む不正応答を検知すること");

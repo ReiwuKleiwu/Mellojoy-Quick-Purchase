@@ -16,6 +16,7 @@
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
+  const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   function isMonitorRequestCurrent(request) {
     if (!request?.isCurrent() || !isMonitorOwner) return false;
     const state = stateCache;
@@ -77,22 +78,6 @@
     const raw = values[0];
     const id = Number(raw);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
-  }
-  function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
-    let responseOrigin = "";
-    try { responseOrigin = new URL(responseUrl).origin; } catch {}
-    if (!responseOrigin || responseOrigin !== expectedOrigin) return { stop: true, reason: "公式サイト外への転送または不正な応答URLを検知" };
-    const code = Number(status) || 0;
-    if ([401, 403, 404, 429, 430].includes(code) || (code >= 400 && code < 500 && ![408, 425].includes(code))) {
-      return { stop: true, reason: "HTTP " + code + " のため監視を停止" };
-    }
-    return { stop: false };
-  }
-  function pollingFailureDecision(error, failureCount) {
-    if (error?.stopPolling) return { stop: true, delayMs: null, reason: String(error.message || "公式サイトの応答条件により停止") };
-    if (failureCount >= 3) return { stop: true, delayMs: null, reason: "通信エラーが3回連続したため監視を停止" };
-    const delays = [1000, 2000, 4000, 8000, 15000, 30000];
-    return { stop: false, delayMs: delays[Math.min(Math.max(failureCount - 1, 0), delays.length - 1)], reason: "" };
   }
   function stockState(scope, text, detached = false) {
     const buttons = [...(scope?.querySelectorAll?.('button, input[type="submit"], [role="button"]') || [])];
