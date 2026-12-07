@@ -36,6 +36,8 @@ assert.match(updated, /## 商品一覧（全4レコード）/);
 assert.match(updated, /説明文は維持する。/);
 assert.match(updated, /ユーザー提供の補足文は維持する。/);
 assert.ok(!updated.includes("old table"));
+assert.ok(updated.includes("<!-- AUTO-GENERATED: PRODUCT-CATALOG-TABLE:END -->"));
+assert.equal(replaceProductCatalogTable(updated, fixture), updated, "生成処理が冪等であること");
 
 const actualCatalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const actualMarkdown = fs.readFileSync("docs/product-catalog.md", "utf8");
