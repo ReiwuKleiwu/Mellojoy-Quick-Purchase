@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const context = { URL, TextEncoder, Date, JSON, Array, Object, String, Number, RegExp, Math, Map, Set, Error, globalThis: null };
+context.globalThis = context;
+vm.runInNewContext(fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8"), context);
+const api = context.MellojoyProductJsonSnapshotUtils;
+const product = { id: 10419336741104, handle: "mellojoy-z095-1", title: "Mellojoy Christmas Transformation Z095-1",
+  price: 299900, available: false, created_at: "2026-11-30T17:09:46+08:00", published_at: "2026-12-06T11:11:23+08:00",
+  featured_image: "https://cdn.shopify.com/s/files/1/test.jpg", images: ["https://cdn.shopify.com/s/files/1/test.jpg"],
+  options: [{ name: "尺寸", values: ["1 * ボックス"] }],
+  variants: [{ id: 51245492535536, title: "1 * ボックス", options: ["1 * ボックス"], sku: null, available: false, price: 299900 }] };
+const first = api.buildSnapshot(product, { handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1000 });
+assert.equal(first.productId, product.id);
+assert.equal(first.variants[0].sku, "");
+assert.equal(first.variants[0].id, 51245492535536);
+assert.equal(first.available, false);
+assert.equal(first.images.length, 1);
+assert.throws(() => api.buildSnapshot(product, { handle: "wrong-handle", sourceUrl: "https://www.mellojoyjapan.com/products/wrong-handle" }), /ハンドルが検知URLと一致/);
+assert.throws(() => api.buildSnapshot(product, { handle: product.handle, sourceUrl: "https://evil.example/products/x" }), /識別情報が不足/);
+const firstMerge = api.mergeSnapshotRecords([], first);
+assert.equal(firstMerge.productCount, 1);
+assert.equal(firstMerge.versionCount, 1);
+const unchanged = api.mergeSnapshotRecords(firstMerge.records, { ...first, fetchedAt: 2000 });
+assert.equal(unchanged.changed, false);
+assert.equal(unchanged.versionCount, 1);
+const changedSnapshot = api.buildSnapshot({ ...product, price: 319900 }, { handle: product.handle, sourceUrl: first.sourceUrl, fetchedAt: 3000 });
+const changed = api.mergeSnapshotRecords(unchanged.records, changedSnapshot);
+assert.equal(changed.changed, true);
+assert.equal(changed.versionCount, 2);
+assert.equal(changed.records[0].versions[0].price, 299900);
+assert.equal(changed.records[0].versions[1].price, 319900);
+assert.equal(api.summarize(changed.records).products, 1);
+assert.equal(api.summarize(changed.records).versions, 2);
+assert.throws(() => api.sanitizeSnapshotRecord({ ...first, title: "x".repeat(40000) }), /保存上限/);
+console.log("Product JSON snapshot tests passed: 14 assertions.");
