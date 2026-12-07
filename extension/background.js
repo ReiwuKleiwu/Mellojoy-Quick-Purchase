@@ -287,7 +287,7 @@ function buildVerifiedVariantMappings(expectedCandidates, verifiedCartItems, exi
   const next = { ...(existingMappings || {}) };
   for (const candidate of Array.isArray(expectedCandidates) ? expectedCandidates : []) {
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code)) continue;
+    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code)) continue;
     const matches = (Array.isArray(verifiedCartItems) ? verifiedCartItems : []).filter(item => String(item?.sku || "").trim().toUpperCase() === code);
     if (matches.length !== 1) continue;
     const item = matches[0];

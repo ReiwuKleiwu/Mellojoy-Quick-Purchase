@@ -154,6 +154,18 @@
     "variantName": "A089-2 もちもちもち"
   },
   {
+    "code": "D002",
+    "name": "スターウィッシュツリー ぬいぐるみブリスターパック",
+    "texture": "対象外",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック【D002】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-melloya%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%A6%E3%82%A3%E3%83%83%E3%82%B7%E3%83%A5%E3%83%84%E3%83%AA%E3%83%BC-%E3%81%AC%E3%81%84%E3%81%90%E3%82%8B%E3%81%BF%E3%83%96%E3%83%AA%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%91%E3%83%83%E3%82%AF-d002-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=51281641570544",
+    "priceJPY": 4400,
+    "variantName": "1*ボックス",
+    "variantId": 51281641570544
+  },
+  {
     "code": "Z001",
     "name": "贅沢スフレ",
     "texture": "複数",

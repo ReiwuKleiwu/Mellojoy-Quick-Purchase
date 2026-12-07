@@ -1,7 +1,7 @@
 (() => {
   if (window.__mellojoyQuickPurchaseLoaded) return;
   window.__mellojoyQuickPurchaseLoaded = true;
-  const CODE_RE = /\b(?:A|Z)\d{3}(?:-\d{1,2})?\b/g;
+  const CODE_RE = /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g;
   const SOLD_OUT = /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i;
   const ADD_LABEL = /カートに追加|add\s*to\s*cart|購入する/i;
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
@@ -644,7 +644,7 @@
     const ids = verifiedCandidates.map(item => Number(item?.variantId));
     const skus = verifiedCandidates.map(item => String(item?.sku || "").trim().toUpperCase());
     if (ids.some(id => !Number.isSafeInteger(id) || id <= 0) ||
-        skus.some(sku => !/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(sku))) {
+        skus.some(sku => !/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(sku))) {
       throw new Error("一括カート投入に必要なIDまたはSKUが不足しています");
     }
     if (new Set(ids).size !== ids.length || new Set(skus).size !== skus.length) {
@@ -665,7 +665,7 @@
   function resolveProductVariant(candidate, product, expectedVariantId = null, expectedHandle = "") {
     const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
     const actualTitle = normalizeBatchText(product.title);
@@ -886,7 +886,7 @@
       let variantValidationTotalMs = 0;
       const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
         const code = String(candidate?.code || "").trim().toUpperCase();
-        if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
+        if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
           throw new Error(code + ": 商品コードが不正です");
         }
         const handle = parseOfficialProductHandle(candidate.url, location.origin);
