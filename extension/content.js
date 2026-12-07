@@ -224,22 +224,29 @@
       const identity = code ? "code:" + code : productUrl ? "url:" + new URL(productUrl).pathname : "";
       if (!identity) continue;
       const key = pageType + "|" + identity;
-      const stockState = item.state || "unknown";
+      const isKnownStockState = item.state === "available" || item.state === "sold-out";
+      const stockState = isKnownStockState ? item.state : "unknown";
       const previous = seen.get(key);
       if (!previous) {
-        seen.set(key, { firstSeenAt: observedAt, stockState });
+        seen.set(key, { firstSeenAt: observedAt, stockState: isKnownStockState ? stockState : null });
         events.push({
           event: "first-seen", pageType, productCode: code,
           productName: String(item.name || ""), productUrl, stockState,
           firstSeenAt: observedAt, observedAt
         });
-      } else if (previous.stockState !== stockState) {
-        previous.stockState = stockState;
-        events.push({
-          event: "stock-state-change", pageType, productCode: code,
-          productName: String(item.name || ""), productUrl, stockState,
-          firstSeenAt: previous.firstSeenAt, observedAt
-        });
+      } else if (isKnownStockState) {
+        // unknown は情報不足であり、既知の在庫状態を上書きしない。
+        // 初回 unknown のあとに得た最初の既知状態も、変化ではなく基準状態として扱う。
+        if (previous.stockState === null) {
+          previous.stockState = stockState;
+        } else if (previous.stockState !== stockState) {
+          previous.stockState = stockState;
+          events.push({
+            event: "stock-state-change", pageType, productCode: code,
+            productName: String(item.name || ""), productUrl, stockState,
+            firstSeenAt: previous.firstSeenAt, observedAt
+          });
+        }
       }
     }
     return events;
