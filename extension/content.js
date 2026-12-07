@@ -855,7 +855,8 @@
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           batchVariantIds: verifiedCandidates.map(item => item.variantId),
-          skippedCandidates: rejectedCandidates,\n          variantMatches: verifiedCandidates.map(item => ({ code: item.sku, variantId: item.variantId, matchedFields: item.candidate.variantMatchFields || [] })),
+          skippedCandidates: rejectedCandidates,
+          variantMatches: verifiedCandidates.map(item => ({ code: item.sku, variantId: item.variantId, matchedFields: item.candidate.variantMatchFields || [] })),
           cartAddStatus: addStatus,
           cartAddResponseItems: addResponseItemCount,
           cartAddError: addError
