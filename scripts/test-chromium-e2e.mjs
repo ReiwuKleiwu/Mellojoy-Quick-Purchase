@@ -140,8 +140,8 @@ try {
   // using only locally fulfilled fixtures. No live store request is made.
   await page.goto("https://www.mellojoyjapan.com/pre-cart", { waitUntil: "domcontentloaded" });
   const tabId = await popup.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/pre-cart" });
-    return tabs[0]?.id ?? null;
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+    return tabs.find(tab => tab.url?.endsWith("/pre-cart"))?.id ?? null;
   });
   assert.ok(Number.isInteger(tabId), "The fixture tab must be addressable by the extension");
   const expectedCandidate = {
@@ -169,15 +169,14 @@ try {
 
   await page.goto("https://www.mellojoyjapan.com/cart", { waitUntil: "domcontentloaded" });
   await page.waitForURL("**/checkout", { timeout: 10000 });
-  await page.waitForFunction(async () => {
-    const state = await new Promise(resolve =>
-      chrome.runtime.sendMessage({ type: "E2E_READ_STATE" }, resolve)
-    ).catch(() => null);
-    return location.pathname === "/checkout";
-  }).catch(() => {});
-  const successfulCheckoutState = await popup.evaluate(() =>
-    new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
-  );
+  let successfulCheckoutState = null;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    successfulCheckoutState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+    );
+    if (successfulCheckoutState.purchaseSession?.status === "checkout-ready") break;
+    await page.waitForTimeout(100);
+  }
   assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
     "A fully verified cart must navigate to checkout and stop for manual review");
 
@@ -185,8 +184,8 @@ try {
   cartScenario = "mismatch";
   await page.goto("https://www.mellojoyjapan.com/pre-cart?case=mismatch", { waitUntil: "domcontentloaded" });
   const mismatchTabId = await popup.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/pre-cart?case=mismatch" });
-    return tabs[0]?.id ?? null;
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+    return tabs.find(tab => tab.url?.endsWith("/pre-cart?case=mismatch"))?.id ?? null;
   });
   assert.equal(mismatchTabId, tabId, "The same fixture tab must be reused for the mismatch case");
   await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
@@ -203,16 +202,15 @@ try {
     }, resolve);
   }), { tabId, expectedCandidate });
   await page.goto("https://www.mellojoyjapan.com/cart?case=mismatch", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(async () => {
-    const state = await new Promise(resolve =>
-      chrome.storage.local.get("purchaseSession", resolve)
+  let mismatchState = null;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    mismatchState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
     );
-    return state.purchaseSession?.status === "stopped";
-  }, { timeout: 10000 }).catch(() => {});
+    if (mismatchState.purchaseSession?.status === "stopped") break;
+    await page.waitForTimeout(100);
+  }
   assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched cart must remain on the cart page");
-  const mismatchState = await popup.evaluate(() =>
-    new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
-  );
   assert.equal(mismatchState.purchaseSession.status, "stopped",
     "A mismatched SKU must stop the purchase flow");
   assert.equal(cartPostCount, 0, "The E2E must not issue cart-add POST requests");
