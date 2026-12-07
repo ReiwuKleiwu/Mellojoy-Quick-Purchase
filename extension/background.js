@@ -327,11 +327,19 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     .map(code => candidates.find(item => item.code === code))
     .filter(item => item && item.status !== "コード不一致" &&
       !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
-    .map(item => ({
-      ...item,
-      // カタログにIDがない商品だけ、公式JSONとカートで確認済みのIDを補助情報として渡す。
-      learnedVariantId: Number(item.variantId) ? null : (Number(variantMappings?.[item.code]?.variantId) || null)
-    }));
+    .map(item => {
+      const parentCandidate = parentOf(item)
+        ? candidates.find(other => other.code === parentOf(item))
+        : null;
+      return {
+        ...item,
+        // 子商品の表示名にバリエーション名が付く場合、商品JSONの親商品名も厳密照合用の別名として使う。
+        // variant ID・SKU・variantName の検証は引き続き省略しない。
+        productTitleAliases: parentCandidate?.name ? [parentCandidate.name] : [],
+        // カタログにIDがない商品だけ、公式JSONとカートで確認済みのIDを補助情報として渡す。
+        learnedVariantId: Number(item.variantId) ? null : (Number(variantMappings?.[item.code]?.variantId) || null)
+      };
+    });
   const matchesCandidate = (page, candidate) => {
     const detectedVariantId = Number(page.variantId) || null;
     const registeredVariantId = Number(candidate.variantId) || null;

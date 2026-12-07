@@ -34,6 +34,55 @@ const buildBatchCartPayload = vm.runInNewContext(
   { String, Number, Set, Array, Error }
 );
 
+const resolverSource = extract(
+  contentScript,
+  "function normalizeBatchText(",
+  "\n  async function startBatchPurchase(",
+  "Product JSONバリエーション照合関数"
+);
+const resolverHarness = vm.runInNewContext(
+  "(function(){ " + resolverSource + "; return { normalizeBatchText, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
+  { String, Number, Array }
+);
+const { resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
+const z072Candidate = {
+  code: "Z072-2",
+  name: "メロジョイ贅沢スフレ ノーマル",
+  productTitleAliases: ["メロジョイ贅沢スフレ"],
+  variantName: "ノーマル / ミディアムサイズ / ムースクリーム"
+};
+const z072Product = {
+  handle: "mellojoy-gsbjhrdjhruy-12歳以上対象",
+  title: "Mellojoy - ムースクリーム——ミディアムサイズ(中号M)メロジョイ贅沢スフレ",
+  variants: [{
+    id: 49841091936496,
+    sku: "Z072-2",
+    title: "ノーマル / ミディアムサイズ / ムースクリーム",
+    options: ["ノーマル", "ミディアムサイズ", "ムースクリーム"],
+    available: true
+  }]
+};
+const z072Resolution = resolveProductVariant(z072Candidate, z072Product, 49841091936496, z072Product.handle);
+assert.equal(z072Resolution.status, "matched", "親商品名aliasと厳密なvariant ID・SKU・variantNameが一致すればZ072-2を照合できる");
+assert.ok(z072Resolution.matchedFields.includes("sku") && z072Resolution.matchedFields.includes("variantId"), "Z072-2のSKU・variant ID照合は維持する");
+assert.equal(resolveProductVariant(z072Candidate, {
+  ...z072Product,
+  variants: [{ ...z072Product.variants[0], sku: "Z072-8" }]
+}, 49841091936496, z072Product.handle).reasonCode, "sku-not-found", "別SKUは親商品名aliasが一致しても拒否する");
+const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー" };
+const a040Product = {
+  handle: "mellojoy-a040",
+  title: "Mellojoy - ムースクリーム - もこもこ山の野菜＆フルーツパーティー",
+  variants: [{ id: 700040, sku: "", title: "ムースクリーム", options: ["ムースクリーム"], available: true }]
+};
+const a040Failure = resolveProductVariant(a040Candidate, a040Product, null, a040Product.handle);
+assert.equal(a040Failure.reasonCode, "sku-not-found", "A040に完全一致SKUがなければ引き続き停止する");
+const a040Diagnostic = buildVariantFailureDiagnostic(a040Candidate, a040Product, a040Failure, null);
+assert.equal(a040Diagnostic.variants[0].sku, "", "A040の失敗ログにSKU欠落を残す");
+assert.equal(a040Diagnostic.variants[0].id, 700040, "A040の失敗ログにvariant IDを残す");
+assert.equal(a040Diagnostic.reasonCode, "sku-not-found", "A040の失敗ログに失敗理由コードを残す");
+assert.ok(a040Diagnostic.variants.length <= 20 && a040Diagnostic.productTitle.length <= 240, "失敗診断は件数・文字数を制限する");
+
 const candidates = [
   { code: "Z071-6", name: "桜シーズン", variantName: "桜" },
   { code: "Z071-7", name: "桜シーズン", variantName: "浴衣羊" },
@@ -84,6 +133,8 @@ assert.ok(contentScript.includes("return productRequests.get(handle)"), "同じ�
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(contentScript.includes("variant.available !== true"), "available=true以外を除外する");
+assert.ok(contentScript.includes("productTitleAliases"), "親商品名を商品JSONタイトルの厳密照合aliasとして渡す");
+assert.ok(contentScript.includes("buildVariantFailureDiagnostic") && contentScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
 
