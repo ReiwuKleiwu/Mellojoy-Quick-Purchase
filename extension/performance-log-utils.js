@@ -1,0 +1,92 @@
+(() => {
+  "use strict";
+  const SCHEMA_VERSION = 2;
+  const NORMAL_LIMIT = 20000;
+  const CRITICAL_LIMIT = 5000;
+  // chrome.storage.local has a shared 10 MB quota. Reserve room for the catalog,
+  // thumbnails, discoveries and the rest of the user's data.
+  const NORMAL_BYTE_LIMIT = 3 * 1024 * 1024;
+  const CRITICAL_BYTE_LIMIT = 3 * 1024 * 1024;
+  const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const recordBytes = value => JSON.stringify(value).length * 2;
+
+  function isCriticalMetric(metrics) {
+    if (!isObject(metrics)) return false;
+    const source = String(metrics.source || "");
+    if (["product-json-fetch", "cart-validation", "purchase-flow"].includes(source)) return true;
+    if (source === "page-comparison" && metrics.event === "stock-state-change") return true;
+    if (source === "ajax-product-json" && (metrics.error || Number(metrics.status) >= 400)) return true;
+    if (metrics.error || metrics.errorName || metrics.errorMessage || metrics.cartAddError ||
+        metrics.cartVerified === false || metrics.stopped === true || metrics.failureStage) return true;
+    return false;
+  }
+
+  function trimBucket(records, maxCount, maxBytes) {
+    const result = Array.isArray(records) ? records.slice() : [];
+    let bytes = result.reduce((sum, item) => sum + recordBytes(item), 2);
+    while (result.length > maxCount || bytes > maxBytes) {
+      const removed = result.shift();
+      if (removed !== undefined) bytes -= recordBytes(removed);
+    }
+    return result;
+  }
+
+  function partitionLegacyMetrics(records, existingCritical = []) {
+    const normal = [];
+    const critical = Array.isArray(existingCritical) ? existingCritical.slice() : [];
+    for (const entry of Array.isArray(records) ? records : []) {
+      (isCriticalMetric(entry?.metrics) ? critical : normal).push(entry);
+    }
+    return {
+      performanceMetrics: trimBucket(normal, NORMAL_LIMIT, NORMAL_BYTE_LIMIT),
+      criticalPerformanceMetrics: trimBucket(critical, CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT),
+      performanceMetricsSchemaVersion: SCHEMA_VERSION
+    };
+  }
+
+  function appendMetric(storage, entry) {
+    const base = storage && typeof storage === "object" ? storage : {};
+    const migrated = base.performanceMetricsSchemaVersion === SCHEMA_VERSION
+      ? {
+          performanceMetrics: Array.isArray(base.performanceMetrics) ? base.performanceMetrics : [],
+          criticalPerformanceMetrics: Array.isArray(base.criticalPerformanceMetrics) ? base.criticalPerformanceMetrics : [],
+          performanceMetricsSchemaVersion: SCHEMA_VERSION
+        }
+      : partitionLegacyMetrics(base.performanceMetrics, base.criticalPerformanceMetrics);
+    const critical = isCriticalMetric(entry?.metrics);
+    if (critical) {
+      migrated.criticalPerformanceMetrics = trimBucket(
+        [...migrated.criticalPerformanceMetrics, entry], CRITICAL_LIMIT, CRITICAL_BYTE_LIMIT
+      );
+    } else {
+      migrated.performanceMetrics = trimBucket(
+        [...migrated.performanceMetrics, entry], NORMAL_LIMIT, NORMAL_BYTE_LIMIT
+      );
+    }
+    return migrated;
+  }
+
+  function mergeForExport(storage) {
+    const base = storage && typeof storage === "object" ? storage : {};
+    const migrated = base.performanceMetricsSchemaVersion === SCHEMA_VERSION
+      ? {
+          performanceMetrics: Array.isArray(base.performanceMetrics) ? base.performanceMetrics : [],
+          criticalPerformanceMetrics: Array.isArray(base.criticalPerformanceMetrics) ? base.criticalPerformanceMetrics : []
+        }
+      : partitionLegacyMetrics(base.performanceMetrics, base.criticalPerformanceMetrics);
+    return [...migrated.performanceMetrics, ...migrated.criticalPerformanceMetrics]
+      .sort((a, b) => Number(a?.at || 0) - Number(b?.at || 0));
+  }
+
+  function summarize(storage) {
+    const normal = Array.isArray(storage?.performanceMetrics) ? storage.performanceMetrics.length : 0;
+    const critical = Array.isArray(storage?.criticalPerformanceMetrics) ? storage.criticalPerformanceMetrics.length : 0;
+    const legacy = storage?.performanceMetricsSchemaVersion === SCHEMA_VERSION ? 0 : 0;
+    return { normal, critical, total: normal + critical + legacy };
+  }
+
+  globalThis.MellojoyPerformanceLogUtils = Object.freeze({
+    SCHEMA_VERSION, NORMAL_LIMIT, CRITICAL_LIMIT, NORMAL_BYTE_LIMIT, CRITICAL_BYTE_LIMIT,
+    isCriticalMetric, trimBucket, partitionLegacyMetrics, appendMetric, mergeForExport, summarize
+  });
+})();
