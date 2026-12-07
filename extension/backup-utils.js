@@ -99,7 +99,7 @@
     const added = [];
     for (const candidate of candidates) {
       const code = String(candidate?.code || "").trim().toUpperCase();
-      if (!/^(?:A|Z)\d{3}(?:-\d{1,2})?$/.test(code) || byCode.has(code)) continue;
+      if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || byCode.has(code)) continue;
       const entry = {
         code,
         name: String(candidate.name || candidate.productName || "").trim(),
