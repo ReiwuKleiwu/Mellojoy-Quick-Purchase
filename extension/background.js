@@ -717,7 +717,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           " / variant title取得 " + result.items.filter(item => item.variantTitleObserved).length + "/" + result.items.length +
           " / 数量 " + result.quantity + " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
       }).catch(() => {});
-      // 商品JSONだけでなく、公式カートでもSKU・商品・variant ID・数量が一致した結果だけを保存する。
+      // 学習済みマッピングはvariant ID・商品名・数量のカート照合後、SKUも取得できて商品コードと一致した場合だけ保存する。
       const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
       if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
         await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
