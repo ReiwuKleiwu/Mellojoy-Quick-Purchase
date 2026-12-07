@@ -228,6 +228,10 @@ CSVにも両項目を追加した。JSONは既存どおり全計測レコード�
 | `observedAt` | 今回の観測時刻（Unixミリ秒） |
 | `event` | `first-seen` または `stock-state-change` |
 
+在庫状態の変化ログは、初回の既知状態を基準として、別の既知状態を5秒以内に2回観測した場合だけ記録する。1回だけの表示揺れや `unknown` は変化として記録せず、既知状態を上書きしない。これは比較ログ専用の安定化処理であり、商品検知・Product JSON照合・購入処理の開始を遅らせない。
+
+購入候補のProduct JSON照合に失敗した場合は、`purchase-flow.variantRejectedCandidates` に候補ごとの限定診断（失敗理由、実際の商品ハンドル・商品タイトル、期待タイトル、variant ID、SKU、variant title/options、available）を保存する。次回の実測ログから、商品名不一致とSKU欠落を分けて原因確認できる。診断は最大20 variant、各項目の文字数も制限し、カート追加条件には使用しない。
+
 `source = page-comparison-poll` は商品一覧ページの比較取得1回ごとの通信計測で、HTTP状態・取得時間・解析時間・収集時間・応答サイズ・商品件数を記録する。
 
 ### 比較方法

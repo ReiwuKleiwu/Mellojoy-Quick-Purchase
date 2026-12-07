@@ -45,6 +45,16 @@ const resolverHarness = vm.runInNewContext(
   { String, Number, Array }
 );
 const { resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
+const rejectedRecordSource = extract(
+  contentScript,
+  "function buildRejectedCandidateRecord(",
+  "\n  function resolveProductVariantWithLearnedId(",
+  "商品照合失敗診断の保存関数"
+);
+const buildRejectedCandidateRecord = vm.runInNewContext(
+  "(" + rejectedRecordSource + ")",
+  { String }
+);
 const z072Candidate = {
   code: "Z072-2",
   name: "メロジョイ贅沢スフレ ノーマル",
@@ -82,6 +92,24 @@ assert.equal(a040Diagnostic.variants[0].sku, "", "A040の失敗ログにSKU欠�
 assert.equal(a040Diagnostic.variants[0].id, 700040, "A040の失敗ログにvariant IDを残す");
 assert.equal(a040Diagnostic.reasonCode, "sku-not-found", "A040の失敗ログに失敗理由コードを残す");
 assert.ok(a040Diagnostic.variants.length <= 20 && a040Diagnostic.productTitle.length <= 240, "失敗診断は件数・文字数を制限する");
+const a040Rejected = buildRejectedCandidateRecord(a040Candidate, {
+  reason: { message: "A040: 商品コードと完全一致するSKUがありません", variantDiagnostic: a040Diagnostic }
+});
+assert.equal(a040Rejected.code, "A040");
+assert.equal(a040Rejected.diagnostic.reasonCode, "sku-not-found", "A040の失敗理由・variant情報を購入フローログへ保持する");
+assert.equal(a040Rejected.diagnostic.variants[0].id, 700040, "A040のvariant ID診断を保持する");
+const z072TitleMismatch = resolveProductVariant(z072Candidate, {
+  ...z072Product, title: "別表記の商品タイトル"
+}, 49841091936496, z072Product.handle);
+assert.equal(z072TitleMismatch.reasonCode, "product-title-mismatch", "Z072-2の商品名不一致は安全停止を維持する");
+const z072Diagnostic = buildVariantFailureDiagnostic(z072Candidate, {
+  ...z072Product, title: "別表記の商品タイトル"
+}, z072TitleMismatch, 49841091936496);
+const z072Rejected = buildRejectedCandidateRecord(z072Candidate, {
+  reason: { message: "Z072-2: 商品名不一致", variantDiagnostic: z072Diagnostic }
+});
+assert.equal(z072Rejected.diagnostic.productTitle, "別表記の商品タイトル", "Z072-2の実際の商品JSONタイトルを失敗ログへ保持する");
+assert.equal(z072Rejected.diagnostic.variants[0].sku, "Z072-2", "Z072-2のSKU・variant ID・option情報を失敗ログへ保持する");
 
 const candidates = [
   { code: "Z071-6", name: "桜シーズン", variantName: "桜" },
@@ -135,6 +163,8 @@ assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カ�
 assert.ok(contentScript.includes("variant.available !== true"), "available=true以外を除外する");
 assert.ok(contentScript.includes("productTitleAliases"), "親商品名を商品JSONタイトルの厳密照合aliasとして渡す");
 assert.ok(contentScript.includes("buildVariantFailureDiagnostic") && contentScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
+assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
+assert.ok(contentScript.includes("buildRejectedCandidateRecord(candidates[index], result)"), "候補ごとの商品タイトル・SKU・variant ID・optionを失敗ログに保持する");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
 
