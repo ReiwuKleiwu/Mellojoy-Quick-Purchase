@@ -73,12 +73,14 @@ const z072Product = {
   }]
 };
 const z072Resolution = resolveProductVariant(z072Candidate, z072Product, 49841091936496, z072Product.handle);
-assert.equal(z072Resolution.status, "matched", "親商品名aliasと厳密なvariant ID・SKU・variantNameが一致すればZ072-2を照合できる");
-assert.ok(z072Resolution.matchedFields.includes("sku") && z072Resolution.matchedFields.includes("variantId"), "Z072-2のSKU・variant ID照合は維持する");
-assert.equal(resolveProductVariant(z072Candidate, {
+assert.equal(z072Resolution.status, "matched", "親商品名aliasとvariant IDが一致すればZ072-2を照合できる");
+assert.ok(z072Resolution.matchedFields.includes("variantId") && z072Resolution.matchedFields.includes("skuObservedMatch"), "SKU一致は必須条件ではなく観測情報として記録する");
+const z072DifferentSku = resolveProductVariant(z072Candidate, {
   ...z072Product,
   variants: [{ ...z072Product.variants[0], sku: "Z072-8" }]
-}, 49841091936496, z072Product.handle).reasonCode, "sku-not-found", "別SKUは親商品名aliasが一致しても拒否する");
+}, 49841091936496, z072Product.handle);
+assert.equal(z072DifferentSku.status, "matched", "variant ID一致時は別SKUでも停止しない");
+assert.equal(z072DifferentSku.observations.skuMatchesCode, false, "別SKUを診断情報として保持する");
 const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", texture: "ムースクリーム" };
 const a040Product = {
   handle: "mellojoy-a040",
@@ -87,14 +89,15 @@ const a040Product = {
 };
 const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a040Product.handle);
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
-assert.equal(a040Resolution.matchMode, "exact-title-fallback", "SKU欠落時の照合ルートを識別する");
+assert.equal(a040Resolution.matchMode, "unique-variant-option-hint", "SKU欠落時は取得できたoptionを補助情報として使う");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
 const a040ShortTitle = resolveProductVariant(a040Candidate, { ...a040Product, title: "Mellojoy" }, null, a040Product.handle);
 assert.equal(a040ShortTitle.reasonCode, "product-title-mismatch", "商品名の短い部分一致だけでは第2ルートを許可しない");
 const a040WrongSku = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1" }]
 }, null, a040Product.handle);
-assert.equal(a040WrongSku.reasonCode, "sku-not-found", "別SKUが存在する場合は商品名ルートへフォールバックしない");
+assert.equal(a040WrongSku.status, "matched", "variantが一意ならSKU不一致だけでは停止しない");
+assert.equal(a040WrongSku.observations.skuMatchesCode, false, "SKU不一致を診断情報として保持する");
 const a040Ambiguous = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [a040Product.variants[0], { ...a040Product.variants[0], id: 700041 }]
 }, null, a040Product.handle);
@@ -102,26 +105,23 @@ assert.equal(a040Ambiguous.status, "ambiguous", "同じ質感に複数variantが
 const a040NoAttributes = resolveProductVariant({ ...a040Candidate, texture: "" }, {
   ...a040Product, variants: [{ ...a040Product.variants[0], title: "Default Title", options: [] }]
 }, null, a040Product.handle);
-assert.equal(a040NoAttributes.reasonCode, "variant-attributes-missing", "SKUなしで質感もvariant IDもない場合は停止する");
+assert.equal(a040NoAttributes.status, "matched", "variantが1件だけならSKU・optionがなくても一意に特定できる");
 const a040Unavailable = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [{ ...a040Product.variants[0], available: false }]
 }, null, a040Product.handle);
 assert.equal(a040Unavailable.reasonCode, "not-available", "第2ルートでも在庫ありを必須にする");
-const a040DiagnosticFailure = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1" }]
-}, null, a040Product.handle);
-const a040Diagnostic = buildVariantFailureDiagnostic(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1" }]
-}, a040DiagnosticFailure, null);
+const a040DiagnosticProduct = { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };
+const a040DiagnosticFailure = resolveProductVariant(a040Candidate, a040DiagnosticProduct, null, a040Product.handle);
+const a040Diagnostic = buildVariantFailureDiagnostic(a040Candidate, a040DiagnosticProduct, a040DiagnosticFailure, null);
 assert.equal(a040Diagnostic.variants[0].sku, "A040-1", "A040の失敗ログに不一致SKUを残す");
 assert.equal(a040Diagnostic.variants[0].id, 700040, "A040の失敗ログにvariant IDを残す");
-assert.equal(a040Diagnostic.reasonCode, "sku-not-found", "A040の失敗ログに失敗理由コードを残す");
+assert.equal(a040Diagnostic.reasonCode, "not-available", "A040の失敗ログに在庫確認失敗を残す");
 assert.ok(a040Diagnostic.variants.length <= 20 && a040Diagnostic.productTitle.length <= 240, "失敗診断は件数・文字数を制限する");
 const a040Rejected = buildRejectedCandidateRecord(a040Candidate, {
-  reason: { message: "A040: 商品コードと完全一致するSKUがありません", variantDiagnostic: a040Diagnostic }
+  reason: { message: "A040: 在庫ありを確認できません", variantDiagnostic: a040Diagnostic }
 });
 assert.equal(a040Rejected.code, "A040");
-assert.equal(a040Rejected.diagnostic.reasonCode, "sku-not-found", "A040の失敗理由・variant情報を購入フローログへ保持する");
+assert.equal(a040Rejected.diagnostic.reasonCode, "not-available", "A040の失敗理由・variant情報を購入フローログへ保持する");
 assert.equal(a040Rejected.diagnostic.variants[0].id, 700040, "A040のvariant ID診断を保持する");
 const z072TitleMismatch = resolveProductVariant(z072Candidate, {
   ...z072Product, title: "別表記の商品タイトル"
@@ -137,9 +137,9 @@ assert.equal(z072Rejected.diagnostic.productTitle, "別表記の商品タイト�
 assert.equal(z072Rejected.diagnostic.variants[0].sku, "Z072-2", "Z072-2のSKU・variant ID・option情報を失敗ログへ保持する");
 
 const candidates = [
-  { code: "Z071-6", name: "桜シーズン", variantName: "桜" },
-  { code: "Z071-7", name: "桜シーズン", variantName: "浴衣羊" },
-  { code: "A041", name: "オー！ドーナツー", variantName: "ムースクリーム" }
+  { code: "Z071-6", name: "桜シーズン", variantName: "桜", variantId: 710006 },
+  { code: "Z071-7", name: "桜シーズン", variantName: "浴衣羊", variantId: 710007 },
+  { code: "A041", name: "オー！ドーナツー", variantName: "ムースクリーム", variantId: 700041 }
 ];
 const a040CartCandidate = {
   code: "A040", name: a040Product.title, texture: "ムースクリーム",
@@ -150,13 +150,14 @@ const a040Cart = {
   items: [{ sku: "", product_title: a040Product.title, title: "ムースクリーム",
     variant_title: "ムースクリーム", variant_id: 700040, quantity: 1 }]
 };
-assert.equal(validateCartSnapshot(a040Cart, [a040CartCandidate]).ok, true, "SKUなしでもvariant ID・商品名完全一致・質感・数量が一致すればカート検証を許可する");
+assert.equal(validateCartSnapshot(a040Cart, [a040CartCandidate]).ok, true, "SKUなしでもvariant ID・商品名・数量が一致すればカート検証を許可する");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], variant_id: 700041 }] }, [a040CartCandidate]).ok, false, "SKUなし商品のvariant ID違いを拒否する");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], product_title: "別の商品" }] }, [a040CartCandidate]).ok, false, "SKUなし商品の商品名違いを拒否する");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], variant_title: "別の質感" }] }, [a040CartCandidate]).ok, false, "SKUなし商品の質感違いを拒否する");
-assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], sku: "A040-1" }] }, [a040CartCandidate]).ok, false, "SKUなし照合商品のカートに別SKUがあれば拒否する");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], variant_title: "別の質感" }] }, [a040CartCandidate]).ok, true, "variant ID一致時はカートvariant title不一致だけでは停止しない");
+assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], sku: "A040-1" }] }, [a040CartCandidate]).ok, true, "variant ID一致時はカートSKU不一致だけでは停止しない");
 const item = (candidate, overrides = {}) => ({
   sku: candidate.code,
+  variant_id: candidate.variantId,
   product_title: candidate.name,
   title: candidate.name + " - " + candidate.variantName,
   variant_title: candidate.variantName,
@@ -170,11 +171,11 @@ assert.equal(validateCartSnapshot(twoCart, candidates.slice(0, 2)).ok, true, "2�
 assert.equal(validateCartSnapshot(threeCart, candidates).ok, true, "3商品を各1個含むカートを許可する");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [item(candidates[0])] }, candidates.slice(0, 2)).ok, false, "一部商品が不足するカートを拒否する");
 assert.equal(validateCartSnapshot({ item_count: 3, items: [...twoCart.items, item(candidates[2]), item(candidates[2])] }, candidates).ok, false, "余分な商品行を拒否する");
-assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { sku: "Z071-8" })] }, candidates.slice(0, 2)).ok, false, "別SKUの混入を拒否する");
+assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { sku: "Z071-8" })] }, candidates.slice(0, 2)).ok, true, "別SKUだけでは停止せずvariant IDで照合する");
 assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { quantity: 2 })] }, candidates.slice(0, 2)).ok, false, "数量2を拒否する");
-assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { variant_title: "浴衣" })] }, candidates.slice(0, 2)).ok, false, "バリエーション違いを拒否する");
-assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { sku: "" })] }, candidates.slice(0, 2)).ok, false, "SKU不明の商品を拒否する");
-assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[0])] }, candidates.slice(0, 2)).ok, false, "同一SKU重複を拒否する");
+assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { variant_title: "浴衣" })] }, candidates.slice(0, 2)).ok, true, "variant ID一致時はvariant title不一致だけでは停止しない");
+assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[1], { sku: "" })] }, candidates.slice(0, 2)).ok, true, "SKU欠落でもvariant IDで照合する");
+assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), item(candidates[0])] }, candidates.slice(0, 2)).ok, false, "同一variant IDの重複を拒否する");
 assert.equal(validateCartSnapshot(twoCart, [candidates[0], candidates[0]]).ok, false, "期待SKU自体の重複を拒否する");
 assert.equal(validateCartSnapshot(null, candidates.slice(0, 2)).ok, false, "カート情報欠落を拒否する");
 
@@ -189,9 +190,9 @@ assert.equal(threePayload.items.length, 3, "最大3商品を1つのpayloadにま
 assert.ok(threePayload.items.every(entry => entry.quantity === 1), "全商品を数量1に固定する");
 assert.throws(() => buildBatchCartPayload([]), "空の一括追加を拒否する");
 assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }, { variantId: 123, sku: "Z071-7" }]), "variant ID重複を拒否する");
-assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }, { variantId: 124, sku: "Z071-6" }]), "SKU重複を拒否する");
+assert.deepEqual(JSON.parse(JSON.stringify(buildBatchCartPayload([{ variantId: 123 }, { variantId: 124 }]))), { items: [{ id: 123, quantity: 1 }, { id: 124, quantity: 1 }] }, "SKU欠落でもvariant IDからpayloadを生成する");
 assert.throws(() => buildBatchCartPayload([{ variantId: 0, sku: "Z071-6" }]), "不正なvariant IDを拒否する");
-assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "" }]), "SKU欠落を拒否する");
+assert.deepEqual(JSON.parse(JSON.stringify(buildBatchCartPayload([{ variantId: 123, sku: "" }]))), { items: [{ id: 123, quantity: 1 }] }, "SKU欠落を拒否せずvariant IDからpayloadを生成する");
 assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) => ({ variantId: index + 1, sku: "Z" + String(index + 1).padStart(3, "0") }))), "4商品以上を拒否する");
 
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
@@ -201,8 +202,8 @@ assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(contentScript.includes("variant.available !== true"), "available=true以外を除外する");
 assert.ok(contentScript.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
-assert.ok(contentScript.includes('matchMode = "exact-title-fallback"') && contentScript.includes("titleHasRegisteredPhrase"), "SKU全欠落時だけ登録商品名完全一致ルートへ進む");
-assert.ok(background.includes('candidate.matchMode === "exact-title-fallback"') && background.includes("actualName !== expectedName"), "SKUなし商品のカートはvariant ID・商品名完全一致で検証する");
+assert.ok(contentScript.includes('matchMode = "variant-id"') && contentScript.includes("skuMatchesCode") && contentScript.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
+assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && background.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
 assert.ok(contentScript.includes("buildVariantFailureDiagnostic") && contentScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
 assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
 assert.ok(contentScript.includes("buildRejectedCandidateRecord(candidates[index], result)"), "候補ごとの商品タイトル・SKU・variant ID・optionを失敗ログに保持する");
@@ -210,7 +211,7 @@ assert.ok(contentScript.includes("重複投入防止のため再送しません"
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
 
 console.log("一括購入テスト: PASS");
-console.log("カート検証: 2商品・3商品・不足・余分・SKU違い・数量違い・バリエーション違い・重複・欠落");
-console.log("payload検証: 1〜3商品・数量1固定・重複ID/SKU・不正ID・SKU欠落・4商品超");
+console.log("カート検証: 2商品・3商品・不足・余分・variant ID違い・数量違い・SKU/option欠落許容・重複");
+console.log("payload検証: 1〜3商品・数量1固定・重複ID・不正ID・SKU欠落許容・4商品超");
 console.log("並列照合・一括POST・在庫厳密判定・再送禁止の静的検査: PASS");
 console.log("オフライン実行: 実ショップ、実カート、チェックアウト、注文、決済には接続していません。");
