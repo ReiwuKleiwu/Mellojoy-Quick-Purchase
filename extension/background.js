@@ -511,7 +511,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   // 以下は購入ルートを開始した後の補助処理。購入操作を待たせない。
   const registered = new Set(candidates.map(item => item.code));
   const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(discoveredProducts, candidates);
-  let discoveriesChanged = false;
+  let discoveriesChanged = discoveries.length !== discoveredProducts.length;
   const deletedDiscoveryKeys = new Set(deletedDiscoveries);
   for (const item of items.filter(item => item.code)) {
     if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
