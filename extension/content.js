@@ -1141,13 +1141,15 @@
         const parseMs = performance.now() - parseStartedAt;
         failureStage = "collect";
         const collectStartedAt = performance.now();
-        const items = collect(parsed, location.href);
+        const collectMetrics = {};
+        const items = collect(parsed, location.href, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
         failureStage = "dispatch";
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
+          ...collectMetrics,
           responseBytes: new TextEncoder().encode(html).byteLength,
           totalCount: items.length
         };
@@ -1236,14 +1238,15 @@
         const parseMs = performance.now() - parseStartedAt;
         failureStage = "collect";
         const collectStartedAt = performance.now();
-        const items = collect(parsed, collectionUrl);
+        const collectMetrics = {};
+        const items = collect(parsed, collectionUrl, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
         failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
-          collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
+          collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
           totalCount: items.length, pageUrl: collectionUrl
         }, observedAt);
         if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items, request.generation);
@@ -1252,7 +1255,7 @@
           metrics: {
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
-            collectMs, responseBytes: new TextEncoder().encode(html).byteLength,
+            collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
             totalCount: items.length, observedAt
           }
         }).catch(() => {});
