@@ -82,7 +82,7 @@ assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関�
 const resolveProductVariant = new Function("normalizeBatchText", contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText);
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
   variants: [{ id: 51281641570544, sku: "", title: "", options: [], available: true }] };
-const d002Candidate = { code: "D002", name: "スターウィッシュツリー ぬいぐるみブリスターパック", variantId: 51281641570544 };
+const d002Candidate = { code: "D002", name: "スターウィッシュツリー ぬいぐるみブリスターパック", variantName: "登録オプション", variantId: 51281641570544 };
 const d002Resolved = resolveProductVariant(d002Candidate, d002Product, 51281641570544, d002Product.handle);
 assert.equal(d002Resolved.status, "matched", "D002はSKU・optionが欠落していても登録variant IDで照合できること");
 assert.equal(d002Resolved.variantId, 51281641570544);
