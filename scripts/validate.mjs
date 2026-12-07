@@ -466,7 +466,7 @@ assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ペー�
 assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
 assert.ok(contentScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
 assert.ok(contentScript.includes("productJsonTotalMs"), "商品JSONリクエストの累積時間を計測すること");
-assert.ok(contentScript.includes("variantValidationMs"), "SKU・商品名・在庫・variantの検証時間を計測すること");
+assert.ok(contentScript.includes("variantValidationMs"), "商品名・商品CD・variantの照合時間を計測すること");
 assert.ok(contentScript.includes("cartAddRequestMs"), "一括カート追加POSTの時間を個別計測すること");
 assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状態までの時間を計測すること");
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
