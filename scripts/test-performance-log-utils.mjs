@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { performance } from "node:perf_hooks";
 
 const context = { globalThis: null, JSON, Math, Number, String, Array, Object, Map, Set, RegExp, Error };
 context.globalThis = context;
 vm.runInNewContext(fs.readFileSync("extension/performance-log-utils.js", "utf8"), context);
 const api = context.MellojoyPerformanceLogUtils;
+context.window = {};
+vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
+const backupApi = context.window.MellojoyBackupUtils;
 const metric = (at, metrics) => ({ at, metrics });
 
 assert.equal(api.NORMAL_LIMIT, 20000);
@@ -49,4 +53,33 @@ const trimmedBytes = api.trimBucket([large, large, large], 100, 2500);
 assert.ok(trimmedBytes.bytes <= 2500, "件数だけでなく保存バイト数も制限する");
 assert.ok(trimmedBytes.records.length < 3, "バイト上限超過時に古いレコードを整理する");
 
-console.log("Performance log retention tests passed.");
+let loadStorage = api.partitionLegacyMetrics([]);
+const loadStartedAt = performance.now();
+for (let i = 0; i < 1000; i++) {
+  loadStorage = api.appendMetric(loadStorage, metric(i, { source: "poll-html", status: 200, fetchMs: i }));
+}
+const appendDurationMs = performance.now() - loadStartedAt;
+assert.equal(loadStorage.performanceMetrics.length, 1000);
+assert.ok(appendDurationMs < 3000, "1,000件の保存データ更新を3秒以内に処理する（実測 " + appendDurationMs.toFixed(1) + "ms）");
+
+const backupNormal = api.trimBucket(
+  Array.from({ length: api.NORMAL_LIMIT }, (_, i) => metric(i, { source: "poll-html", status: 200, fetchMs: 10, parseMs: 2, totalCount: 100 })),
+  api.NORMAL_LIMIT, api.NORMAL_BYTE_LIMIT
+).records;
+const backupCritical = api.trimBucket(
+  Array.from({ length: api.CRITICAL_LIMIT }, (_, i) => metric(i, {
+    source: "product-json-fetch", productCode: "A035", status: 404,
+    requestUrl: "https://www.mellojoyjapan.com/products/a035.js",
+    responseBodyPreview: "x".repeat(512), responseBodyTruncated: true, errorName: "Error"
+  })),
+  api.CRITICAL_LIMIT, api.CRITICAL_BYTE_LIMIT
+).records;
+const backupEnvelope = backupApi.createBackupEnvelope({
+  candidates: [{ code: "A035", name: "Mini Land" }],
+  performanceMetrics: backupNormal,
+  criticalPerformanceMetrics: backupCritical
+});
+const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
+assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
+
+console.log("Performance log retention tests passed. Append 1,000: " + appendDurationMs.toFixed(1) + "ms; representative backup: " + backupBytes + " bytes.");
