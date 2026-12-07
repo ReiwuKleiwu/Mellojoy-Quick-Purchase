@@ -657,7 +657,7 @@ async function refreshPopup() {
     const parentSummary = document.createElement("button");
     parentSummary.type = "button";
     parentSummary.className = "discovery-picker-trigger";
-    parentSummary.textContent = "親シリーズを選択";
+    parentSummary.textContent = "シリーズ元を選択";
     const parentOptions = document.createElement("div");
     parentOptions.className = "discovery-picker-options";
     parentOptions.hidden = true;
@@ -670,7 +670,7 @@ async function refreshPopup() {
     parentNameInput.placeholder = "新規作成する場合の親シリーズ名";
     parentNameField.append(parentNameInput);
 
-    const branchField = section("枝番");
+    const branchField = section("商品CDの枝番");
     const branchRow = document.createElement("div");
     branchRow.className = "discovery-branch-row";
     const branchSelect = document.createElement("select");
@@ -739,7 +739,7 @@ async function refreshPopup() {
     const setParent = code => {
       selectedParent = code;
       const entry = seriesEntries.get(code);
-      parentSummary.textContent = entry ? code + " · " + entry.name : "親シリーズを選択";
+      parentSummary.textContent = entry ? code + " · " + entry.name : "シリーズ元を選択";
       parentOptions.hidden = true;
       const prefix = code + "-";
       const used = new Set(candidates.filter(candidate => candidate.parentCode === code || candidate.code.startsWith(prefix)).map(candidate => Number(candidate.code.split("-").at(-1))).filter(Number.isInteger));
@@ -902,15 +902,8 @@ async function refreshPopup() {
       if (kind.value === "variant") {
         parentCode = selectedParent || code.split("-")[0];
         const suffix = code.split("-")[1];
-        if (!parentCode || !suffix || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { alert("親シリーズを選び、枝番を選択または手入力してください。"); return; }
-        if (series.some(entry => entry.code === parentCode)) {
-          // Existing parent is already defined.
-        } else {
-          const inferredParent = current.find(candidate => candidate.code === parentCode || candidate.parentCode === parentCode);
-          const resolvedParentName = parentName || (inferredParent?.code === parentCode ? inferredParent.name : inferredParent?.name?.replace(/\s+[A-Z]?\d{3}-\d+$/, ""));
-          if (!resolvedParentName) { alert("新しい親シリーズ名を入力してください。"); return; }
-          series.push({code:parentCode,name:resolvedParentName,updatedAt:Date.now()});
-        }
+        if (!parentCode || suffix === undefined || suffix === "" || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { alert("シリーズ元を選び、枝番（0〜99）を入力してください。"); return; }
+        if (!series.some(entry => entry.code === parentCode)) { alert("先にシリーズ元登録を行ってください。"); return; }
       } else if (code.includes("-")) { alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
       const newCandidate = {
         code, name, ...(parentCode ? {parentCode} : {}),
