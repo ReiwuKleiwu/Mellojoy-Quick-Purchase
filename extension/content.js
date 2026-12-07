@@ -306,7 +306,9 @@
       snapshotCaptureCount += 1;
       void (async () => {
         const request = monitorRequestGate.begin(task.generation);
-        if (!request || !isMonitorRequestCurrent(request)) { request?.finish(); snapshotCaptureQueued.delete(task.handle); return; }
+        if (!request || !isMonitorRequestCurrent(request)) {
+          request?.finish(); snapshotCaptureQueued.delete(task.handle); snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue(); return;
+        }
         const timeout = setTimeout(() => request.controller.abort(), 5000);
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
@@ -343,10 +345,6 @@
         const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
         if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
       }
-      for (const item of items || []) {
-        const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
-        if (handle && snapshotCaptureFailedAt.has(handle)) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
-      }
       chrome.runtime.sendMessage({
         type: "PERFORMANCE_METRICS",
         metrics: { source: "page-comparison", pageUrl: pageType === "homepage"
@@ -354,6 +352,11 @@
           : "https://www.mellojoyjapan.com/collections/all",
           documentStartedAt: Math.round(performance.timeOrigin), ...event }
       }).catch(() => {});
+    }
+    // 失敗した商品のみ、30秒の間隔を空けて再取得する。
+    for (const item of items || []) {
+      const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
+      if (handle && snapshotCaptureFailedAt.has(handle)) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
     }
   }
   function dispatchCollectionDetections(items, metrics = {}, observedAt = Date.now()) {
