@@ -46,6 +46,12 @@
         <button id="exportCatalogMarkdown" type="button" class="small-button">カタログMarkdownを出力</button>
       </div>
     </section>
+    <section class="backup-section">
+      <div class="section-head"><h2>取得済みProduct JSON</h2><span id="productJsonSnapshotCount" class="count">0件</span></div>
+      <p class="hint">販売中に取得した商品・Variant・SKU・価格・画像URLなどをPC内に保存します。商品ページが非公開になっても確認でき、全データバックアップにも含まれます。</p>
+      <button id="exportProductJsonSnapshots" type="button" class="small-button">取得済みJSONデータを出力</button>
+      <p id="productJsonSnapshotStatus" class="hint">保存データは購入可否の判定には使いません。購入時は必ず最新の公式Product JSONを再確認します。</p>
+    </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
       <p class="hint">商品設定は翌日以降も保存されます。希望商品を変更すると、その日の起動確定は自動解除されます。</p>
@@ -87,6 +93,7 @@
   <script src="thumbnail-utils.js"></script>
   <script src="performance-log-utils.js"></script>
   <script src="backup-utils.js"></script>
+  <script src="product-json-snapshot-utils.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
