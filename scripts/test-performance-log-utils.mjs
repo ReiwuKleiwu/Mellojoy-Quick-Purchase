@@ -75,7 +75,7 @@ const chrome = { storage: { local: {
 } } };
 const writerContext = { chrome, Promise, Date, MellojoyPerformanceLogUtils: api };
 vm.runInNewContext(
-  "let communicationLogQueue = Promise.resolve();\\n" + backgroundSource.slice(metricWriterStart, metricWriterEnd),
+  "let communicationLogQueue = Promise.resolve();\n" + backgroundSource.slice(metricWriterStart, metricWriterEnd),
   writerContext
 );
 const storageStartedAt = performance.now();
