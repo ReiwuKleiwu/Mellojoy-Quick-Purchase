@@ -98,12 +98,12 @@ assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.
 const cartStart = background.indexOf("function validateCartSnapshot(");
 const cartEnd = background.indexOf("function buildVerifiedVariantMappings(", cartStart);
 assert.ok(cartStart >= 0 && cartEnd > cartStart, "カート照合関数を独立してテストできること");
-const validateCartSnapshot = new Function(background.slice(cartStart, cartEnd) + "\nreturn validateCartSnapshot;")();
-const cartWithoutHints = validateCartSnapshot({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
+const validateCartSnapshotForOptionalHints = new Function(background.slice(cartStart, cartEnd) + "\nreturn validateCartSnapshot;")();
+const cartWithoutHints = validateCartSnapshotForOptionalHints({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544, variantName: "未取得でも可" }]);
 assert.equal(cartWithoutHints.ok, true, "カートSKU・variant titleが欠落していてもvariant IDと商品名が一致すれば通過すること");
 assert.equal(cartWithoutHints.items[0].skuMatched, false, "カートSKU不一致・欠落を観測値として返すこと");
-const cartWrongId = validateCartSnapshot({ item_count: 1, items: [{ variant_id: 999, sku: "D002", product_title: d002Product.title, quantity: 1 }] },
+const cartWrongId = validateCartSnapshotForOptionalHints({ item_count: 1, items: [{ variant_id: 999, sku: "D002", product_title: d002Product.title, quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544 }]);
 assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止すること");
 
