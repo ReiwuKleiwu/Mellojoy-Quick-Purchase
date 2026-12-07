@@ -32,5 +32,9 @@ assert.equal(changed.records[0].versions[0].price, 299900);
 assert.equal(changed.records[0].versions[1].price, 319900);
 assert.equal(api.summarize(changed.records).products, 1);
 assert.equal(api.summarize(changed.records).versions, 2);
-assert.throws(() => api.sanitizeSnapshotRecord({ ...first, title: "x".repeat(40000) }), /保存上限/);
+const oversizedVariants = Array.from({ length: 50 }, (_, index) => ({
+  id: index + 1, title: "variant".repeat(15), options: Array.from({ length: 6 }, () => "option".repeat(11)),
+  sku: "S".repeat(64), available: true, price: 299900
+}));
+assert.throws(() => api.sanitizeSnapshotRecord({ ...first, variants: oversizedVariants }), /保存上限/);
 console.log("Product JSON snapshot tests passed: 14 assertions.");
