@@ -113,18 +113,10 @@ async function saveCandidates(candidates) {
 async function fetchOfficialThumbnails() {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
-  const timeParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  }).formatToParts(new Date());
-  const time = Object.fromEntries(timeParts.map(part => [part.type, part.value]));
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   if (enabled && dailyConfirmedDate === today) {
     status.textContent = "監視中は通信負荷を抑えるため、公式画像の取得を停止しています。";
-    return;
-  }
-  if (!MellojoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
-    status.textContent = "公式画像の取得は日本時間11:55:00〜12:10:00（終了時刻を含まない）の補充時間内のみ実行できます。";
     return;
   }
   button.disabled = true;
