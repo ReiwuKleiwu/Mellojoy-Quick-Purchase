@@ -744,8 +744,8 @@
     const wantedVariant = normalizeBatchText(candidate.variantName || candidate.texture);
     const optionMatches = wantedVariant ? product.variants.filter(variant => {
       const names = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])].map(normalizeBatchText).filter(Boolean);
-      const tokens = names.flatMap(value => value.split(/[\\/,]/).filter(Boolean));
-      const wantedTokens = wantedVariant.split(/[\\/,]/).filter(Boolean);
+      const tokens = names.flatMap(value => value.split(/[\/,]/).filter(Boolean));
+      const wantedTokens = wantedVariant.split(/[\/,]/).filter(Boolean);
       return names.includes(wantedVariant) || (wantedTokens.length > 0 && wantedTokens.every(token => names.includes(token) || tokens.includes(token)));
     }) : [];
     const skuObserved = product.variants.map(variant => String(variant?.sku || "").trim()).filter(Boolean);
