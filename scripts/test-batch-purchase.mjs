@@ -41,7 +41,7 @@ const resolverSource = extract(
   "Product JSONバリエーション照合関数"
 );
 const resolverHarness = vm.runInNewContext(
-  "(" + resolverSource + "; return { normalizeBatchText, resolveProductVariant, buildVariantFailureDiagnostic };)",
+  "(function(){ " + resolverSource + "; return { normalizeBatchText, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
   { String, Number, Array }
 );
 const { resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
