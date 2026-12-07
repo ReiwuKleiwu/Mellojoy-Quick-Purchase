@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/content.js", "utf8");
 const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const parserStart = source.indexOf("function parseOfficialProductHandle(");
-const parserEnd = source.indexOf("\n  function parseOfficialVariantId", parserStart);
+const parserEnd = source.indexOf("\n  function stockState", parserStart);
 assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析関数を本番コードから抽出できる");
 const start = source.indexOf("function buildBatchCartPayload(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
