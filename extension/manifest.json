@@ -40,6 +40,7 @@
         "monitor-network-utils.js",
         "page-state-utils.js",
         "product-json-diagnostics.js",
+        "product-json-snapshot-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"
