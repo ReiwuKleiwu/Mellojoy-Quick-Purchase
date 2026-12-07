@@ -64,7 +64,8 @@ assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.val
 for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832 })) {
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
 }
-assert.ok(background.includes("Number(item.variant_id) !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
+assert.ok(background.includes("actualVariantId !== expectedVariantId"), "カート照合時にvariant IDも一致確認すること");
+assert.ok(background.includes('candidate.matchMode === "exact-title-fallback"') && background.includes("actualName !== expectedName"), "SKUなし照合ではvariant IDと商品名完全一致を検証すること");
 assert.ok(contentScript.includes("Number(variant.id) === Number(expectedVariantId)") && contentScript.includes("variant?.sku || \"\""), "商品JSONのvariant IDとSKUを同時照合すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 
