@@ -170,14 +170,14 @@
           stock: stockState(card, text, root !== document),
           imageUrl: officialImageUrl(card?.querySelector("img"), pageUrl),
           cardName: text.replace(/\s+/g, " ").slice(0, 160),
-          productTitle: String(link.getAttribute("aria-label") || titleNode?.innerText || titleNode?.textContent || link.innerText || link.textContent || image?.getAttribute("alt") || "").replace(/\s+/g, " ").trim().slice(0, 160)
+          productTitle: String(link.getAttribute("aria-label") || titleNode?.innerText || titleNode?.textContent || link.innerText || link.textContent || card?.querySelector("img")?.getAttribute("alt") || "").replace(/\s+/g, " ").trim().slice(0, 160)
         };
         cardDataCache.set(card, cardData);
         if (metrics) metrics.cardMetadataBuildCount += 1;
       }
       const { codes, stock, imageUrl, cardName } = cardData;
       if (!codes.length) found.set("url:" + productUrl.pathname + "|variant:" + (detectedVariantId || ""), {
-        code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
+        code: "", name: cardName, productTitle: cardData.productTitle, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
         code, name: cardName, productTitle: cardData.productTitle, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
