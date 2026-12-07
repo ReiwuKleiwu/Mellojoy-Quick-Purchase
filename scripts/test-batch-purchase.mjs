@@ -109,19 +109,25 @@ assert.equal(a040NoAttributes.status, "matched", "variantが1件だけならSKU�
 const a040Unavailable = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [{ ...a040Product.variants[0], available: false }]
 }, null, a040Product.handle);
-assert.equal(a040Unavailable.reasonCode, "not-available", "第2ルートでも在庫ありを必須にする");
-const a040DiagnosticProduct = { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };
+assert.equal(a040Unavailable.status, "matched", "available=falseでも商品名・handle・一意variant IDが一致すれば購入候補にする");
+assert.equal(a040Unavailable.observations.availabilityValues[0].available, false, "在庫なし情報は診断ログ用に保持する");
+const a040UnknownAvailability = resolveProductVariant(a040Candidate, {
+  ...a040Product, variants: [{ ...a040Product.variants[0], available: undefined }]
+}, null, a040Product.handle);
+assert.equal(a040UnknownAvailability.status, "matched", "在庫情報が取得できなくても一致したvariantを候補にする");
+const a040DiagnosticProduct = { ...a040Product, title: "別の商品タイトル", variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };
 const a040DiagnosticFailure = resolveProductVariant(a040Candidate, a040DiagnosticProduct, null, a040Product.handle);
 const a040Diagnostic = buildVariantFailureDiagnostic(a040Candidate, a040DiagnosticProduct, a040DiagnosticFailure, null);
 assert.equal(a040Diagnostic.variants[0].sku, "A040-1", "A040の失敗ログに不一致SKUを残す");
 assert.equal(a040Diagnostic.variants[0].id, 700040, "A040の失敗ログにvariant IDを残す");
-assert.equal(a040Diagnostic.reasonCode, "not-available", "A040の失敗ログに在庫確認失敗を残す");
+assert.equal(a040Diagnostic.variants[0].available, false, "商品照合失敗時も在庫観測値を診断情報に残す");
+assert.equal(a040Diagnostic.reasonCode, "product-title-mismatch", "商品名不一致は在庫状態に関係なく停止する");
 assert.ok(a040Diagnostic.variants.length <= 20 && a040Diagnostic.productTitle.length <= 240, "失敗診断は件数・文字数を制限する");
 const a040Rejected = buildRejectedCandidateRecord(a040Candidate, {
-  reason: { message: "A040: 在庫ありを確認できません", variantDiagnostic: a040Diagnostic }
+  reason: { message: "A040: 商品名不一致", variantDiagnostic: a040Diagnostic }
 });
 assert.equal(a040Rejected.code, "A040");
-assert.equal(a040Rejected.diagnostic.reasonCode, "not-available", "A040の失敗理由・variant情報を購入フローログへ保持する");
+assert.equal(a040Rejected.diagnostic.reasonCode, "product-title-mismatch", "A040の失敗理由・variant情報を購入フローログへ保持する");
 assert.equal(a040Rejected.diagnostic.variants[0].id, 700040, "A040のvariant ID診断を保持する");
 const z072TitleMismatch = resolveProductVariant(z072Candidate, {
   ...z072Product, title: "別表記の商品タイトル"
@@ -200,7 +206,7 @@ assert.ok(contentScript.includes("const productRequests = new Map()"), "同じ�
 assert.ok(contentScript.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
-assert.ok(contentScript.includes("variant.available !== true"), "available=true以外を除外する");
+assert.ok(!contentScript.includes("variant.available !== true") && !contentScript.includes("在庫ありと判断できる表示がありません"), "在庫情報を購入可否の必須条件にしない");
 assert.ok(contentScript.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
 assert.ok(contentScript.includes('matchMode = "variant-id"') && contentScript.includes("skuMatchesCode") && contentScript.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
 assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && background.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
