@@ -50,8 +50,9 @@ export function replaceProductCatalogTable(markdown, catalog) {
   const updatedHeading = markdown.replace(/^## 商品一覧（全\d+レコード）$/m, `## 商品一覧（全${catalog.length}レコード）`);
   const updatedStart = updatedHeading.indexOf(START) + START.length;
   const updatedEnd = updatedHeading.indexOf(END);
+  const suffix = updatedHeading.slice(updatedEnd + END.length).replace(/^\\s*/, "");
   return updatedHeading.slice(0, updatedStart) + "\n\n" +
-    renderProductCatalogTable(catalog) + "\n\n" + updatedHeading.slice(updatedEnd);
+    renderProductCatalogTable(catalog) + "\n\n" + END + "\n\n" + suffix;
 }
 
 export function validateVariantIdDocumentation(catalog, markdown) {
