@@ -695,16 +695,17 @@
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
+      const selectedVariantId = Number(form.querySelector('[name="id"]')?.value) ||
+        Number(candidate.variantId || detected?.variantId) || null;
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "cart-added",
-        batchCandidates: verifiedCandidates.map(item => ({
-          code: item.candidate.code,
-          name: item.candidate.name,
-          variantId: item.variantId,
-          variantName: item.candidate.variantName || "",
-          parentCode: item.candidate.parentCode || "",
-          matchMode: item.candidate.matchMode || ""
-        })),
+        batchCandidates: [{
+          code: candidate.code,
+          name: candidate.name,
+          variantId: selectedVariantId,
+          variantName: candidate.variantName || detected?.variantName || "",
+          parentCode: candidate.parentCode || ""
+        }],
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
