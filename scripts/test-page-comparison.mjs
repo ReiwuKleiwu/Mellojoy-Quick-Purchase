@@ -32,6 +32,19 @@ assert.equal(changed.length, 1, "在庫表示の変化を記録する");
 assert.equal(changed[0].event, "stock-state-change");
 assert.equal(changed[0].firstSeenAt, 1000, "状態変化後も初回検知時刻を保持する");
 
+const unknownAfterSoldOut = buildEvents("homepage", [{ ...product, state: "unknown" }], seen, 2500);
+assert.equal(unknownAfterSoldOut.length, 0, "unknown は既知の売切状態を上書きしない");
+const repeatedSoldOut = buildEvents("homepage", [{ ...product, state: "sold-out" }], seen, 2600);
+assert.equal(repeatedSoldOut.length, 0, "unknown のあと同じ売切状態に戻っても変化扱いしない");
+const soldOutToAvailable = buildEvents("homepage", [{ ...product, state: "available" }], seen, 2700);
+assert.equal(soldOutToAvailable.length, 1, "既知の売切から在庫ありへの実変化を記録する");
+assert.equal(soldOutToAvailable[0].event, "stock-state-change");
+const unknownAfterAvailable = buildEvents("homepage", [{ ...product, state: "unknown" }], seen, 2800);
+assert.equal(unknownAfterAvailable.length, 0, "unknown は既知の在庫あり状態も上書きしない");
+const unknownFirst = buildEvents("homepage", [{ ...product, code: "Z072-2", state: "unknown" }], seen, 2900);
+assert.equal(unknownFirst.length, 1, "初回unknownは初回検知として記録する");
+const firstKnownAfterUnknown = buildEvents("homepage", [{ ...product, code: "Z072-2", state: "sold-out" }], seen, 3000);
+assert.equal(firstKnownAfterUnknown.length, 0, "初回unknown後の最初の既知状態は基準値として扱う");
 const collection = buildEvents("collection", [product], seen, 4000);
 assert.equal(collection.length, 1, "同じ商品でもページ別に初回検知を記録する");
 assert.equal(collection[0].pageType, "collection");
@@ -44,8 +57,8 @@ const noCode = buildEvents("homepage", [{
 }], seen, 5000);
 assert.equal(noCode.length, 1, "商品コードがない場合は商品URLで識別する");
 
-console.log("ページ比較イベントテスト: 5ケース PASS");
-console.log("初回検知・重複抑制・在庫状態変化・ページ別分離・SKUなしURL識別を確認しました。");
+console.log("ページ比較イベントテスト: 11ケース PASS");
+console.log("初回検知・重複抑制・known state遷移・unknown無視・ページ別分離・SKUなしURL識別を確認しました。");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
 
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
