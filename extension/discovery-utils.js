@@ -16,11 +16,9 @@
   function findCatalogDuplicate(item, candidates) {
     const incomingUrls = [item?.url, item?.productUrl].map(normalizeProductUrl).filter(Boolean);
     const incomingNames = [item?.productTitle, item?.title, item?.name].map(normalizeName).filter(Boolean);
-    const incomingCode = String(item?.code || "").trim().toUpperCase();
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
       const candidateUrls = [candidate?.productUrl, candidate?.url, candidate?.officialUrl].map(normalizeProductUrl).filter(Boolean);
       const candidateNames = [candidate?.productTitle, candidate?.title, candidate?.name].map(normalizeName).filter(Boolean);
-      if (incomingCode && incomingCode === String(candidate?.code || "").trim().toUpperCase()) return { candidate, reason: "code" };
       if (incomingUrls.some(url => candidateUrls.includes(url))) return { candidate, reason: "url" };
       if (incomingNames.some(name => candidateNames.includes(name))) return { candidate, reason: "name" };
     }
