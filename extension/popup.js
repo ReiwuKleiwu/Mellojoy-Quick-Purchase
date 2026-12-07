@@ -171,8 +171,8 @@ async function fetchOfficialThumbnails() {
           if (images.length > 1) break;
           if (images.length !== 1) continue;
           const candidateImage = images[0];
-          const candidateText = [card.textContent || "", candidateImage.getAttribute("alt") || "", link.getAttribute("aria-label") || ""].join(" ");
-          const candidateCodes = [...new Set([...candidateText.matchAll(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi)].map(match => match[0].toUpperCase()))];
+          const candidateText = [card.textContent || "", candidateImage.getAttribute("alt") || "", link.getAttribute("aria-label") || "", link.getAttribute("href") || ""].join(" ");
+          const candidateCodes = MellojoyThumbnailUtils.extractProductCodes(candidateText);
           if (!image) { image = candidateImage; cardText = candidateText; }
           if (candidateCodes.length > 1) { ambiguous = true; break; }
           if (candidateCodes.length === 1) {
