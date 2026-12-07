@@ -123,10 +123,7 @@ async function fetchOfficialThumbnails() {
     status.textContent = "監視中は通信負荷を抑えるため、公式画像の取得を停止しています。";
     return;
   }
-  // 2026-12-07のみ、画像の手動取得に限って時間制限を一時解除する。
-  // JST日付で判定するため、翌日になると自動的に通常の11:55〜12:10制限へ戻る。
-  const temporaryOverride = today === "2026-12-07";
-  if (!temporaryOverride && !MellojoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
+  if (!MellojoyThumbnailUtils.isWithinOfficialWindow(Number(time.hour), Number(time.minute))) {
     status.textContent = "公式画像の取得は日本時間11:55:00〜12:10:00（終了時刻を含まない）の補充時間内のみ実行できます。";
     return;
   }
