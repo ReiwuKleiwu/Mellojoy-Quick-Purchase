@@ -47,7 +47,7 @@ assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの
 const summary = api.summarizeBackup(envelope.data);
 assert.equal(summary.candidates, 1);
 assert.equal(summary.discoveredProducts, 1);
-assert.equal(summary.imageLibrary, 1);
+assert.equal(summary.imageLibrary, 0, "割り当て済み画像をバックアップのライブラリ件数に含めない");
 assert.equal(summary.performanceMetrics, 2, "バックアップ件数は通常・重要ログを合算する");
 assert.equal(summary.criticalPerformanceMetrics, 1);
 const proposal = api.buildCatalogProposal(
