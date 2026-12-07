@@ -284,8 +284,63 @@
     return events;
   }
   const comparisonSeen = new Map();
+  const snapshotCaptureQueued = new Set();
+  const snapshotCaptureFailedAt = new Map();
+  const snapshotCaptureQueue = [];
+  let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
+  const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
+  function queueProductJsonSnapshot(item, generation) {
+    if (stateCache.detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+        !isMonitorOwner || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
+    const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
+    if (!handle || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
+    snapshotCaptureQueued.add(handle);
+    snapshotCaptureQueue.push({ item, handle, generation });
+    pumpProductJsonSnapshotQueue();
+  }
+  function pumpProductJsonSnapshotQueue() {
+    while (snapshotCaptureActive < SNAPSHOT_CAPTURE_CONCURRENCY && snapshotCaptureQueue.length && snapshotCaptureCount < SNAPSHOT_CAPTURE_LIMIT) {
+      const task = snapshotCaptureQueue.shift();
+      snapshotCaptureActive += 1;
+      snapshotCaptureCount += 1;
+      void (async () => {
+        const request = monitorRequestGate.begin(task.generation);
+        if (!request || !isMonitorRequestCurrent(request)) { request?.finish(); snapshotCaptureQueued.delete(task.handle); return; }
+        const timeout = setTimeout(() => request.controller.abort(), 5000);
+        try {
+          const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
+          const response = await fetch(requestPath, { method: "GET", credentials: "same-origin", cache: "no-cache",
+            headers: { Accept: "application/json" }, signal: request.controller.signal });
+          if (!isMonitorRequestCurrent(request)) return;
+          if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") throw new Error("Product JSON取得失敗（HTTP " + response.status + "）");
+          const product = await response.json();
+          if (!isMonitorRequestCurrent(request)) return;
+          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
+          });
+          const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
+          if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
+          snapshotCaptureFailedAt.delete(task.handle);
+        } catch (error) {
+          if (!request.isInvalidated()) {
+            snapshotCaptureFailedAt.set(task.handle, Date.now());
+            chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
+              metrics: { source: "product-json-snapshot", productHandle: task.handle, error: String(error?.message || error).slice(0, 180) }
+            }).catch(() => {});
+          }
+        } finally {
+          clearTimeout(timeout); request.finish(); snapshotCaptureQueued.delete(task.handle);
+          snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue();
+        }
+      })();
+    }
+  }
   function recordPageComparison(pageType, items, observedAt = Date.now()) {
     for (const event of buildPageComparisonEvents(pageType, items, comparisonSeen, observedAt)) {
+      if (event.event === "first-seen" && event.productUrl) {
+        const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
+        if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
+      }
       chrome.runtime.sendMessage({
         type: "PERFORMANCE_METRICS",
         metrics: { source: "page-comparison", pageUrl: pageType === "homepage"
