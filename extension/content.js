@@ -651,6 +651,7 @@
     let addAttempted = false;
     let preflightController = null;
     let verifiedCandidates = [];
+    let rejectedCandidates = [];
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
       productJsonMaxMs: null, variantValidationMs: null, cartAddRequestMs: null,
@@ -790,7 +791,7 @@
       phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((sum, value) => sum + value, 0);
       phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
       phaseMetrics.variantValidationMs = variantValidationTotalMs;
-      const rejected = checks
+      rejectedCandidates = checks
         .map((result, index) => result.status === "rejected"
           ? { code: candidates[index]?.code || "不明", reason: String(result.reason?.message || result.reason) }
           : null)
@@ -799,7 +800,7 @@
         .filter(result => result.status === "fulfilled")
         .map(result => result.value);
       if (!verifiedCandidates.length) {
-        throw new Error("購入可能と確認できた商品がありません。" + rejected.map(item => item.reason).join(" / "));
+        throw new Error("購入可能と確認できた商品がありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
       }
       const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
       const uniqueSkus = new Set(verifiedCandidates.map(item => item.sku));
@@ -854,7 +855,7 @@
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           batchVariantIds: verifiedCandidates.map(item => item.variantId),
-          skippedCandidates: rejected,
+          skippedCandidates: rejectedCandidates,\n          variantMatches: verifiedCandidates.map(item => ({ code: item.sku, variantId: item.variantId, matchedFields: item.candidate.variantMatchFields || [] })),
           cartAddStatus: addStatus,
           cartAddResponseItems: addResponseItemCount,
           cartAddError: addError
@@ -866,9 +867,22 @@
       const reason = addAttempted
         ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
         : (error?.message || "一括購入の安全確認で停止しました");
+      const failureMetrics = {
+        source: "purchase-flow",
+        status: "stopped",
+        reason,
+        cartProcessMs: performance.now() - purchaseStartedAt,
+        ...phaseMetrics,
+        batchCount: verifiedCandidates.length,
+        variantMatches: verifiedCandidates.map(item => ({
+          code: item.sku, variantId: item.variantId, matchedFields: item.candidate.variantMatchFields || []
+        })),
+        variantRejectedCandidates: rejectedCandidates
+      };
+      chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: failureMetrics }).catch(() => {});
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "stopped", reason,
-        metrics: { cartProcessMs: performance.now() - purchaseStartedAt, ...phaseMetrics, batchCount: verifiedCandidates.length }
+        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
       purchaseBusy = false;
