@@ -227,6 +227,48 @@ async function fetchOfficialThumbnails() {
       await new Promise(resolve => setTimeout(resolve, 250));
     }
 
+    // Some registered products are not reliably represented by a single-image collection card.
+    // For catalog entries with an explicit official product URL, use that exact page as a fallback.
+    for (const item of seed) {
+      const code = String(item.code || "").toUpperCase();
+      const productUrlValue = String(item.productUrl || "").trim();
+      if (!code || !productUrlValue || imageByCode.has(code)) continue;
+      const current = candidates.find(candidate => String(candidate.code || "").toUpperCase() === code);
+      if (current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;
+
+      try {
+        const productUrl = new URL(productUrlValue);
+        if (productUrl.hostname !== "www.mellojoyjapan.com" || !productUrl.pathname.startsWith("/products/")) continue;
+        productUrl.search = "";
+        productUrl.hash = "";
+        const response = await fetch(productUrl.href, { credentials: "omit" });
+        if (!response.ok) continue;
+        const productHtml = await response.text();
+        const productDoc = new DOMParser().parseFromString(productHtml, "text/html");
+        const imageUrl = MellojoyThumbnailUtils.extractOfficialProductImage(productDoc, productUrl.href);
+        if (!imageUrl) continue;
+
+        imageByCode.set(code, imageUrl);
+        collected++;
+        const id = productUrl.href + "|" + imageUrl;
+        const previous = libraryById.get(id) || {};
+        libraryById.set(id, {
+          ...previous,
+          id,
+          url: imageUrl,
+          sourceCode: code,
+          title: item.officialTitle || item.name || code,
+          alt: item.officialTitle || item.name || "",
+          productUrl: productUrl.href,
+          source: "mellojoyjapan.com",
+          addedAt: previous.addedAt || Date.now(),
+          lastSeenAt: Date.now()
+        });
+      } catch {
+        // A product-page fallback failure must not interrupt collection-based thumbnail acquisition.
+      }
+    }
+
     let updated = 0;
     const next = candidates.map(item => {
       const code = String(item.code || "").toUpperCase();
