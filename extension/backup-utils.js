@@ -85,6 +85,8 @@
     return {
       candidates: count("candidates"),
       discoveredProducts: count("discoveredProducts"),
+      productJsonSnapshots: count("productJsonSnapshots"),
+      productJsonSnapshotVersions: Array.isArray(data.productJsonSnapshots) ? data.productJsonSnapshots.reduce((sum, item) => sum + (Array.isArray(item.versions) ? item.versions.length : 0), 0) : 0,
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),
