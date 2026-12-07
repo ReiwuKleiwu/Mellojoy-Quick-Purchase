@@ -2,14 +2,14 @@
   "use strict";
   function normalizeName(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja")
-      .replace(/(?:^|\\s)(?:A|D|Z)\\d{3}(?:-\\d{1,2})?(?=$|\\s)/gi, " ")
-      .replace(/[\\s　·・‐‑–—ー:：,，.。()（）\\[\\]【】「」『』]/g, "");
+      .replace(/(?:^|\s)(?:A|D|Z)\d{3}(?:-\d{1,2})?(?=$|\s)/gi, " ")
+      .replace(/[\s　·・‐‑–—ー:：,，.。()（）\[\]【】「」『』]/g, "");
   }
   function normalizeProductUrl(value) {
     try {
       const url = new URL(String(value || ""));
       if (url.hostname !== "www.mellojoyjapan.com" && url.hostname !== "mellojoyjapan.com") return "";
-      const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/i);
+      const match = url.pathname.match(/^\/products\/([^/]+)\/?$/i);
       return match ? "https://www.mellojoyjapan.com/products/" + match[1].toLocaleLowerCase("en") : "";
     } catch { return ""; }
   }
