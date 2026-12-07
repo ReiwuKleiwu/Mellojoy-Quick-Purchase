@@ -66,7 +66,7 @@ try {
       cartPostCount += 1;
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
     }
-    if (/^\\/checkouts?(?:\\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
+    if (/^\/checkouts?(?:\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
       orderSubmissionCount += 1;
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
     }
