@@ -130,3 +130,6 @@
 .discovery-step .discovery-primary{width:100%}
 .discovery-secondary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 .discovery-secondary-actions>button{min-width:0;padding:7px 3px;font-size:10px}
+
+.discovery-secondary-actions>button{border:1px solid #ddd;border-radius:6px;background:#fafaf8;color:#555;cursor:pointer}
+.discovery-secondary-actions>button:hover{background:#f0f0ec}
