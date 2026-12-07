@@ -229,7 +229,7 @@ assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既�
 const variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
 assert.equal(variantMismatch.postCount, 1, "variant ID不一致の商品は除外し、他の確認済み候補だけを処理する");
 assert.equal(variantMismatch.result.metrics.skippedCandidates.length, 1, "variant ID不一致を除外理由として記録する");
-assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /variant IDとSKUが一致/);
+assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /登録情報または公式URLのvariant IDが商品JSONにありません/);
 assert.deepEqual(JSON.parse(variantMismatch.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
   items: [{ id: 9000, quantity: 1 }]
 }, "variant IDが異なるA035をカート追加payloadに含めない");
