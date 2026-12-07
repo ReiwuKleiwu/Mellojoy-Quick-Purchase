@@ -340,7 +340,10 @@ assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamic
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, title: "別の商品" }, null, "mellojoy-souffle").reasonCode, "product-title-mismatch", "商品名不一致を拒否すること");
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle").reasonCode, "sku-not-found", "似た商品名でも別SKUを拒否すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, code: "Z002" }, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z002-1" }] }, null, "mellojoy-souffle").status, "failed", "Z002とZ002-1を混同しないこと");
-assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle").status, "failed", "SKU欠落を拒否すること");
+const noSkuMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle");
+assert.equal(noSkuMatch.status, "matched", "SKUが全variantで欠落していても商品名・variant属性が一致すれば第2ルートで照合すること");
+assert.equal(noSkuMatch.matchMode, "exact-title-fallback", "SKUなし照合を明示すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle").reasonCode, "sku-not-found", "別SKUは第2ルートへフォールバックせず拒否すること");
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, available: false }] }, null, "mellojoy-souffle").reasonCode, "not-available", "在庫なしを拒否すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "抹茶" }, dynamicProduct, null, "mellojoy-souffle").reasonCode, "variant-name-mismatch", "希望バリエーション名不一致を拒否すること");
 const ambiguousProduct = { ...dynamicProduct, variants: [dynamicVariant, { ...dynamicVariant, id: 600000000002, title: "別オプション" }] };
