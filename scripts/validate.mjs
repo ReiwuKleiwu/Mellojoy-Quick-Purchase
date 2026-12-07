@@ -74,11 +74,11 @@ assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && bac
 assert.ok(contentScript.includes('matchMode = "variant-id"') && contentScript.includes("skuMatchesCode") && contentScript.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
-const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 const resolverStart = contentScript.indexOf("function resolveProductVariant(");
 const resolverEnd = contentScript.indexOf("function buildVariantFailureDiagnostic(", resolverStart);
 assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
-const resolveProductVariant = new Function("normalizeBatchText", contentScript.slice(resolverStart, resolverEnd) + "\\nreturn resolveProductVariant;")(normalizeTestText);
+const resolveProductVariant = new Function("normalizeBatchText", contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText);
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
   variants: [{ id: 51281641570544, sku: "", title: "", options: [], available: true }] };
 const d002Candidate = { code: "D002", name: "スターウィッシュツリー ぬいぐるみブリスターパック", variantId: 51281641570544 };
@@ -97,7 +97,7 @@ assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.
 const cartStart = background.indexOf("function validateCartSnapshot(");
 const cartEnd = background.indexOf("function buildVerifiedVariantMappings(", cartStart);
 assert.ok(cartStart >= 0 && cartEnd > cartStart, "カート照合関数を独立してテストできること");
-const validateCartSnapshot = new Function(background.slice(cartStart, cartEnd) + "\\nreturn validateCartSnapshot;")();
+const validateCartSnapshot = new Function(background.slice(cartStart, cartEnd) + "\nreturn validateCartSnapshot;")();
 const cartWithoutHints = validateCartSnapshot({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544, variantName: "未取得でも可" }]);
 assert.equal(cartWithoutHints.ok, true, "カートSKU・variant titleが欠落していてもvariant IDと商品名が一致すれば通過すること");
@@ -109,7 +109,7 @@ assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止する
 const payloadStart = contentScript.indexOf("function buildBatchCartPayload(");
 const payloadEnd = contentScript.indexOf("function shopifyAjaxPath(", payloadStart);
 assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, "一括payload関数を独立してテストできること");
-const buildBatchCartPayload = new Function(contentScript.slice(payloadStart, payloadEnd) + "\\nreturn buildBatchCartPayload;")();
+const buildBatchCartPayload = new Function(contentScript.slice(payloadStart, payloadEnd) + "\nreturn buildBatchCartPayload;")();
 assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544 }]), { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadはSKUなしでもvariant IDから生成できること");
 
 
