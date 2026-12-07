@@ -11,9 +11,13 @@ const profileDir = path.join(path.dirname(extensionDir), "profile");
 fs.cpSync(path.join(root, "extension"), extensionDir, { recursive: true });
 
 let cartPostCount = 0;
+let orderSubmissionCount = 0;
+let cartScenario = "valid";
 const fixtureHtml = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>Mellojoy E2E fixture</title></head>
-<body><main><h1>Mellojoy test fixture</h1><div id="products"></div></main></body></html>`;
+<body><main><h1>Mellojoy test fixture</h1><div id="products"></div>
+<a id="checkout-link" href="/checkout">ご購入手続きへ</a>
+</main></body></html>`;
 
 let context;
 try {
@@ -61,6 +65,28 @@ try {
     if (requestUrl.pathname === "/cart/add.js" && route.request().method() === "POST") {
       cartPostCount += 1;
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
+    }
+    if (/^\\/checkouts?(?:\\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
+      orderSubmissionCount += 1;
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
+    }
+    if (requestUrl.pathname === "/cart.js") {
+      const sku = cartScenario === "valid" ? "Z999-1" : "Z999-2";
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item_count: 1,
+          items: [{
+            sku,
+            product_title: "E2E Cart Product",
+            title: "Blue",
+            variant_title: "Blue",
+            variant_id: 700001,
+            quantity: 1
+          }]
+        })
+      });
     }
     return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
   });
@@ -110,13 +136,94 @@ try {
     )
   );
 
-  assert.equal(cartPostCount, 0, "The browser smoke test must never add items to a cart");
+  // Exercise the real background cart validator and content-script checkout navigation
+  // using only locally fulfilled fixtures. No live store request is made.
+  await page.goto("https://www.mellojoyjapan.com/pre-cart", { waitUntil: "domcontentloaded" });
+  const tabId = await popup.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/pre-cart" });
+    return tabs[0]?.id ?? null;
+  });
+  assert.ok(Number.isInteger(tabId), "The fixture tab must be addressable by the extension");
+  const expectedCandidate = {
+    code: "Z999-1",
+    name: "E2E Cart Product",
+    variantName: "Blue",
+    variantId: 700001,
+    sku: "Z999-1"
+  };
+  await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
+    chrome.storage.local.set({
+      purchaseSession: {
+        status: "checking-cart",
+        mode: "batch",
+        code: expectedCandidate.code,
+        batchCandidates: [expectedCandidate],
+        batchSize: 1,
+        tabId,
+        startedAt: Date.now()
+      },
+      candidates: [expectedCandidate],
+      variantMappings: {}
+    }, resolve);
+  }), { tabId, expectedCandidate });
+
+  await page.goto("https://www.mellojoyjapan.com/cart", { waitUntil: "domcontentloaded" });
+  await page.waitForURL("**/checkout", { timeout: 10000 });
+  await page.waitForFunction(async () => {
+    const state = await new Promise(resolve =>
+      chrome.runtime.sendMessage({ type: "E2E_READ_STATE" }, resolve)
+    ).catch(() => null);
+    return location.pathname === "/checkout";
+  }).catch(() => {});
+  const successfulCheckoutState = await popup.evaluate(() =>
+    new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+  );
+  assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
+    "A fully verified cart must navigate to checkout and stop for manual review");
+
+  // A mismatched SKU must stop on the cart page and must never reach checkout.
+  cartScenario = "mismatch";
+  await page.goto("https://www.mellojoyjapan.com/pre-cart?case=mismatch", { waitUntil: "domcontentloaded" });
+  const mismatchTabId = await popup.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/pre-cart?case=mismatch" });
+    return tabs[0]?.id ?? null;
+  });
+  assert.equal(mismatchTabId, tabId, "The same fixture tab must be reused for the mismatch case");
+  await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
+    chrome.storage.local.set({
+      purchaseSession: {
+        status: "checking-cart",
+        mode: "batch",
+        code: expectedCandidate.code,
+        batchCandidates: [expectedCandidate],
+        batchSize: 1,
+        tabId,
+        startedAt: Date.now()
+      }
+    }, resolve);
+  }), { tabId, expectedCandidate });
+  await page.goto("https://www.mellojoyjapan.com/cart?case=mismatch", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(async () => {
+    const state = await new Promise(resolve =>
+      chrome.storage.local.get("purchaseSession", resolve)
+    );
+    return state.purchaseSession?.status === "stopped";
+  }, { timeout: 10000 }).catch(() => {});
+  assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched cart must remain on the cart page");
+  const mismatchState = await popup.evaluate(() =>
+    new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+  );
+  assert.equal(mismatchState.purchaseSession.status, "stopped",
+    "A mismatched SKU must stop the purchase flow");
+  assert.equal(cartPostCount, 0, "The E2E must not issue cart-add POST requests");
+  assert.equal(orderSubmissionCount, 0, "The E2E must never submit an order or payment");
+
   console.log("Chromium extension E2E: PASS");
-  console.log("- Manifest V3 service worker started");
-  console.log("- Popup and backup controls rendered");
-  console.log("- Fresh profile remained monitoring-disabled and purchase-idle");
-  console.log("- MAIN-world page bridge extracted initial and dynamically inserted Shopify-like JSON");
-  console.log("- No cart POST or checkout request was made");
+  console.log("- Manifest V3 service worker and popup started");
+  console.log("- MAIN-world page bridge extracted initial and dynamically inserted product JSON");
+  console.log("- Verified cart automatically navigated to checkout");
+  console.log("- Mismatched SKU stopped on cart without checkout navigation");
+  console.log("- No cart-add POST, order submission, or payment request was made");
 } finally {
   if (context) await context.close();
   fs.rmSync(path.dirname(extensionDir), { recursive: true, force: true });
