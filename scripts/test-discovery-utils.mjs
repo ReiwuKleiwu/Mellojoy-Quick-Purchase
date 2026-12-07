@@ -11,7 +11,7 @@ const catalog = [
 assert.equal(utils.normalizeProductUrl("https://www.mellojoyjapan.com/products/butter-cream?variant=123#details"), "https://www.mellojoyjapan.com/products/butter-cream");
 assert.equal(utils.findCatalogDuplicate({ url: "https://www.mellojoyjapan.com/products/butter-cream?variant=999", name: "別表示名" }, catalog)?.reason, "url");
 assert.equal(utils.findCatalogDuplicate({ productTitle: " ミニランド　もちもちもち " }, catalog)?.reason, "name");
-assert.equal(utils.findCatalogDuplicate({ code: "Z002", name: "別名" }, catalog)?.reason, "code");
+assert.equal(utils.findCatalogDuplicate({ code: "Z002", name: "別名" }, catalog), null, "商品コードだけでは重複扱いしない");
 assert.equal(utils.findCatalogDuplicate({ name: "ミニランド もちもちもち 新作" }, catalog), null, "部分一致だけでは除外しない");
 assert.equal(utils.findCatalogDuplicate({ url: "https://evil.example/products/butter-cream" }, catalog), null, "公式ストア以外のURLを重複扱いしない");
 assert.equal(utils.removeCatalogDuplicates([
