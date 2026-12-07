@@ -7,6 +7,7 @@ const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
+const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
@@ -20,7 +21,7 @@ const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js"
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js")'), "Service Workerでログ保存ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js")'), "Service Workerでログ保存ユーティリティを先に読み込むこと");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
 assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
@@ -86,6 +87,15 @@ assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("purchase-network-utils.js") < script.js.indexOf("content.js")), "購入通信ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-network-utils.js") < script.js.indexOf("content.js")), "監視通信ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
+
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js")'), "Service WorkerでProduct JSON保存ユーティリティを先に読み込むこと");
+assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
+assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
+assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
+assert.ok(productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 1.5 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
+assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
+
 assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
 assert.ok(contentScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
 assert.ok(contentScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");

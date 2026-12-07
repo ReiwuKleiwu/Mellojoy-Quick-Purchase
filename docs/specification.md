@@ -189,3 +189,14 @@ Mellojoy日本公式ショップで登録商品の在庫確認と購入フロー
 - 追加候補は enabledForPurchase=false とし、希望枠・注文履歴・個人設定・画像ライブラリ・variantMappingsはGit商品マスターへ混入させない。
 - JSONとMarkdownをローカル出力し、差分確認後にGitへ反映する。拡張機能からGitHubへ自動pushはしない。
 - 購入処理のコードパス、監視タイマー、商品検知、Product JSON、Cart APIには接続しない。
+
+
+## Product JSON取得履歴の保存
+
+- 監視中に正午以降、トップページまたは商品一覧で初めて検知した公式商品について、公開Shopify Product JSONを読み取り専用で取得する。
+- 1タブあたり同時2件・監視1回あたり最大20商品に制限し、5秒でタイムアウトする。検知のみモードでは取得しない。
+- 商品ID、handle、商品名、価格、在庫、variant ID・SKU・option・価格・availability、画像URL、取得日時を必要最小限で保存する。商品説明全文などは保存しない。
+- 保存はchrome.storage.localのproductJsonSnapshotsに行い、同一handleごとに最大3世代、最大120商品、全体1.5MB、1商品32KBを上限とする。
+- 全データバックアップ・復元に含め、別PCの同一handle履歴はfingerprintで重複排除して統合する。ポップアップからJSON出力できる。
+- 取得履歴は調査・差分比較専用であり、購入許可・在庫判定・Variant選択には使用しない。購入時は従来どおり最新の公式Product JSONを再取得し、厳密照合する。
+- 保存通信は監視所有タブからのメッセージに限定し、監視時間外・所有権喪失後の保存を拒否する。

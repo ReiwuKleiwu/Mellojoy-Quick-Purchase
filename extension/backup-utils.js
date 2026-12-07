@@ -35,6 +35,7 @@
   function itemKey(key, item) {
     if (!isObject(item)) return JSON.stringify(item);
     if (item.code) return "code:" + String(item.code).toUpperCase();
+    if (key === "productJsonSnapshots" && item.handle) return "handle:" + String(item.handle);
     if (item.id) return "id:" + String(item.id);
     if (key === "variantMappings") return [item.sku, item.handle, item.title].join("|");
     if (item.url) return "url:" + item.url;
@@ -42,6 +43,20 @@
     return JSON.stringify(item);
   }
   function mergeArray(key, current, incoming) {
+    if (key === "productJsonSnapshots") {
+      const byHandle = new Map();
+      for (const item of [...(Array.isArray(incoming) ? incoming : []), ...(Array.isArray(current) ? current : [])]) {
+        if (!isObject(item) || !item.handle || !Array.isArray(item.versions)) continue;
+        const previous = byHandle.get(String(item.handle));
+        const versions = new Map();
+        for (const version of [...(previous?.versions || []), ...item.versions]) {
+          if (isObject(version) && version.fingerprint) versions.set(String(version.fingerprint), clone(version));
+        }
+        const mergedVersions = [...versions.values()].sort((a, b) => Number(a.fetchedAt || 0) - Number(b.fetchedAt || 0)).slice(-3);
+        byHandle.set(String(item.handle), { ...clone(previous || {}), ...clone(item), versions: mergedVersions });
+      }
+      return [...byHandle.values()].sort((a, b) => Math.max(...(b.versions || []).map(v => Number(v.fetchedAt) || 0)) - Math.max(...(a.versions || []).map(v => Number(v.fetchedAt) || 0))).slice(0, 120);
+    }
     const map = new Map();
     for (const item of Array.isArray(incoming) ? incoming : []) map.set(itemKey(key, item), clone(item));
     for (const item of Array.isArray(current) ? current : []) {
@@ -85,6 +100,8 @@
     return {
       candidates: count("candidates"),
       discoveredProducts: count("discoveredProducts"),
+      productJsonSnapshots: count("productJsonSnapshots"),
+      productJsonSnapshotVersions: Array.isArray(data.productJsonSnapshots) ? data.productJsonSnapshots.reduce((sum, item) => sum + (Array.isArray(item.versions) ? item.versions.length : 0), 0) : 0,
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),

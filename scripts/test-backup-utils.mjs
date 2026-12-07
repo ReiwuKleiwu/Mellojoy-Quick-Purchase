@@ -11,6 +11,7 @@ const original = {
   purchaseSession: { status: "adding-to-cart" }, status: "監視中",
   candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.example/a.webp" }],
   discoveredProducts: [{ id: "d1", code: "Z099", url: "https://shop.example/products/z099" }],
+  productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "old", fetchedAt: 1 }] }],
   imageLibrary: [{ id: "img1", imageUrl: "https://cdn.example/z.webp" }],
   variantMappings: { Z099: { variantId: 999, verifiedAt: 123 } },
   prioritySlots: [{ groupCode: "A035", variantCode: "A035" }],
@@ -26,12 +27,14 @@ assert.equal(api.validateBackupEnvelope(JSON.parse(JSON.stringify(envelope))).ca
 assert.throws(() => api.validateBackupEnvelope({}), /バックアップではありません/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /未対応/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
-const current = { candidates: [{ code: "A035", name: "ローカル編集名" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image" }], communicationLogs: [] };
+const current = { candidates: [{ code: "A035", name: "ローカル編集名" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image" }], productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "new", fetchedAt: 2 }] }], communicationLogs: [] };
 const merged = api.mergeBackupData(current, envelope.data);
 assert.equal(merged.candidates.length, 2, "既存とバックアップの商品をコード単位で統合する");
 assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニランド", "バックアップの候補データを復元する");
 assert.equal(merged.candidates.find(x => x.code === "A040").name, "現在PCだけの商品", "現在PCにしかない候補を保持する");
 assert.equal(merged.imageLibrary.length, 2, "画像ライブラリを統合する");
+assert.equal(merged.productJsonSnapshots.length, 1, "商品JSON履歴をhandle単位で重複排除する");
+assert.equal(merged.productJsonSnapshots[0].versions.length, 2, "別PCで取得した商品JSON履歴を統合する");
 assert.equal(merged.enabled, false);
 assert.equal(merged.purchaseSession.status, "idle");
 assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの希望枠を復元する");

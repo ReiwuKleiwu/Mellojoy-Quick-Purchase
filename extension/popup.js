@@ -449,9 +449,11 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
+  const snapshotSummary = MellojoyProductJsonSnapshotUtils.summarize(state.productJsonSnapshots || []);
+  $("#productJsonSnapshotCount").textContent = snapshotSummary.products + "商品 / " + snapshotSummary.versions + "版";
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -1132,6 +1134,18 @@ function updatePerformanceExportStatus(countValue) {
   const count = $("#performanceMetricCount");
   if (count) count.textContent = "保存済み計測データ " + Number(countValue || 0) + "件";
 }
+$("#exportProductJsonSnapshots").addEventListener("click", async () => {
+  if (!await ensureDataToolsIdle()) return;
+  const status = $("#productJsonSnapshotStatus");
+  try {
+    const { productJsonSnapshots = [] } = await chrome.storage.local.get("productJsonSnapshots");
+    const summary = MellojoyProductJsonSnapshotUtils.summarize(productJsonSnapshots);
+    downloadLocalJson("mellojoy-product-json-snapshots-" + new Date().toISOString().slice(0, 10) + ".json", {
+      exportedAt: new Date().toISOString(), schemaVersion: 1, summary, products: productJsonSnapshots
+    });
+    status.textContent = "保存データを出力しました。商品 " + summary.products + "件 / バージョン " + summary.versions + "件。";
+  } catch (error) { status.textContent = "出力失敗: " + String(error.message || error); }
+});
 $("#exportMetricsJson").addEventListener("click", () => downloadPerformanceData("json"));
 $("#exportMetricsCsv").addEventListener("click", () => downloadPerformanceData("csv"));
 $("#fetchThumbnails").addEventListener("click", fetchOfficialThumbnails);
@@ -1141,7 +1155,7 @@ $("#clearLogs").addEventListener("click", async () => {
   refreshPopup();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns)) refreshPopup();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots)) refreshPopup();
 });
 
 $("#toggleDetectionTest").addEventListener("click", async () => {
