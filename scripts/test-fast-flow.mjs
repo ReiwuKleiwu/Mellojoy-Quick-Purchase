@@ -10,7 +10,6 @@ function simulateFastPurchaseFlow({
   stageMs,
   cart = { itemCount: 1, variantId: 710006, sku: "Z071-6", quantity: 1 },
   expectedVariantId = 710006,
-  stockAvailable = true,
   variantMatches = true
 }) {
   const stages = [];
@@ -25,9 +24,9 @@ function simulateFastPurchaseFlow({
   if (!expectedVariantId) return { ok: false, stoppedAt: "商品検知・商品名照合", reason: "variant ID不明", elapsedMs, stages };
 
   record("商品ページ遷移・表示", stageMs.navigate);
-  record("在庫・variant ID確認", stageMs.verifyProduct);
-  if (!stockAvailable || !variantMatches) {
-    return { ok: false, stoppedAt: "在庫・variant ID確認", reason: "在庫なしまたはvariant ID不一致", elapsedMs, stages };
+  record("商品情報・variant ID照合", stageMs.verifyProduct);
+  if (!variantMatches) {
+    return { ok: false, stoppedAt: "商品情報・variant ID照合", reason: "variant ID不一致", elapsedMs, stages };
   }
 
   record("カート投入", stageMs.addToCart);
@@ -83,15 +82,14 @@ const skuMismatchOnly = simulateFastPurchaseFlow({
 });
 assert.equal(skuMismatchOnly.ok, true, "variant IDが一致していればSKU不一致だけでは停止しない");
 
-const noStock = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  stockAvailable: false
+const unavailableButIdentified = simulateFastPurchaseFlow({
+  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 }
 });
-assert.equal(noStock.ok, false, "在庫なしはカート投入前に停止する");
-assert.equal(noStock.stages.some(stage => stage.name === "カート投入"), false, "在庫なしでカート投入しない");
+assert.equal(unavailableButIdentified.ok, true, "在庫情報が取得不能でも商品とvariant IDを特定できればチェックアウトへ進む");
+assert.equal(unavailableButIdentified.stages.some(stage => stage.name === "カート投入"), true, "在庫状態の確認を待たずにカート追加を試みる");
 
 console.log("3秒以内・高速購入フロー模擬テスト");
 console.log(`正常ケース: ${fast.elapsedMs}ms / ${TARGET_MS}ms ${fast.withinTarget ? "PASS" : "FAIL"}`);
 console.log(`遅延ケース: ${slow.elapsedMs}ms / ${TARGET_MS}ms ${slow.withinTarget ? "PASS" : "TARGET MISS"}`);
-console.log("安全停止テスト: variant ID不一致 / 余分な商品 / 在庫なし、SKU不一致のみ許容 PASS");
+console.log("安全停止テスト: variant ID不一致 / 余分な商品、在庫情報なし・SKU不一致のみ許容 PASS");
 console.log("注意: すべて固定遅延によるオフライン模擬値。実サイトの速度を示すものではありません。");
