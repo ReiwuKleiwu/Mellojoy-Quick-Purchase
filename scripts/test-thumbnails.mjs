@@ -60,6 +60,11 @@ assert.equal(clearedManualOnly.imageUrl, undefined, "自動画像がない商品
 const autoUpdated = utils.applyAuto({ code: "A036" }, autoUrl);
 assert.equal(autoUpdated.imageUrl, autoUrl, "SKU完全一致の自動画像を登録する");
 assert.equal(autoUpdated.thumbnailSource, "official-exact-sku", "自動画像の取得元を記録する");
+const refreshedAuto = utils.applyAuto({
+  code: "D002", imageUrl: autoUrl, autoImageUrl: autoUrl, thumbnailSource: "official-exact-sku"
+}, "https://cdn.shopify.com/s/files/1/0000/d002-current.jpg");
+assert.equal(refreshedAuto.imageUrl, "https://cdn.shopify.com/s/files/1/0000/d002-current.jpg", "既存の自動画像を最新の公式商品ページ画像で更新する");
+assert.equal(refreshedAuto.autoImageUrl, refreshedAuto.imageUrl, "更新後の自動画像URLを復元用にも保存する");
 
 const assignedSet = utils.assignedImageUrls([
   { imageUrl: autoUrl, manualImageUrl: manualUrl },

@@ -148,6 +148,9 @@ async function fetchOfficialThumbnails() {
     let pagesRead = 0;
     let ambiguousCards = 0;
     let collected = 0;
+    let collectionCollected = 0;
+    let productPagesChecked = 0;
+    let productPageImages = 0;
 
     for (let page = 1; page <= 10; page++) {
       const response = await fetch("https://www.mellojoyjapan.com/collections/all?page=" + page, { credentials: "omit" });
@@ -200,6 +203,7 @@ async function fetchOfficialThumbnails() {
 
         pageProducts++;
         collected++;
+        collectionCollected++;
         const sourceCode = !ambiguous && codes.length === 1 ? codes[0] : "";
         if (ambiguous || codes.length !== 1) ambiguousCards++;
         const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
@@ -235,15 +239,17 @@ async function fetchOfficialThumbnails() {
     for (const item of seed) {
       const code = String(item.code || "").toUpperCase();
       const productUrlValue = String(item.productUrl || "").trim();
-      if (!code || !productUrlValue || imageByCode.has(code)) continue;
+      if (!code || !productUrlValue) continue;
       const current = candidates.find(candidate => String(candidate.code || "").toUpperCase() === code);
-      if (current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;
+      // 登録済み公式商品ページを一覧画像より優先する。手動割り当て画像だけは保護する。
+      if (current?.manualImageUrl) continue;
 
       try {
         const productUrl = new URL(productUrlValue);
         if (productUrl.hostname !== "www.mellojoyjapan.com" || !productUrl.pathname.startsWith("/products/")) continue;
         productUrl.search = "";
         productUrl.hash = "";
+        productPagesChecked++;
         const response = await fetch(productUrl.href, { credentials: "omit" });
         if (!response.ok) continue;
         const productHtml = await response.text();
@@ -253,6 +259,7 @@ async function fetchOfficialThumbnails() {
 
         imageByCode.set(code, imageUrl);
         collected++;
+        productPageImages++;
         const id = productUrl.href + "|" + imageUrl;
         const previous = libraryById.get(id) || {};
         libraryById.set(id, {
@@ -277,8 +284,8 @@ async function fetchOfficialThumbnails() {
       const code = String(item.code || "").toUpperCase();
       if (!seedCodes.has(code)) return item;
       const imageUrl = imageByCode.get(code);
-      if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;
-      if (item.imageUrl !== imageUrl) updated++;
+      if (!imageUrl || item.manualImageUrl) return item;
+      if (item.imageUrl !== imageUrl || item.autoImageUrl !== imageUrl) updated++;
       return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
     const nextLibrary = MellojoyThumbnailUtils.pruneAssignedImages([...libraryById.values()], next)
@@ -288,8 +295,10 @@ async function fetchOfficialThumbnails() {
       imageLibrary: nextLibrary,
       thumbnailLastFetchedAt: Date.now()
     });
-    status.textContent = "画像ライブラリに" + collected + "件を保存（全" + nextLibrary.length + "件）。SKU完全一致で" +
-      updated + "件を自動更新しました。手動割り当て画像は保護しています。" +
+    status.textContent = "公式画像を" + collected + "件取得（商品一覧 " + collectionCollected +
+      "件・登録URL " + productPageImages + "件／登録URL確認 " + productPagesChecked + "件）。未割当画像 " +
+      nextLibrary.length + "件をライブラリに保存。SKU完全一致で" + updated +
+      "件を自動更新しました。手動割り当て画像は保護しています。" +
       (ambiguousCards ? " SKU不明・複数SKUの画像 " + ambiguousCards + "件はライブラリ内で手動選択できます。" : "");
     button.textContent = "公式画像を再取得";
     await refreshPopup();

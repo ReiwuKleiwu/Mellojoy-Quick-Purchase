@@ -618,6 +618,10 @@ assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動�
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
 assert.ok(thumbnailUtils.includes("totalMinutes >= 715 && totalMinutes < 730"), "公式画像取得を日本時間11:55〜12:10に制限すること");
 assert.ok(popupScript.includes("isWithinOfficialWindow"), "ポップアップからの画像取得に時間制限を適用すること");
+assert.ok(popupScript.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
+assert.ok(!popupScript.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
+assert.ok(popupScript.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
+assert.ok(popupScript.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
 assert.ok(background.includes("for (const item of items.filter(item => item.code))"), "既存登録済みSKUも新商品照合リストへ記録すること");
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
