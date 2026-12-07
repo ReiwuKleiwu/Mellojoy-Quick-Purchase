@@ -697,6 +697,14 @@
       if (!confirmed) throw new Error("カート追加の成功表示を確認できませんでした。二重追加を避けるため停止します");
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "cart-added",
+        batchCandidates: verifiedCandidates.map(item => ({
+          code: item.candidate.code,
+          name: item.candidate.name,
+          variantId: item.variantId,
+          variantName: item.candidate.variantName || "",
+          parentCode: item.candidate.parentCode || "",
+          matchMode: item.candidate.matchMode || ""
+        })),
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
