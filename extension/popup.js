@@ -139,7 +139,8 @@ async function fetchOfficialThumbnails() {
     const seed = await catalogResponse.json();
     const seedCodes = new Set(seed.map(item => String(item.code).toUpperCase()));
     const imageByCode = new Map();
-    const libraryById = new Map((imageLibrary || []).map(item => [item.id, item]));
+    const assignedImageUrls = MellojoyThumbnailUtils.assignedImageUrls(candidates);
+    const libraryById = new Map(MellojoyThumbnailUtils.pruneAssignedImages(imageLibrary, candidates).map(item => [item.id, item]));
     const seen = new Set();
     let pagesRead = 0;
     let ambiguousCards = 0;
@@ -199,6 +200,12 @@ async function fetchOfficialThumbnails() {
         const sourceCode = !ambiguous && codes.length === 1 ? codes[0] : "";
         if (ambiguous || codes.length !== 1) ambiguousCards++;
         const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
+        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
+        const codeAlreadyHasImage = sourceCode && seedCodes.has(sourceCode) && candidates.some(candidate =>
+          String(candidate.code || "").toUpperCase() === sourceCode &&
+          Boolean(candidate.imageUrl || candidate.manualImageUrl || candidate.autoImageUrl)
+        );
+        if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;
         const id = href + "|" + imageUrl;
         const previous = libraryById.get(id) || {};
         libraryById.set(id, {
@@ -213,7 +220,6 @@ async function fetchOfficialThumbnails() {
           addedAt: previous.addedAt || Date.now(),
           lastSeenAt: Date.now()
         });
-        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
       }
 
       pagesRead++;
@@ -226,11 +232,12 @@ async function fetchOfficialThumbnails() {
       const code = String(item.code || "").toUpperCase();
       if (!seedCodes.has(code)) return item;
       const imageUrl = imageByCode.get(code);
-      if (!imageUrl || item.manualImageUrl) return item;
+      if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;
       if (item.imageUrl !== imageUrl) updated++;
       return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
-    const nextLibrary = [...libraryById.values()].sort((a, b) => (b.lastSeenAt || b.addedAt || 0) - (a.lastSeenAt || a.addedAt || 0));
+    const nextLibrary = MellojoyThumbnailUtils.pruneAssignedImages([...libraryById.values()], next)
+      .sort((a, b) => (b.lastSeenAt || b.addedAt || 0) - (a.lastSeenAt || a.addedAt || 0));
     await chrome.storage.local.set({
       candidates: next,
       imageLibrary: nextLibrary,
@@ -841,7 +848,7 @@ async function refreshPopup() {
     });
     linkButton.addEventListener("click", async () => {
       if (!selectedTarget) { alert("統合先の商品を選択してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries"]);
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries", "imageLibrary"]);
       const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
       if (!selected) { alert("統合先の商品が見つかりません。"); return; }
       const updatedCandidates = (latest.candidates || []).map(candidate =>
@@ -851,6 +858,9 @@ async function refreshPopup() {
       const key = discoveryKey(item);
       await chrome.storage.local.set({
         candidates: updatedCandidates,
+        imageLibrary: applyImage.checked
+          ? MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updatedCandidates)
+          : (latest.imageLibrary || []),
         discoveredProducts: (latest.discoveredProducts || []).filter(discovery => discoveryKey(discovery) !== key),
         deletedDiscoveries: [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500)
       });
@@ -867,7 +877,7 @@ async function refreshPopup() {
       const texture = textureManual.value.trim() || textureSelect.value || "未分類";
       if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
       if (!name) { alert("商品名を入力してください。"); return; }
-      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries"]);
+      const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
       const current = latest.candidates || [];
       const series = [...(latest.productSeries || [])];
       if (current.some(candidate => candidate.code === code)) { alert("同じ商品コードが登録済みです。既存商品への統合を選択してください。"); return; }
@@ -898,7 +908,12 @@ async function refreshPopup() {
         texture, status: "未確認", enabledForPurchase: false, priority: current.length,
         ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
       };
-      await chrome.storage.local.set({ candidates:[...current,newCandidate], productSeries:series });
+      const updatedCandidates = [...current, newCandidate];
+      await chrome.storage.local.set({
+        candidates: updatedCandidates,
+        productSeries: series,
+        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updatedCandidates)
+      });
       await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
       await refreshPopup();
     });
@@ -989,6 +1004,11 @@ async function updateDiscoveryResolution(item, resolution) {
 function renderImageLibrary(images, candidates) {
   const host = $("#imageLibraryList");
   host.replaceChildren();
+  const unassignedImages = MellojoyThumbnailUtils.pruneAssignedImages(images, candidates);
+  if (JSON.stringify(unassignedImages) !== JSON.stringify(images)) {
+    chrome.storage.local.set({ imageLibrary: unassignedImages }).catch(() => {});
+  }
+  images = unassignedImages;
   $("#imageLibraryCount").textContent = images.length + "件";
   if (!images.length) {
     const empty = document.createElement("p");
@@ -1029,13 +1049,16 @@ function renderImageLibrary(images, candidates) {
     assign.disabled = !image.url || !MellojoyThumbnailUtils.isOfficialImageUrl(image.url);
     assign.addEventListener("click", async () => {
       if (!select.value) { alert("割り当て先の商品を選択してください。"); return; }
-      const latest = await chrome.storage.local.get("candidates");
+      const latest = await chrome.storage.local.get(["candidates", "imageLibrary"]);
       const target = (latest.candidates || []).find(candidate => candidate.code === select.value);
       if (!target) { alert("割り当て先の商品が見つかりません。"); return; }
       const updated = latest.candidates.map(candidate =>
         candidate.code === select.value ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
       );
-      await chrome.storage.local.set({ candidates: updated });
+      await chrome.storage.local.set({
+        candidates: updated,
+        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
+      });
       await refreshPopup();
     });
     card.append(preview, info, select, assign);
