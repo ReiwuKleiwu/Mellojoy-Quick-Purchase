@@ -94,6 +94,7 @@ assert.equal(mismatchedHints.status, "matched", "variant IDが一致すればSKU
 assert.equal(mismatchedHints.observations.skuMatchesCode, false, "SKU不一致をログ用に保持すること");
 assert.equal(mismatchedHints.observations.optionMatched, false, "option不一致をログ用に保持すること");
 assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.handle).status, "failed", "variant ID不一致は引き続き停止すること");
+assert.equal(resolveProductVariant(d002Candidate, { ...d002Product, title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D003" }, 51281641570544, d002Product.handle).reasonCode, "product-code-mismatch", "公式商品名に明示された別商品CDはSKU判定を外しても拒否すること");
 
 const cartStart = background.indexOf("function validateCartSnapshot(");
 const cartEnd = background.indexOf("function buildVerifiedVariantMappings(", cartStart);
