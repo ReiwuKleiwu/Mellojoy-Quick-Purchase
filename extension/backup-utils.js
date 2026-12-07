@@ -8,6 +8,10 @@
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
+    const logUtils = globalThis.MellojoyPerformanceLogUtils;
+    if (logUtils) Object.assign(data, logUtils.partitionLegacyMetrics(
+      data.performanceMetrics, data.criticalPerformanceMetrics
+    ));
     data.enabled = false;
     data.dailyConfirmedDate = "";
     data.monitorOwnerTabId = null;
@@ -73,15 +77,20 @@
   }
   function summarizeBackup(data) {
     const count = key => Array.isArray(data[key]) ? data[key].length : 0;
+    const logSummary = globalThis.MellojoyPerformanceLogUtils?.summarize(data) || {
+      normal: count("performanceMetrics"),
+      critical: count("criticalPerformanceMetrics"),
+      total: count("performanceMetrics") + count("criticalPerformanceMetrics")
+    };
     return {
       candidates: count("candidates"),
       discoveredProducts: count("discoveredProducts"),
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),
-      performanceMetrics: count("performanceMetrics") + count("criticalPerformanceMetrics"),
-      normalPerformanceMetrics: count("performanceMetrics"),
-      criticalPerformanceMetrics: count("criticalPerformanceMetrics")
+      performanceMetrics: logSummary.total,
+      normalPerformanceMetrics: logSummary.normal,
+      criticalPerformanceMetrics: logSummary.critical
     };
   }
   function buildCatalogProposal(canonicalCatalog, candidates) {
