@@ -21,7 +21,7 @@ const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js"
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js")'), "Service Workerでログ保存ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js")'), "Service Workerでログ保存ユーティリティを先に読み込むこと");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
 assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
