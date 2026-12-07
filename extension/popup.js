@@ -458,7 +458,10 @@ async function refreshPopup() {
   await ensureSeedCatalog();
   const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots"]);
   const candidates = state.candidates || [];
-  const discoveries = state.discoveredProducts || [];
+  const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(state.discoveredProducts || [], candidates);
+  if (discoveries.length !== (state.discoveredProducts || []).length) {
+    await chrome.storage.local.set({ discoveredProducts: discoveries });
+  }
   const snapshotSummary = MellojoyProductJsonSnapshotUtils.summarize(state.productJsonSnapshots || []);
   $("#productJsonSnapshotCount").textContent = snapshotSummary.products + "商品 / " + snapshotSummary.versions + "版";
   const session = state.purchaseSession || { status: "idle" };
@@ -851,10 +854,14 @@ async function refreshPopup() {
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries", "imageLibrary"]);
       const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
       if (!selected) { alert("統合先の商品が見つかりません。"); return; }
-      const updatedCandidates = (latest.candidates || []).map(candidate =>
-        candidate.code === selectedTarget && applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
-          ? MellojoyThumbnailUtils.applyManual(candidate, { url: item.imageUrl, title: item.name, sourceCode: item.code }) : candidate
-      );
+      const updatedCandidates = (latest.candidates || []).map(candidate => {
+        if (candidate.code !== selectedTarget) return candidate;
+        let updated = { ...candidate, productUrl: candidate.productUrl || item.url, productTitle: candidate.productTitle || item.productTitle || item.name };
+        if (applyImage.checked && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) {
+          updated = MellojoyThumbnailUtils.applyManual(updated, { url: item.imageUrl, title: item.name, sourceCode: item.code });
+        }
+        return updated;
+      });
       const key = discoveryKey(item);
       await chrome.storage.local.set({
         candidates: updatedCandidates,
@@ -905,6 +912,7 @@ async function refreshPopup() {
       } else if (code.includes("-")) { alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
       const newCandidate = {
         code, name, ...(parentCode ? {parentCode} : {}),
+        productUrl: item.url, productTitle: item.productTitle || item.name,
         texture, status: "未確認", enabledForPurchase: false, priority: current.length,
         ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
       };
@@ -917,7 +925,31 @@ async function refreshPopup() {
       await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
       await refreshPopup();
     });
-    controls.append(kindField, codeField, nameField, matchField, targetField, linkButton, parentField, parentNameField, branchField, textureField, applyImageLabel, register, hold, ignore, deleteDiscovery);
+    const group = (heading, description) => {
+      const section = document.createElement("section");
+      section.className = "discovery-step";
+      const title = document.createElement("strong");
+      title.className = "discovery-step-title";
+      title.textContent = heading;
+      section.append(title);
+      if (description) {
+        const hint = document.createElement("small");
+        hint.className = "discovery-step-hint";
+        hint.textContent = description;
+        section.append(hint);
+      }
+      return section;
+    };
+    const productInfoGroup = group("検出された商品情報", "コード・商品名を確認してください。必要なら修正できます。");
+    productInfoGroup.append(codeField, nameField);
+    const matchGroup = group("① 既存商品に統合", "同じ商品が登録済みなら、こちらから選択します。");
+    matchGroup.append(matchField, targetField, linkButton);
+    const registerGroup = group("② 新しい商品として登録", "既存商品にない場合だけ、新規登録します。");
+    registerGroup.append(kindField, parentField, parentNameField, branchField, textureField, applyImageLabel, register);
+    const actionGroup = group("その他");
+    actionGroup.classList.add("discovery-secondary-actions");
+    actionGroup.append(hold, ignore, deleteDiscovery);
+    controls.append(productInfoGroup, matchGroup, registerGroup, actionGroup);
     row.append(thumb, body, controls);
     $("#discoveredList").append(row);
     refreshMatches();
