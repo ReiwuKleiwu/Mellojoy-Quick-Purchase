@@ -8,8 +8,8 @@ const TARGET_MS = 3000;
 
 function simulateFastPurchaseFlow({
   stageMs,
-  cart = { itemCount: 1, sku: "Z071-6", quantity: 1 },
-  expectedSku = "Z071-6",
+  cart = { itemCount: 1, variantId: 710006, sku: "Z071-6", quantity: 1 },
+  expectedVariantId = 710006,
   stockAvailable = true,
   variantMatches = true
 }) {
@@ -21,18 +21,18 @@ function simulateFastPurchaseFlow({
     stages.push({ name, durationMs, elapsedMs });
   };
 
-  record("商品検知・SKU照合", stageMs.detect);
-  if (!expectedSku) return { ok: false, stoppedAt: "商品検知・SKU照合", reason: "SKU不明", elapsedMs, stages };
+  record("商品検知・商品名照合", stageMs.detect);
+  if (!expectedVariantId) return { ok: false, stoppedAt: "商品検知・商品名照合", reason: "variant ID不明", elapsedMs, stages };
 
   record("商品ページ遷移・表示", stageMs.navigate);
-  record("在庫・バリエーション確認", stageMs.verifyProduct);
+  record("在庫・variant ID確認", stageMs.verifyProduct);
   if (!stockAvailable || !variantMatches) {
-    return { ok: false, stoppedAt: "在庫・バリエーション確認", reason: "在庫なしまたはバリエーション不一致", elapsedMs, stages };
+    return { ok: false, stoppedAt: "在庫・variant ID確認", reason: "在庫なしまたはvariant ID不一致", elapsedMs, stages };
   }
 
   record("カート投入", stageMs.addToCart);
   record("カート内容照合", stageMs.verifyCart);
-  const cartValid = cart.itemCount === 1 && cart.sku === expectedSku && cart.quantity === 1;
+  const cartValid = cart.itemCount === 1 && cart.variantId === expectedVariantId && cart.quantity === 1;
   if (!cartValid) {
     return { ok: false, stoppedAt: "カート内容照合", reason: "カート内容不一致", elapsedMs, stages };
   }
@@ -64,18 +64,24 @@ assert.equal(slow.withinTarget, false, "3秒を超えた模擬ケースは未達
 
 const wrongCart = simulateFastPurchaseFlow({
   stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  cart: { itemCount: 2, sku: "Z071-6", quantity: 1 }
+  cart: { itemCount: 2, variantId: 710006, sku: "Z071-6", quantity: 1 }
 });
 assert.equal(wrongCart.ok, false, "余分な商品があるカートは停止する");
 assert.equal(wrongCart.stoppedAt, "カート内容照合", "カート照合段階で停止する");
 assert.equal(wrongCart.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "不一致カートからチェックアウトへ進まない");
 
-const wrongSku = simulateFastPurchaseFlow({
+const wrongVariantId = simulateFastPurchaseFlow({
   stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  cart: { itemCount: 1, sku: "Z071-7", quantity: 1 }
+  cart: { itemCount: 1, variantId: 710007, sku: "Z071-6", quantity: 1 }
 });
-assert.equal(wrongSku.ok, false, "別SKUのカートは停止する");
-assert.equal(wrongSku.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "別SKUでチェックアウトへ進まない");
+assert.equal(wrongVariantId.ok, false, "別variant IDのカートは停止する");
+assert.equal(wrongVariantId.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "variant ID不一致でチェックアウトへ進まない");
+
+const skuMismatchOnly = simulateFastPurchaseFlow({
+  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
+  cart: { itemCount: 1, variantId: 710006, sku: "Z071-7", quantity: 1 }
+});
+assert.equal(skuMismatchOnly.ok, true, "variant IDが一致していればSKU不一致だけでは停止しない");
 
 const noStock = simulateFastPurchaseFlow({
   stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
@@ -87,5 +93,5 @@ assert.equal(noStock.stages.some(stage => stage.name === "カート投入"), fal
 console.log("3秒以内・高速購入フロー模擬テスト");
 console.log(`正常ケース: ${fast.elapsedMs}ms / ${TARGET_MS}ms ${fast.withinTarget ? "PASS" : "FAIL"}`);
 console.log(`遅延ケース: ${slow.elapsedMs}ms / ${TARGET_MS}ms ${slow.withinTarget ? "PASS" : "TARGET MISS"}`);
-console.log("安全停止テスト: SKU不一致 / 余分な商品 / 在庫なし PASS");
+console.log("安全停止テスト: variant ID不一致 / 余分な商品 / 在庫なし、SKU不一致のみ許容 PASS");
 console.log("注意: すべて固定遅延によるオフライン模擬値。実サイトの速度を示すものではありません。");
