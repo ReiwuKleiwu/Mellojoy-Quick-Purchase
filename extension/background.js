@@ -1,4 +1,4 @@
-importScripts("performance-log-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -177,6 +177,7 @@ chrome.runtime.onStartup.addListener(async () => {
 });
 let communicationLogQueue = Promise.resolve();
 let pageComparisonMetricQueue = Promise.resolve();
+let productJsonSnapshotQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
 let purchaseQueue = Promise.resolve();
@@ -560,6 +561,24 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "PRODUCT_JSON_SNAPSHOT") {
+    const task = productJsonSnapshotQueue.then(async () => {
+      const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "monitorOwnerTabId", "productJsonSnapshots"]);
+      let senderUrl;
+      try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
+      if (!state.enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+          sender.tab?.id !== state.monitorOwnerTabId || senderUrl.origin !== "https://www.mellojoyjapan.com" || senderUrl.pathname !== "/") return { ok: false };
+      const snapshot = MellojoyProductJsonSnapshotUtils.sanitizeSnapshotRecord(message.snapshot);
+      const merged = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(state.productJsonSnapshots || [], snapshot);
+      await chrome.storage.local.set({ productJsonSnapshots: merged.records });
+      if (merged.changed) addCommunicationLog({ direction: "保存", message: "Product JSON保存 " + snapshot.title.slice(0, 64) + " / Variant " + snapshot.variants.length + "件" }).catch(() => {});
+      return { ok: true, changed: merged.changed, productCount: merged.productCount, versionCount: merged.versionCount };
+    });
+    productJsonSnapshotQueue = task.catch(() => {});
+    task.then(sendResponse).catch(error => { console.warn("Mellojoy Product JSON snapshot save failed", error); sendResponse({ ok: false }); });
+    return true;
+  }
+
   if (message?.type === "MONITOR_ACCESS_BLOCKED") {
     (async () => {
       const { monitorOwnerTabId, enabled } = await chrome.storage.local.get(["monitorOwnerTabId", "enabled"]);
