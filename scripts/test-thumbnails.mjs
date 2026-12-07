@@ -10,6 +10,26 @@ const utils = context.MellojoyThumbnailUtils;
 assert.deepEqual(Array.from(utils.extractProductCodes("商品名", "/products/mellojoy-melloya-star-wish-tree-d002-blind-box")), ["D002"], "商品コードがURLスラッグにだけ含まれる商品も特定する");
 assert.deepEqual(Array.from(utils.extractProductCodes("/products/series-z072-2-normal")), ["Z072-2"], "URLから枝番付き商品コードを特定する");
 assert.deepEqual(Array.from(utils.extractProductCodes("A035 と D002", "/products/d002")), ["A035", "D002"], "複数コードを検出して曖昧判定できるようにする");
+
+const productPage = {
+  querySelector(selector) {
+    if (selector === 'meta[property="og:image"]') return { content: "//cdn.shopify.com/s/files/1/0000/products/d002.jpg" };
+    return null;
+  }
+};
+assert.equal(
+  utils.extractOfficialProductImage(productPage, "https://www.mellojoyjapan.com/products/d002"),
+  "https://cdn.shopify.com/s/files/1/0000/products/d002.jpg",
+  "登録済み商品ページのOG画像を公式CDN画像として取得する"
+);
+const untrustedProductPage = {
+  querySelector() { return { content: "https://example.com/not-official.jpg" }; }
+};
+assert.equal(
+  utils.extractOfficialProductImage(untrustedProductPage, "https://www.mellojoyjapan.com/products/d002"),
+  "",
+  "公式外のOG画像を拒否する"
+);
 const autoUrl = "https://cdn.shopify.com/s/files/1/0000/products/auto.jpg";
 const manualUrl = "https://cdn.shopify.com/s/files/1/0000/products/manual.jpg";
 const product = { code: "A089-1", name: "チョコレコード", imageUrl: autoUrl, autoImageUrl: autoUrl, thumbnailSource: "official-exact-sku" };
