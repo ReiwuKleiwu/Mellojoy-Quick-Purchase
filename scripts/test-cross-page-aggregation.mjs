@@ -113,6 +113,25 @@ assert.equal(combinedMessage.metrics.source, "merged-detection", "統合処理�
 assert.deepEqual(Array.from(combinedMessage.metrics.sourcePages).sort(), ["collection", "homepage"],
   "統合に使ったページをログに記録する");
 
+// DOMスキャンの計測値は、後から到着した商品一覧HTMLの計測値で上書きされずに残る。
+const telemetryHarness = createDispatchHarness();
+telemetryHarness.dispatch(homepage, {
+  source: "dom", collectMs: 3.25, cardLinkAnalysisCount: 12, cardLinkCacheHits: 8,
+  cardMetadataBuildCount: 4, cardMetadataCacheHits: 6
+});
+telemetryHarness.dispatch(collection, {
+  source: "collection-html", collectMs: 9.5, fetchMs: 20
+});
+const telemetryMessage = telemetryHarness.messages.find(message => message.type === "PRODUCT_DETECTIONS");
+assert.ok(telemetryMessage, "DOMと一覧の計測を含む統合候補を送信する");
+assert.equal(telemetryMessage.metrics.collectMs, 9.5, "従来のcollectMsは最後に到着したページの計測値として維持する");
+assert.equal(telemetryMessage.metrics.domCollectMs, 3.25, "DOM専用の収集時間を独立して保持する");
+assert.equal(telemetryMessage.metrics.domCardLinkAnalysisCount, 12, "DOM内カード解析回数を保持する");
+assert.equal(telemetryMessage.metrics.domCardLinkCacheHits, 8, "DOM内リンク解析キャッシュ再利用数を保持する");
+assert.equal(telemetryMessage.metrics.domCardMetadataBuildCount, 4, "DOM内カード情報生成回数を保持する");
+assert.equal(telemetryMessage.metrics.domCardMetadataCacheHits, 6, "DOM内カード情報キャッシュ再利用数を保持する");
+assert.equal(telemetryMessage.metrics.domDetectedItemCount, homepage.length, "DOM側で検知した候補数を保持する");
+
 const fallbackHarness = createDispatchHarness();
 fallbackHarness.dispatch(homepage, { source: "poll-html" });
 fallbackHarness.runNextTimer();
