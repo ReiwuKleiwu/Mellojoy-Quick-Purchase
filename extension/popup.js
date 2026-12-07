@@ -232,7 +232,7 @@ async function fetchOfficialThumbnails() {
       const code = String(item.code || "").toUpperCase();
       if (!seedCodes.has(code)) return item;
       const imageUrl = imageByCode.get(code);
-      if (!imageUrl || item.manualImageUrl) return item;
+      if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;
       if (item.imageUrl !== imageUrl) updated++;
       return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
