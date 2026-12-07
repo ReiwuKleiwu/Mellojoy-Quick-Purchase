@@ -62,6 +62,31 @@ const appendDurationMs = performance.now() - loadStartedAt;
 assert.equal(loadStorage.performanceMetrics.length, 1000);
 assert.ok(appendDurationMs < 3000, "1,000件の保存データ更新を3秒以内に処理する（実測 " + appendDurationMs.toFixed(1) + "ms）");
 
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+const metricWriterStart = backgroundSource.indexOf("function addPerformanceMetric(");
+const metricWriterEnd = backgroundSource.indexOf("\nchrome.alarms.onAlarm", metricWriterStart);
+assert.ok(metricWriterStart >= 0 && metricWriterEnd > metricWriterStart, "本番の計測保存関数を抽出できる");
+const mockStore = {};
+let mockWrites = 0;
+const cloneStorageValue = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+const chrome = { storage: { local: {
+  get: async keys => Object.fromEntries(keys.map(key => [key, cloneStorageValue(mockStore[key])])),
+  set: async values => { Object.assign(mockStore, cloneStorageValue(values)); mockWrites++; }
+} } };
+const writerContext = { chrome, Promise, Date, MellojoyPerformanceLogUtils: api };
+vm.runInNewContext(
+  "let communicationLogQueue = Promise.resolve();\\n" + backgroundSource.slice(metricWriterStart, metricWriterEnd),
+  writerContext
+);
+const storageStartedAt = performance.now();
+for (let i = 0; i < 1000; i++) {
+  await writerContext.addPerformanceMetric({ source: "poll-html", status: 200, fetchMs: i });
+}
+const storageDurationMs = performance.now() - storageStartedAt;
+assert.equal(mockWrites, 1000, "本番保存関数が1,000件をstorageへ保存する");
+assert.equal(mockStore.performanceMetrics.length, 1000);
+assert.ok(storageDurationMs < 5000, "モックstorageを使った1,000件の保存を5秒以内に処理する（実測 " + storageDurationMs.toFixed(1) + "ms）");
+
 const backupNormal = api.trimBucket(
   Array.from({ length: api.NORMAL_LIMIT }, (_, i) => metric(i, { source: "poll-html", status: 200, fetchMs: 10, parseMs: 2, totalCount: 100 })),
   api.NORMAL_LIMIT, api.NORMAL_BYTE_LIMIT
@@ -82,4 +107,4 @@ const backupEnvelope = backupApi.createBackupEnvelope({
 const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
 assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
 
-console.log("Performance log retention tests passed. Append 1,000: " + appendDurationMs.toFixed(1) + "ms; representative backup: " + backupBytes + " bytes.");
+console.log("Performance log retention tests passed. Helper append 1,000: " + appendDurationMs.toFixed(1) + "ms; mock storage writes 1,000: " + storageDurationMs.toFixed(1) + "ms; representative backup: " + backupBytes + " bytes.");
