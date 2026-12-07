@@ -777,7 +777,7 @@
       optionValues: optionObserved.slice(0, 20),
       requestedVariantName: String(candidate.variantName || candidate.texture || ""),
       optionMatched: wantedVariant ? optionMatches.length > 0 : null,
-      availabilityObserved: typeof product.variants[0]?.available === "boolean",
+      availabilityObserved: product.variants.some(item => typeof item?.available === "boolean"),
       availabilityValues: product.variants.slice(0, 20).map(item => ({ id: Number(item?.id) || null, available: typeof item?.available === "boolean" ? item.available : null }))
     };
 
