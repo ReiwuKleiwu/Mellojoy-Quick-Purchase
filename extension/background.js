@@ -224,7 +224,7 @@ function validateCartSnapshot(cart, candidates) {
     return { ok: false, reason: "カート内の商品数が希望商品数と一致しません" };
   }
   const normalize = value => String(value || "").normalize("NFKC")
-    .toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+    .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   const expectedByVariantId = new Map();
   for (const candidate of expected) {
     const id = Number(candidate.variantId);
