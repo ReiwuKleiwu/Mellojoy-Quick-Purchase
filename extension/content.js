@@ -992,9 +992,7 @@
             ...candidate,
             name: product.title,
             variantId: Number(variant.id),
-            variantName: candidate.variantName || (resolution.matchMode === "exact-title-fallback"
-              ? candidate.texture || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title)
-              : (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title)),
+            variantName: candidate.variantName || (String(variant.title || "").trim().toLowerCase() === "default title" ? "" : variant.title),
             matchMode: resolution.matchMode,
             variantMatchStatus: "matched",
             variantMatchFields: resolution.matchedFields,
@@ -1002,7 +1000,7 @@
             learnedMappingStale: resolution.learnedMappingStale === true
           },
           variantId,
-          // skuは内部の希望商品コード識別子。実SKUの有無はcart.jsで別途検証する。
+          // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
           sku: code,
           variantTitle: String(variant.title || "")
         };
