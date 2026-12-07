@@ -8,9 +8,14 @@
   function sanitizeSnapshotRecord(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("商品JSONスナップショットの形式が不正です");
     const handle = clean(input.handle, 512), sourceUrl = officialUrl(input.sourceUrl), title = clean(input.title, 240), productId = integer(input.productId);
-    let source;
-    try { source = new URL(sourceUrl); } catch {}
-    if (!handle || !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle) || !sourceUrl || source?.origin !== "https://www.mellojoyjapan.com" || !source.pathname.startsWith("/products/") || !title || !productId) throw new Error("商品JSONの識別情報が不足しています");
+    let source, sourceHandle = "";
+    try {
+      source = new URL(sourceUrl);
+      const match = source.pathname.match(/^\/products\/([^/]+)\/?$/);
+      sourceHandle = match ? decodeURIComponent(match[1]) : "";
+    } catch {}
+    if (!handle || !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle) || !sourceUrl ||
+        source?.origin !== "https://www.mellojoyjapan.com" || sourceHandle !== handle || !title || !productId) throw new Error("商品JSONの識別情報が不足しています");
     const variants = (Array.isArray(input.variants) ? input.variants : []).slice(0, 50).map(v => ({
       id: integer(v?.id), title: clean(v?.title, 120),
       options: (Array.isArray(v?.options) ? v.options : []).slice(0, 6).map(x => clean(x, 80)),
