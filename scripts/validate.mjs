@@ -111,6 +111,10 @@ for (const asset of [...popupHtml.matchAll(/(?:src|href)="([^"]+)"/g)].map(match
   assert.ok(fs.existsSync("extension/" + asset), "ポップアップのローカル参照ファイルが存在すること: " + asset);
 }
 assert.ok(Array.isArray(catalog) && catalog.length > 0, "商品台帳が空でないこと");
+const d002 = catalog.find(item => item.code === "D002");
+assert.equal(d002?.name, "スターウィッシュツリー ぬいぐるみブリスターパック", "D002の登録名を保持すること");
+assert.equal(d002?.variantId, 51281641570544, "D002の共有variant IDを保持すること");
+assert.equal(d002?.enabledForPurchase, false, "D002は初期状態で購入OFFにすること");
 
 const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
