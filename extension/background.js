@@ -1,4 +1,4 @@
-importScripts("performance-log-utils.js", "product-json-snapshot-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -510,10 +510,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
 
   // 以下は購入ルートを開始した後の補助処理。購入操作を待たせない。
   const registered = new Set(candidates.map(item => item.code));
-  const discoveries = [...discoveredProducts];
-  let discoveriesChanged = false;
+  const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(discoveredProducts, candidates);
+  let discoveriesChanged = discoveries.length !== discoveredProducts.length;
   const deletedDiscoveryKeys = new Set(deletedDiscoveries);
   for (const item of items.filter(item => item.code)) {
+    if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
     const discoveryKey = String(item.code || "") + "|" + String(item.url || "");
     if (deletedDiscoveryKeys.has(discoveryKey)) continue;
     const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
