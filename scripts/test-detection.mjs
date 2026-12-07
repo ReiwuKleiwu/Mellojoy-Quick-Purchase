@@ -73,7 +73,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   }
   const context = {
     chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
-    Intl: { DateTimeFormat }
+    Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
   context.importScripts = (...paths) => {
     for (const path of paths) {
