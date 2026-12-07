@@ -118,6 +118,14 @@
     "enabledForPurchase": false
   },
   {
+    "code": "A042",
+    "name": "ドーパミン王国シリーズ第二弾",
+    "texture": "不明",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantId": 51203252846832
+  },
+  {
     "code": "A043",
     "name": "メロジョイの日",
     "texture": "ムースクリーム",
