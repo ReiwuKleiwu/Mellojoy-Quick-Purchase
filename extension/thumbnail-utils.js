@@ -20,6 +20,24 @@
     }
     return [...codes];
   }
+  function extractOfficialProductImage(doc, baseUrl) {
+    if (!doc || typeof doc.querySelector !== "function") return "";
+    const selectors = [
+      'meta[property="og:image"]',
+      'meta[property="og:image:secure_url"]',
+      'meta[name="twitter:image"]'
+    ];
+    for (const selector of selectors) {
+      const element = doc.querySelector(selector);
+      const raw = element?.content || element?.getAttribute?.("content") || "";
+      if (!raw) continue;
+      try {
+        const imageUrl = new URL(raw, baseUrl).href;
+        if (isOfficialImageUrl(imageUrl)) return imageUrl;
+      } catch {}
+    }
+    return "";
+  }
   function applyAuto(item, imageUrl) {
     if (!imageUrl || item.manualImageUrl) return item;
     return { ...item, imageUrl, autoImageUrl: imageUrl, thumbnailSource: "official-exact-sku" };
@@ -67,7 +85,7 @@
     });
   }
   root.MellojoyThumbnailUtils = Object.freeze({
-    isOfficialImageUrl, isWithinOfficialWindow, extractProductCodes, applyAuto, applyManual, clearManual,
+    isOfficialImageUrl, isWithinOfficialWindow, extractProductCodes, extractOfficialProductImage, applyAuto, applyManual, clearManual,
     assignedImageUrls, pruneAssignedImages
   });
 })(globalThis);
