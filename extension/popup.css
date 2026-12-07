@@ -121,3 +121,12 @@
 .backup-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .backup-actions button,.backup-file-label{flex:1;text-align:center;padding:8px 6px;font-size:10px;cursor:pointer}
 .backup-file-label{display:inline-block;border:1px solid #ddd;border-radius:6px;background:#fff;color:#333}
+
+/* 新規発見商品：判断手順を段階ごとに整理 */
+.discovery-step{display:grid;gap:6px;padding:9px;border:1px solid #e5e5df;border-radius:8px;background:#fff}
+.discovery-step-title{font-size:11px;color:#333}
+.discovery-step-hint{font-size:10px;line-height:1.45;color:#777}
+.discovery-step .discovery-field{margin-top:2px}
+.discovery-step .discovery-primary{width:100%}
+.discovery-secondary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.discovery-secondary-actions>button{min-width:0;padding:7px 3px;font-size:10px}
