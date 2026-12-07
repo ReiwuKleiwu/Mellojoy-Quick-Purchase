@@ -12,6 +12,14 @@
     const totalMinutes = Number(hour) * 60 + Number(minute);
     return Number.isFinite(totalMinutes) && totalMinutes >= 715 && totalMinutes < 730;
   }
+  function extractProductCodes(...values) {
+    const codes = new Set();
+    const pattern = /(?:^|[^A-Z0-9])((?:A|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
+    for (const value of values) {
+      for (const match of String(value || "").matchAll(pattern)) codes.add(match[1].toUpperCase());
+    }
+    return [...codes];
+  }
   function applyAuto(item, imageUrl) {
     if (!imageUrl || item.manualImageUrl) return item;
     return { ...item, imageUrl, autoImageUrl: imageUrl, thumbnailSource: "official-exact-sku" };
@@ -59,7 +67,7 @@
     });
   }
   root.MellojoyThumbnailUtils = Object.freeze({
-    isOfficialImageUrl, isWithinOfficialWindow, applyAuto, applyManual, clearManual,
+    isOfficialImageUrl, isWithinOfficialWindow, extractProductCodes, applyAuto, applyManual, clearManual,
     assignedImageUrls, pruneAssignedImages
   });
 })(globalThis);
