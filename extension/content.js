@@ -163,13 +163,14 @@
         if (metrics) metrics.cardMetadataCacheHits += 1;
       } else {
         const text = (card.innerText || card.textContent || "").trim();
+        const titleNode = card.querySelector("h1, h2, h3, [class*=product-title], [class*=card__heading]");
         cardData = {
           text,
           codes: [...new Set(text.match(CODE_RE) || [])],
           stock: stockState(card, text, root !== document),
           imageUrl: officialImageUrl(card?.querySelector("img"), pageUrl),
           cardName: text.replace(/\s+/g, " ").slice(0, 160),
-          productTitle: String(link.getAttribute("aria-label") || link.innerText || link.textContent || image?.getAttribute("alt") || "").replace(/\s+/g, " ").trim().slice(0, 160)
+          productTitle: String(link.getAttribute("aria-label") || titleNode?.innerText || titleNode?.textContent || link.innerText || link.textContent || image?.getAttribute("alt") || "").replace(/\s+/g, " ").trim().slice(0, 160)
         };
         cardDataCache.set(card, cardData);
         if (metrics) metrics.cardMetadataBuildCount += 1;
