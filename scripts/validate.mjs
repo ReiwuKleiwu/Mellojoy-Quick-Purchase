@@ -78,7 +78,7 @@ assert.ok(background.includes("catalogByCode.get(candidate.code)") && background
 const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 const resolverStart = contentScript.indexOf("function resolveProductVariant(");
 const resolverEnd = contentScript.indexOf("function buildVariantFailureDiagnostic(", resolverStart);
-assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
+assert.ok(dynamicResolverStart >= 0 && dynamicResolverEnd > dynamicResolverStart, "variant照合関数を独立してテストできること");
 const resolveProductVariant = new Function("normalizeBatchText", contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText);
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
   variants: [{ id: 51281641570544, sku: "", title: "", options: [], available: true }] };
@@ -383,10 +383,10 @@ assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品�
 assert.ok(contentScript.includes("variant.available !== true"), "在庫ありを明示確認できない商品を除外すること");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
-const resolverStart = contentScript.indexOf("  function normalizeBatchText(value) {");
-const resolverEnd = contentScript.indexOf("\n  async function startBatchPurchase", resolverStart);
+const dynamicResolverStart = contentScript.indexOf("  function normalizeBatchText(value) {");
+const dynamicResolverEnd = contentScript.indexOf("\n  async function startBatchPurchase", dynamicResolverStart);
 assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
-const resolverBundle = new Function(contentScript.slice(resolverStart, resolverEnd) +
+const resolverBundle = new Function(contentScript.slice(dynamicResolverStart, dynamicResolverEnd) +
   "\nreturn { resolveProductVariant, resolveProductVariantWithLearnedId };")();
 const dynamicCandidate = { code: "Z072-8", name: "メロジョイ贅沢スフレ いちご", variantName: "いちご / ミディアムサイズ / クリーミークリーム" };
 const dynamicVariant = { id: 600000000001, sku: "Z072-8", title: "いちご / ミディアムサイズ / クリーミークリーム", options: ["いちご", "ミディアムサイズ", "クリーミークリーム"], available: true };
