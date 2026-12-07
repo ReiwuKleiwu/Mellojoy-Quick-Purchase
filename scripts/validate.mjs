@@ -16,9 +16,16 @@ const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
+const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
-assert.ok(popupHtml.includes('src="backup-utils.js"'), "バックアップ処理を購入処理とは別ファイルで読み込むこと");
+assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js")'), "Service Workerでログ保存ユーティリティを先に読み込むこと");
+assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
+assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
+assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
+assert.ok(popupScript.includes("MellojoyPerformanceLogUtils.mergeForExport") && popupScript.includes("criticalPerformanceMetrics"), "JSON・CSV出力に重要ログも統合すること");
+assert.ok(contentScript.includes("variantRejectedCandidates") && contentScript.includes("variantMatches"), "variant照合の成功・失敗をログに保持すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
 assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
 assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元後に監視と購入セッションを必ず停止すること");

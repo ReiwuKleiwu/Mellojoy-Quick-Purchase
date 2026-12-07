@@ -449,7 +449,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns"]);
   const candidates = state.candidates || [];
   const discoveries = state.discoveredProducts || [];
   const session = state.purchaseSession || { status: "idle" };
@@ -492,7 +492,7 @@ async function refreshPopup() {
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);
-  updatePerformanceExportStatus(state.performanceMetrics || []);
+  updatePerformanceExportStatus(MellojoyPerformanceLogUtils.mergeForExport(state).length);
   $("#candidateCount").textContent = candidates.length + "件";
   $("#candidateList").replaceChildren();
 
@@ -1071,7 +1071,10 @@ function renderCommunication(logs) {
   }
 }
 function downloadPerformanceData(format) {
-  chrome.storage.local.get(["performanceMetrics"]).then(({ performanceMetrics = [] }) => {
+  chrome.storage.local.get([
+    "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion"
+  ]).then(storage => {
+    const performanceMetrics = MellojoyPerformanceLogUtils.mergeForExport(storage);
     if (!performanceMetrics.length) {
       alert("保存された性能計測データがありません。");
       return;
@@ -1085,7 +1088,7 @@ function downloadPerformanceData(format) {
         "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
         "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
         "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "detectionToCartMs", "cartProcessMs",
+        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
         "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
         "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount",
         "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
@@ -1125,9 +1128,9 @@ function downloadPerformanceData(format) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }).catch(() => alert("計測データの読み込みに失敗しました。"));
 }
-function updatePerformanceExportStatus(metrics) {
+function updatePerformanceExportStatus(countValue) {
   const count = $("#performanceMetricCount");
-  if (count) count.textContent = "保存済み計測データ " + metrics.length + "件";
+  if (count) count.textContent = "保存済み計測データ " + Number(countValue || 0) + "件";
 }
 $("#exportMetricsJson").addEventListener("click", () => downloadPerformanceData("json"));
 $("#exportMetricsCsv").addEventListener("click", () => downloadPerformanceData("csv"));
@@ -1221,7 +1224,7 @@ $("#exportFullBackup").addEventListener("click", async () => {
     downloadLocalJson("mellojoy-full-backup-" + stamp + ".json", envelope);
     const summary = MellojoyBackupUtils.summarizeBackup(envelope.data);
     status.textContent = "バックアップを作成しました。候補 " + summary.candidates + "件／新規発見 " +
-      summary.discoveredProducts + "件／画像 " + summary.imageLibrary + "件／計測 " + summary.performanceMetrics + "件。";
+      summary.discoveredProducts + "件／画像 " + summary.imageLibrary + "件／計測 " + summary.performanceMetrics + "件（通常 " + summary.normalPerformanceMetrics + "／重要 " + summary.criticalPerformanceMetrics + "）。";
   } catch (error) {
     status.textContent = "バックアップ失敗: " + String(error.message || error);
     alert(status.textContent);

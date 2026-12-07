@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
+const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
@@ -73,6 +74,12 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   const context = {
     chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
     Intl: { DateTimeFormat: FakeDateTimeFormat }
+  };
+  context.importScripts = (...paths) => {
+    for (const path of paths) {
+      assert.equal(path, "performance-log-utils.js", "Service Workerが読み込むログユーティリティは既知のファイルだけ");
+      vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
+    }
   };
   vm.runInNewContext(source, context, { filename: "background.js" });
   let response;

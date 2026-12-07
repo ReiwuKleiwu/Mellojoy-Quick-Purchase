@@ -2,12 +2,16 @@
   "use strict";
   const BACKUP_FORMAT = "mellojoy-quick-purchase-backup";
   const BACKUP_VERSION = 1;
-  const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 5000, detectionTestRuns: 100 };
+  const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 20000, criticalPerformanceMetrics: 5000, detectionTestRuns: 100 };
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const clone = value => JSON.parse(JSON.stringify(value));
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
+    const logUtils = globalThis.MellojoyPerformanceLogUtils;
+    if (logUtils) Object.assign(data, logUtils.partitionLegacyMetrics(
+      data.performanceMetrics, data.criticalPerformanceMetrics
+    ));
     data.enabled = false;
     data.dailyConfirmedDate = "";
     data.monitorOwnerTabId = null;
@@ -65,17 +69,28 @@
     merged.monitorOwnerTabId = null;
     merged.purchaseSession = { status: "idle" };
     merged.status = "バックアップから復元済み（監視停止）";
+    const logUtils = globalThis.MellojoyPerformanceLogUtils;
+    if (logUtils) Object.assign(merged, logUtils.partitionLegacyMetrics(
+      merged.performanceMetrics, merged.criticalPerformanceMetrics
+    ));
     return merged;
   }
   function summarizeBackup(data) {
     const count = key => Array.isArray(data[key]) ? data[key].length : 0;
+    const logSummary = globalThis.MellojoyPerformanceLogUtils?.summarize(data) || {
+      normal: count("performanceMetrics"),
+      critical: count("criticalPerformanceMetrics"),
+      total: count("performanceMetrics") + count("criticalPerformanceMetrics")
+    };
     return {
       candidates: count("candidates"),
       discoveredProducts: count("discoveredProducts"),
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),
-      performanceMetrics: count("performanceMetrics")
+      performanceMetrics: logSummary.total,
+      normalPerformanceMetrics: logSummary.normal,
+      criticalPerformanceMetrics: logSummary.critical
     };
   }
   function buildCatalogProposal(canonicalCatalog, candidates) {

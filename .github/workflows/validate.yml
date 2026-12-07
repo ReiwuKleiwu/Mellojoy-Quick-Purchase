@@ -23,6 +23,8 @@ jobs:
         run: node scripts/test-product-json-diagnostics.mjs
       - name: Test backup restore and catalog export
         run: node scripts/test-backup-utils.mjs
+      - name: Test prioritized performance log retention
+        run: node scripts/test-performance-log-utils.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
       - name: Test thumbnail assignment scenarios
@@ -80,6 +82,8 @@ jobs:
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
           node --check extension/backup-utils.js
+          node --check extension/performance-log-utils.js
+          node --check scripts/test-performance-log-utils.mjs
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
           node --check scripts/test-chromium-e2e.mjs

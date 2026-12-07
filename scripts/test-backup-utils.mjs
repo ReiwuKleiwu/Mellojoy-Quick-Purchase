@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 const window = {};
-vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), { window, Date, JSON, Map, Set, Array, Object, String, Number, RegExp, Error });
+const context = { window, Date, JSON, Map, Set, Array, Object, String, Number, RegExp, Error };
+vm.runInNewContext(fs.readFileSync("extension/performance-log-utils.js", "utf8"), context);
+vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
 const api = window.MellojoyBackupUtils;
 const original = {
   enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
@@ -12,7 +14,7 @@ const original = {
   imageLibrary: [{ id: "img1", imageUrl: "https://cdn.example/z.webp" }],
   variantMappings: { Z099: { variantId: 999, verifiedAt: 123 } },
   prioritySlots: [{ groupCode: "A035", variantCode: "A035" }],
-  communicationLogs: [{ at: 1 }], performanceMetrics: [{ at: 2, metrics: { fetchMs: 10 } }]
+  communicationLogs: [{ at: 1 }], performanceMetrics: [{ at: 2, metrics: { fetchMs: 10 } }], criticalPerformanceMetrics: [{ at: 3, metrics: { source: "cart-validation", cartVerified: false } }]
 };
 const envelope = api.createBackupEnvelope(original, "2026-12-04T00:00:00.000Z");
 assert.equal(envelope.format, "mellojoy-quick-purchase-backup");
@@ -37,6 +39,8 @@ const summary = api.summarizeBackup(envelope.data);
 assert.equal(summary.candidates, 1);
 assert.equal(summary.discoveredProducts, 1);
 assert.equal(summary.imageLibrary, 1);
+assert.equal(summary.performanceMetrics, 2, "バックアップ件数は通常・重要ログを合算する");
+assert.equal(summary.criticalPerformanceMetrics, 1);
 const proposal = api.buildCatalogProposal(
   [{ code: "A035", name: "ミニランド", status: "未確認", enabledForPurchase: false }],
   [{ code: "A035", name: "上書きしない" }, { code: "Z099", name: "新商品", parentCode: "Z090" }, { code: "invalid", name: "bad" }, { code: "Z098", name: "" }]
