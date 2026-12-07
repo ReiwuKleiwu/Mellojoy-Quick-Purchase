@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/background.js", "utf8");
 const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
+const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
@@ -82,6 +83,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
         vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
       } else if (path === "product-json-snapshot-utils.js") {
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
+      } else if (path === "discovery-utils.js") {
+        vm.runInNewContext(discoveryUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }
