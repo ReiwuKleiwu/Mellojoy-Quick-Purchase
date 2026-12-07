@@ -15,6 +15,6 @@ assert.equal(utils.findCatalogDuplicate({ code: "Z002", name: "別名" }, catalo
 assert.equal(utils.findCatalogDuplicate({ name: "ミニランド もちもちもち 新作" }, catalog), null, "部分一致だけでは除外しない");
 assert.equal(utils.findCatalogDuplicate({ url: "https://evil.example/products/butter-cream" }, catalog), null, "公式ストア以外のURLを重複扱いしない");
 assert.equal(utils.removeCatalogDuplicates([
-  { code: "A035", name: "別名" }, { code: "X001", name: "未登録" }
+  { code: "X001", name: "ミニランド　もちもちもち" }, { code: "X002", name: "未登録" }
 ], catalog).length, 1);
 console.log("新規発見商品の重複除外テストOK");
