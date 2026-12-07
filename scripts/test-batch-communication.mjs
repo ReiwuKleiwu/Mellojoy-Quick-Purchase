@@ -200,6 +200,7 @@ assert.deepEqual(JSON.parse(addCall.body), {
   items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }]
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
+assert.deepEqual(success.result.batchCandidates.map(item => item.variantId), [9000, 49705257763056], "商品JSONで確定したvariant IDを背景側のカート照合へ渡す");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
 assert.deepEqual(success.result.metrics.batchVariantIds, [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
 assert.ok(Number.isFinite(success.result.metrics.detectionToJsonStartMs) &&
