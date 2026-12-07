@@ -168,7 +168,8 @@
           codes: [...new Set(text.match(CODE_RE) || [])],
           stock: stockState(card, text, root !== document),
           imageUrl: officialImageUrl(card?.querySelector("img"), pageUrl),
-          cardName: text.replace(/\s+/g, " ").slice(0, 160)
+          cardName: text.replace(/\s+/g, " ").slice(0, 160),
+          productTitle: String(link.getAttribute("aria-label") || link.innerText || link.textContent || "").replace(/\s+/g, " ").trim().slice(0, 160)
         };
         cardDataCache.set(card, cardData);
         if (metrics) metrics.cardMetadataBuildCount += 1;
@@ -178,7 +179,7 @@
         code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
       for (const code of codes) found.set(code, {
-        code, name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
+        code, name: cardName, productTitle: cardData.productTitle, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
     }
     if (/\/products\//.test(page.pathname)) {
@@ -202,12 +203,12 @@
         for (const code of textLabel.match(CODE_RE) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl,
+        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180), productTitle: String(heading || "").replace(/\s+/g, " ").trim().slice(0, 160), url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
       });
       if (!codes.length) found.set("product:" + location.pathname, {
         code: "", name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
-        url: location.href, variantId: parseOfficialVariantId(pageUrl), imageUrl, ...stock, isProductPage: true
+        url: location.href, productTitle: String(heading || "").replace(/\s+/g, " ").trim().slice(0, 160), variantId: parseOfficialVariantId(pageUrl), imageUrl, ...stock, isProductPage: true
       });
     }
     return [...found.values()];
