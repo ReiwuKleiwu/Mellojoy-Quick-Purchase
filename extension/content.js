@@ -286,6 +286,7 @@
   const comparisonSeen = new Map();
   const snapshotCaptureQueued = new Set();
   const snapshotCaptureFailedAt = new Map();
+  const snapshotCaptureSaved = new Set();
   const snapshotCaptureQueue = [];
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
@@ -293,7 +294,7 @@
     if (stateCache.detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
         !isMonitorOwner || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
     const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
-    if (!handle || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
+    if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
     snapshotCaptureQueued.add(handle);
     snapshotCaptureQueue.push({ item, handle, generation });
     pumpProductJsonSnapshotQueue();
@@ -321,6 +322,7 @@
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
           snapshotCaptureFailedAt.delete(task.handle);
+          snapshotCaptureSaved.add(task.handle);
         } catch (error) {
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
@@ -340,6 +342,10 @@
       if (event.event === "first-seen" && event.productUrl) {
         const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
         if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
+      }
+      for (const item of items || []) {
+        const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
+        if (handle && snapshotCaptureFailedAt.has(handle)) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
       }
       chrome.runtime.sendMessage({
         type: "PERFORMANCE_METRICS",
