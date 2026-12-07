@@ -79,7 +79,9 @@
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),
       prioritySlots: count("prioritySlots"),
-      performanceMetrics: count("performanceMetrics") + count("criticalPerformanceMetrics"),\n      normalPerformanceMetrics: count("performanceMetrics"),\n      criticalPerformanceMetrics: count("criticalPerformanceMetrics")
+      performanceMetrics: count("performanceMetrics") + count("criticalPerformanceMetrics"),
+      normalPerformanceMetrics: count("performanceMetrics"),
+      criticalPerformanceMetrics: count("criticalPerformanceMetrics")
     };
   }
   function buildCatalogProposal(canonicalCatalog, candidates) {
