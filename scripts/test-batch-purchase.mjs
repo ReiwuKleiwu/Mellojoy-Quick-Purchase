@@ -219,5 +219,5 @@ assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(mat
 console.log("一括購入テスト: PASS");
 console.log("カート検証: 2商品・3商品・不足・余分・variant ID違い・数量違い・SKU/option欠落許容・重複");
 console.log("payload検証: 1〜3商品・数量1固定・重複ID・不正ID・SKU欠落許容・4商品超");
-console.log("並列照合・一括POST・在庫厳密判定・再送禁止の静的検査: PASS");
+console.log("並列照合・一括POST・在庫情報ログ・再送禁止の静的検査: PASS");
 console.log("オフライン実行: 実ショップ、実カート、チェックアウト、注文、決済には接続していません。");
