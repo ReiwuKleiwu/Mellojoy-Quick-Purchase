@@ -181,7 +181,7 @@ let pageComparisonMetricQueue = Promise.resolve();
 let detectionQueue = Promise.resolve();
 let purchaseQueue = Promise.resolve();
 function addCommunicationLog(entry) {
-  communicationLogQueue = communicationLogQueue.then(async () => {
+  communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
     communicationLogs.push({ ...entry, at: Date.now() });
     await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
@@ -189,7 +189,7 @@ function addCommunicationLog(entry) {
   return communicationLogQueue;
 }
 function addPerformanceMetric(metrics) {
-  communicationLogQueue = communicationLogQueue.then(async () => {
+  communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const storage = await chrome.storage.local.get([
       "performanceMetrics", "criticalPerformanceMetrics",
       "performanceMetricsBytes", "criticalPerformanceMetricsBytes",
