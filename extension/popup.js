@@ -651,7 +651,7 @@ async function refreshPopup() {
     targetPicker.append(targetSummary, targetOptions);
     targetField.append(targetPicker);
 
-    const parentField = section("親シリーズ");
+    const parentField = section("シリーズ元");
     const parentPicker = document.createElement("div");
     parentPicker.className = "discovery-picker";
     const parentSummary = document.createElement("button");
@@ -664,10 +664,10 @@ async function refreshPopup() {
     parentPicker.append(parentSummary, parentOptions);
     parentField.append(parentPicker);
 
-    const parentNameField = section("新しい親シリーズ名");
+    const parentNameField = section("シリーズ名");
     const parentNameInput = document.createElement("input");
     parentNameInput.className = "discovery-parent-name";
-    parentNameInput.placeholder = "新規作成する場合の親シリーズ名";
+    parentNameInput.placeholder = "シリーズ名";
     parentNameField.append(parentNameInput);
 
     const branchField = section("商品CDの枝番");
@@ -883,8 +883,7 @@ async function refreshPopup() {
       const code = codeInput.value.trim().toUpperCase();
       const name = nameInput.value.trim();
       const parentName = parentNameInput.value.trim();
-      const texture = "未分類";
-      if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
+            if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
       if (!name) { alert("商品名を入力してください。"); return; }
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
       const current = latest.candidates || [];
