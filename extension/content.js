@@ -364,8 +364,19 @@
       const domMetrics = domSnapshot?.metrics || latestDomMutationMetrics;
       const domMetricsFresh = Number(domMetrics?.domMutationObservedAt) > 0 &&
         Date.now() - Number(domMetrics.domMutationObservedAt) <= DETECTION_SNAPSHOT_TTL_MS;
+      // 他ページのHTMLポーリング結果が最後に到着しても、DOMスキャン計測値を別名で保持する。
+      const domScanMetrics = domSnapshot?.metrics || {};
+      const domScanTelemetry = domSnapshot ? {
+        domCollectMs: Number.isFinite(Number(domScanMetrics.collectMs)) ? Number(domScanMetrics.collectMs) : null,
+        domCardLinkAnalysisCount: Number(domScanMetrics.cardLinkAnalysisCount) || 0,
+        domCardLinkCacheHits: Number(domScanMetrics.cardLinkCacheHits) || 0,
+        domCardMetadataBuildCount: Number(domScanMetrics.cardMetadataBuildCount) || 0,
+        domCardMetadataCacheHits: Number(domScanMetrics.cardMetadataCacheHits) || 0,
+        domDetectedItemCount: Array.isArray(domSnapshot.items) ? domSnapshot.items.length : 0
+      } : {};
       sendDetectionItems(mergedItems, {
         ...flushMetrics,
+        ...domScanTelemetry,
         source: "merged-detection",
         sourcePages,
         pageStateObservedAt: pageStateSnapshot?.observedAt || null,
