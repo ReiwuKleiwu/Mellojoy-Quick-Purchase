@@ -68,6 +68,16 @@ assert.ok(source.includes("pollingFailureDecision(error, collectionFailureCount)
 assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
 assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
+
+assert.ok(source.includes("const collectMetrics = {};\n        const items = collect(parsed, location.href, collectMetrics);"),
+  "トップページHTML収集でカードキャッシュ計測を有効にする");
+assert.ok(source.includes("source: \"poll-html\", status: response.status, fetchMs, parseMs, collectMs,\n          ...collectMetrics,"),
+  "トップページHTML計測ログにカード解析・キャッシュ指標を含める");
+assert.ok(source.includes("const items = collect(parsed, collectionUrl, collectMetrics);"),
+  "商品一覧HTML収集でカードキャッシュ計測を有効にする");
+assert.ok(source.includes("collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,"),
+  "商品一覧の比較ログにカード解析・キャッシュ指標を含める");
+
 console.log("監視タイミング・Ajax診断テスト: PASS");
 console.log("1秒目標の開始時刻基準 / バックオフ / JSON診断1回制限 / HTML監視の非ブロッキングを確認");
 console.log("オフライン実行: fetchはモック。公式サイト・カート・チェックアウトには接続していません。");
