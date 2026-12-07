@@ -74,6 +74,7 @@ assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && bac
 assert.ok(contentScript.includes('matchMode = "variant-id"') && contentScript.includes("skuMatchesCode") && contentScript.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
+assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 const resolverStart = contentScript.indexOf("function resolveProductVariant(");
