@@ -27,11 +27,6 @@ assert.equal(first[0].firstSeenAt, 1000);
 const repeated = buildEvents("homepage", [product], seen, 2000);
 assert.equal(repeated.length, 0, "同じ状態の繰り返しでは初回記録を重複させない");
 
-const changed = buildEvents("homepage", [{ ...product, state: "available" }], seen, 3000);
-assert.equal(changed.length, 1, "在庫表示の変化を記録する");
-assert.equal(changed[0].event, "stock-state-change");
-assert.equal(changed[0].firstSeenAt, 1000, "状態変化後も初回検知時刻を保持する");
-
 const unknownAfterSoldOut = buildEvents("homepage", [{ ...product, state: "unknown" }], seen, 2500);
 assert.equal(unknownAfterSoldOut.length, 0, "unknown は既知の売切状態を上書きしない");
 const repeatedSoldOut = buildEvents("homepage", [{ ...product, state: "sold-out" }], seen, 2600);
@@ -39,6 +34,7 @@ assert.equal(repeatedSoldOut.length, 0, "unknown のあと同じ売切状態に�
 const soldOutToAvailable = buildEvents("homepage", [{ ...product, state: "available" }], seen, 2700);
 assert.equal(soldOutToAvailable.length, 1, "既知の売切から在庫ありへの実変化を記録する");
 assert.equal(soldOutToAvailable[0].event, "stock-state-change");
+assert.equal(soldOutToAvailable[0].firstSeenAt, 1000, "状態変化後も初回検知時刻を保持する");
 const unknownAfterAvailable = buildEvents("homepage", [{ ...product, state: "unknown" }], seen, 2800);
 assert.equal(unknownAfterAvailable.length, 0, "unknown は既知の在庫あり状態も上書きしない");
 const unknownFirst = buildEvents("homepage", [{ ...product, code: "Z072-2", state: "unknown" }], seen, 2900);
