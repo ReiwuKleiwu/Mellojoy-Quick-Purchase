@@ -149,7 +149,7 @@ Mellojoy日本公式ショップで登録商品の在庫確認と購入フロー
 
 - カタログにvariant IDがない場合も、検知した日本公式商品ページのハンドルとShopify公開Product JSONのhandleが完全一致することを確認する。
 - 商品名はカタログとの正規化比較を行い、登録variant IDまたは公式URLのvariant IDをJSON内で完全一致させる。SKU・variant title/optionsは取得できた値を診断ログへ記録し、購入可否の必須条件にしない。
-- variant IDが登録済み、または公式商品URLで観測できた場合は商品JSON内で完全一致を確認する。過去に学習したIDは補助情報として扱い、毎回JSONで再検証する。登録ID・URL IDがない場合は取得できたSKU・バリエーション名を補助情報として使い、variant IDを一意に特定できなければ停止する。
+- variant IDが登録済み、または公式商品URLで観測できた場合は商品JSON内で完全一致を確認する。過去に学習したIDは補助情報として扱い、毎回JSONで再検証する。登録ID・URL IDがない場合は取得できたSKU・optionを補助情報として使う。variantが複数あり、一意に特定できなければ停止する。variantが1件だけならSKU・optionが欠落していてもそのvariant IDを採用できる。
 - 照合結果は matched / failed / ambiguous に分ける。商品ハンドル・商品名・variant ID・在庫が確認できない候補、またはvariant IDが一意でない候補はカート追加しない。SKU・option欠落だけでは停止しない。
 - 学習済みマッピングは chrome.storage.local.variantMappings に商品コード、handle、商品名、取得できたSKU、variant ID、取得できたバリエーション名、照合根拠、観測日時とともに保存する。これはパッケージ内 catalog.json を書き換えるものではなく、ユーザー端末上の補助台帳。
 - 保存はProduct JSONの照合だけでは行わず、公式カート全体のvariant ID・商品名・数量が一致した後に限定する。SKU・optionは取得できた場合のみ補助情報として保存する。
