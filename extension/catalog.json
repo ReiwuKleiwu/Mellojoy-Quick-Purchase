@@ -79,14 +79,16 @@
     "name": "トーストスティック、集合！",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 49831452737776
   },
   {
     "code": "A037",
     "name": "メロイアの暮らしの図鑑",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "variantId": 50271437521136
   },
   {
     "code": "A038",
