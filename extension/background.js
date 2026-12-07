@@ -691,6 +691,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
         cartSku: result.sku || "",
         cartQuantity: result.quantity || 0,
+        cartItemObservations: Array.isArray(result.items) ? result.items.map(item => ({
+          code: item.code, sku: item.sku, skuMatched: item.skuMatched,
+          variantId: item.variantId, variantTitle: item.variantTitle,
+          variantTitleObserved: item.variantTitleObserved
+        })) : [],
         expectedBatchCount: expectedCandidates.length,
         cartVerified: result.ok,
         error: result.ok ? "" : (message.cartError || result.reason)
@@ -707,8 +712,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       addCommunicationLog({
         direction: "計測",
-        message: "カート照合成功 / SKU " + result.sku + " / 数量 " + result.quantity +
-          " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
+        message: "カート照合成功 / SKU " + result.sku + " / SKU取得 " +
+          result.items.filter(item => item.sku).length + "/" + result.items.length +
+          " / variant title取得 " + result.items.filter(item => item.variantTitleObserved).length + "/" + result.items.length +
+          " / 数量 " + result.quantity + " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
       }).catch(() => {});
       // 商品JSONだけでなく、公式カートでもSKU・商品・variant ID・数量が一致した結果だけを保存する。
       const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
@@ -774,6 +781,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           batchCount: Number(message.metrics?.batchCount) || 1,
           batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
           skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
+          variantMatches: Array.isArray(message.metrics?.variantMatches) ? message.metrics.variantMatches : [],
           cartAddStatus: Number(message.metrics?.cartAddStatus) || 0,
           cartAddResponseItems: Number(message.metrics?.cartAddResponseItems) || 0,
           cartAddError: String(message.metrics?.cartAddError || "")
