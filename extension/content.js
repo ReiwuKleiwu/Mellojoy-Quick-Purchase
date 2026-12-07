@@ -665,7 +665,7 @@
           throw new Error("希望バリエーション名を商品ページで確認できません");
         }
       }
-      if (stockState(scope, scope.innerText || "").state !== "available") throw new Error("在庫ありと判断できる表示がありません");
+      // 在庫表示は購入可否の必須条件にしない。実際の追加可否はCart API応答と公式カートで確認する。
       const add = [...form.querySelectorAll('button, input[type="submit"], [role="button"]')]
         .find(el => ADD_LABEL.test(buttonText(el)) && visible(el) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
       if (!add) throw new Error("有効なカート追加ボタンが見つかりません");
@@ -776,7 +776,9 @@
       skuValues: skuObserved.slice(0, 20),
       optionValues: optionObserved.slice(0, 20),
       requestedVariantName: String(candidate.variantName || candidate.texture || ""),
-      optionMatched: wantedVariant ? optionMatches.length > 0 : null
+      optionMatched: wantedVariant ? optionMatches.length > 0 : null,
+      availabilityObserved: typeof product.variants[0]?.available === "boolean",
+      availabilityValues: product.variants.slice(0, 20).map(item => ({ id: Number(item?.id) || null, available: typeof item?.available === "boolean" ? item.available : null }))
     };
 
     let matches;
@@ -804,12 +806,12 @@
     if (matches.length > 1) return result("ambiguous", "multiple-variants", "一致するバリエーション候補が複数あります");
     if (!matches.length) return result("failed", "variant-not-found", "一致するバリエーションがありません");
     const variant = matches[0];
-    if (variant.available !== true) return result("failed", "not-available", "在庫ありを確認できません");
+    // variant.availableは取得できても購入可否のゲートには使わず、診断情報として記録する。
     const variantId = Number(variant.id);
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "バリエーションIDを確認できません");
     return {
       status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode, observations,
-      matchedFields: ["productHandle", "productTitle", "variantId", "available",
+      matchedFields: ["productHandle", "productTitle", "variantId",
         ...(skuMatches.some(item => Number(item.id) === variantId) ? ["skuObservedMatch"] : []),
         ...(optionMatches.some(item => Number(item.id) === variantId) ? ["optionObservedMatch"] : [])]
     };
