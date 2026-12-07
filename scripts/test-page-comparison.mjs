@@ -16,7 +16,7 @@ const product = {
   code: "z071-6",
   name: "桜シーズン",
   url: "https://www.mellojoyjapan.com/products/sakura",
-  state: "unknown"
+  state: "sold-out"
 };
 const first = buildEvents("homepage", [product], seen, 1000);
 assert.equal(first.length, 1, "初回表示を1件記録する");
