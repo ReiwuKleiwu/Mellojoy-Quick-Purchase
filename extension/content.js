@@ -95,7 +95,30 @@
     if (/在庫あり|in\s*stock/i.test(text)) return { available: true, state: "available" };
     return { available: false, state: "unknown" };
   }
-  function findProductCard(link, pageUrl) {
+  // 同じカード内の画像・タイトル等の複数リンクから呼ばれても、カード内リンク解析は1回だけ行う。
+  function inspectProductCardLinks(card, pageUrl, pageOrigin, cache, metrics) {
+    const cached = cache?.get(card);
+    if (cached) {
+      if (metrics) metrics.cardLinkCacheHits = (metrics.cardLinkCacheHits || 0) + 1;
+      return cached;
+    }
+    const productPaths = new Map();
+    const variantIds = new Set();
+    for (const anchor of card.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
+      try {
+        const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
+        if (url.origin !== pageOrigin) continue;
+        if (/^\/products\/[^/]+\/?$/.test(url.pathname)) productPaths.set(url.pathname, url);
+        const variantId = parseOfficialVariantId(url.href, pageOrigin);
+        if (variantId) variantIds.add(variantId);
+      } catch {}
+    }
+    const result = { productPaths, variantIds };
+    cache?.set(card, result);
+    if (metrics) metrics.cardLinkAnalysisCount = (metrics.cardLinkAnalysisCount || 0) + 1;
+    return result;
+  }
+  function findProductCard(link, pageUrl, cardLinkCache = null, metrics = null) {
     const pageOrigin = new URL(pageUrl).origin;
     const target = new URL(link.href || link.getAttribute("href") || "", pageUrl);
     if (target.origin !== pageOrigin) return null;
@@ -106,48 +129,51 @@
     let current = link.parentElement;
     for (let depth = 0; current && depth < 7; depth += 1, current = current.parentElement) {
       if (!current.matches?.(selector)) continue;
-      const productPaths = new Set();
-      const variantIds = new Set();
-      for (const anchor of current.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
-        try {
-          const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
-          if (url.origin !== pageOrigin) continue;
-          if (/^\/products\/[^/]+\/?$/.test(url.pathname)) productPaths.add(url.pathname);
-          const variantId = parseOfficialVariantId(url.href, pageOrigin);
-          if (variantId) variantIds.add(variantId);
-        } catch {}
-      }
+      const { productPaths, variantIds } = inspectProductCardLinks(
+        current, pageUrl, pageOrigin, cardLinkCache, metrics
+      );
       if (isProductPath && productPaths.size === 1 && productPaths.has(target.pathname)) return current;
       if (!isProductPath && variantIds.size === 1 && variantIds.has(targetVariantId)) return current;
     }
     return null;
   }
-  function collect(root = document, pageUrl = location.href) {
+  function collect(root = document, pageUrl = location.href, metrics = null) {
     const found = new Map();
     const page = new URL(pageUrl);
+    const cardLinkCache = new WeakMap();
+    const cardDataCache = new WeakMap();
+    if (metrics) Object.assign(metrics, {
+      cardLinkAnalysisCount: 0, cardLinkCacheHits: 0,
+      cardMetadataBuildCount: 0, cardMetadataCacheHits: 0
+    });
     for (const link of root.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
       const href = new URL(link.href, pageUrl);
       if (href.origin !== location.origin) continue;
-      const card = findProductCard(link, pageUrl);
+      const card = findProductCard(link, pageUrl, cardLinkCache, metrics);
       // 商品リンクを一意に含むカードを特定できない場合は、隣接商品との誤紐付けを避けるため除外する。
       if (!card) continue;
-      const productLinks = [...card.querySelectorAll('a[href*="/products/"]')].map(anchor => {
-        try {
-          const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
-          return url.origin === location.origin && /^\/products\/[^/]+\/?$/.test(url.pathname) ? url : null;
-        } catch { return null; }
-      }).filter(Boolean);
-      const productPaths = new Map(productLinks.map(url => [url.pathname, url]));
+      const productPaths = cardLinkCache.get(card)?.productPaths || new Map();
       const productUrl = /^\/products\/[^/]+\/?$/.test(href.pathname)
         ? href : productPaths.size === 1 ? [...productPaths.values()][0] : null;
       // variantリンクだけで商品ハンドルを特定できない場合は、商品JSON照合ができないため候補にしない。
       if (!productUrl) continue;
       const detectedVariantId = parseOfficialVariantId(href.href) || parseOfficialVariantId(productUrl.href);
-      const text = (card.innerText || card.textContent || "").trim();
-      const codes = [...new Set(text.match(CODE_RE) || [])];
-      const stock = stockState(card, text, root !== document);
-      const imageUrl = officialImageUrl(card?.querySelector("img"), pageUrl);
-      const cardName = text.replace(/\s+/g, " ").slice(0, 160);
+      let cardData = cardDataCache.get(card);
+      if (cardData) {
+        if (metrics) metrics.cardMetadataCacheHits += 1;
+      } else {
+        const text = (card.innerText || card.textContent || "").trim();
+        cardData = {
+          text,
+          codes: [...new Set(text.match(CODE_RE) || [])],
+          stock: stockState(card, text, root !== document),
+          imageUrl: officialImageUrl(card?.querySelector("img"), pageUrl),
+          cardName: text.replace(/\s+/g, " ").slice(0, 160)
+        };
+        cardDataCache.set(card, cardData);
+        if (metrics) metrics.cardMetadataBuildCount += 1;
+      }
+      const { codes, stock, imageUrl, cardName } = cardData;
       if (!codes.length) found.set("url:" + productUrl.pathname + "|variant:" + (detectedVariantId || ""), {
         code: "", name: cardName, url: productUrl.href, variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
@@ -402,7 +428,8 @@
         pendingMutationObservedAt = 0;
         pendingMutationRecordCount = 0;
         const collectStartedAt = performance.now();
-        const items = collect();
+        const collectMetrics = {};
+        const items = collect(document, location.href, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (withinWindow && location.pathname === "/") recordPageComparison("homepage", items);
         const force = forceNextDispatch;
@@ -413,7 +440,7 @@
           mutationRecordCount
         } : null;
         if (domMutationMetrics) latestDomMutationMetrics = domMutationMetrics;
-        dispatchDetections(items, { collectMs, source: "dom", ...(domMutationMetrics || {}) }, force);
+        dispatchDetections(items, { collectMs, ...collectMetrics, source: "dom", ...(domMutationMetrics || {}) }, force);
       } finally {
         scanQueued = false;
       }
