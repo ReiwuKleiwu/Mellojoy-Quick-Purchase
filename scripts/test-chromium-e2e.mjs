@@ -71,7 +71,8 @@ try {
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
     }
     if (requestUrl.pathname === "/cart.js") {
-      const sku = cartScenario === "valid" ? "Z999-1" : "Z999-2";
+      const sku = cartScenario === "sku-mismatch" ? "Z999-2" : "Z999-1";
+      const variantId = cartScenario === "variant-mismatch" ? 700002 : 700001;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -82,7 +83,7 @@ try {
             product_title: "E2E Cart Product",
             title: "Blue",
             variant_title: "Blue",
-            variant_id: 700001,
+            variant_id: variantId,
             quantity: 1
           }]
         })
@@ -180,12 +181,41 @@ try {
   assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
     "A fully verified cart must navigate to checkout and stop for manual review");
 
-  // A mismatched SKU must stop on the cart page and must never reach checkout.
-  cartScenario = "mismatch";
-  await page.goto("https://www.mellojoyjapan.com/pre-cart?case=mismatch", { waitUntil: "domcontentloaded" });
+  // A mismatched SKU alone is diagnostic only when the expected variant ID matches.
+  cartScenario = "sku-mismatch";
+  await page.goto("https://www.mellojoyjapan.com/pre-cart?case=sku-mismatch", { waitUntil: "domcontentloaded" });
+  await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
+    chrome.storage.local.set({
+      purchaseSession: {
+        status: "checking-cart",
+        mode: "batch",
+        code: expectedCandidate.code,
+        batchCandidates: [expectedCandidate],
+        batchSize: 1,
+        tabId,
+        startedAt: Date.now()
+      }
+    }, resolve);
+  }), { tabId, expectedCandidate });
+  await page.goto("https://www.mellojoyjapan.com/cart?case=sku-mismatch", { waitUntil: "domcontentloaded" });
+  await page.waitForURL("**/checkout", { timeout: 10000 });
+  let skuMismatchState = null;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    skuMismatchState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+    );
+    if (skuMismatchState.purchaseSession?.status === "checkout-ready") break;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(skuMismatchState.purchaseSession.status, "checkout-ready",
+    "An SKU-only mismatch must be recorded but must not block a matching variant ID");
+
+  // A mismatched variant ID must stop on the cart page and must never reach checkout.
+  cartScenario = "variant-mismatch";
+  await page.goto("https://www.mellojoyjapan.com/pre-cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
   const mismatchTabId = await popup.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
-    return tabs.find(tab => tab.url?.endsWith("/pre-cart?case=mismatch"))?.id ?? null;
+    return tabs.find(tab => tab.url?.endsWith("/pre-cart?case=variant-mismatch"))?.id ?? null;
   });
   assert.equal(mismatchTabId, tabId, "The same fixture tab must be reused for the mismatch case");
   await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
@@ -201,7 +231,7 @@ try {
       }
     }, resolve);
   }), { tabId, expectedCandidate });
-  await page.goto("https://www.mellojoyjapan.com/cart?case=mismatch", { waitUntil: "domcontentloaded" });
+  await page.goto("https://www.mellojoyjapan.com/cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
   let mismatchState = null;
   for (let attempt = 0; attempt < 50; attempt++) {
     mismatchState = await popup.evaluate(() =>
@@ -210,9 +240,9 @@ try {
     if (mismatchState.purchaseSession?.status === "stopped") break;
     await page.waitForTimeout(100);
   }
-  assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched cart must remain on the cart page");
+  assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
   assert.equal(mismatchState.purchaseSession.status, "stopped",
-    "A mismatched SKU must stop the purchase flow");
+    "A mismatched variant ID must stop the purchase flow");
   assert.equal(cartPostCount, 0, "The E2E must not issue cart-add POST requests");
   assert.equal(orderSubmissionCount, 0, "The E2E must never submit an order or payment");
 
@@ -220,7 +250,7 @@ try {
   console.log("- Manifest V3 service worker and popup started");
   console.log("- MAIN-world page bridge extracted initial and dynamically inserted product JSON");
   console.log("- Verified cart automatically navigated to checkout");
-  console.log("- Mismatched SKU stopped on cart without checkout navigation");
+  console.log("- SKU-only mismatch was accepted; mismatched variant ID stopped on cart");
   console.log("- No cart-add POST, order submission, or payment request was made");
 } finally {
   if (context) await context.close();

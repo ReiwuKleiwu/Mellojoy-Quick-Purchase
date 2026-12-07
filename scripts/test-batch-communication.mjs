@@ -200,6 +200,7 @@ assert.deepEqual(JSON.parse(addCall.body), {
   items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }]
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
+assert.deepEqual(success.result.batchCandidates.map(item => item.variantId), [9000, 49705257763056], "商品JSONで確定したvariant IDを背景側のカート照合へ渡す");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
 assert.deepEqual(success.result.metrics.batchVariantIds, [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
 assert.ok(Number.isFinite(success.result.metrics.detectionToJsonStartMs) &&
@@ -229,7 +230,7 @@ assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既�
 const variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
 assert.equal(variantMismatch.postCount, 1, "variant ID不一致の商品は除外し、他の確認済み候補だけを処理する");
 assert.equal(variantMismatch.result.metrics.skippedCandidates.length, 1, "variant ID不一致を除外理由として記録する");
-assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /variant IDとSKUが一致/);
+assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /登録情報または公式URLのvariant IDが商品JSONにありません/);
 assert.deepEqual(JSON.parse(variantMismatch.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
   items: [{ id: 9000, quantity: 1 }]
 }, "variant IDが異なるA035をカート追加payloadに含めない");

@@ -105,8 +105,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
 }
 
 const variants = [
-  { code: "Z078-1", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "ねっとりヨーグルト" },
-  { code: "Z078-3", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "もちもちもち" }
+  { code: "Z078-1", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "ねっとりヨーグルト", variantId: 780781 },
+  { code: "Z078-3", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "もちもちもち", variantId: 780783 }
 ];
 const slots = [
   { groupCode: "Z078", variantCode: "Z078-3" },
@@ -213,7 +213,7 @@ const wrongCart = await detect({
   purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(wrongCart, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "Z078-1", product_title: "ふわふわ肉球ミルクパフ", variant_title: "ねっとりヨーグルト", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-1", variant_id: 780781, product_title: "ふわふわ肉球ミルクパフ", variant_title: "ねっとりヨーグルト", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 12
 });
@@ -226,7 +226,7 @@ const unexpectedCartCode = await detect({
   purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(unexpectedCartCode, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "A036", product_title: "別商品", variant_title: "通常", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "A036", variant_id: 999999, product_title: "別商品", variant_title: "通常", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 10
 });
@@ -238,7 +238,7 @@ const correctCart = await detect({
   purchaseSession: { status: "checking-cart", code: "Z078-3", parentCode: "Z078", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(correctCart, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-3", variant_id: 780783, product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 9
 }, "https://www.mellojoyjapan.com/cart?view=ajax");
@@ -368,7 +368,7 @@ await dispatch(cartAddedFlow, "PURCHASE_RESULT", {
 assert.equal(cartAddedFlow.state.purchaseSession.status, "checking-cart", "カート追加確認後はカート全体の照合へ進む");
 assert.equal(cartAddedFlow.tabUpdates[0]?.url, "https://www.mellojoyjapan.com/cart", "カート追加後に公式カートページを開く");
 await dispatch(cartAddedFlow, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-3", variant_id: 780783, product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 7
 });
@@ -380,7 +380,7 @@ const directCartNavigation = await detect({
   purchaseSession: { status: "adding-to-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(directCartNavigation, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-3", variant_id: 780783, product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 7
 });
@@ -392,7 +392,7 @@ const transitionRace = await detect({
   purchaseSession: { status: "checking-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
 });
 const correctCartSnapshot = {
-  cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-3", variant_id: 780783, product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200,
   cartFetchMs: 8
 };
@@ -409,7 +409,7 @@ const wrongCartSource = await detect({
   purchaseSession: { status: "checking-cart", code: "Z078-3", variantName: "もちもちもち", tabId: 7 }
 });
 await dispatch(wrongCartSource, "CART_PAGE_LOADED", {
-  cartData: { item_count: 1, items: [{ sku: "Z078-3", product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
+  cartData: { item_count: 1, items: [{ sku: "Z078-3", variant_id: 780783, product_title: "ふわふわ肉球ミルクパフ", variant_title: "もちもちもち", quantity: 1 }] },
   cartFetchStatus: 200
 }, "https://www.mellojoyjapan.com/products/paw-puff");
 assert.equal(wrongCartSource.state.purchaseSession.status, "checking-cart", "商品ページからの偽カート通知を拒否する");

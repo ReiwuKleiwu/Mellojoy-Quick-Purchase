@@ -220,68 +220,52 @@ function validateCartSnapshot(cart, candidates) {
   if (new Set(expected.map(item => String(item.code || "").trim().toUpperCase())).size !== expected.length) {
     return { ok: false, reason: "検証対象の商品コードが重複しています" };
   }
-  if (Number(cart.item_count) !== expected.length) {
-    return { ok: false, reason: "カート内の合計数量が希望商品数と一致しません" };
-  }
-  if (cart.items.length !== expected.length) {
-    return { ok: false, reason: "カート内の商品行数が希望商品数と一致しません" };
+  if (Number(cart.item_count) !== expected.length || cart.items.length !== expected.length) {
+    return { ok: false, reason: "カート内の商品数が希望商品数と一致しません" };
   }
   const normalize = value => String(value || "").normalize("NFKC")
     .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
-  const expectedByCode = new Map(expected.map(candidate =>
-    [String(candidate.code || "").trim().toUpperCase(), candidate]));
-  const fallbackByVariantId = new Map(expected
-    .filter(candidate => candidate.matchMode === "exact-title-fallback" && Number(candidate.variantId))
-    .map(candidate => [Number(candidate.variantId), candidate]));
+  const expectedByVariantId = new Map();
+  for (const candidate of expected) {
+    const id = Number(candidate.variantId);
+    if (!Number.isSafeInteger(id) || id <= 0 || expectedByVariantId.has(id)) {
+      return { ok: false, reason: "検証対象のvariant IDが不足または重複しています" };
+    }
+    expectedByVariantId.set(id, candidate);
+  }
   const seen = new Set();
   const verified = [];
   for (const item of cart.items) {
     const actualSku = String(item?.sku || "").trim().toUpperCase();
     const actualVariantId = Number(item?.variant_id) || null;
-    let candidate = actualSku ? expectedByCode.get(actualSku) : null;
-    if (!candidate && !actualSku && actualVariantId) candidate = fallbackByVariantId.get(actualVariantId) || null;
+    const candidate = actualVariantId ? expectedByVariantId.get(actualVariantId) : null;
     if (!candidate) {
-      return { ok: false, reason: "カート内に希望商品以外の商品、またはSKU・variant IDで特定できない商品があります" };
+      return { ok: false, reason: "カート内に希望variant IDと一致しない商品があります" };
     }
     const code = String(candidate.code || "").trim().toUpperCase();
     if (seen.has(code)) return { ok: false, reason: "カート内に同一商品コードの商品行が重複しています" };
     seen.add(code);
     const quantity = Number(item.quantity);
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
-    const expectedVariantId = Number(candidate.variantId) || null;
-    if (candidate.matchMode === "exact-title-fallback") {
-      if (!expectedVariantId || actualVariantId !== expectedVariantId) {
-        return { ok: false, reason: "SKUなし照合商品のvariant IDが希望商品と一致しません" };
-      }
-      if (actualSku && actualSku !== code) {
-        return { ok: false, reason: "SKUなし照合商品のカートSKUが希望商品コードと一致しません" };
-      }
-    } else {
-      if (actualSku !== code) return { ok: false, reason: "カート内のSKUが希望商品コードと一致しません" };
-      if (expectedVariantId && actualVariantId !== expectedVariantId) {
-        return { ok: false, reason: "カート内のvariant IDが希望商品と一致しません" };
-      }
-    }
     const expectedName = normalize(candidate.name);
     const actualName = normalize(item.product_title || item.title);
-    if (!expectedName || !actualName || (candidate.matchMode === "exact-title-fallback"
-      ? actualName !== expectedName
-      : !actualName.includes(expectedName))) {
+    if (!expectedName || !actualName || !actualName.includes(expectedName)) {
       return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
     }
-    const expectedVariant = normalize(candidate.variantName || candidate.texture);
-    const actualVariant = normalize(item.variant_title);
-    const actualVariantParts = actualVariant.split(/[\/,]/).filter(Boolean);
-    if (expectedVariant && (!actualVariant || actualVariant === "defaulttitle" ||
-        (!actualVariantParts.includes(expectedVariant) && actualVariant !== expectedVariant))) {
-      return { ok: false, reason: "カート内のバリエーションが希望内容と一致しません" };
-    }
-    verified.push({ code, sku: actualSku, variantId: actualVariantId, quantity,
-      title: String(item.product_title || item.title || ""), variantTitle: String(item.variant_title || "") });
+    // SKU・variant title/optionsは取得状況を記録するが、購入可否の必須条件にはしない。
+    verified.push({
+      code, sku: actualSku, skuMatched: actualSku === code, variantId: actualVariantId, quantity,
+      title: String(item.product_title || item.title || ""),
+      variantTitle: String(item.variant_title || ""),
+      variantTitleObserved: Boolean(String(item.variant_title || "").trim())
+    });
   }
   const missing = expected.filter(candidate => !seen.has(String(candidate.code || "").trim().toUpperCase()));
   if (missing.length) return { ok: false, reason: "希望商品の一部がカートに追加されていません: " + missing.map(item => item.code).join(", ") };
-  return { ok: true, sku: verified.map(item => item.sku).join(", "), quantity: verified.reduce((sum, item) => sum + item.quantity, 0), items: verified };
+  return {
+    ok: true, sku: verified.map(item => item.sku).filter(Boolean).join(", "),
+    quantity: verified.reduce((sum, item) => sum + item.quantity, 0), items: verified
+  };
 }
 
 function buildVerifiedVariantMappings(expectedCandidates, verifiedCartItems, existingMappings = {}, observedAt = Date.now()) {
@@ -707,6 +691,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
         cartSku: result.sku || "",
         cartQuantity: result.quantity || 0,
+        cartItemObservations: Array.isArray(result.items) ? result.items.map(item => ({
+          code: item.code, sku: item.sku, skuMatched: item.skuMatched,
+          variantId: item.variantId, variantTitle: item.variantTitle,
+          variantTitleObserved: item.variantTitleObserved
+        })) : [],
         expectedBatchCount: expectedCandidates.length,
         cartVerified: result.ok,
         error: result.ok ? "" : (message.cartError || result.reason)
@@ -723,10 +712,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       addCommunicationLog({
         direction: "計測",
-        message: "カート照合成功 / SKU " + result.sku + " / 数量 " + result.quantity +
-          " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
+        message: "カート照合成功 / SKU " + result.sku + " / SKU取得 " +
+          result.items.filter(item => item.sku).length + "/" + result.items.length +
+          " / variant title取得 " + result.items.filter(item => item.variantTitleObserved).length + "/" + result.items.length +
+          " / 数量 " + result.quantity + " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
       }).catch(() => {});
-      // 商品JSONだけでなく、公式カートでもSKU・商品・variant ID・数量が一致した結果だけを保存する。
+      // 学習済みマッピングはvariant ID・商品名・数量のカート照合後、SKUも取得できて商品コードと一致した場合だけ保存する。
       const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
       if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
         await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
@@ -790,6 +781,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           batchCount: Number(message.metrics?.batchCount) || 1,
           batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
           skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
+          variantMatches: Array.isArray(message.metrics?.variantMatches) ? message.metrics.variantMatches : [],
           cartAddStatus: Number(message.metrics?.cartAddStatus) || 0,
           cartAddResponseItems: Number(message.metrics?.cartAddResponseItems) || 0,
           cartAddError: String(message.metrics?.cartAddError || "")
