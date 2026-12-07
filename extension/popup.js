@@ -1003,6 +1003,11 @@ async function updateDiscoveryResolution(item, resolution) {
 function renderImageLibrary(images, candidates) {
   const host = $("#imageLibraryList");
   host.replaceChildren();
+  const unassignedImages = MellojoyThumbnailUtils.pruneAssignedImages(images, candidates);
+  if (JSON.stringify(unassignedImages) !== JSON.stringify(images)) {
+    chrome.storage.local.set({ imageLibrary: unassignedImages }).catch(() => {});
+  }
+  images = unassignedImages;
   $("#imageLibraryCount").textContent = images.length + "件";
   if (!images.length) {
     const empty = document.createElement("p");

@@ -12,10 +12,10 @@ assert.ok(popupScript.includes("new Map((state.productSeries || []).map(entry =>
 const original = {
   enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
   purchaseSession: { status: "adding-to-cart" }, status: "監視中",
-  candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.shopify.com/s/files/1/0000/z.webp" }],
+  candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }],
   discoveredProducts: [{ id: "d1", code: "Z099", url: "https://shop.example/products/z099" }],
   productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "old", fetchedAt: 1 }] }],
-  imageLibrary: [{ id: "img1", url: "https://cdn.shopify.com/s/files/1/0000/z.webp" }],
+  imageLibrary: [{ id: "img1", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }],
   variantMappings: { Z099: { variantId: 999, verifiedAt: 123 } },
   prioritySlots: [{ groupCode: "A035", variantCode: "A035" }],
   communicationLogs: [{ at: 1 }], performanceMetrics: [{ at: 2, metrics: { fetchMs: 10 } }], criticalPerformanceMetrics: [{ at: 3, metrics: { source: "cart-validation", cartVerified: false } }]
