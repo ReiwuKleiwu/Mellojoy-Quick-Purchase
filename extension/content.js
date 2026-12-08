@@ -981,6 +981,14 @@
                 // Variant IDが欠落していてもページ情報自体は比較用に保存する。
                 // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
                 chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
+                const storedProductJson = await chrome.storage.local.get("productJsonSnapshots");
+                const sourceComparison = MellojoyProductPageHtmlUtils.compareProductSources(
+                  storedProductJson.productJsonSnapshots || [], [product]
+                );
+                const sourceResult = sourceComparison.results.find(item => item.handle === handle);
+                if (sourceResult?.status === "内容不一致") {
+                  throw new Error("通常商品ページHTMLと一括Product JSONの内容が一致しません");
+                }
                 if (!Array.isArray(product.variants) || !product.variants.length ||
                     !product.variants.some(variant => Number.isSafeInteger(Number(variant.id)) && Number(variant.id) > 0)) {
                   throw new Error("HTMLからVariant IDを含む商品情報を確認できません");
