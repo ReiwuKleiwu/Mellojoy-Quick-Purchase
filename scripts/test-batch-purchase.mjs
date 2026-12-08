@@ -102,7 +102,7 @@ const a040Product = {
 };
 const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a040Product.handle);
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
-assert.equal(a040Resolution.matchMode, "unique-variant-option-hint", "SKU欠落時は取得できたoptionを補助情報として使う");
+assert.equal(a040Resolution.matchMode, "unique-variant", "SKU・variant ID欠落時はVariantが1件だけなら採用する");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
 const a040ShortTitle = resolveProductVariant(a040Candidate, { ...a040Product, title: "Mellojoy" }, null, a040Product.handle);
 assert.equal(a040ShortTitle.reasonCode, "product-title-mismatch", "商品名の短い部分一致だけでは第2ルートを許可しない");
@@ -114,7 +114,23 @@ assert.equal(a040WrongSku.observations.skuMatchesCode, false, "SKU不一致を�
 const a040Ambiguous = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [a040Product.variants[0], { ...a040Product.variants[0], id: 700041 }]
 }, null, a040Product.handle);
-assert.equal(a040Ambiguous.status, "ambiguous", "同じ質感に複数variantが一致する場合は停止する");
+assert.equal(a040Ambiguous.status, "ambiguous", "複数variantがある場合は停止する");
+const a040UniqueOptionAmongMany = resolveProductVariant(a040Candidate, {
+  ...a040Product,
+  variants: [
+    a040Product.variants[0],
+    { id: 700042, sku: "", title: "通常クリーム", options: ["通常クリーム"], available: true }
+  ]
+}, null, a040Product.handle);
+assert.equal(a040UniqueOptionAmongMany.status, "ambiguous", "option名が1件に一致しても複数variantからは選ばず停止する");
+const a040ExactSkuAmongMany = resolveProductVariant(a040Candidate, {
+  ...a040Product,
+  variants: [
+    { ...a040Product.variants[0], sku: "A040" },
+    { id: 700043, sku: "A041", title: "別商品", options: ["別商品"], available: true }
+  ]
+}, null, a040Product.handle);
+assert.equal(a040ExactSkuAmongMany.status, "matched", "商品コードと完全一致するSKUが1件ならSKUで特定できる");
 const a040NoAttributes = resolveProductVariant({ ...a040Candidate, texture: "" }, {
   ...a040Product, variants: [{ ...a040Product.variants[0], title: "Default Title", options: [] }]
 }, null, a040Product.handle);
