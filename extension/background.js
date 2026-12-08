@@ -856,6 +856,7 @@ async function runProductJsonCollection() {
     const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
     if (!catalogResponse.ok) throw new Error("正式カタログを読み込めませんでした");
     const auditCatalog = await catalogResponse.json();
+    const { variantMappings = {} } = await chrome.storage.local.get("variantMappings");
     for (let page = 1; page <= PRODUCT_JSON_COLLECTION_MAX_PAGES; page += 1) {
       if (japanClock() >= "12:10:00") break;
       const requestUrl = "https://www.mellojoyjapan.com/products.json?limit=" +
@@ -880,7 +881,7 @@ async function runProductJsonCollection() {
       const products = payload.products;
       pagesFetched += 1;
       productsFetched += products.length;
-      const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products);
+      const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products, null, variantMappings);
       const relevantHandles = new Set(pageAudit.results.flatMap(item => item.handles || (item.handle ? [item.handle] : [])));
       const pageSnapshots = [];
       for (const product of products) {
