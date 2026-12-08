@@ -4,13 +4,15 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
 const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
+const htmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
+const diagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const parserStart = source.indexOf("function parseOfficialProductHandle(");
 const parserEnd = source.indexOf("\n  function stockState", parserStart);
 assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析関数を本番コードから抽出できる");
 const start = source.indexOf("function buildBatchCartPayload(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "一括購入関数群を本番コードから抽出できる");
-const executable = networkUtils + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -51,6 +53,7 @@ async function runScenario(name, options = {}) {
   let activeProducts = 0;
   let maxActiveProducts = 0;
   let postCount = 0;
+  let htmlFallbackCount = 0;
   let productAbortCount = 0;
   let cartResolvedAt = null;
   let firstProductStartedAt = null;
@@ -64,6 +67,8 @@ async function runScenario(name, options = {}) {
     location: mockLocation,
     performance: { now: () => Date.now() - clockStart },
     AbortController,
+    TextEncoder,
+    console,
     URL,
     JSON,
     String,
@@ -91,6 +96,19 @@ async function runScenario(name, options = {}) {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => cart
         };
+      }
+      if (url.includes("/products/") && !url.endsWith(".js")) {
+        htmlFallbackCount++;
+        const candidate = candidates.find(item => new URL(item.url).pathname === new URL(url, "https://www.mellojoyjapan.com").pathname);
+        if (!candidate) throw new Error("unexpected HTML fallback URL: " + url);
+        const htmlUrl = new URL(url, "https://www.mellojoyjapan.com").href;
+        if (options.htmlFailureFor === candidate.code) {
+          return { ok: false, status: 404, url: htmlUrl, text: async () => "not found" };
+        }
+        const index = candidates.indexOf(candidate);
+        const product = makeProduct(candidate, index);
+        const html = '<html><script type="application/json" id="ProductJson">' + JSON.stringify(product) + '</script></html>';
+        return { ok: true, status: 200, url: htmlUrl, text: async () => html };
       }
       if (url.includes("/products/") && url.endsWith(".js")) {
         if (firstProductStartedAt === null) firstProductStartedAt = Date.now() - clockStart;
@@ -161,7 +179,10 @@ async function runScenario(name, options = {}) {
       tabs: {
         update: async (tabId, properties) => navigationCalls.push({ method: "tabs.update", tabId, properties }),
         create: async properties => navigationCalls.push({ method: "tabs.create", properties })
-      }
+      },
+      storage: { local: {
+        get: async () => ({ productJsonSnapshots: options.productJsonSnapshots || [] })
+      } }
     }
   });
   vm.runInContext(executable, context, { timeout: 2000 });
@@ -184,7 +205,7 @@ async function runScenario(name, options = {}) {
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
-  return { calls, messages, result, postCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
+  return { calls, messages, result, postCount, htmlFallbackCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
 }
 
 const success = await runScenario("success");
@@ -284,10 +305,34 @@ assert.ok(unavailable.result.metrics.variantMatches.every(item => item.observati
 const partialProductFailure = await runScenario("one product API failure", {
   productFailureFor: candidates[0].code
 });
-assert.equal(partialProductFailure.postCount, 1, "一部の商品API失敗後も確認済み商品だけを1回POSTする");
+assert.equal(partialProductFailure.postCount, 1, ".js API失敗後にHTML代替取得できた商品も一括POSTへ進める");
+assert.equal(partialProductFailure.htmlFallbackCount, 1, "失敗した商品だけ通常HTMLを1回取得する");
 const partialPayload = JSON.parse(partialProductFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body);
-assert.deepEqual(partialPayload, { items: [{ id: 49705257763056, quantity: 1 }] }, "API取得に失敗した商品を一括payloadから除外する");
-assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 1, "除外商品と理由を記録する");
+assert.deepEqual(partialPayload, { items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }] }, "HTMLから厳格に取得できたVariant IDを一括payloadへ含める: " + JSON.stringify({ htmlFallbackCount: partialProductFailure.htmlFallbackCount, result: partialProductFailure.result, messages: partialProductFailure.messages }));
+assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 0, "HTML代替取得に成功した商品は除外しない");
+
+const htmlFallbackFailure = await runScenario("HTML fallback unavailable", {
+  productFailureFor: candidates[0].code, htmlFailureFor: candidates[0].code
+});
+assert.equal(htmlFallbackFailure.postCount, 1, "HTML代替取得に失敗した候補は停止し、他の確認済み商品だけPOSTする");
+assert.equal(htmlFallbackFailure.htmlFallbackCount, 1);
+assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
+  items: [{ id: 49705257763056, quantity: 1 }]
+});
+assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1, "HTML代替取得失敗を除外理由に記録する");
+
+const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON conflict", {
+  productFailureFor: candidates[0].code,
+  productJsonSnapshots: [{
+    handle: "sakura-a",
+    versions: [{ handle: "sakura-a", title: "Sakura Series", productId: null, variants: [{ id: 9001 }] }]
+  }]
+});
+assert.equal(htmlFallbackConflict.postCount, 1, "HTMLと一括JSONのVariant IDが競合した商品は除外する");
+assert.deepEqual(JSON.parse(htmlFallbackConflict.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
+  items: [{ id: 49705257763056, quantity: 1 }]
+});
+assert.match(htmlFallbackConflict.result.metrics.skippedCandidates[0].reason, /HTMLと一括Product JSONの内容が一致しません/);
 
 const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
 assert.equal(partialAdd.postCount, 1, "部分追加応答後にPOSTを再送しない");

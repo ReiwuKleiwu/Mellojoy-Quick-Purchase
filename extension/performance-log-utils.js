@@ -13,7 +13,7 @@
   function isCriticalMetric(metrics) {
     if (!isObject(metrics)) return false;
     const source = String(metrics.source || "");
-    if (["product-json-fetch", "cart-validation", "purchase-flow"].includes(source)) return true;
+    if (["product-json-fetch", "product-page-html-fetch", "cart-validation", "purchase-flow"].includes(source)) return true;
     if (source === "page-comparison" && metrics.event === "stock-state-change") return true;
     if (source === "ajax-product-json" && (metrics.error || Number(metrics.status) >= 400)) return true;
     if (metrics.error || metrics.errorName || metrics.errorMessage || metrics.cartAddError ||

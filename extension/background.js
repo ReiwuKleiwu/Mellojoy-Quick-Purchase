@@ -1,4 +1,4 @@
-importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -178,6 +178,7 @@ chrome.runtime.onStartup.addListener(async () => {
 let communicationLogQueue = Promise.resolve();
 let pageComparisonMetricQueue = Promise.resolve();
 let productJsonSnapshotQueue = Promise.resolve();
+let productPageHtmlSnapshotQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
 let purchaseQueue = Promise.resolve();
@@ -567,6 +568,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     productJsonSnapshotQueue = task.catch(() => {});
     task.then(sendResponse).catch(error => { console.warn("Mellojoy Product JSON snapshot save failed", error); sendResponse({ ok: false }); });
+    return true;
+  }
+
+  if (message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT") {
+    const task = productPageHtmlSnapshotQueue.then(async () => {
+      const state = await chrome.storage.local.get([
+        "monitorOwnerTabId", "productJsonSnapshots", "productPageHtmlSnapshots"
+      ]);
+      let senderUrl;
+      try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
+      // このメッセージは.js失敗時のContent Scriptだけが送る。監視所有タブ・公式商品ページを必須にし、
+      // 購入セッションが保存完了前に次状態へ進んでも診断データを取りこぼさない。
+      if (!Number.isInteger(sender.tab?.id) || sender.tab.id !== state.monitorOwnerTabId ||
+          senderUrl.origin !== "https://www.mellojoyjapan.com" || !/^\/products\/[^/]+\/?$/.test(senderUrl.pathname)) return { ok: false };
+      const snapshot = MellojoyProductPageHtmlUtils.sanitizeSnapshot(message.snapshot);
+      const senderHandle = MellojoyProductPageHtmlUtils.getOfficialHandle(senderUrl.href);
+      if (!senderHandle || senderHandle !== snapshot.handle) return { ok: false };
+      const records = Array.isArray(state.productPageHtmlSnapshots) ? [...state.productPageHtmlSnapshots] : [];
+      const index = records.findIndex(item => item?.handle === snapshot.handle);
+      if (index >= 0 && Number(records[index].fetchedAt) > snapshot.fetchedAt) return { ok: true, changed: false };
+      if (index >= 0) records[index] = snapshot; else records.unshift(snapshot);
+      records.sort((a, b) => Number(b.fetchedAt || 0) - Number(a.fetchedAt || 0));
+      let bounded = records.slice(0, 100);
+      while (bounded.length && JSON.stringify(bounded).length * 2 > 1024 * 1024) bounded.pop();
+      const comparison = MellojoyProductPageHtmlUtils.compareProductSources(state.productJsonSnapshots || [], bounded);
+      await chrome.storage.local.set({
+        productPageHtmlSnapshots: bounded,
+        productPageHtmlComparison: comparison
+      });
+      addCommunicationLog({ direction: "保存", message: "HTML代替商品情報を保存 " + snapshot.title.slice(0, 56) +
+        " / Variant ID " + snapshot.identityEvidence.variantsWithId + "件" }).catch(() => {});
+      return { ok: true, changed: true, productCount: bounded.length, comparison: comparison.summary };
+    });
+    productPageHtmlSnapshotQueue = task.catch(() => {});
+    task.then(sendResponse).catch(error => {
+      console.warn("Mellojoy HTML product snapshot save failed", error);
+      sendResponse({ ok: false });
+    });
     return true;
   }
 

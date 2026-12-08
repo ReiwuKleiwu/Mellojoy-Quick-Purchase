@@ -15,6 +15,7 @@ const metric = (at, metrics) => ({ at, metrics });
 assert.equal(api.NORMAL_LIMIT, 20000);
 assert.equal(api.CRITICAL_LIMIT, 5000);
 assert.equal(api.isCriticalMetric({ source: "product-json-fetch" }), true);
+assert.equal(api.isCriticalMetric({ source: "product-page-html-fetch", status: 200 }), true, "HTML代替取得の成功・失敗ログを重要枠に保持する");
 assert.equal(api.isCriticalMetric({ source: "cart-validation", cartVerified: true }), true);
 assert.equal(api.isCriticalMetric({ source: "purchase-flow", batchSkus: ["A035"] }), true);
 assert.equal(api.isCriticalMetric({ source: "ajax-product-json", error: "HTTP 404" }), true);

@@ -37,7 +37,7 @@
   function itemKey(key, item) {
     if (!isObject(item)) return JSON.stringify(item);
     if (item.code) return "code:" + String(item.code).toUpperCase();
-    if (key === "productJsonSnapshots" && item.handle) return "handle:" + String(item.handle);
+    if ((key === "productJsonSnapshots" || key === "productPageHtmlSnapshots") && item.handle) return "handle:" + String(item.handle);
     if (item.id) return "id:" + String(item.id);
     if (key === "variantMappings") return [item.sku, item.handle, item.title].join("|");
     if (item.url) return "url:" + item.url;
@@ -45,6 +45,17 @@
     return JSON.stringify(item);
   }
   function mergeArray(key, current, incoming) {
+    if (key === "productPageHtmlSnapshots") {
+      const byHandle = new Map();
+      for (const item of [...(Array.isArray(incoming) ? incoming : []), ...(Array.isArray(current) ? current : [])]) {
+        if (!isObject(item) || !item.handle) continue;
+        const previous = byHandle.get(String(item.handle));
+        if (!previous || Number(item.fetchedAt || 0) >= Number(previous.fetchedAt || 0)) {
+          byHandle.set(String(item.handle), clone(item));
+        }
+      }
+      return [...byHandle.values()].sort((a, b) => Number(b.fetchedAt || 0) - Number(a.fetchedAt || 0)).slice(0, 100);
+    }
     if (key === "productJsonSnapshots") {
       const byHandle = new Map();
       for (const item of [...(Array.isArray(incoming) ? incoming : []), ...(Array.isArray(current) ? current : [])]) {
@@ -105,6 +116,7 @@
       candidates: count("candidates"),
       discoveredProducts: count("discoveredProducts"),
       productJsonSnapshots: count("productJsonSnapshots"),
+      productPageHtmlSnapshots: count("productPageHtmlSnapshots"),
       productJsonSnapshotVersions: Array.isArray(data.productJsonSnapshots) ? data.productJsonSnapshots.reduce((sum, item) => sum + (Array.isArray(item.versions) ? item.versions.length : 0), 0) : 0,
       imageLibrary: count("imageLibrary"),
       variantMappings: isObject(data.variantMappings) ? Object.keys(data.variantMappings).length : count("variantMappings"),

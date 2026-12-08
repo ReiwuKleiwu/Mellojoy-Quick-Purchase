@@ -946,8 +946,7 @@
               }
               return await response.json();
             } catch (error) {
-              // 親preflightによる意図的な中断は診断エラーとして記録しない。
-              // HTTP失敗・JSON解析失敗・ネットワーク失敗・個別タイムアウトのみ記録する。
+              // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
               if (error?.name !== "AbortError" || timedOut) {
                 try {
                   const metrics = await MellojoyProductJsonDiagnostics.createFailureMetric({
@@ -959,7 +958,62 @@
                   console.warn("Mellojoy Product JSON diagnostic failed", diagnosticError);
                 }
               }
-              throw error;
+              if (preflightController.signal.aborted) throw error;
+              const htmlStartedAt = performance.now();
+              const htmlRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
+              const htmlController = htmlRequest.controller;
+              let htmlResponse = null;
+              let htmlTimedOut = false;
+              const htmlTimeout = setTimeout(() => { htmlTimedOut = true; htmlController.abort(); }, 5000);
+              const htmlUrl = new URL("/products/" + encodeURIComponent(handle), location.origin).href;
+              try {
+                htmlResponse = await fetch(htmlUrl, {
+                  method: "GET", credentials: "same-origin", cache: "no-store",
+                  headers: { Accept: "text/html" }, signal: htmlController.signal
+                });
+                const finalUrl = new URL(htmlResponse.url || htmlUrl);
+                const finalHandle = parseOfficialProductHandle(finalUrl.href, location.origin);
+                if (!htmlResponse.ok || finalUrl.origin !== location.origin || finalHandle !== handle) {
+                  throw new Error("通常商品ページの取得元・Handleを確認できません（HTTP " + htmlResponse.status + "）");
+                }
+                const html = await htmlResponse.text();
+                const product = MellojoyProductPageHtmlUtils.parseProductPageHtml(html, finalUrl.href, Date.now());
+                // Variant IDが欠落していてもページ情報自体は比較用に保存する。
+                // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
+                chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
+                const storedProductJson = await chrome.storage.local.get("productJsonSnapshots");
+                const sourceComparison = MellojoyProductPageHtmlUtils.compareProductSources(
+                  storedProductJson.productJsonSnapshots || [], [product]
+                );
+                const sourceResult = sourceComparison.results.find(item => item.handle === handle);
+                if (sourceResult?.status === "内容不一致") {
+                  throw new Error("通常商品ページHTMLと一括Product JSONの内容が一致しません");
+                }
+                if (!Array.isArray(product.variants) || !product.variants.length ||
+                    !product.variants.some(variant => Number.isSafeInteger(Number(variant.id)) && Number(variant.id) > 0)) {
+                  throw new Error("HTMLからVariant IDを含む商品情報を確認できません");
+                }
+                chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+                  source: "product-page-html-fetch", productCode, productHandle: handle, status: htmlResponse.status,
+                  elapsedMs: performance.now() - htmlStartedAt, responseBytes: new TextEncoder().encode(html).byteLength,
+                  variantCount: product.variants.length, variantsWithId: product.identityEvidence.variantsWithId,
+                  productIdAvailable: product.identityEvidence.productIdAvailable, fallbackFor: "product-json-js"
+                }}).catch(() => {});
+                return product;
+              } catch (htmlError) {
+                if (htmlError?.name !== "AbortError" || htmlTimedOut) {
+                  chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+                    source: "product-page-html-fetch", productCode, productHandle: handle,
+                    status: Number(htmlResponse?.status) || null, elapsedMs: performance.now() - htmlStartedAt,
+                    error: String(htmlError?.message || htmlError).slice(0, 200), fallbackFor: "product-json-js"
+                  }}).catch(() => {});
+                }
+                throw new Error("商品情報API取得失敗（" + String(error?.message || error) +
+                  "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
+              } finally {
+                clearTimeout(htmlTimeout);
+                htmlRequest.cleanup();
+              }
             } finally {
               clearTimeout(timeout);
               linkedRequest.cleanup();

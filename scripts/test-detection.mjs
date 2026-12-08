@@ -7,6 +7,7 @@ const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-uti
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
+const productPageHtmlUtilsSource = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
@@ -88,6 +89,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
         vm.runInNewContext(discoveryUtilsSource, context, { filename: path });
       } else if (path === "product-json-collection-utils.js") {
         vm.runInNewContext(productJsonCollectionUtilsSource, context, { filename: path });
+      } else if (path === "product-page-html-utils.js") {
+        vm.runInNewContext(productPageHtmlUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }

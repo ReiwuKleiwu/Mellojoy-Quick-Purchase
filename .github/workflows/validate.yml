@@ -29,6 +29,8 @@ jobs:
         run: node scripts/test-product-json-snapshots.mjs
       - name: Test full-catalog Product JSON collection audit
         run: node scripts/test-product-json-collection.mjs
+      - name: Test product page HTML fallback parser and source comparison
+        run: node scripts/test-product-page-html.mjs
       - name: Test backup restore and catalog export
         run: node scripts/test-backup-utils.mjs
       - name: Test prioritized performance log retention
@@ -88,6 +90,8 @@ jobs:
           node --check extension/product-json-diagnostics.js
           node --check extension/product-json-snapshot-utils.js
           node --check extension/product-json-collection-utils.js
+          node --check extension/product-page-html-utils.js
+          node --check scripts/test-product-page-html.mjs
           node --check scripts/test-product-json-collection.mjs
           node --check scripts/test-product-json-snapshots.mjs
           node --check scripts/test-product-json-diagnostics.mjs

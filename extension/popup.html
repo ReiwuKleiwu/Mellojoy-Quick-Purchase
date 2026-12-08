@@ -61,6 +61,12 @@
         <button id="exportProductJsonAudit" type="button" class="small-button" disabled>照合結果をJSON/CSV出力</button>
       </div>
       <p id="productJsonAuditSummary" class="hint">取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。</p>
+      <div class="section-head"><h3>通常の商品ページHTML（.js代替取得・照合）</h3></div>
+      <p class="hint">.js APIが失敗した場合に限り、購入処理内で通常の商品ページHTMLを代替取得します。追加の定期通信は発生させず、取得できた商品情報を保存して一括Product JSONと比較します。HTML内にVariant IDが見つからない場合は推測せず、購入照合で停止します。</p>
+      <div class="backup-actions">
+        <button id="exportProductPageHtmlComparison" type="button" class="small-button" disabled>HTML取得・比較結果をJSON保存</button>
+      </div>
+      <p id="productPageHtmlCollectionStatus" class="hint">HTML代替取得データはまだありません。</p>
     </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
