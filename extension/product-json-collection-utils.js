@@ -42,7 +42,7 @@
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "Variant IDを確認できません");
     return { status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode };
   }
-  function auditCatalog(catalog, products, publishedProductCount = null, variantMappings = {}) {
+  function auditCatalog(catalog, products, publishedProductCount = null, variantMappings = {}, options = {}) {
     const all = Array.isArray(catalog) ? catalog : [];
     const published = Array.isArray(products) ? products : [];
     const parentCodes = new Set(all.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
@@ -85,7 +85,7 @@
       else if (possible.length > 1) {
         return { code, name: candidate.name, classification: "要確認", reason: "複数の商品JSONが候補に一致しました", matchMode: "", productTitle: "", handle: "", handles: possible.map(item => String(item.handle || "")).filter(Boolean), variantId: null, availability: "不明", matchReason: "multiple-products" };
       }
-      if (!product) return { code, name: candidate.name, classification: "停止", reason: "取得した公式Product JSONに該当商品がありません", matchMode: "", productTitle: "", handle: "", variantId: null, availability: "未公開・未取得", matchReason: "not-found" };
+      if (!product) return { code, name: candidate.name, classification: options.collectionComplete === false ? "要確認" : "停止", reason: options.collectionComplete === false ? "Product JSON収集が未完了のため、未取得か未公開か確認できません" : "取得した公式Product JSONに該当商品がありません", matchMode: "", productTitle: "", handle: "", handles: [], variantId: null, availability: "未公開・未取得", matchReason: "not-found" };
       if (expectedHandle && String(product.handle || "") !== expectedHandle) {
         return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", handles: [String(product.handle || "")].filter(Boolean), variantId: null, availability: "不明", matchReason };
       }
@@ -110,7 +110,7 @@
       };
     });
     const summary = {
-      catalogCount: all.length, parentSeriesCount: all.length - candidates.length,
+      catalogCount: all.length, parentSeriesCount: all.length - candidates.length, collectionComplete: options.collectionComplete !== false,
       candidateCount: candidates.length, publishedProductCount: publishedProductCount !== null && publishedProductCount !== undefined && Number.isFinite(Number(publishedProductCount)) ? Number(publishedProductCount) : published.length,
       proceedable: results.filter(item => item.classification === "進行可能").length,
       review: results.filter(item => item.classification === "要確認").length,
