@@ -38,4 +38,4 @@ const conflict = api.compareProductSources(
  [{handle:"same",productId:2,title:"New",variants:[{id:11}]}]
 );
 assert.equal(conflict.results[0].status, "内容不一致");
-console.log("Product page HTML parser and source comparison tests passed: 18 assertions.");
+console.log("Product page HTML parser and source comparison tests passed: 17 assertions.");
