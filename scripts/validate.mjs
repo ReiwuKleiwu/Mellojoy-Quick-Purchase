@@ -462,7 +462,7 @@ assert.equal(unknownAvailabilityMatch.status, "matched", "在庫情報の欠落�
 const optionMismatch = resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "抹茶" }, dynamicProduct, null, "mellojoy-souffle");
 assert.equal(optionMismatch.status, "matched", "variantが一意ならoption不一致だけでは停止しないこと");
 assert.equal(optionMismatch.observations.optionMatched, false, "option不一致を診断情報に残すこと");
-const ambiguousProduct = { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }, { ...dynamicVariant, id: 600000000002, sku: "", title: "別オプション" }] };
+const ambiguousProduct = { ...dynamicProduct, title: dynamicProduct.title + " Z072-8", variants: [{ ...dynamicVariant, sku: "" }, { ...dynamicVariant, id: 600000000002, sku: "", title: "別オプション" }] };
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "複数候補は曖昧として停止すること");
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "option名が一件に一致しても複数variantからは選ばず停止すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "ambiguous", "SKU・optionがなく複数variantがある場合は停止すること");
