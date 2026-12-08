@@ -1008,10 +1008,30 @@
 
       // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
       // 必ずカート画面へ進み、実際の/cart.jsを照合してから判断する。
+      const candidateResults = candidates.map(candidate => {
+        const code = String(candidate.code || "").trim().toUpperCase();
+        const verified = verifiedCandidates.find(item => String(item.sku || "").trim().toUpperCase() === code);
+        const rejected = rejectedCandidates.find(item => String(item.code || "").trim().toUpperCase() === code);
+        if (verified) return {
+          code, name: verified.candidate.name || candidate.name,
+          variantName: verified.candidate.variantName || candidate.variantName || "",
+          variantId: verified.variantId, matchMode: verified.candidate.matchMode || "",
+          available: true, inventoryCheckedAt: verified.inventoryCheckedAt,
+          inventorySource: verified.inventorySource || "",
+          status: "cart-added", stage: "cart-add", reason: ""
+        };
+        return {
+          code, name: candidate.name || code, variantName: candidate.variantName || "",
+          status: "stopped", stage: "variant-check",
+          reason: rejected?.reason || "在庫・Variant照合を完了できませんでした",
+          reasonCode: rejected?.diagnostic?.reasonCode || ""
+        };
+      });
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT",
         status: "cart-added",
         batchCandidates: verifiedCandidates.map(item => item.candidate),
+        candidateResults,
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
           ...phaseMetrics,
@@ -1056,8 +1076,25 @@
         variantRejectedCandidates: rejectedCandidates
       };
       chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: failureMetrics }).catch(() => {});
+      const candidateResults = (Array.isArray(candidates) ? candidates : []).map(candidate => {
+        const code = String(candidate?.code || "").trim().toUpperCase();
+        const verified = verifiedCandidates.find(item => String(item.sku || "").trim().toUpperCase() === code);
+        const rejected = rejectedCandidates.find(item => String(item.code || "").trim().toUpperCase() === code);
+        return {
+          code, name: verified?.candidate?.name || candidate?.name || code,
+          variantName: verified?.candidate?.variantName || candidate?.variantName || "",
+          variantId: verified?.variantId || Number(candidate?.variantId) || null,
+          matchMode: verified?.candidate?.matchMode || "",
+          inventoryCheckedAt: verified?.inventoryCheckedAt || null,
+          inventorySource: verified?.inventorySource || "",
+          status: addAttempted && verified ? "cart-add-uncertain" : "stopped",
+          stage: addAttempted && verified ? "cart-add" : (rejected ? "variant-check" : "preflight"),
+          reason: rejected?.reason || reason,
+          reasonCode: rejected?.diagnostic?.reasonCode || ""
+        };
+      });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "stopped", reason,
+        type: "PURCHASE_RESULT", status: "stopped", reason, candidateResults,
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {

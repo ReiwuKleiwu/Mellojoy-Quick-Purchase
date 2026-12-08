@@ -4,6 +4,21 @@ const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
+function mergePurchaseCandidateResults(existing, updates) {
+  const results = new Map((Array.isArray(existing) ? existing : [])
+    .filter(item => item?.code).map(item => [String(item.code), item]));
+  for (const update of Array.isArray(updates) ? updates : []) {
+    const code = String(update?.code || "").trim().toUpperCase();
+    if (!code) continue;
+    results.set(code, { ...(results.get(code) || {}), ...update, code, updatedAt: Number(update.updatedAt) || Date.now() });
+  }
+  return [...results.values()].slice(0, 3);
+}
+function updatePurchaseCandidateResults(existing, predicate, patch) {
+  return (Array.isArray(existing) ? existing : []).map(item =>
+    predicate(item) ? { ...item, ...patch, updatedAt: Date.now() } : item
+  );
+}
 function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
   if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
   let url;
@@ -435,6 +450,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state
       }));
+      const startedAt = Date.now();
       const session = {
         status: "adding-to-cart",
         mode: "batch",
@@ -442,9 +458,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         name: "一括購入（" + batchCandidates.length + "商品）",
         batchCandidates,
         batchSize: batchCandidates.length,
+        candidateResults: batchCandidates.map(item => ({
+          code: item.code, name: item.name, variantName: item.variantName || "",
+          variantId: Number(item.variantId) || null,
+          status: "verifying", stage: "variant-check", updatedAt: startedAt
+        })),
         sourceUrl: sender.tab.url || "",
         tabId: sender.tab.id,
-        startedAt: Date.now()
+        startedAt
       };
       await chrome.storage.local.set({ purchaseSession: session, status: "複数商品を一括確認中" });
       try {
@@ -464,7 +485,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         });
       } catch {
         await chrome.storage.local.set({
-          purchaseSession: { ...session, status: "error", reason: "一括購入処理を開始できませんでした" },
+          purchaseSession: {
+            ...session, status: "error", reason: "一括購入処理を開始できませんでした",
+            candidateResults: mergePurchaseCandidateResults(session.candidateResults,
+              batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" })))
+          },
           status: "要確認"
         });
         await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
@@ -727,8 +752,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ? purchaseSession.batchCandidates
         : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
       if (!expectedCandidates.length) {
+        const reason = "希望商品情報を読み込めません";
         await chrome.storage.local.set({
-          purchaseSession: { ...purchaseSession, status: "stopped", reason: "希望商品情報を読み込めません" },
+          purchaseSession: {
+            ...purchaseSession, status: "stopped", reason,
+            candidateResults: updatePurchaseCandidateResults(purchaseSession.candidateResults,
+              () => true, { status: "cart-verification-failed", stage: "cart-validation", reason })
+          },
           status: "購入処理を要確認"
         });
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
@@ -754,8 +784,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       addPerformanceMetric(metric).catch(() => {});
       if (!result.ok || message.cartError) {
         const reason = message.cartError || result.reason;
+        const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
+          expectedCandidates.map(candidate => ({
+            code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
+            variantId: Number(candidate.variantId) || null,
+            inventoryCheckedAt: Number(candidate.inventoryCheckedAt) || null,
+            inventorySource: candidate.inventorySource || "",
+            status: "cart-verification-failed", stage: "cart-validation", reason
+          })));
         await chrome.storage.local.set({
-          purchaseSession: { ...purchaseSession, status: "stopped", reason, updatedAt: Date.now() },
+          purchaseSession: { ...purchaseSession, status: "stopped", reason, candidateResults, updatedAt: Date.now() },
           status: "カート内容の照合で停止"
         });
         await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
@@ -773,8 +811,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
         await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
       }
+      const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
+        expectedCandidates.map(candidate => {
+          const cartItem = result.items.find(item => item.code === candidate.code);
+          return {
+            code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
+            variantId: Number(candidate.variantId) || Number(cartItem?.variantId) || null,
+            inventoryCheckedAt: Number(candidate.inventoryCheckedAt) || null,
+            inventorySource: candidate.inventorySource || "",
+            cartSku: cartItem?.sku || "",
+            status: "cart-verified", stage: "cart-validation", reason: ""
+          };
+        }));
       await chrome.storage.local.set({
-        purchaseSession: { ...purchaseSession, status: "checkout-opening", cartVerifiedAt: Date.now(),
+        purchaseSession: { ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt: Date.now(),
           cartSku: result.sku, cartQuantity: result.quantity, updatedAt: Date.now() },
         status: "カート照合完了・チェックアウトへ移動中"
       });
@@ -827,6 +877,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
           productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
           variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
+          inventorySnapshotMaxAgeMs: Number.isFinite(Number(message.metrics?.inventorySnapshotMaxAgeMs)) ? Number(message.metrics.inventorySnapshotMaxAgeMs) : null,
+          inventoryFreshnessWindowMs: Number.isFinite(Number(message.metrics?.inventoryFreshnessWindowMs)) ? Number(message.metrics.inventoryFreshnessWindowMs) : null,
           preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
           cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
           batchCount: Number(message.metrics?.batchCount) || 1,
@@ -838,7 +890,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           cartAddError: String(message.metrics?.cartAddError || "")
         }).catch(() => {});
       }
-      const next = { ...purchaseSession, ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}), status: message.status, updatedAt: Date.now(), reason: message.reason || "" };
+      let candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults, message.candidateResults);
+      if (message.status === "checkout-ready") {
+        candidateResults = updatePurchaseCandidateResults(candidateResults,
+          item => ["cart-verified", "cart-added"].includes(item.status),
+          { status: "checkout-ready", stage: "checkout", reason: "" });
+      } else if (message.status === "stopped" && purchaseSession.mode === "batch" &&
+          !Array.isArray(message.candidateResults)) {
+        candidateResults = updatePurchaseCandidateResults(candidateResults,
+          item => !["stopped", "cart-verification-failed"].includes(item.status),
+          { status: "stopped", stage: "purchase", reason: message.reason || "購入処理が停止しました" });
+      }
+      const next = {
+        ...purchaseSession,
+        ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
+          ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
+        candidateResults,
+        status: message.status, updatedAt: Date.now(), reason: message.reason || ""
+      };
       const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
       await chrome.storage.local.set({
         purchaseSession: { ...next, status: nextStatus },
