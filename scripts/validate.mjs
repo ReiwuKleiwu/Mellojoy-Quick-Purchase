@@ -20,11 +20,13 @@ const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js",
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
+const thumbnailCollector = fs.readFileSync("extension/official-thumbnail-collector.js", "utf8");
 const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 assert.ok(popupHtml.includes('src="catalog-migration-utils.js"') && popupHtml.indexOf('src="catalog-migration-utils.js"') < popupHtml.indexOf('src="popup.js"'), "商品コード移行ユーティリティをポップアップより先に読み込むこと");
+assert.ok(popupHtml.includes('src="official-thumbnail-collector.js"') && popupHtml.indexOf('src="official-thumbnail-collector.js"') < popupHtml.indexOf('src="popup.js"') && popupScript.includes("MellojoyOfficialThumbnailCollector.fetchOfficialThumbnails"), "公式画像収集モジュールをポップアップより先に読み込み、委譲すること");
 assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes("MellojoyCatalogMigrationUtils.migrateLegacyZ089"), "旧A089からZ089への移行を共通ユーティリティで実行すること");
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
@@ -721,6 +723,7 @@ assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通
 assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動割り当て元を記録すること");
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
 assert.ok(thumbnailUtils.includes("totalMinutes >= 715 && totalMinutes < 730"), "公式画像取得を日本時間11:55〜12:10に制限すること");
+assert.ok(thumbnailCollector.includes("if (enabled && dailyConfirmedDate === today)") && thumbnailCollector.includes("productUrl.hostname !== \"www.mellojoyjapan.com\""), "公式画像収集は監視中を避け、日本公式URLだけを取得すること");
 assert.ok(popupScript.includes("isWithinOfficialWindow"), "ポップアップからの画像取得に時間制限を適用すること");
 assert.ok(popupScript.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
 assert.ok(!popupScript.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
