@@ -886,7 +886,7 @@ async function refreshPopup() {
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
       const current = latest.candidates || [];
       const series = [...(latest.productSeries || [])];
-      const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate(item, current);
+      const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate({ ...item, code }, current);
       if (assessment.codeConflicts.length || current.some(candidate => candidate.code === code)) {
         alert("同じ商品コードが別商品または別URLで登録済みです。コードの衝突を解消するまで新規登録できません。");
         return;
