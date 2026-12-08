@@ -1,5 +1,5 @@
 (() => {
-async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyThumbnailUtils, refreshPopup, now = () => now(), setTimeout = globalThis.setTimeout }) {
+async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyThumbnailUtils, refreshPopup, now = () => Date.now(), setTimeout = globalThis.setTimeout }) {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
   const timeParts = new Intl.DateTimeFormat("en-US", {
