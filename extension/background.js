@@ -483,7 +483,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     // Code-less products are captured only when a user keyword matches an official product URL.
     if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;
     if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
-    const discoveryKey = String(item.code || "") + "|" + String(item.url || "");
+    const discoveryUrl = String(item.url || item.productUrl || officialProductUrl);
+    const discoveryKey = String(item.code || "") + "|" + discoveryUrl;
     if (deletedDiscoveryKeys.has(discoveryKey)) continue;
     const index = discoveries.findIndex(old =>
       String(old.code || "") + "|" + String(old.url || "") === discoveryKey
@@ -492,6 +493,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const nextDiscovery = {
       ...item,
       name: String(item.name || item.productTitle || item.title || "").trim(),
+      url: discoveryUrl,
       matchedKeywords,
       catalogMatchCode: registered.has(item.code) ? item.code : "",
       firstSeenAt: previous?.firstSeenAt || Date.now(),
@@ -502,7 +504,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       discoveriesChanged = true;
     } else if (previous.state !== item.state ||
       JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
-      previous.name !== item.name) {
+      previous.name !== nextDiscovery.name) {
       discoveries[index] = nextDiscovery;
       discoveriesChanged = true;
     }
