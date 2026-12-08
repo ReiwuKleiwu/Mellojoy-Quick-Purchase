@@ -846,10 +846,11 @@ async function runProductJsonCollection() {
   const startedAt = Date.now();
   const seenHandles = new Set();
   let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
+  let catalogExhausted = false;
   await chrome.storage.local.set({ productJsonCatalogAudit: null });
   await setProductJsonCollectionStatus({
     state: "running", startedAt, completedAt: null, productsFetched: 0,
-    snapshotsSaved: 0, pagesFetched: 0, failedProducts: 0, error: ""
+    snapshotsSaved: 0, pagesFetched: 0, failedProducts: 0, collectedHandles: [], complete: false, error: ""
   });
   addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集を開始（購入処理とは独立・読み取り専用）" }).catch(() => {});
   try {
@@ -915,18 +916,20 @@ async function runProductJsonCollection() {
         state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
         currentPage: page, lastPageProductCount: products.length
       });
-      if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) break;
+      if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) { catalogExhausted = true; break; }
       if (page < PRODUCT_JSON_COLLECTION_MAX_PAGES) await waitForCollectionPage(350);
     }
     const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
     const completedAt = Date.now();
     const reachedWindowEnd = japanClock() >= "12:10:00";
-    const state = latestStatus.state === "partial" ? "partial" : "completed";
+    const complete = latestStatus.state !== "partial" && catalogExhausted && !reachedWindowEnd;
+    const state = complete ? "completed" : "partial";
     await setProductJsonCollectionStatus({
       state, startedAt, completedAt, durationMs: completedAt - startedAt,
       productsFetched, snapshotsSaved, pagesFetched, failedProducts,
-      error: latestStatus.error || (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : ""),
-      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES
+      collectedHandles: [...seenHandles], complete,
+      error: latestStatus.error || (!complete ? (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : "全ページの取得完了を確認できませんでした") : ""),
+      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted
     });
     addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: 一覧 " + productsFetched +
       "件 / 保存 " + snapshotsSaved + "件 / 保存失敗 " + failedProducts + "件 / " + pagesFetched + "ページ" }).catch(() => {});
@@ -935,7 +938,7 @@ async function runProductJsonCollection() {
     const reason = String(error?.message || error).slice(0, 220);
     await setProductJsonCollectionStatus({
       state: "error", completedAt: Date.now(), productsFetched, snapshotsSaved,
-      pagesFetched, failedProducts, error: reason
+      pagesFetched, failedProducts, collectedHandles: [...seenHandles], complete: false, error: reason
     });
     addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集エラー: " + reason }).catch(() => {});
     return { ok: false, reason };
