@@ -8,6 +8,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
+const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
@@ -23,6 +24,28 @@ assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id=
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
 assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js")'), "Service Workerで発見商品重複判定ユーティリティを先に読み込むこと");
+assert.ok(background.includes('"product-page-html-utils.js"') &&
+  manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
+  "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
+assert.ok(contentScript.includes("MellojoyProductPageHtmlUtils.parseProductPageHtml") &&
+  contentScript.includes('source: "product-page-html-fetch"') &&
+  contentScript.includes('Accept: "text/html"'),
+  ".js API失敗時に日本公式の商品ページHTMLを代替取得し、取得結果を計測すること");
+assert.ok(background.includes("SCHEDULE_PRODUCT_PAGE_HTML_COLLECTION") &&
+  background.includes("compareProductSources") && background.includes("productPageHtmlSnapshots"),
+  "独立したHTML収集・一括JSONとの比較結果を保存すること");
+const htmlCollectionStart = background.indexOf("async function runProductPageHtmlCollection()");
+const htmlCollectionEnd = background.indexOf('chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {', htmlCollectionStart);
+assert.ok(htmlCollectionStart >= 0 && htmlCollectionEnd > htmlCollectionStart, "独立HTML収集関数を特定できること");
+const htmlCollectionSource = background.slice(htmlCollectionStart, htmlCollectionEnd);
+assert.ok(htmlCollectionSource.includes('credentials: "omit"') &&
+  !htmlCollectionSource.includes("/cart/add.js") && !htmlCollectionSource.includes("/checkout") &&
+  !htmlCollectionSource.includes("purchaseSession") && !htmlCollectionSource.includes("enabledForPurchase"),
+  "HTML収集は読み取り専用で購入処理・購入対象設定を変更しないこと");
+assert.ok(productPageHtmlUtils.includes("parseProductPageHtml") &&
+  productPageHtmlUtils.includes("compareProductSources") &&
+  productPageHtmlUtils.includes("variantsWithId"),
+  "HTML解析・取得元比較・Variant IDの確認状況を保持すること");
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
   background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
