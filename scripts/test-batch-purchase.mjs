@@ -74,6 +74,19 @@ const z072Product = {
 };
 const z072Resolution = resolveProductVariant(z072Candidate, z072Product, 49841091936496, z072Product.handle);
 assert.equal(z072Resolution.status, "matched", "親商品名aliasとvariant IDが一致すればZ072-2を照合できる");
+const z072WithoutAlias = resolveProductVariant({
+  ...z072Candidate,
+  name: "メロジョイ贅沢スフレ ノーマル",
+  productTitleAliases: [],
+  parentName: "メロジョイ贅沢スフレ"
+}, z072Product, 49841091936496, z072Product.handle);
+assert.equal(z072WithoutAlias.status, "matched", "productTitleAliasesが空でも登録済みparentNameとvariant IDでZ072-2を照合できる");
+const z072WrongParentName = resolveProductVariant({
+  ...z072Candidate,
+  productTitleAliases: [],
+  parentName: "別シリーズの商品"
+}, z072Product, 49841091936496, z072Product.handle);
+assert.equal(z072WrongParentName.reasonCode, "product-title-mismatch", "無関係なparentNameでは商品名照合を通過しない");
 assert.ok(z072Resolution.matchedFields.includes("variantId") && z072Resolution.matchedFields.includes("skuObservedMatch"), "SKU一致は必須条件ではなく観測情報として記録する");
 const z072DifferentSku = resolveProductVariant(z072Candidate, {
   ...z072Product,
