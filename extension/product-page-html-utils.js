@@ -163,7 +163,7 @@
       return { handle, status, bulkTitle: a.title || "", htmlTitle: b.title || "", productIdMatch, titleMatch, variantIdOverlap: [...new Set(htmlIds)] };
     });
     return { generatedAt: Date.now(), summary: { bulkCount: bulk.length, htmlCount: html.length,
-      both: results.filter(item => item.status === "両方に存在").length, bulkOnly: results.filter(item => item.status === "一括JSONのみ").length,
+      both: results.filter(item => item.status === "両方に存在").length, bulkOnly: results.filter(item => item.status === "HTML未取得（JSONのみ記録）").length,
       htmlOnly: results.filter(item => item.status === "HTMLのみ").length, conflicts: results.filter(item => item.status === "内容不一致").length }, results };
   }
   globalThis.MellojoyProductPageHtmlUtils = Object.freeze({ getOfficialHandle, parseProductPageHtml, sanitizeSnapshot, compareProductSources });
