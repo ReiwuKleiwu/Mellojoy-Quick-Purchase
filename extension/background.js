@@ -225,6 +225,10 @@ function validateCartSnapshot(cart, candidates) {
     return { ok: false, reason: "カート内の商品数が希望商品数と一致しません" };
   }
   const normalize = value => String(value || "").normalize("NFKC")
+    .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
+    .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
+    .replace(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
+    .replace(/[|｜]/g, " ")
     .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   const expectedByVariantId = new Map();
   for (const candidate of expected) {
@@ -248,10 +252,12 @@ function validateCartSnapshot(cart, candidates) {
     seen.add(code);
     const quantity = Number(item.quantity);
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
-    const expectedName = normalize(candidate.name);
+    const expectedNames = [candidate.name, candidate.parentName,
+      ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
+      .map(normalize).filter(value => value.length >= 4);
     const actualName = normalize(item.product_title || item.title);
-    if (!expectedName || !actualName || !actualName.includes(expectedName)) {
-      return { ok: false, reason: "カート内の商品名が希望商品と一致しません" };
+    if (!actualName || !expectedNames.some(expectedName => actualName.includes(expectedName))) {
+      return { ok: false, reason: "ショップ名・商品コード・注意書きを除いたカート商品名が希望商品と一致しません" };
     }
     // SKU・variant title/optionsは取得状況を記録するが、購入可否の必須条件にはしない。
     verified.push({
@@ -304,7 +310,11 @@ function buildVerifiedVariantMappings(expectedCandidates, verifiedCartItems, exi
 }
 
 function normalizeMatchText(value) {
-  return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+  return String(value || "").normalize("NFKC")
+    .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
+    .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
+    .replace(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
+    .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
 }
 async function handleDetections(message, sender, backgroundReceivedAt = Date.now()) {
   const backgroundHandlingStartedAt = Date.now();
