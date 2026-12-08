@@ -40,7 +40,8 @@ const state = {
   ],
   enabled: true,
   dailyConfirmedDate: "2026-12-08",
-  communicationLogs: [{ keep: true }]
+  communicationLogs: [{ keep: true }],
+  variantMappings: { "A089-1": { variantId: 111 }, "A089-2": { variantId: 222 }, "Z089-2": { variantId: 50740929528048 } }
 };
 
 const result = migrateLegacyZ089(state, catalog);
@@ -70,6 +71,9 @@ assert.equal(result.candidates.find(item => item.code === "A042").name, "別商�
 assert.equal(result.requiresReconfirmation, false, "確実な移行では起動確定状態を不必要に解除しないこと");
 assert.equal(state.enabled, true, "元の保存データを直接変更しないこと");
 assert.equal(state.communicationLogs[0].keep, true, "無関係な保存データを保持すること");
+assert.equal(result.variantMappings["A089-1"], undefined, "旧A089-1の学習済みVariant IDを除去すること");
+assert.equal(result.variantMappings["A089-2"], undefined, "旧A089-2の学習済みVariant IDを除去すること");
+assert.equal(result.variantMappings["Z089-2"].variantId, 50740929528048, "既存Z089の学習済み情報は保持すること");
 
 const uncertain = migrateLegacyZ089({
   candidates: [{ code: "A089-1", name: "チョコレコード", texture: "不明" }],
