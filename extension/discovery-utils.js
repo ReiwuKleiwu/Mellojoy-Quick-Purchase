@@ -31,19 +31,47 @@
       return match ? "https://www.mellojoyjapan.com/products/" + match[1].toLocaleLowerCase("en") : "";
     } catch { return ""; }
   }
-  function findCatalogDuplicate(item, candidates) {
-    const incomingUrls = [item?.url, item?.productUrl].map(normalizeProductUrl).filter(Boolean);
+  function findCatalogMatches(item, candidates) {
+    const incomingUrl = normalizeProductUrl(item?.url || item?.productUrl);
+    const incomingCode = String(item?.code || "").trim().toLocaleUpperCase("en");
     const incomingNames = [item?.productTitle, item?.title, item?.name].map(normalizeName).filter(Boolean);
+    const matches = [];
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
       const candidateUrls = [candidate?.productUrl, candidate?.url, candidate?.officialUrl].map(normalizeProductUrl).filter(Boolean);
       const candidateNames = [candidate?.productTitle, candidate?.title, candidate?.name].map(normalizeName).filter(Boolean);
-      if (incomingUrls.some(url => candidateUrls.includes(url))) return { candidate, reason: "url" };
-      if (incomingNames.some(name => candidateNames.includes(name))) return { candidate, reason: "name" };
+      const urlMatch = Boolean(incomingUrl && candidateUrls.includes(incomingUrl));
+      const codeMatch = Boolean(incomingCode && String(candidate?.code || "").trim().toLocaleUpperCase("en") === incomingCode);
+      const nameMatch = incomingNames.some(name => candidateNames.includes(name));
+      const reasons = [];
+      if (urlMatch) reasons.push("url");
+      if (codeMatch) reasons.push("code");
+      if (nameMatch) reasons.push("name");
+      if (reasons.length) matches.push({ candidate, reasons, urlMatch, codeMatch, nameMatch });
     }
-    return null;
+    return matches;
+  }
+  function assessCatalogCandidate(item, candidates) {
+    const matches = findCatalogMatches(item, candidates);
+    const urlMatches = matches.filter(match => match.urlMatch);
+    const codeConflicts = matches.filter(match => match.codeMatch && !match.urlMatch);
+    const nameMatches = matches.filter(match => match.nameMatch && !match.urlMatch);
+    return {
+      matches, urlMatches, codeConflicts, nameMatches,
+      status: urlMatches.length ? "already-registered"
+        : codeConflicts.length ? "code-conflict"
+        : nameMatches.length ? "possible-duplicate" : "new"
+    };
+  }
+  function findCatalogDuplicate(item, candidates) {
+    const match = findCatalogMatches(item, candidates).find(entry => entry.urlMatch);
+    return match ? { ...match, reason: "url" } : null;
   }
   function removeCatalogDuplicates(discoveries, candidates) {
+    // URL完全一致だけを既存商品として除外する。名称・コードだけの一致は別商品や登録ミスの可能性があるため候補に残して警告する。
     return (Array.isArray(discoveries) ? discoveries : []).filter(item => !findCatalogDuplicate(item, candidates));
   }
-  root.MellojoyDiscoveryUtils = { normalizeName, normalizeKeyword, matchKeywords, normalizeProductUrl, findCatalogDuplicate, removeCatalogDuplicates };
+  root.MellojoyDiscoveryUtils = {
+    normalizeName, normalizeKeyword, matchKeywords, normalizeProductUrl,
+    findCatalogMatches, assessCatalogCandidate, findCatalogDuplicate, removeCatalogDuplicates
+  };
 })(typeof self !== "undefined" ? self : globalThis);

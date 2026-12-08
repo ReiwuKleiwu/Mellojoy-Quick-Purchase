@@ -80,6 +80,10 @@ assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('s
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
 assert.ok(popupScript.includes("① 既存商品に統合") && popupScript.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
+assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.includes("codeConflicts") && discoveryUtils.includes("nameMatches"), "カタログ未登録候補のURL・コード・名称一致を分類できること");
+assert.ok(discoveryUtils.includes("URL完全一致だけを既存商品として除外する"), "名称一致だけで新商品候補を自動除外しないこと");
+assert.ok(popupScript.includes("日本公式の商品ページURLを確認できないため、新規登録を停止しました") && popupScript.includes("同じ商品コードが別商品または別URLで登録済みです"), "公式URL未確認とコード衝突で新規登録を停止すること");
+assert.ok(popupScript.includes("別商品として登録することを確認しますか？"), "同名・別URLの商品を新規登録する場合にユーザー確認を必須にすること");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes('"product-page-html-fetch"'), "HTML代替取得の診断ログを重要ログとして保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
@@ -754,7 +758,7 @@ assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts |
 assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
-assert.ok(popupScript.includes("同じ商品コードが登録済みです"), "既存SKUの二重登録を防ぐこと");
+assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
 assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");

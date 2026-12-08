@@ -119,6 +119,26 @@ assert.equal(discoveryUtilsContext.MellojoyDiscoveryUtils.normalizeKeyword(" チ
 assert.equal(discoveryUtilsContext.MellojoyDiscoveryUtils.matchKeywords(
   { name: "メロジョイ チョコレコード" }, ["チョコ レコード", "桜"]
 ).join(","), "チョコ レコード", "正規化した商品名の部分に一致したキーワードだけを返す");
+const discoveryUtils = discoveryUtilsContext.MellojoyDiscoveryUtils;
+const registeredCatalog = [
+  { code: "Z089", name: "チョコレコード", productUrl: "https://www.mellojoyjapan.com/products/choco-record" },
+  { code: "Z090", name: "チョコレコード 限定版", productUrl: "https://www.mellojoyjapan.com/products/choco-record-limited" }
+];
+const sameNameDifferentUrl = { code: "", name: "チョコレコード", url: "https://www.mellojoyjapan.com/products/choco-record-new" };
+const nameAssessment = discoveryUtils.assessCatalogCandidate(sameNameDifferentUrl, registeredCatalog);
+assert.equal(nameAssessment.status, "possible-duplicate", "同名・別URLの商品は重複確定ではなく要確認候補に分類する");
+assert.equal(nameAssessment.nameMatches.length, 1, "名称一致候補を一覧化する");
+assert.equal(discoveryUtils.removeCatalogDuplicates([sameNameDifferentUrl], registeredCatalog).length, 1,
+  "名称一致だけでは検知候補を自動除外しない");
+const codeCollision = discoveryUtils.assessCatalogCandidate({
+  code: "Z089", name: "別の新商品", url: "https://www.mellojoyjapan.com/products/other-product"
+}, registeredCatalog);
+assert.equal(codeCollision.status, "code-conflict", "同一コード・別URLはコード衝突として分類する");
+const sameUrl = { code: "", name: "別名でも同じURL", url: "https://www.mellojoyjapan.com/products/choco-record?variant=123" };
+assert.equal(discoveryUtils.assessCatalogCandidate(sameUrl, registeredCatalog).status, "already-registered",
+  "同じ公式商品URLは既存商品として扱う");
+assert.equal(discoveryUtils.removeCatalogDuplicates([sameUrl], registeredCatalog).length, 0,
+  "公式商品URLが完全一致する候補だけを自動除外する");
 
 const variants = [
   { code: "Z078-1", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "ねっとりヨーグルト", variantId: 780781 },
