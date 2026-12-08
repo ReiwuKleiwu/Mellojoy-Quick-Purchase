@@ -70,6 +70,7 @@ assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && 
 assert.ok(popupScript.includes("① 既存商品に統合") && popupScript.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
+assert.ok(performanceLogUtils.includes('"product-page-html-fetch"'), "HTML代替取得の診断ログを重要ログとして保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
 assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
 assert.ok(popupScript.includes("MellojoyPerformanceLogUtils.mergeForExport") && popupScript.includes("criticalPerformanceMetrics"), "JSON・CSV出力に重要ログも統合すること");
