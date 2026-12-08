@@ -35,6 +35,54 @@ async function shouldRecordPageComparisonMetric(metrics) {
   await chrome.storage.session.set({ pageComparisonMetricKeys: Object.fromEntries(entries) });
   return true;
 }
+async function buildPageComparisonDeltaMetric(metrics) {
+  if (metrics?.source !== "page-comparison" || metrics?.event !== "first-seen") return null;
+  const pageType = String(metrics.pageType || "");
+  if (!["homepage", "collection"].includes(pageType)) return null;
+  let identity = String(metrics.productCode || "").trim().toUpperCase();
+  if (!identity) {
+    try { identity = new URL(String(metrics.productUrl || "")).pathname; } catch { return null; }
+  }
+  const firstSeenAt = Number(metrics.firstSeenAt ?? metrics.observedAt);
+  if (!Number.isFinite(firstSeenAt) || firstSeenAt <= 0) return null;
+  const today = japanDate();
+  const stored = await chrome.storage.session.get(["pageComparisonFirstSeenAt", "pageComparisonDeltaKeys"]);
+  const firstSeen = { ...(stored.pageComparisonFirstSeenAt || {}) };
+  const deltaKeys = { ...(stored.pageComparisonDeltaKeys || {}) };
+  for (const key of Object.keys(firstSeen)) {
+    if (!key.startsWith(today + "|")) delete firstSeen[key];
+  }
+  for (const key of Object.keys(deltaKeys)) {
+    if (!key.startsWith(today + "|")) delete deltaKeys[key];
+  }
+  firstSeen[today + "|" + pageType + "|" + identity] = firstSeenAt;
+  const firstSeenEntries = Object.entries(firstSeen).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonFirstSeenAt: Object.fromEntries(firstSeenEntries) });
+  const homepageFirstSeenAt = Number(firstSeen[today + "|homepage|" + identity]);
+  const collectionFirstSeenAt = Number(firstSeen[today + "|collection|" + identity]);
+  if (!Number.isFinite(homepageFirstSeenAt) || homepageFirstSeenAt <= 0 ||
+      !Number.isFinite(collectionFirstSeenAt) || collectionFirstSeenAt <= 0) return null;
+  const deltaKey = today + "|" + identity;
+  if (deltaKeys[deltaKey]) return null;
+  deltaKeys[deltaKey] = Date.now();
+  const deltaEntries = Object.entries(deltaKeys).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonDeltaKeys: Object.fromEntries(deltaEntries) });
+  const collectionMinusHomepageMs = collectionFirstSeenAt - homepageFirstSeenAt;
+  return {
+    source: "page-comparison",
+    event: "first-seen-delta",
+    productCode: String(metrics.productCode || "").trim().toUpperCase(),
+    productUrl: String(metrics.productUrl || ""),
+    homepageFirstSeenAt,
+    collectionFirstSeenAt,
+    collectionMinusHomepageMs,
+    deltaMs: collectionMinusHomepageMs,
+    absoluteDeltaMs: Math.abs(collectionMinusHomepageMs),
+    firstSeenEarlierOn: collectionMinusHomepageMs >= 0 ? "homepage" : "collection",
+    comparedAt: Date.now()
+  };
+}
+
 function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
 }
@@ -590,6 +638,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           ].filter(Boolean);
           addCommunicationLog({ direction: "計測", message: parts.join(" / ") }).catch(() => {});
           await addPerformanceMetric(metrics);
+          const deltaMetric = await buildPageComparisonDeltaMetric(metrics);
+          if (deltaMetric) {
+            await addPerformanceMetric(deltaMetric);
+            addCommunicationLog({
+              direction: "計測",
+              message: [
+                "page-comparison",
+                deltaMetric.productCode || deltaMetric.productUrl,
+                "homepage " + deltaMetric.homepageFirstSeenAt,
+                "collection " + deltaMetric.collectionFirstSeenAt,
+                "差 " + deltaMetric.collectionMinusHomepageMs + "ms"
+              ].join(" / ")
+            }).catch(() => {});
+          }
         }
         sendResponse({ ok: true, duplicate: !shouldRecord });
       });
