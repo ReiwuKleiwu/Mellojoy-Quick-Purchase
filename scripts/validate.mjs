@@ -513,7 +513,9 @@ assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同�
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
 assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
-assert.ok(background.includes('message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening"'), "カート確認前のcheckout通知を拒否すること");
+assert.ok(background.includes('message.status === "checkout-ready" &&') &&
+  background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
+  "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
 assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
 assert.ok(background.includes("/checkouts?(?:[/?#]|$)/.test(sender.tab.url)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
@@ -760,6 +762,21 @@ assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像�
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
 assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
+assert.ok(contentScript.includes('type: "CHECKOUT_PROGRESS"') &&
+  contentScript.includes("detectCheckoutQueueIndicator") &&
+  contentScript.includes("checkoutUiIsReady") &&
+  contentScript.includes("queue-waiting") &&
+  contentScript.includes("queue-passed"),
+  "Checkout画面でMutationObserverを使い、待機開始・通過・準備完了を計測すること");
+assert.ok(background.includes("checkoutPreparationMs") &&
+  background.includes("checkoutNavigationRequestedAt") &&
+  background.includes("checkoutRequestToArrivalMs") &&
+  background.includes("queueWaitMs") &&
+  background.includes("checkoutReadyAfterQueueMs"),
+  "Checkout前処理・画面到達・待機時間を別々に保存すること");
+assert.ok(popupScript.includes("renderCheckoutTiming") &&
+  popupHtml.includes('id="checkoutTiming"'),
+  "Checkout遷移・待機時間を購入状況パネルに表示すること");
 assert.ok(background.includes("for (const item of items) {") && background.includes("MellojoyDiscoveryUtils.matchKeywords(item, discoveryKeywords)"), "既存SKUに加え、コード未確認のキーワード一致商品も新商品照合リストへ記録すること");
 assert.ok(background.includes("if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;"), "コード未確認のキーワード候補は一致キーワードと日本公式商品URLを必須にすること");
 assert.ok(popupHtml.includes('id="discoveryKeywords"') && popupHtml.includes('id="saveDiscoveryKeywords"'), "自由な新商品検知キーワードを設定・保存できること");

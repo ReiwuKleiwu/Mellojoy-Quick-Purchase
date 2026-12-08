@@ -806,11 +806,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           " / variant title取得 " + result.items.filter(item => item.variantTitleObserved).length + "/" + result.items.length +
           " / 数量 " + result.quantity + " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
       }).catch(() => {});
-      // 学習済みマッピングはvariant ID・商品名・数量のカート照合後、SKUも取得できて商品コードと一致した場合だけ保存する。
-      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
-      if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
-        await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
-      }
+      // 学習済みVariantマッピングはチェックアウト遷移に必須ではないため、遷移要求後に保存する。
+      const checkoutPreparationStartedAt = Date.now();
       const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
         expectedCandidates.map(candidate => {
           const cartItem = result.items.find(item => item.code === candidate.code);
@@ -823,17 +820,127 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             status: "cart-verified", stage: "cart-validation", reason: ""
           };
         }));
+      const cartVerifiedAt = Date.now();
+      const checkoutNavigationRequestedAt = Date.now();
+      const checkoutSession = {
+        ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
+        checkoutPreparationStartedAt, checkoutPreparationMs: checkoutNavigationRequestedAt - checkoutPreparationStartedAt,
+        checkoutNavigationRequestedAt,
+        cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
+      };
       await chrome.storage.local.set({
-        purchaseSession: { ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt: Date.now(),
-          cartSku: result.sku, cartQuantity: result.quantity, updatedAt: Date.now() },
+        purchaseSession: checkoutSession,
         status: "カート照合完了・チェックアウトへ移動中"
       });
-      try { await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT" }); }
-      catch { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" }); }
+      try {
+        await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
+      } catch {
+        const dispatchedAt = Date.now();
+        await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
+        await chrome.storage.local.set({
+          purchaseSession: {
+            ...checkoutSession, checkoutNavigationDispatchedAt: dispatchedAt,
+            checkoutNavigationMethod: "tabs-update-fallback",
+            checkoutNavigationDispatchMs: dispatchedAt - checkoutNavigationRequestedAt
+          }
+        });
+      }
+      // Variant学習データの構築・保存はCheckout遷移要求の後に行い、画面遷移を待たせない。
+      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
+      if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
+        await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
+      }
     });
     purchaseQueue = task.catch(() => {});
     task.then(() => sendResponse({ ok: true })).catch(error => {
       console.error("Mellojoy cart verification error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+  if (message?.type === "CHECKOUT_PROGRESS") {
+    const task = purchaseQueue.then(async () => {
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id ||
+          !["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) return;
+      const state = String(message.state || "");
+      const observedAt = Number(message.observedAt) || Date.now();
+      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"].includes(state)) return;
+      if (["checkout-arrived", "checkout-ready"].includes(state) &&
+          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+      const next = { ...purchaseSession };
+      if (state === "navigation-dispatched") {
+        if (!next.checkoutNavigationDispatchedAt) {
+          next.checkoutNavigationDispatchedAt = observedAt;
+          next.checkoutNavigationMethod = String(message.method || "unknown");
+          next.checkoutNavigationDispatchMs = next.checkoutNavigationRequestedAt
+            ? observedAt - next.checkoutNavigationRequestedAt : null;
+        }
+      } else if (state === "checkout-arrived") {
+        if (!next.checkoutPageArrivedAt) next.checkoutPageArrivedAt = observedAt;
+        next.checkoutRequestToArrivalMs = next.checkoutNavigationRequestedAt
+          ? observedAt - next.checkoutNavigationRequestedAt : null;
+        next.status = "checkout-arrived";
+      } else if (state === "queue-waiting") {
+        if (!next.queueStartedAt) next.queueStartedAt = observedAt;
+        next.queueLastObservedAt = observedAt;
+        next.queueIndicator = String(message.indicator || "");
+        next.status = "queue-waiting";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "checkout-arrived", "checkout-opening"].includes(item.status),
+          { status: "queue-waiting", stage: "queue", reason: "公式サイトの順番待ち画面を検知しました" });
+      } else if (state === "queue-passed") {
+        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
+        next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
+          ? next.queuePassedAt - next.queueStartedAt : null;
+        next.status = "checkout-opening";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => item.status === "queue-waiting",
+          { status: "queue-passed", stage: "queue", reason: "" });
+      } else if (state === "checkout-ready") {
+        if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
+        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
+        next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
+          ? next.queuePassedAt - next.queueStartedAt : null;
+        next.checkoutReadyAfterQueueMs = next.queuePassedAt
+          ? observedAt - next.queuePassedAt : null;
+        next.cartVerifiedToCheckoutReadyMs = next.cartVerifiedAt
+          ? observedAt - next.cartVerifiedAt : null;
+        next.status = "checkout-ready";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          { status: "checkout-ready", stage: "checkout", reason: "" });
+      }
+      next.checkoutLastObservedAt = observedAt;
+      next.updatedAt = Date.now();
+      const statusLabels = {
+        "navigation-dispatched": "Checkout遷移要求済み",
+        "checkout-arrived": "Checkout画面に到達・待機状態確認中",
+        "queue-waiting": "順番待ち中",
+        "queue-passed": "順番待ち通過・Checkout準備中",
+        "checkout-ready": "Checkout画面で最終確認待ち"
+      };
+      await chrome.storage.local.set({ purchaseSession: next, status: statusLabels[state] || "Checkout進行状況を記録中" });
+      addPerformanceMetric({
+        source: "checkout-progress", stage: state, observedAt,
+        checkoutPreparationMs: Number(next.checkoutPreparationMs) || null,
+        checkoutNavigationDispatchMs: Number(next.checkoutNavigationDispatchMs) || null,
+        checkoutRequestToArrivalMs: Number(next.checkoutRequestToArrivalMs) || null,
+        queueWaitMs: Number(next.queueWaitMs) || null,
+        checkoutReadyAfterQueueMs: Number(next.checkoutReadyAfterQueueMs) || null,
+        cartVerifiedToCheckoutReadyMs: Number(next.cartVerifiedToCheckoutReadyMs) || null,
+        queueIndicator: next.queueIndicator || ""
+      }).catch(() => {});
+      addCommunicationLog({
+        direction: "計測",
+        message: "Checkout進行 " + state +
+          (Number.isFinite(Number(next.checkoutRequestToArrivalMs)) ? " / 遷移要求→画面到達 " + Number(next.checkoutRequestToArrivalMs).toFixed(0) + "ms" : "") +
+          (Number.isFinite(Number(next.queueWaitMs)) ? " / 順番待ち " + Number(next.queueWaitMs).toFixed(0) + "ms" : "")
+      }).catch(() => {});
+    });
+    purchaseQueue = task.catch(() => {});
+    task.then(() => sendResponse({ ok: true })).catch(error => {
+      console.error("Mellojoy checkout progress error", error);
       sendResponse({ ok: false });
     });
     return true;
@@ -843,7 +950,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
-      if (message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening") return;
+      if (message.status === "checkout-ready" &&
+          !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
       if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
       if (message.status === "cart-added") {
         const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
@@ -893,7 +1001,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults, message.candidateResults);
       if (message.status === "checkout-ready") {
         candidateResults = updatePurchaseCandidateResults(candidateResults,
-          item => ["cart-verified", "cart-added"].includes(item.status),
+          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
           { status: "checkout-ready", stage: "checkout", reason: "" });
       } else if (message.status === "stopped" && purchaseSession.mode === "batch" &&
           !Array.isArray(message.candidateResults)) {
