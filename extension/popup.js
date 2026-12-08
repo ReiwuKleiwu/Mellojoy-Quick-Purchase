@@ -317,6 +317,24 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 
 function purchaseProgressState(session, code, testRun) {
+  const itemResult = (Array.isArray(session?.candidateResults) ? session.candidateResults : [])
+    .find(item => String(item.code || "").toUpperCase() === String(code || "").toUpperCase());
+  if (itemResult) {
+    const states = {
+      verifying: ["在庫・Variant確認中", "公式Product JSONと希望バリエーションを照合しています", "working"],
+      verified: ["在庫確認済み", "在庫ありVariantを一意に確認しました", "success"],
+      "cart-added": ["カート追加処理済み", "カート内容の照合を待っています", "working"],
+      "cart-verified": ["カート照合済み", "商品ID・商品名・数量を確認しました", "success"],
+      "checkout-ready": ["Checkout到達", "注文内容の最終確認待ちです", "success"],
+      completed: ["注文完了を記録", "ユーザーが注文完了を確認・記録しました", "success"],
+      stopped: ["この商品は停止", itemResult.reason || "商品単位の安全確認で停止しました", "warning"],
+      "cart-add-uncertain": ["カート状態要確認", itemResult.reason || "追加応答が不明です。カートを手動確認してください", "warning"],
+      "cart-verification-failed": ["カート照合失敗", itemResult.reason || "カート内容が一致しません", "warning"],
+      error: ["要確認", itemResult.reason || "商品単位の処理でエラーが発生しました", "warning"]
+    };
+    const state = states[itemResult.status] || ["処理中", itemResult.reason || "商品別の状態を確認しています", "neutral"];
+    return { label: state[0], detail: state[1], tone: state[2], result: itemResult };
+  }
   const activeCandidates = Array.isArray(session?.batchCandidates) ? session.batchCandidates : [];
   const isActive = activeCandidates.some(item => item.code === code) || session?.code === code;
   if (isActive) {
@@ -376,7 +394,20 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
     status.textContent = state.label;
     const detail = document.createElement("small");
     detail.className = "purchase-progress-detail";
-    detail.textContent = state.detail;
+    const result = state.result || null;
+    const evidence = [];
+    if (result?.stage) evidence.push("段階：" + ({
+      "variant-check": "Variant・在庫確認", "cart-add": "カート追加",
+      "cart-validation": "カート照合", checkout: "Checkout", preflight: "事前確認"
+    }[result.stage] || result.stage));
+    if (result?.variantId) evidence.push("Variant ID " + result.variantId);
+    if (result?.inventoryCheckedAt) {
+      evidence.push("在庫確認 " + new Date(result.inventoryCheckedAt).toLocaleTimeString("ja-JP") +
+        (result.inventorySource === "product-html" ? "（HTML代替）" : "（Product JSON）"));
+    }
+    if (result?.matchMode) evidence.push("照合 " + result.matchMode);
+    if (result?.reasonCode) evidence.push("判定コード " + result.reasonCode);
+    detail.textContent = [state.detail, ...evidence].join(" ／ ");
     body.append(heading, meta, status, detail);
     row.append(image, body);
     host.append(row);
@@ -1244,7 +1275,13 @@ $("#markOrderComplete").addEventListener("click", async () => {
   const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
   if (!purchaseSession || purchaseSession.status !== "checkout-ready") return;
   await chrome.storage.local.set({
-    purchaseSession: { ...purchaseSession, status: "completed", orderNumber: orderNumber.trim(), completedAt: Date.now() },
+    purchaseSession: {
+      ...purchaseSession, status: "completed", orderNumber: orderNumber.trim(), completedAt: Date.now(),
+      candidateResults: (purchaseSession.candidateResults || []).map(item =>
+        ["checkout-ready", "cart-verified"].includes(item.status)
+          ? { ...item, status: "completed", stage: "completed", updatedAt: Date.now() } : item
+      )
+    },
     status: "注文完了を記録済み"
   });
   refreshPopup();
