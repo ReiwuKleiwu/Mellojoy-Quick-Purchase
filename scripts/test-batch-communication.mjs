@@ -13,7 +13,7 @@ assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析
 const start = source.indexOf("function shopifyAjaxPath(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "Shopify通信・一括購入関数群を本番コードから抽出できる");
-const identityBindings = "const { buildBatchCartPayload, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;";
+const identityBindings = "const { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;";
 const executable = identityUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [

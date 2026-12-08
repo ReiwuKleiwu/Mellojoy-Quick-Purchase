@@ -1,10 +1,22 @@
 (() => {
-function buildBatchCartPayload(verifiedCandidates) {
+const INVENTORY_FRESHNESS_WINDOW_MS = 5000;
+function isInventorySnapshotFresh(checkedAt, now = Date.now(), maxAgeMs = INVENTORY_FRESHNESS_WINDOW_MS) {
+  const timestamp = Number(checkedAt);
+  const current = Number(now);
+  const maxAge = Number(maxAgeMs);
+  return Number.isFinite(timestamp) && timestamp > 0 &&
+    Number.isFinite(current) && current >= timestamp &&
+    Number.isFinite(maxAge) && maxAge >= 0 && current - timestamp <= maxAge;
+}
+function buildBatchCartPayload(verifiedCandidates, now = Date.now()) {
     if (!Array.isArray(verifiedCandidates) || verifiedCandidates.length < 1 || verifiedCandidates.length > 3) {
       throw new Error("一括カート投入の商品数が不正です");
     }
     if (verifiedCandidates.some(item => item?.inventoryVerified !== true || item?.available !== true)) {
       throw new Error("在庫ありと確認できていないVariantはカートに追加できません");
+    }
+    if (verifiedCandidates.some(item => !isInventorySnapshotFresh(item?.inventoryCheckedAt, now))) {
+      throw new Error("在庫確認から5秒以上経過、または取得時刻を確認できないVariantはカートに追加できません");
     }
     const ids = verifiedCandidates.map(item => Number(item?.variantId));
     if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
@@ -81,13 +93,16 @@ function normalizeBatchText(value) {
     if (!titleProductCodeMatches && skuMatches.length > 1 && !detectedProductCodeMatches) {
       return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
     }
-    const wantedVariant = normalizeBatchText(candidate.variantName || candidate.texture);
+    const wantedVariantRaw = String(candidate.variantName || candidate.texture || "");
+    const wantedVariant = normalizeBatchText(wantedVariantRaw);
+    const wantedOptionTokens = wantedVariantRaw.split(/[\/,]/).map(normalizeBatchText).filter(Boolean);
     const optionMatches = wantedVariant ? product.variants.filter(variant => {
       const names = [variant.title, ...(Array.isArray(variant.options) ? variant.options : [])].map(normalizeBatchText).filter(Boolean);
       const tokens = names.flatMap(value => value.split(/[\/,]/).filter(Boolean));
-      const wantedTokens = wantedVariant.split(/[\/,]/).filter(Boolean);
-      return names.includes(wantedVariant) || (wantedTokens.length > 0 && wantedTokens.every(token => names.includes(token) || tokens.includes(token)));
+      return names.includes(wantedVariant) || (wantedOptionTokens.length > 0 &&
+        wantedOptionTokens.every(token => names.includes(token) || tokens.includes(token)));
     }) : [];
+    const hasCompleteOptionTuple = wantedOptionTokens.length >= 2;
     const skuObserved = product.variants.map(variant => String(variant?.sku || "").trim()).filter(Boolean);
     const optionObserved = product.variants.map(variant => ({
       id: Number(variant?.id) || null,
@@ -123,16 +138,29 @@ function normalizeBatchText(value) {
       // SKUも一致しない場合は、Product JSONのVariantが1件だけのときに限り採用する。
       // option名は診断情報に残すが、複数Variantから購入対象を選ぶ根拠にはしない。
       if (skuMatches.length > 1) {
-        return result("ambiguous", "multiple-sku-matches", "商品コードと一致するSKUが複数あり、一意に特定できません");
-      }
-      if (skuMatches.length === 1) {
+        if (hasCompleteOptionTuple && optionMatches.length === 1 && skuMatches.some(item => Number(item.id) === Number(optionMatches[0].id))) {
+          matches = optionMatches;
+          matchMode = "option-tuple";
+        } else {
+          return result("ambiguous", "multiple-sku-matches", "商品コードと一致するSKUが複数あり、完全なオプション組でも一意に特定できません");
+        }
+      } else if (skuMatches.length === 1) {
+        if (hasCompleteOptionTuple && optionMatches.length === 1 &&
+            Number(optionMatches[0].id) !== Number(skuMatches[0].id)) {
+          return result("failed", "variant-evidence-conflict", "商品コード一致SKUと完全オプション組が別Variantを示しています");
+        }
         matches = skuMatches;
         matchMode = "sku-hint";
+      } else if (hasCompleteOptionTuple && optionMatches.length === 1) {
+        matches = optionMatches;
+        matchMode = "option-tuple";
+      } else if (hasCompleteOptionTuple && optionMatches.length > 1) {
+        return result("ambiguous", "multiple-option-tuples", "完全オプション組に一致するVariantが複数あります");
       } else {
         matches = product.variants;
         matchMode = "unique-variant";
         if (matches.length > 1) {
-          return result("ambiguous", "variant-id-required", "variant IDと一致SKUがなく、複数のバリエーションが存在するため停止しました");
+          return result("ambiguous", "variant-id-required", "variant ID・一致SKU・完全オプション組がなく、複数のバリエーションが存在するため停止しました");
         }
       }
     }
@@ -193,9 +221,20 @@ function normalizeBatchText(value) {
   }
 
   // 商品の同一性確認と購入可能性確認を分離し、Variant自身のavailable=trueを購入条件にする。
-  function resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
+  function resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle, inventoryCheckedAt, now = Date.now()) {
     const identity = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle);
     if (identity.status !== "matched") return identity;
+    if (!isInventorySnapshotFresh(inventoryCheckedAt, now)) {
+      return {
+        ...identity,
+        status: "failed",
+        reasonCode: "inventory-snapshot-stale",
+        reason: "在庫確認時刻が不明、またはProduct JSON取得から5秒以上経過しています",
+        inventoryVerified: false,
+        available: false,
+        inventoryCheckedAt: Number(inventoryCheckedAt) || null
+      };
+    }
     if (identity.variant?.available !== true) {
       const soldOut = identity.variant?.available === false;
       return {
@@ -207,10 +246,12 @@ function normalizeBatchText(value) {
         available: false
       };
     }
-    return { ...identity, inventoryVerified: true, available: true, inventoryStatus: "available" };
+    return { ...identity, inventoryVerified: true, available: true, inventoryStatus: "available", inventoryCheckedAt: Number(inventoryCheckedAt) };
   }
 
   globalThis.MellojoyProductIdentityUtils = Object.freeze({
+    INVENTORY_FRESHNESS_WINDOW_MS,
+    isInventorySnapshotFresh,
     buildBatchCartPayload,
     normalizeBatchText,
     extractOfficialProductIdentity,

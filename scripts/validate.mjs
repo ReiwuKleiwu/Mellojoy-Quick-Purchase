@@ -136,7 +136,7 @@ assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && b
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 const productIdentityBundle = new Function(productIdentityUtils + "\nreturn globalThis.MellojoyProductIdentityUtils;")();
-const { extractOfficialProductIdentity, resolveProductVariant, resolvePurchasableProductVariantWithLearnedId } = productIdentityBundle;
+const { extractOfficialProductIdentity, resolveProductVariant, resolvePurchasableProductVariantWithLearnedId, INVENTORY_FRESHNESS_WINDOW_MS } = productIdentityBundle;
 assert.ok(typeof resolveProductVariant === "function" && typeof extractOfficialProductIdentity === "function",
   "商品識別・Variant照合関数を独立ユーティリティからテストできること");
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
@@ -166,20 +166,27 @@ const cartWrongId = validateCartSnapshotForOptionalHints({ item_count: 1, items:
 assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止すること");
 
 const buildBatchCartPayload = productIdentityBundle.buildBatchCartPayload;
-const d002PurchaseReady = resolvePurchasableProductVariantWithLearnedId(d002Candidate, d002Product, 51281641570544, null, d002Product.handle);
+const d002InventoryCheckedAt = Date.now();
+const d002PurchaseReady = resolvePurchasableProductVariantWithLearnedId(d002Candidate, d002Product, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
 assert.equal(d002PurchaseReady.status, "matched", "available=trueのVariantだけ購入可能判定を通過すること");
 assert.equal(d002PurchaseReady.inventoryVerified, true, "購入可能判定で在庫確認済みフラグを付与すること");
 const d002SoldOut = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
   ...d002Product, variants: [{ ...d002Product.variants[0], available: false }]
-}, 51281641570544, null, d002Product.handle);
+}, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
 assert.equal(d002SoldOut.reasonCode, "variant-sold-out", "available=falseは購入不可とすること");
 const d002Unknown = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
   ...d002Product, variants: [{ ...d002Product.variants[0], available: undefined }]
-}, 51281641570544, null, d002Product.handle);
+}, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
 assert.equal(d002Unknown.reasonCode, "variant-availability-unknown", "available欠落は購入不可とすること");
-assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544, inventoryVerified: true, available: true }]),
+assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544, inventoryVerified: true, available: true, inventoryCheckedAt: d002InventoryCheckedAt }], d002InventoryCheckedAt),
   { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadは在庫確認済みVariantだけ生成できること");
 assert.throws(() => buildBatchCartPayload([{ variantId: 51281641570544 }]), "在庫確認フラグのないVariantのpayload生成を拒否すること");
+assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt - INVENTORY_FRESHNESS_WINDOW_MS - 1, d002InventoryCheckedAt), false,
+  "5秒を超えた在庫情報は古いと判定すること");
+assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt + 1, d002InventoryCheckedAt), false,
+  "未来の取得時刻を有効と扱わないこと");
+assert.ok(contentScript.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
+  contentScript.includes("INVENTORY_FRESHNESS_WINDOW_MS"), "Product JSON取得完了時刻を記録し、カート直前に鮮度を検証すること");
 
 
 
@@ -450,7 +457,7 @@ assert.ok(background.includes("normalizeMatchText"), "商品コードが未表�
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
 assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
-assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
+assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");

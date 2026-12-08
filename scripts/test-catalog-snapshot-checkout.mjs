@@ -79,7 +79,8 @@ assert.equal(candidates.length, 14, "14 unique catalog candidates must be mapped
 const verified = [];
 for (const { candidate, product } of testedByCode.values()) {
   const expectedHandle = handleFromUrl(candidate.productUrl);
-  const result = identity.resolvePurchasableProductVariantWithLearnedId(candidate, product, candidate.variantId, null, expectedHandle);
+  const inventoryCheckedAt = Date.now();
+  const result = identity.resolvePurchasableProductVariantWithLearnedId(candidate, product, candidate.variantId, null, expectedHandle, inventoryCheckedAt, inventoryCheckedAt);
   assert.equal(result.status, "matched", candidate.code + " must pass strict identity and Variant ID matching: " + result.reasonCode);
   assert.equal(Number(result.variantId), Number(candidate.variantId));
   verified.push({
@@ -87,6 +88,7 @@ for (const { candidate, product } of testedByCode.values()) {
     variantId: Number(result.variantId),
     inventoryVerified: result.inventoryVerified === true,
     available: result.available === true,
+    inventoryCheckedAt: result.inventoryCheckedAt,
     url: candidate.productUrl,
     registeredProductUrl: candidate.productUrl
   });
