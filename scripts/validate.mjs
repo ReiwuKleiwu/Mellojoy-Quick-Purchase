@@ -140,7 +140,7 @@ assert.ok(background.startsWith('importScripts("performance-log-utils.js", "prod
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
 assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
 assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
-assert.ok(productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 1.5 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
+assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 3 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
 assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
 
 assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
