@@ -769,7 +769,7 @@
     const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
     const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
     if (productCodes.length) {
-      if (!productCodes.some(foundCode => acceptedCodes.includes(foundCode))) {
+      if (!productCodes.every(foundCode => acceptedCodes.includes(foundCode))) {
         return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
       }
     } else if (skuMatches.length > 1) {
