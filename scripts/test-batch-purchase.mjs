@@ -101,7 +101,7 @@ const a040Product = {
 };
 const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a040Product.handle);
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
-assert.equal(a040Resolution.matchMode, "unique-variant", "SKU・variant ID欠落時はVariantが1件だけなら採用する");
+assert.equal(a040Resolution.matchMode, "sku-hint", "登録商品コードと完全一致するSKUでVariantを特定する");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
 const a040RegisteredUrlMatch = resolveProductVariant({
   ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/mellojoy-a040"
@@ -111,6 +111,13 @@ const a040RegisteredUrlMismatch = resolveProductVariant({
   ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/another-product"
 }, a040Product, null, a040Product.handle);
 assert.equal(a040RegisteredUrlMismatch.reasonCode, "registered-product-url-mismatch", "カタログ登録URLと検知URLのHandle不一致を停止する");
+const a040DuplicateSku = resolveProductVariant(a040Candidate, {
+  ...a040Product, variants: [
+    a040Product.variants[0],
+    { ...a040Product.variants[0], id: 700044 }
+  ]
+}, 700040, a040Product.handle);
+assert.equal(a040DuplicateSku.reasonCode, "multiple-product-code-skus", "タイトルに商品コードがない場合、重複SKUはVariant IDがあっても曖昧として停止する");
 const a040WrongProductCode = resolveProductVariant(a040Candidate, {
   ...a040Product, title: a040Product.title + " A041"
 }, 700040, a040Product.handle);
