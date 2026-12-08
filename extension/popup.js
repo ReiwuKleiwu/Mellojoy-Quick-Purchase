@@ -1464,7 +1464,8 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
       const latest = Array.isArray(entry.versions) ? entry.versions.at(-1) : null;
       return latest ? [{ ...latest, handle: entry.handle || latest.handle }] : [];
     });
-    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products);
+    const { productJsonCollectionStatus = {} } = await chrome.storage.local.get("productJsonCollectionStatus");
+    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched);
     await chrome.storage.local.set({ productJsonCatalogAudit: audit });
     const s = audit.summary;
     status.textContent = "照合 " + s.candidateCount + "件 ／ 進行可能 " + s.proceedable +
