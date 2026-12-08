@@ -22,7 +22,7 @@
     resolveProductVariant,
     buildVariantFailureDiagnostic,
     buildRejectedCandidateRecord,
-    resolveProductVariantWithLearnedId
+    resolvePurchasableProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
@@ -909,7 +909,7 @@
         try { product = await loadProductJson(handle, code); }
         catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
         const validationStartedAt = performance.now();
-        const resolution = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
+        const resolution = resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
         if (resolution.status !== "matched") {
           const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
           const error = new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
@@ -929,9 +929,13 @@
             variantMatchStatus: "matched",
             variantMatchFields: resolution.matchedFields,
             variantMatchObservations: resolution.observations || null,
-            learnedMappingStale: resolution.learnedMappingStale === true
+            learnedMappingStale: resolution.learnedMappingStale === true,
+            inventoryGate: "available",
+            inventoryCheckedAt: Date.now()
           },
           variantId,
+          inventoryVerified: resolution.inventoryVerified === true,
+          available: variant.available === true,
           // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
           sku: code,
           variantTitle: String(variant.title || "")
@@ -951,7 +955,7 @@
         .filter(result => result.status === "fulfilled")
         .map(result => result.value);
       if (!verifiedCandidates.length) {
-        throw new Error("購入可能と確認できた商品がありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
+        throw new Error("在庫ありと確認できたVariantがありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
       }
       const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
       if (uniqueIds.size !== verifiedCandidates.length) {
