@@ -1126,6 +1126,11 @@
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
       const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
         .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+      const method = button ? "checkout-button" : "direct-navigation";
+      chrome.runtime.sendMessage({
+        type: "CHECKOUT_PROGRESS", state: "navigation-dispatched",
+        observedAt: Date.now(), method
+      }).catch(() => {});
       if (button) button.click();
       else location.assign("https://www.mellojoyjapan.com/checkout");
     }
@@ -1213,9 +1218,74 @@
       } finally { clearTimeout(timeoutId); }
     })();
   }
-  if (/\/checkouts?(?:\/|$)/.test(location.pathname)) {
-    chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
+  function detectCheckoutQueueIndicator(value) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+    const patterns = [
+      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列|アクセス集中/],
+      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active/]
+    ];
+    const match = patterns.find(([, pattern]) => pattern.test(text));
+    return match ? match[0] : "";
   }
+  function checkoutUiIsReady() {
+    const fields = [...document.querySelectorAll(
+      'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
+    )];
+    if (fields.some(element => visible(element))) return true;
+    const text = String(document.body?.innerText || "").normalize("NFKC").slice(0, 12000);
+    return /連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text);
+  }
+  function startCheckoutProgressObserver() {
+    if (location.origin !== "https://www.mellojoyjapan.com") return;
+    let queueObserved = false;
+    let checkoutArrivalSent = false;
+    let checkoutReadySent = false;
+    let lastState = "";
+    let timer = null;
+    const isCheckoutRoute = () => /\/checkouts?(?:\/|$)/.test(location.pathname);
+    const sendProgress = (state, indicator = "") => {
+      if (lastState === state) return;
+      lastState = state;
+      chrome.runtime.sendMessage({
+        type: "CHECKOUT_PROGRESS", state, indicator, observedAt: Date.now(), pageUrl: location.href
+      }).catch(() => {});
+      if (state === "checkout-ready") {
+        chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
+      }
+    };
+    const inspect = () => {
+      const indicator = detectCheckoutQueueIndicator(document.body?.innerText || "");
+      if (isCheckoutRoute() && !checkoutArrivalSent) {
+        sendProgress("checkout-arrived");
+        checkoutArrivalSent = true;
+      }
+      if (indicator) {
+        if (checkoutReadySent) checkoutReadySent = false;
+        queueObserved = true;
+        sendProgress("queue-waiting", indicator);
+        return;
+      }
+      if (queueObserved) {
+        queueObserved = false;
+        sendProgress("queue-passed");
+      }
+      if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
+        sendProgress("checkout-ready");
+        checkoutReadySent = true;
+      }
+    };
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(inspect, 300);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", schedule, { once: true });
+    else schedule();
+    if (document.documentElement) {
+      const observer = new MutationObserver(schedule);
+      observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  startCheckoutProgressObserver();
 
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     let pollInFlight = false;
