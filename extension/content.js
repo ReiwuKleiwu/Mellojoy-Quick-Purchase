@@ -17,6 +17,7 @@
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   const {
     buildBatchCartPayload,
+    INVENTORY_FRESHNESS_WINDOW_MS,
     normalizeBatchText,
     extractOfficialProductIdentity,
     resolveProductVariant,
@@ -788,6 +789,8 @@
       const backgroundMatchedAt = Number(detectionTiming.candidateMatchedAt) || 0;
       const productRequests = new Map();
       const productRequestDurations = new Map();
+      const productFetchedAtByHandle = new Map();
+      const productFetchSourceByHandle = new Map();
       let productJsonWallStartedAt = null;
       let productJsonWallEndedAt = null;
       const loadProductJson = (handle, productCode) => {
@@ -811,7 +814,10 @@
               if (!response.ok || new URL(response.url).origin !== location.origin) {
                 throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
               }
-              return await response.json();
+              const product = await response.json();
+              productFetchedAtByHandle.set(handle, Date.now());
+              productFetchSourceByHandle.set(handle, "product-json");
+              return product;
             } catch (error) {
               // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
               if (error?.name !== "AbortError" || timedOut) {
@@ -845,6 +851,8 @@
                 }
                 const html = await htmlResponse.text();
                 const product = MellojoyProductPageHtmlUtils.parseProductPageHtml(html, finalUrl.href, Date.now());
+                productFetchedAtByHandle.set(handle, Date.now());
+                productFetchSourceByHandle.set(handle, "product-html");
                 // Variant IDが欠落していてもページ情報自体は比較用に保存する。
                 // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
                 chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
@@ -909,7 +917,11 @@
         try { product = await loadProductJson(handle, code); }
         catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
         const validationStartedAt = performance.now();
-        const resolution = resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
+        const inventoryCheckedAt = Number(productFetchedAtByHandle.get(handle)) || 0;
+        const inventorySource = productFetchSourceByHandle.get(handle) || "unknown";
+        const resolution = resolvePurchasableProductVariantWithLearnedId(
+          candidate, product, hardExpectedVariantId, learnedVariantId, handle, inventoryCheckedAt
+        );
         if (resolution.status !== "matched") {
           const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
           const error = new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
@@ -931,11 +943,14 @@
             variantMatchObservations: resolution.observations || null,
             learnedMappingStale: resolution.learnedMappingStale === true,
             inventoryGate: "available",
-            inventoryCheckedAt: Date.now()
+            inventoryCheckedAt: resolution.inventoryCheckedAt,
+            inventorySource
           },
           variantId,
           inventoryVerified: resolution.inventoryVerified === true,
           available: variant.available === true,
+          inventoryCheckedAt: resolution.inventoryCheckedAt,
+          inventorySource
           // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
           sku: code,
           variantTitle: String(variant.title || "")
@@ -962,7 +977,12 @@
         throw new Error("複数の商品が同じバリエーションIDに一致したため停止しました");
       }
 
-      const addPayload = buildBatchCartPayload(verifiedCandidates);
+      const cartPayloadPreparedAt = Date.now();
+      phaseMetrics.inventorySnapshotMaxAgeMs = Math.max(...verifiedCandidates.map(item =>
+        cartPayloadPreparedAt - Number(item.inventoryCheckedAt)
+      ));
+      phaseMetrics.inventoryFreshnessWindowMs = INVENTORY_FRESHNESS_WINDOW_MS;
+      const addPayload = buildBatchCartPayload(verifiedCandidates, cartPayloadPreparedAt);
       phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
