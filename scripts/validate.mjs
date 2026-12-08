@@ -31,17 +31,20 @@ assert.ok(contentScript.includes("MellojoyProductPageHtmlUtils.parseProductPageH
   contentScript.includes('source: "product-page-html-fetch"') &&
   contentScript.includes('Accept: "text/html"'),
   ".js API失敗時に日本公式の商品ページHTMLを代替取得し、取得結果を計測すること");
-assert.ok(background.includes("SCHEDULE_PRODUCT_PAGE_HTML_COLLECTION") &&
+assert.ok(background.includes('message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT"') &&
   background.includes("compareProductSources") && background.includes("productPageHtmlSnapshots"),
-  "独立したHTML収集・一括JSONとの比較結果を保存すること");
-const htmlCollectionStart = background.indexOf("async function runProductPageHtmlCollection()");
-const htmlCollectionEnd = background.indexOf('chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {', htmlCollectionStart);
-assert.ok(htmlCollectionStart >= 0 && htmlCollectionEnd > htmlCollectionStart, "独立HTML収集関数を特定できること");
-const htmlCollectionSource = background.slice(htmlCollectionStart, htmlCollectionEnd);
-assert.ok(htmlCollectionSource.includes('credentials: "omit"') &&
-  !htmlCollectionSource.includes("/cart/add.js") && !htmlCollectionSource.includes("/checkout") &&
-  !htmlCollectionSource.includes("purchaseSession") && !htmlCollectionSource.includes("enabledForPurchase"),
-  "HTML収集は読み取り専用で購入処理・購入対象設定を変更しないこと");
+  "購入処理で取得したHTML代替データを保存し、一括JSONとの比較結果を記録すること");
+const htmlSnapshotStart = background.indexOf('if (message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT")');
+const htmlSnapshotEnd = background.indexOf('if (message?.type === "MONITOR_ACCESS_BLOCKED")', htmlSnapshotStart);
+assert.ok(htmlSnapshotStart >= 0 && htmlSnapshotEnd > htmlSnapshotStart, "HTMLスナップショット保存ゲートを特定できること");
+const htmlSnapshotSource = background.slice(htmlSnapshotStart, htmlSnapshotEnd);
+assert.ok(htmlSnapshotSource.includes("monitorOwnerTabId") &&
+  htmlSnapshotSource.includes('"adding-to-cart", "checking-cart", "checkout-opening"') &&
+  !htmlSnapshotSource.includes("/cart/add.js") && !htmlSnapshotSource.includes("/checkout"),
+  "HTMLスナップショットは公式商品ページの進行中セッションだけ保存し、カートを操作しないこと");
+assert.ok(!background.includes("SCHEDULE_PRODUCT_PAGE_HTML_COLLECTION") &&
+  !background.includes("runProductPageHtmlCollection"),
+  "HTML代替取得のための追加ポーリング・定期収集を設けないこと");
 assert.ok(productPageHtmlUtils.includes("parseProductPageHtml") &&
   productPageHtmlUtils.includes("compareProductSources") &&
   productPageHtmlUtils.includes("variantsWithId"),
