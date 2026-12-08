@@ -41,10 +41,10 @@ const resolverSource = extract(
   "Product JSONバリエーション照合関数"
 );
 const resolverHarness = vm.runInNewContext(
-  "(function(){ " + resolverSource + "; return { normalizeBatchText, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
+  "(function(){ " + resolverSource + "; return { normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
   { String, Number, Array, URL, decodeURIComponent }
 );
-const { resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
+const { extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
 const rejectedRecordSource = extract(
   contentScript,
   "function buildRejectedCandidateRecord(",
@@ -93,6 +93,37 @@ const z072DifferentSku = resolveProductVariant(z072Candidate, {
   variants: [{ ...z072Product.variants[0], sku: "Z072-8" }]
 }, 49841091936496, z072Product.handle);
 assert.equal(z072DifferentSku.reasonCode, "product-code-unconfirmed", "商品名にコードがなく登録SKUとも異なる場合はVariant IDだけで商品コード照合を通さない");
+const a042OfficialTitle = "Mellojoy - ドーパミン王国シリーズ第二弾【A042】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】";
+const a042Identity = extractOfficialProductIdentity(a042OfficialTitle);
+assert.equal(a042Identity.productName, "ドーパミン王国シリーズ第二弾", "ショップ名・コード・注意書きを除いて正式商品名だけを抽出する");
+assert.deepEqual([...a042Identity.productCodes], ["A042"], "【A042】から商品コードを抽出する");
+const a042Candidate = {
+  code: "A042", name: "ドーパミン王国シリーズ第二弾",
+  registeredProductUrl: "https://www.mellojoyjapan.com/products/dopamine-kingdom-series-2",
+  variantId: 51203252846832
+};
+const a042Product = {
+  handle: "dopamine-kingdom-series-2", title: a042OfficialTitle,
+  variants: [{ id: 51203252846832, sku: "A042", title: "Default Title", options: [], available: true }]
+};
+const a042Resolution = resolveProductVariant(a042Candidate, a042Product, 51203252846832, a042Product.handle);
+assert.equal(a042Resolution.status, "matched", "A042は正式商品名・括弧付き商品コード・登録URL・Variant IDが一致すれば照合できる");
+assert.ok(a042Resolution.matchedFields.includes("titleProductCode") &&
+  a042Resolution.matchedFields.includes("registeredProductUrl") &&
+  a042Resolution.matchedFields.includes("variantId"), "A042の4つの照合根拠を記録する");
+const a042WrongCode = resolveProductVariant(a042Candidate, {
+  ...a042Product, title: a042OfficialTitle.replace("[A042]", "[A041]").replace("【A042】", "【A041】")
+}, 51203252846832, a042Product.handle);
+assert.equal(a042WrongCode.reasonCode, "product-code-mismatch", "正式商品名が一致しても商品コード違いは停止する");
+const a042WrongVariant = resolveProductVariant(a042Candidate, {
+  ...a042Product, variants: [{ ...a042Product.variants[0], id: 51203252846833 }]
+}, 51203252846832, a042Product.handle);
+assert.equal(a042WrongVariant.reasonCode, "variant-id-mismatch", "商品名・商品コード・URLが一致してもVariant ID違いは停止する");
+const a042WrongName = resolveProductVariant(a042Candidate, {
+  ...a042Product, title: a042OfficialTitle.replace("ドーパミン王国シリーズ第二弾", "ドーパミン王国シリーズ第一弾")
+}, 51203252846832, a042Product.handle);
+assert.equal(a042WrongName.reasonCode, "product-title-mismatch", "ショップ名・注意書きを除いた正式商品名が違えば停止する");
+
 const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", texture: "ムースクリーム" };
 const a040Product = {
   handle: "mellojoy-a040",
@@ -212,6 +243,14 @@ const a040Cart = {
     variant_title: "ムースクリーム", variant_id: 700040, quantity: 1 }]
 };
 assert.equal(validateCartSnapshot(a040Cart, [a040CartCandidate]).ok, true, "SKUなしでもvariant ID・商品名・数量が一致すればカート検証を許可する");
+
+const a042CartCandidate = { code: "A042", name: a042OfficialTitle, variantId: 51203252846832 };
+const a042Cart = { item_count: 1, items: [{
+  sku: "A042", product_title: "Mellojoy - ドーパミン王国シリーズ第二弾【A042】",
+  title: "ドーパミン王国シリーズ第二弾", variant_id: 51203252846832, quantity: 1
+}] };
+assert.equal(validateCartSnapshot(a042Cart, [a042CartCandidate]).ok, true, "カート検証でもショップ名・コード・注意書きを除いた商品名とVariant IDを照合する");
+
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], variant_id: 700041 }] }, [a040CartCandidate]).ok, false, "SKUなし商品のvariant ID違いを拒否する");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], product_title: "別の商品" }] }, [a040CartCandidate]).ok, false, "SKUなし商品の商品名違いを拒否する");
 assert.equal(validateCartSnapshot({ item_count: 1, items: [{ ...a040Cart.items[0], variant_title: "別の質感" }] }, [a040CartCandidate]).ok, true, "variant ID一致時はカートvariant title不一致だけでは停止しない");
