@@ -183,3 +183,29 @@ PR #82・PR #83で、購入フローに近い純粋処理を独立モジュー�
 - ここまでの分割は全体完了ではない。次のPRでも1責務ずつ切り出し、購入処理の回帰テストを維持する。
 
 PR #83のCI run #47998141615では、商品カタログ・商品識別・カート検証・一括購入通信・監視関連テスト・Chromium拡張機能E2Eを含む全43工程が成功した。実店舗での購入テストではない。
+
+
+## 2026-12-08追補：公式画像収集の分離
+
+PR #85で、ポップアップから公式画像収集処理を `extension/official-thumbnail-collector.js` へ分離した。UI要素・Chrome Storage・fetch・DOMParser・タイマー・画面更新関数は依存として渡し、画像取得処理をポップアップ表示制御から切り離した。
+
+- 監視確定中は画像取得通信を行わない。
+- 取得時間帯は従来どおり日本時間11:55〜12:10。
+- 商品ページの取得先は日本公式ドメインに限定。
+- 手動画像割り当ては上書きしない。
+- 画像収集専用のモックテストを追加し、監視中・時間外の通信抑止、公式ページ取得、手動画像保護を検証。
+- PR #85のCI run #47999745470では全44工程が成功した。実店舗への画像取得・購入テストではない。
+
+### PR #85マージ後の主要ファイル規模
+
+| ファイル | 行数 | 文字数 |
+|---|---:|---:|
+| `extension/content.js` | 1,449 | 76,730 |
+| `extension/product-identity-utils.js` | 199 | 11,367 |
+| `extension/background.js` | 947 | 53,312 |
+| `extension/cart-validation-utils.js` | 102 | 5,254 |
+| `extension/popup.js` | 1,328 | 69,692 |
+| `extension/official-thumbnail-collector.js` | 203 | 9,478 |
+| `scripts/validate.mjs` | 772 | 67,125 |
+
+これでContent Script・Service Worker・Popup controllerから、商品識別、カート照合、公式画像収集の3責務を独立モジュールへ分離した。大型ファイルの分割全体はまだ継続中で、特に `popup.js` の残る画面制御と `scripts/validate.mjs` の検証責務が次の候補。
