@@ -793,17 +793,22 @@
       matchMode = "variant-id";
       if (!matches.length) return result("failed", "variant-id-mismatch", "登録情報または公式URLのvariant IDが商品JSONにありません");
     } else {
-      // IDがない場合のみ、取得できたSKU・バリエーション名を補助情報として使う。
-      matches = skuMatches.length ? skuMatches : product.variants;
-      matchMode = skuMatches.length ? "sku-hint" : "unique-variant";
-      if (optionMatches.length) {
-        const narrowed = matches.filter(variant => optionMatches.includes(variant));
-        if (narrowed.length) {
-          matches = narrowed;
-          matchMode += "-option-hint";
+      // IDがない場合は、商品コードと完全一致するSKUが1件だけある場合に限りSKUで特定する。
+      // SKUも一致しない場合は、Product JSONのVariantが1件だけのときに限り採用する。
+      // option名は診断情報に残すが、複数Variantから購入対象を選ぶ根拠にはしない。
+      if (skuMatches.length > 1) {
+        return result("ambiguous", "multiple-sku-matches", "商品コードと一致するSKUが複数あり、一意に特定できません");
+      }
+      if (skuMatches.length === 1) {
+        matches = skuMatches;
+        matchMode = "sku-hint";
+      } else {
+        matches = product.variants;
+        matchMode = "unique-variant";
+        if (matches.length > 1) {
+          return result("ambiguous", "variant-id-required", "variant IDと一致SKUがなく、複数のバリエーションが存在するため停止しました");
         }
       }
-      if (matches.length > 1) return result("ambiguous", "variant-id-required", "variant IDがなく、SKU・バリエーション情報だけでは一意に特定できません");
     }
 
     if (matches.length > 1) return result("ambiguous", "multiple-variants", "一致するバリエーション候補が複数あります");
