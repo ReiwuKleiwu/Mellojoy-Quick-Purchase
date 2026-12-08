@@ -978,13 +978,13 @@
                 }
                 const html = await htmlResponse.text();
                 const product = MellojoyProductPageHtmlUtils.parseProductPageHtml(html, finalUrl.href, Date.now());
+                // Variant IDが欠落していてもページ情報自体は比較用に保存する。
+                // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
+                chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
                 if (!Array.isArray(product.variants) || !product.variants.length ||
                     !product.variants.some(variant => Number.isSafeInteger(Number(variant.id)) && Number(variant.id) > 0)) {
                   throw new Error("HTMLからVariant IDを含む商品情報を確認できません");
                 }
-                // HTML代替取得結果は背景側へ保存し、一括Product JSONとの照合に使う。
-                // 保存は非同期で、購入判定・カート処理の待ち時間には含めない。
-                chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
                 chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
                   source: "product-page-html-fetch", productCode, productHandle: handle, status: htmlResponse.status,
                   elapsedMs: performance.now() - htmlStartedAt, responseBytes: new TextEncoder().encode(html).byteLength,
