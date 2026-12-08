@@ -331,13 +331,19 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     .filter(item => item && item.status !== "コード不一致" &&
       !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
     .map(item => {
-      const parentCandidate = parentOf(item)
-        ? candidates.find(other => other.code === parentOf(item))
+      // parentCodeが古いユーザーデータにない場合も、子コード形式から親コードを補完する。
+      // 親コードに一致する登録済み候補が存在するときだけ、親商品名を照合aliasとして採用する。
+      const inferredParentCode = parentOf(item) ||
+        (String(item.code || "").match(/^((?:A|D|Z)\\d{3})-\\d{1,2}$/)?.[1] || "");
+      const parentCandidate = inferredParentCode
+        ? candidates.find(other => other.code === inferredParentCode)
         : null;
       return {
         ...item,
-        // 子商品の表示名にバリエーション名が付く場合、商品JSONの親商品名も厳密照合用の別名として使う。
-        // variant ID・SKU・variantName の検証は引き続き省略しない。
+        parentCode: inferredParentCode,
+        parentName: parentCandidate?.name || "",
+        // 子商品の表示名にバリエーション名が付く場合、登録済みの親商品名も厳密照合用の別名として使う。
+        // 類似度だけの照合は行わず、variant ID・SKU・optionの既存検証を維持する。
         productTitleAliases: parentCandidate?.name ? [parentCandidate.name] : [],
         // カタログにIDがない商品だけ、公式JSONとカートで確認済みのIDを補助情報として渡す。
         learnedVariantId: Number(item.variantId) ? null : (Number(variantMappings?.[item.code]?.variantId) || null)
