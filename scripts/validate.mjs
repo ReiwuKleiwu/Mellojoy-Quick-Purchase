@@ -457,7 +457,7 @@ assert.ok(background.includes("normalizeMatchText"), "商品コードが未表�
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
 assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
-assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
+assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");

@@ -950,7 +950,7 @@
           inventoryVerified: resolution.inventoryVerified === true,
           available: variant.available === true,
           inventoryCheckedAt: resolution.inventoryCheckedAt,
-          inventorySource
+          inventorySource,
           // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
           sku: code,
           variantTitle: String(variant.title || "")
