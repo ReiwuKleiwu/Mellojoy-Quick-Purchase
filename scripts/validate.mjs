@@ -48,7 +48,8 @@ assert.ok(!background.includes("SCHEDULE_PRODUCT_PAGE_HTML_COLLECTION") &&
   "HTML代替取得のための追加ポーリング・定期収集を設けないこと");
 assert.ok(productPageHtmlUtils.includes("parseProductPageHtml") &&
   productPageHtmlUtils.includes("compareProductSources") &&
-  productPageHtmlUtils.includes("variantsWithId"),
+  productPageHtmlUtils.includes("variantsWithId") &&
+  background.includes("JSON.stringify(bounded).length * 2 > 1024 * 1024"),
   "HTML解析・取得元比較・Variant IDの確認状況を保持すること");
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
