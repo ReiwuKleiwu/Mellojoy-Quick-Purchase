@@ -9,8 +9,8 @@
     } catch { return ""; }
   }
   function attr(tag, name) {
-    const match = tag.match(new RegExp("(?:^|\\\\s)" + name + "\\\\s*=\\\\s*(?:\\"([^\\"]*)\\"|'([^']*)'|([^\\\\s>]+))", "i"));
-    return clean(match?.[1] ?? match?.[2] ?? match?.[3] ?? "", 2048);
+    const match = tag.match(new RegExp("\\s" + name + "\\s*=\\s*(['\"])(.*?)\\1", "i"));
+    return clean(match?.[2] ?? "", 2048);
   }
   function variantFrom(value) {
     if (!value || typeof value !== "object") return null;
