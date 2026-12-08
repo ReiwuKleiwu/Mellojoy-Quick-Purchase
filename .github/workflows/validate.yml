@@ -97,6 +97,7 @@ jobs:
           node --check extension/product-json-snapshot-utils.js
           node --check extension/product-json-collection-utils.js
           node --check extension/product-page-html-utils.js
+          node --check extension/product-identity-utils.js
           node --check scripts/test-product-page-html.mjs
           node --check scripts/test-product-json-collection.mjs
           node --check scripts/test-product-json-snapshots.mjs
