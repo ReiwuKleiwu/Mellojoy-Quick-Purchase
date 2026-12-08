@@ -90,6 +90,12 @@ assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUti
 assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
 assert.ok(popupScript.includes("MellojoyPerformanceLogUtils.mergeForExport") && popupScript.includes("criticalPerformanceMetrics"), "JSON・CSV出力に重要ログも統合すること");
 assert.ok(contentScript.includes("variantRejectedCandidates") && contentScript.includes("variantMatches"), "variant照合の成功・失敗をログに保持すること");
+assert.ok(contentScript.includes("const candidateResults = candidates.map") && contentScript.includes("candidateResults,"),
+  "一括購入の各商品について成功・停止理由を個別に通知すること");
+assert.ok(background.includes("function mergePurchaseCandidateResults") && background.includes("candidateResults"),
+  "商品別の処理結果を購入セッションに保存し、段階ごとに更新すること");
+assert.ok(popupScript.includes("session?.candidateResults") && popupScript.includes("inventoryCheckedAt") &&
+  popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
 assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
 assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元後に監視と購入セッションを必ず停止すること");
