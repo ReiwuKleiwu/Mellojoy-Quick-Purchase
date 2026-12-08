@@ -892,8 +892,8 @@ async function refreshPopup() {
         return;
       }
       if (assessment.nameMatches.length) {
-        const matches = assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join("\\n");
-        if (!confirm("既存カタログに同じ正規化商品名がありますが、公式URLは異なります。別商品として登録することを確認しますか？\\n\\n" + matches)) return;
+        const matches = assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join("\n");
+        if (!confirm("既存カタログに同じ正規化商品名がありますが、公式URLは異なります。別商品として登録することを確認しますか？\n\n" + matches)) return;
       }
       if (kind.value === "series") {
         if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください。"); return; }
