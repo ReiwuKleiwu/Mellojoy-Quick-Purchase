@@ -11,16 +11,12 @@ function extract(source, startText, endText, label) {
   return source.slice(start, end).trim();
 }
 
-const validatorSource = extract(
-  background,
-  "function validateCartSnapshot(",
-  "\n\nfunction buildVerifiedVariantMappings",
-  "一括カート検証関数"
+const cartValidationSource = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
+const cartValidationUtils = vm.runInNewContext(
+  cartValidationSource + "\nglobalThis.MellojoyCartValidationUtils",
+  { URL, decodeURIComponent }
 );
-const validateCartSnapshot = vm.runInNewContext(
-  "(" + validatorSource + ")",
-  { String, Number, Set, Map, Array }
-);
+const { validateCartSnapshot } = cartValidationUtils;
 
 
 const identityUtilsSource = fs.readFileSync("extension/product-identity-utils.js", "utf8");
