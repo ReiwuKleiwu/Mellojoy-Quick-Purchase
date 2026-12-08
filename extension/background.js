@@ -1,4 +1,4 @@
-importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -824,4 +824,161 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.local.get(null).then(sendResponse);
     return true;
   }
+});
+
+// 全商品Product JSON収集は購入処理・監視処理から独立した読み取り専用タスク。
+let productJsonCollectionRunning = false;
+const PRODUCT_JSON_COLLECTION_ALARM = "mellojoy-product-json-collection";
+const PRODUCT_JSON_COLLECTION_MAX_PAGES = 10;
+const PRODUCT_JSON_COLLECTION_PAGE_SIZE = 250;
+const waitForCollectionPage = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function setProductJsonCollectionStatus(patch) {
+  const current = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
+  await chrome.storage.local.set({ productJsonCollectionStatus: { ...current, ...patch, updatedAt: Date.now() } });
+}
+async function runProductJsonCollection() {
+  if (productJsonCollectionRunning) return { ok: false, reason: "全商品JSON収集はすでに実行中です" };
+  const clock = japanClock();
+  if (clock < "11:55:00" || clock >= "12:10:00") {
+    return { ok: false, reason: "全商品JSON収集は日本時間11:55〜12:10の間だけ実行できます" };
+  }
+  productJsonCollectionRunning = true;
+  const startedAt = Date.now();
+  const seenHandles = new Set();
+  let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
+  let catalogExhausted = false;
+  await chrome.storage.local.set({ productJsonCatalogAudit: null });
+  await setProductJsonCollectionStatus({
+    state: "running", startedAt, completedAt: null, productsFetched: 0,
+    snapshotsSaved: 0, pagesFetched: 0, failedProducts: 0, collectedHandles: [], complete: false, error: ""
+  });
+  addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集を開始（購入処理とは独立・読み取り専用）" }).catch(() => {});
+  try {
+    const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
+    if (!catalogResponse.ok) throw new Error("正式カタログを読み込めませんでした");
+    const auditCatalog = await catalogResponse.json();
+    const { variantMappings = {} } = await chrome.storage.local.get("variantMappings");
+    for (let page = 1; page <= PRODUCT_JSON_COLLECTION_MAX_PAGES; page += 1) {
+      if (japanClock() >= "12:10:00") break;
+      const requestUrl = "https://www.mellojoyjapan.com/products.json?limit=" +
+        PRODUCT_JSON_COLLECTION_PAGE_SIZE + "&page=" + page;
+      const response = await fetch(requestUrl, {
+        method: "GET", credentials: "omit", cache: "no-store",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) {
+        const reason = "Product JSON一覧の取得に失敗（HTTP " + response.status + "）。自動再試行は行いません。";
+        await setProductJsonCollectionStatus({
+          state: "partial", error: reason, lastHttpStatus: response.status,
+          productsFetched, snapshotsSaved, pagesFetched, failedProducts
+        });
+        break;
+      }
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error("Product JSON一覧の応答をJSONとして解析できませんでした"); }
+      if (new URL(response.url || requestUrl).origin !== "https://www.mellojoyjapan.com" ||
+          !Array.isArray(payload?.products)) throw new Error("公式Product JSON一覧の形式または取得元が不正です");
+      const products = payload.products;
+      pagesFetched += 1;
+      productsFetched += products.length;
+      const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products, null, variantMappings);
+      const relevantHandles = new Set(pageAudit.results.flatMap(item => item.handles || (item.handle ? [item.handle] : [])));
+      const pageSnapshots = [];
+      for (const product of products) {
+        const handle = String(product?.handle || "").trim();
+        if (!handle || seenHandles.has(handle) || !relevantHandles.has(handle)) continue;
+        seenHandles.add(handle);
+        try {
+          const sourceUrl = "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle);
+          pageSnapshots.push(MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle, sourceUrl, fetchedAt: Date.now()
+          }));
+        } catch (error) {
+          failedProducts += 1;
+          addCommunicationLog({ direction: "収集", message: "商品JSON保存をスキップ: " + handle + " / " + String(error?.message || error).slice(0, 100) }).catch(() => {});
+        }
+      }
+      if (pageSnapshots.length) {
+        const saveTask = productJsonSnapshotQueue.then(async () => {
+          let records = (await chrome.storage.local.get("productJsonSnapshots")).productJsonSnapshots || [];
+          for (const snapshot of pageSnapshots) {
+            records = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(records, snapshot).records;
+          }
+          await chrome.storage.local.set({ productJsonSnapshots: records });
+          return records;
+        });
+        productJsonSnapshotQueue = saveTask.catch(() => {});
+        await saveTask;
+        snapshotsSaved += pageSnapshots.length;
+      }
+      await setProductJsonCollectionStatus({
+        state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
+        currentPage: page, lastPageProductCount: products.length
+      });
+      if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) { catalogExhausted = true; break; }
+      if (page < PRODUCT_JSON_COLLECTION_MAX_PAGES) await waitForCollectionPage(350);
+    }
+    const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
+    const completedAt = Date.now();
+    const reachedWindowEnd = japanClock() >= "12:10:00";
+    const complete = latestStatus.state !== "partial" && catalogExhausted && !reachedWindowEnd;
+    const state = complete ? "completed" : "partial";
+    await setProductJsonCollectionStatus({
+      state, startedAt, completedAt, durationMs: completedAt - startedAt,
+      productsFetched, snapshotsSaved, pagesFetched, failedProducts,
+      collectedHandles: [...seenHandles], complete,
+      error: latestStatus.error || (!complete ? (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : "全ページの取得完了を確認できませんでした") : ""),
+      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted
+    });
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: 一覧 " + productsFetched +
+      "件 / 保存 " + snapshotsSaved + "件 / 保存失敗 " + failedProducts + "件 / " + pagesFetched + "ページ" }).catch(() => {});
+    return { ok: state === "completed", productsFetched, snapshotsSaved, pagesFetched, failedProducts };
+  } catch (error) {
+    const reason = String(error?.message || error).slice(0, 220);
+    await setProductJsonCollectionStatus({
+      state: "error", completedAt: Date.now(), productsFetched, snapshotsSaved,
+      pagesFetched, failedProducts, collectedHandles: [...seenHandles], complete: false, error: reason
+    });
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集エラー: " + reason }).catch(() => {});
+    return { ok: false, reason };
+  } finally {
+    productJsonCollectionRunning = false;
+  }
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SCHEDULE_PRODUCT_JSON_COLLECTION") {
+    (async () => {
+      const clock = japanClock(), today = japanDate();
+      if (clock >= "12:10:00") return { ok: false, reason: "本日の収集時間は終了しています" };
+      if (clock < "11:55:00") {
+        const when = nextJapanStartEpoch();
+        await chrome.alarms.create(PRODUCT_JSON_COLLECTION_ALARM, { when });
+        await chrome.storage.local.set({
+          productJsonCollectionScheduledDate: today,
+          productJsonCollectionStatus: { state: "scheduled", scheduledAt: Date.now(), scheduledFor: when, updatedAt: Date.now() }
+        });
+        return { ok: true, scheduled: true };
+      }
+      await chrome.storage.local.set({ productJsonCollectionScheduledDate: today });
+      return await runProductJsonCollection();
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, reason: String(error?.message || error) }));
+    return true;
+  }
+  if (message?.type === "CANCEL_PRODUCT_JSON_COLLECTION") {
+    chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM).then(async () => {
+      await chrome.storage.local.set({ productJsonCollectionScheduledDate: "", productJsonCollectionStatus: { state: "cancelled", updatedAt: Date.now() } });
+      sendResponse({ ok: true });
+    }).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+});
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name !== PRODUCT_JSON_COLLECTION_ALARM) return;
+  const state = await chrome.storage.local.get("productJsonCollectionScheduledDate");
+  if (state.productJsonCollectionScheduledDate !== japanDate() || japanClock() >= "12:10:00") {
+    await setProductJsonCollectionStatus({ state: "expired", error: "本日の収集時間外のため開始しませんでした" });
+    return;
+  }
+  await runProductJsonCollection();
 });
