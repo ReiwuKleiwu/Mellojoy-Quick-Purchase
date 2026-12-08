@@ -507,7 +507,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
 }
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit"]);
   const candidates = state.candidates || [];
   const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(state.discoveredProducts || [], candidates);
   if (discoveries.length !== (state.discoveredProducts || []).length) {
@@ -515,6 +515,30 @@ async function refreshPopup() {
   }
   const snapshotSummary = MellojoyProductJsonSnapshotUtils.summarize(state.productJsonSnapshots || []);
   $("#productJsonSnapshotCount").textContent = snapshotSummary.products + "商品 / " + snapshotSummary.versions + "版";
+  const collectionStatus = state.productJsonCollectionStatus || {};
+  const collectionLabels = {
+    scheduled: "本日11:55に収集開始を予約済み",
+    running: "全商品Product JSONを取得中",
+    completed: "全商品Product JSONの取得完了",
+    partial: "一部取得で終了（応答・時間制限を確認）",
+    error: "取得エラー",
+    cancelled: "予約キャンセル済み",
+    expired: "本日の収集時間外"
+  };
+  $("#productJsonCollectionStatus").textContent = (collectionLabels[collectionStatus.state] || "未予約") +
+    (collectionStatus.productsFetched !== undefined ? " ／ 一覧 " + collectionStatus.productsFetched + "件" : "") +
+    (collectionStatus.snapshotsSaved !== undefined ? " ／ 保存 " + collectionStatus.snapshotsSaved + "件" : "") +
+    (collectionStatus.error ? " ／ " + collectionStatus.error : "");
+  $("#scheduleProductJsonCollection").disabled = collectionStatus.state === "running" || collectionStatus.state === "scheduled";
+  $("#cancelProductJsonCollection").disabled = collectionStatus.state !== "scheduled";
+  const audit = state.productJsonCatalogAudit;
+  const auditSummary = audit?.summary;
+  $("#productJsonAuditSummary").textContent = auditSummary
+    ? "照合 " + auditSummary.candidateCount + "件 ／ 進行可能 " + auditSummary.proceedable +
+      "件 ／ 要確認 " + auditSummary.review + "件 ／ 停止 " + auditSummary.stopped +
+      "件 ／ 公開Product JSON " + auditSummary.publishedProductCount + "商品（在庫状態は別集計）"
+    : "取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。";
+  $("#exportProductJsonAudit").disabled = !audit?.results?.length;
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -1255,7 +1279,7 @@ $("#clearLogs").addEventListener("click", async () => {
   refreshPopup();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots)) refreshPopup();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit)) refreshPopup();
 });
 
 $("#toggleDetectionTest").addEventListener("click", async () => {
@@ -1408,6 +1432,63 @@ async function exportCatalogProposal(format) {
 }
 $("#exportCatalogJson").addEventListener("click", () => exportCatalogProposal("json"));
 $("#exportCatalogMarkdown").addEventListener("click", () => exportCatalogProposal("markdown"));
+
+
+$("#scheduleProductJsonCollection").addEventListener("click", async () => {
+  const ok = confirm("今日11:55〜12:10に、公式サイトの公開Product JSON一覧を読み取り専用で取得します。購入・カート追加・チェックアウトには触れません。予約しますか？");
+  if (!ok) return;
+  const result = await chrome.runtime.sendMessage({ type: "SCHEDULE_PRODUCT_JSON_COLLECTION" });
+  if (!result?.ok) alert(result?.reason || "収集を予約できませんでした。");
+  await refreshPopup();
+});
+$("#cancelProductJsonCollection").addEventListener("click", async () => {
+  const result = await chrome.runtime.sendMessage({ type: "CANCEL_PRODUCT_JSON_COLLECTION" });
+  if (!result?.ok) alert("収集予約をキャンセルできませんでした。");
+  await refreshPopup();
+});
+$("#runProductJsonAudit").addEventListener("click", async () => {
+  const status = $("#productJsonAuditSummary");
+  const button = $("#runProductJsonAudit");
+  button.disabled = true;
+  status.textContent = "保存済みProduct JSONと正式カタログを照合しています…";
+  try {
+    const [{ productJsonSnapshots = [] }, response] = await Promise.all([
+      chrome.storage.local.get("productJsonSnapshots"),
+      fetch(chrome.runtime.getURL("catalog.json"))
+    ]);
+    if (!response.ok) throw new Error("正式カタログを読み込めませんでした");
+    const catalog = await response.json();
+    const products = productJsonSnapshots.flatMap(entry => {
+      const latest = Array.isArray(entry.versions) ? entry.versions.at(-1) : null;
+      return latest ? [{ ...latest, handle: entry.handle || latest.handle }] : [];
+    });
+    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products);
+    await chrome.storage.local.set({ productJsonCatalogAudit: audit });
+    const s = audit.summary;
+    status.textContent = "照合 " + s.candidateCount + "件 ／ 進行可能 " + s.proceedable +
+      "件 ／ 要確認 " + s.review + "件 ／ 停止 " + s.stopped +
+      "件 ／ 公開Product JSON " + s.publishedProductCount + "商品。販売可能 " + s.currentAvailable +
+      "件・売り切れ " + s.currentSoldOut + "件・在庫不明 " + s.availabilityUnknown + "件。";
+  } catch (error) {
+    status.textContent = "照合失敗: " + String(error?.message || error);
+  } finally {
+    button.disabled = false;
+    await refreshPopup();
+  }
+});
+$("#exportProductJsonAudit").addEventListener("click", async () => {
+  const { productJsonCatalogAudit: audit } = await chrome.storage.local.get("productJsonCatalogAudit");
+  if (!audit?.results?.length) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  downloadLocalJson("mellojoy-product-json-catalog-audit-" + stamp + ".json", audit);
+  const columns = ["code","name","classification","reason","availability","matchMode","productTitle","handle","variantId","sku","variantTitle"];
+  const escapeCsv = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const csv = ["\uFEFF" + columns.join(","), ...audit.results.map(row => columns.map(key => escapeCsv(row[key])).join(","))].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = url; link.download = "mellojoy-product-json-catalog-audit-" + stamp + ".csv";
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 
 // 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。
 refreshPopup();
