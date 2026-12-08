@@ -177,7 +177,10 @@ async function runScenario(name, options = {}) {
       tabs: {
         update: async (tabId, properties) => navigationCalls.push({ method: "tabs.update", tabId, properties }),
         create: async properties => navigationCalls.push({ method: "tabs.create", properties })
-      }
+      },
+      storage: { local: {
+        get: async () => ({ productJsonSnapshots: options.productJsonSnapshots || [] })
+      } }
     }
   });
   vm.runInContext(executable, context, { timeout: 2000 });
@@ -315,6 +318,19 @@ assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.ends
   items: [{ id: 49705257763056, quantity: 1 }]
 });
 assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1, "HTML代替取得失敗を除外理由に記録する");
+
+const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON conflict", {
+  productFailureFor: candidates[0].code,
+  productJsonSnapshots: [{
+    handle: "sakura-a",
+    versions: [{ handle: "sakura-a", title: "Sakura Series", productId: null, variants: [{ id: 9001 }] }]
+  }]
+});
+assert.equal(htmlFallbackConflict.postCount, 1, "HTMLと一括JSONのVariant IDが競合した商品は除外する");
+assert.deepEqual(JSON.parse(htmlFallbackConflict.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
+  items: [{ id: 49705257763056, quantity: 1 }]
+});
+assert.match(htmlFallbackConflict.result.metrics.skippedCandidates[0].reason, /HTMLと一括Product JSONの内容が一致しません/);
 
 const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
 assert.equal(partialAdd.postCount, 1, "部分追加応答後にPOSTを再送しない");
