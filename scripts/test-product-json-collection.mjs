@@ -36,6 +36,14 @@ assert.equal(audit.results.find(x=>x.code==="Z002").classification, "停止", "�
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
 assert.equal(audit.results.find(x=>x.code==="D002").classification, "進行可能", "売り切れでも在庫あり仮定の識別可否は維持する");
 assert.equal(api.resolveVariant({code:"A040",name:"もこもこ山の野菜＆フルーツパーティー",texture:"ムースクリーム"}, products[1]).status, "matched");
+const missingCodeEvidence = api.resolveVariant({
+  code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム"
+}, { ...products[1], title:"もこもこ山の野菜＆フルーツパーティー", variants:[{...products[1].variants[0],sku:""}] });
+assert.equal(missingCodeEvidence.reasonCode, "product-code-unconfirmed", "公式タイトルにもSKUにも登録商品コードがなければ監査でも停止する");
+const shortReverseTitle = api.resolveVariant({
+  code:"A040", name:"もこもこ山の野菜＆フルーツパーティー"
+}, { ...products[1], title:"もこもこ山", variants:[{...products[1].variants[0],sku:"A040"}] });
+assert.equal(shortReverseTitle.reasonCode, "product-title-mismatch", "公式商品名が登録名の一部だけの場合は逆方向部分一致で通さない");
 const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜＆フルーツパーティー",texture:"ムースクリーム"}, {
  ...products[1], variants:[...products[1].variants,{id:401,sku:"",title:"別種",options:["別種"],available:true}]
 });

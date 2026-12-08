@@ -42,7 +42,7 @@ const resolverSource = extract(
 );
 const resolverHarness = vm.runInNewContext(
   "(function(){ " + resolverSource + "; return { normalizeBatchText, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
-  { String, Number, Array }
+  { String, Number, Array, URL, decodeURIComponent }
 );
 const { resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
 const rejectedRecordSource = extract(
@@ -92,33 +92,59 @@ const z072DifferentSku = resolveProductVariant(z072Candidate, {
   ...z072Product,
   variants: [{ ...z072Product.variants[0], sku: "Z072-8" }]
 }, 49841091936496, z072Product.handle);
-assert.equal(z072DifferentSku.status, "matched", "variant ID一致時は別SKUでも停止しない");
-assert.equal(z072DifferentSku.observations.skuMatchesCode, false, "別SKUを診断情報として保持する");
+assert.equal(z072DifferentSku.reasonCode, "product-code-unconfirmed", "商品名にコードがなく登録SKUとも異なる場合はVariant IDだけで商品コード照合を通さない");
 const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", texture: "ムースクリーム" };
 const a040Product = {
   handle: "mellojoy-a040",
   title: "Mellojoy - ムースクリーム - もこもこ山の野菜＆フルーツパーティー",
-  variants: [{ id: 700040, sku: "", title: "ムースクリーム", options: ["ムースクリーム"], available: true }]
+  variants: [{ id: 700040, sku: "A040", title: "ムースクリーム", options: ["ムースクリーム"], available: true }]
 };
 const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a040Product.handle);
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
-assert.equal(a040Resolution.matchMode, "unique-variant", "SKU・variant ID欠落時はVariantが1件だけなら採用する");
+assert.equal(a040Resolution.matchMode, "sku-hint", "登録商品コードと完全一致するSKUでVariantを特定する");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
+const a040DetectedCodeEvidence = resolveProductVariant({
+  ...a040Candidate, detectedProductCode: "A040"
+}, { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "" }] }, 700040, a040Product.handle);
+assert.equal(a040DetectedCodeEvidence.status, "matched", "公式商品ページ検知で商品コードを確認でき、Variant IDも一致すればSKU欠落時も照合できる");
+assert.ok(a040DetectedCodeEvidence.matchedFields.includes("detectedProductCode"), "公式ページで確認した商品コードを照合根拠として記録する");
+const a040RegisteredUrlMatch = resolveProductVariant({
+  ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/mellojoy-a040"
+}, a040Product, null, a040Product.handle);
+assert.equal(a040RegisteredUrlMatch.status, "matched", "カタログ登録URL・検知URL・Product JSONのHandleが一致すればURL照合を通す");
+const a040RegisteredUrlMismatch = resolveProductVariant({
+  ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/another-product"
+}, a040Product, null, a040Product.handle);
+assert.equal(a040RegisteredUrlMismatch.reasonCode, "registered-product-url-mismatch", "カタログ登録URLと検知URLのHandle不一致を停止する");
+const a040MultipleCodes = resolveProductVariant(a040Candidate, {
+  ...a040Product, title: a040Product.title + " A040 A041"
+}, 700040, a040Product.handle);
+assert.equal(a040MultipleCodes.reasonCode, "product-code-mismatch", "公式商品名に登録コード以外のコードが混在する場合は停止する");
+const a040DuplicateSku = resolveProductVariant(a040Candidate, {
+  ...a040Product, variants: [
+    a040Product.variants[0],
+    { ...a040Product.variants[0], id: 700044 }
+  ]
+}, 700040, a040Product.handle);
+assert.equal(a040DuplicateSku.reasonCode, "multiple-product-code-skus", "タイトルに商品コードがない場合、重複SKUはVariant IDがあっても曖昧として停止する");
+const a040WrongProductCode = resolveProductVariant(a040Candidate, {
+  ...a040Product, title: a040Product.title + " A041"
+}, 700040, a040Product.handle);
+assert.equal(a040WrongProductCode.reasonCode, "product-code-mismatch", "公式商品名に別の商品コードがある場合はVariant ID一致でも停止する");
 const a040ShortTitle = resolveProductVariant(a040Candidate, { ...a040Product, title: "Mellojoy" }, null, a040Product.handle);
 assert.equal(a040ShortTitle.reasonCode, "product-title-mismatch", "商品名の短い部分一致だけでは第2ルートを許可しない");
 const a040WrongSku = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040-1" }]
 }, null, a040Product.handle);
-assert.equal(a040WrongSku.status, "matched", "variantが一意ならSKU不一致だけでは停止しない");
-assert.equal(a040WrongSku.observations.skuMatchesCode, false, "SKU不一致を診断情報として保持する");
+assert.equal(a040WrongSku.reasonCode, "product-code-unconfirmed", "公式タイトルにコードがなくSKUも不一致なら商品コードを確認できず停止する");
 const a040Ambiguous = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [a040Product.variants[0], { ...a040Product.variants[0], id: 700041 }]
+  ...a040Product, title: a040Product.title + " A040", variants: [{ ...a040Product.variants[0], sku: "" }, { ...a040Product.variants[0], sku: "", id: 700041 }]
 }, null, a040Product.handle);
 assert.equal(a040Ambiguous.status, "ambiguous", "複数variantがある場合は停止する");
 const a040UniqueOptionAmongMany = resolveProductVariant(a040Candidate, {
-  ...a040Product,
+  ...a040Product, title: a040Product.title + " A040",
   variants: [
-    a040Product.variants[0],
+    { ...a040Product.variants[0], sku: "" },
     { id: 700042, sku: "", title: "通常クリーム", options: ["通常クリーム"], available: true }
   ]
 }, null, a040Product.handle);
@@ -132,16 +158,16 @@ const a040ExactSkuAmongMany = resolveProductVariant(a040Candidate, {
 }, null, a040Product.handle);
 assert.equal(a040ExactSkuAmongMany.status, "matched", "商品コードと完全一致するSKUが1件ならSKUで特定できる");
 const a040NoAttributes = resolveProductVariant({ ...a040Candidate, texture: "" }, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], title: "Default Title", options: [] }]
+  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", title: "Default Title", options: [] }]
 }, null, a040Product.handle);
 assert.equal(a040NoAttributes.status, "matched", "variantが1件だけならSKU・optionがなくても一意に特定できる");
 const a040Unavailable = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], available: false }]
+  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: false }]
 }, null, a040Product.handle);
 assert.equal(a040Unavailable.status, "matched", "available=falseでも商品名・handle・一意variant IDが一致すれば購入候補にする");
 assert.equal(a040Unavailable.observations.availabilityValues[0].available, false, "在庫なし情報は診断ログ用に保持する");
 const a040UnknownAvailability = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], available: undefined }]
+  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: undefined }]
 }, null, a040Product.handle);
 assert.equal(a040UnknownAvailability.status, "matched", "在庫情報が取得できなくても一致したvariantを候補にする");
 const a040DiagnosticProduct = { ...a040Product, title: "別の商品タイトル", variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };

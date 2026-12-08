@@ -343,6 +343,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         ...item,
         parentCode: inferredParentCode,
         parentName: parentCandidate?.name || "",
+        // カタログ登録URLを検知URLとは別に保持し、購入時にHandleを照合する。
+        registeredProductUrl: String(item.productUrl || item.registeredProductUrl || item.url || ""),
         // 子商品の表示名にバリエーション名が付く場合、登録済みの親商品名も厳密照合用の別名として使う。
         // 類似度だけの照合は行わず、variant ID・SKU・optionの既存検証を維持する。
         productTitleAliases: parentCandidate?.name ? [parentCandidate.name] : [],
@@ -372,6 +374,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       const readyCandidate = {
         ...candidate,
         parentCode: parentOf(candidate),
+        registeredProductUrl: String(candidate.productUrl || candidate.registeredProductUrl || candidate.url || ""),
         variantName: candidate.variantName || productPage.variantName || ""
       };
       const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
@@ -402,6 +405,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidate: {
           ...candidate,
           parentCode: parentOf(candidate),
+          detectedProductCode: String(page.code || ""),
           variantName: candidate.variantName || page.variantName || "",
           variantId: Number(candidate.variantId || page.variantId) || null
         },

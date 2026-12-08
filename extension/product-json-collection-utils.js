@@ -10,15 +10,21 @@
     const actualTitle = normalize(product.title);
     const expectedTitles = [candidate.name, candidate.parentName, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
       .map(normalize).filter(title => title.length >= 4);
-    if (!actualTitle || !expectedTitles.some(title => actualTitle.includes(title) || title.includes(actualTitle))) {
-      return result("failed", "product-title-mismatch", "商品名が登録情報と一致しません");
+    if (!actualTitle || !expectedTitles.some(title => actualTitle === title || actualTitle.includes(title))) {
+      return result("failed", "product-title-mismatch", "登録商品名または親シリーズ名の全文を公式商品名で確認できません");
     }
     const productCodes = [...new Set(String(product.title || "").toUpperCase().match(CODE_RE) || [])];
     const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
-    if (productCodes.length && !productCodes.some(found => acceptedCodes.includes(found))) {
-      return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
-    }
     const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
+    if (productCodes.length) {
+      if (!productCodes.every(found => acceptedCodes.includes(found))) {
+        return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
+      }
+    } else if (skuMatches.length > 1) {
+      return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
+    } else if (!skuMatches.length) {
+      return result("failed", "product-code-unconfirmed", "公式商品名にもSKUにも登録商品コードを確認できません");
+    }
     const hardId = Number(expectedVariantId) || null;
     let matches, matchMode;
     if (hardId) {
