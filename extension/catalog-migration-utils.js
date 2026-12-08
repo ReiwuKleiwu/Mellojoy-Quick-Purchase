@@ -152,7 +152,7 @@
       JSON.stringify(originalSeries) !== JSON.stringify(productSeries);
 
     return {
-      candidates,
+      candidates: migratedCandidates,
       prioritySlots,
       productSeries,
       changed,
