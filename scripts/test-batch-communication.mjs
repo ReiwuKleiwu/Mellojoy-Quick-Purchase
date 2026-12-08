@@ -67,6 +67,8 @@ async function runScenario(name, options = {}) {
     location: mockLocation,
     performance: { now: () => Date.now() - clockStart },
     AbortController,
+    TextEncoder,
+    console,
     URL,
     JSON,
     String,
