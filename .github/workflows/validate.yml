@@ -25,6 +25,8 @@ jobs:
         run: node scripts/sync-product-catalog-doc.mjs --check
       - name: Test product catalog documentation generator
         run: node scripts/test-product-catalog-doc.mjs
+      - name: Test product memo and parent-code consistency
+        run: node scripts/test-product-memo-consistency.mjs
       - name: Reproduce A035 Product JSON HTTP 404 URL path with mocked fetch
         run: node scripts/test-a035-product-json-404.mjs
       - name: Test bounded Product JSON failure diagnostics
