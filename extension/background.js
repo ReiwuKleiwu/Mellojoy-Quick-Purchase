@@ -574,14 +574,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT") {
     const task = productPageHtmlSnapshotQueue.then(async () => {
       const state = await chrome.storage.local.get([
-        "monitorOwnerTabId", "purchaseSession", "productJsonSnapshots", "productPageHtmlSnapshots"
+        "monitorOwnerTabId", "productJsonSnapshots", "productPageHtmlSnapshots"
       ]);
       let senderUrl;
       try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
-      const sessionStatus = state.purchaseSession?.status;
+      // このメッセージは.js失敗時のContent Scriptだけが送る。監視所有タブ・公式商品ページを必須にし、
+      // 購入セッションが保存完了前に次状態へ進んでも診断データを取りこぼさない。
       if (!Number.isInteger(sender.tab?.id) || sender.tab.id !== state.monitorOwnerTabId ||
-          senderUrl.origin !== "https://www.mellojoyjapan.com" || !/^\/products\/[^/]+\/?$/.test(senderUrl.pathname) ||
-          !["adding-to-cart", "checking-cart", "checkout-opening"].includes(sessionStatus)) return { ok: false };
+          senderUrl.origin !== "https://www.mellojoyjapan.com" || !/^\/products\/[^/]+\/?$/.test(senderUrl.pathname)) return { ok: false };
       const snapshot = MellojoyProductPageHtmlUtils.sanitizeSnapshot(message.snapshot);
       const senderHandle = MellojoyProductPageHtmlUtils.getOfficialHandle(senderUrl.href);
       if (!senderHandle || senderHandle !== snapshot.handle) return { ok: false };
