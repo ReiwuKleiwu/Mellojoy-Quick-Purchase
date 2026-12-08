@@ -12,6 +12,10 @@ fs.cpSync(path.join(root, "extension"), extensionDir, { recursive: true });
 
 let cartPostCount = 0;
 let orderSubmissionCount = 0;
+let productJsonRequestCount = 0;
+let cartReadCount = 0;
+const cartAddPayloads = [];
+let cartSnapshot = [];
 let cartScenario = "valid";
 const fixtureHtml = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>Mellojoy E2E fixture</title></head>
@@ -62,31 +66,57 @@ try {
   await page.route("**/*", async route => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.origin !== "https://www.mellojoyjapan.com") return route.abort();
+    if (requestUrl.pathname === "/products/e2e-initial-product.js" && route.request().method() === "GET") {
+      productJsonRequestCount += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: 800001,
+          handle: "e2e-initial-product",
+          title: "Mellojoy - E2E Cart Product 【Z999-1】",
+          variants: [{ id: 700001, sku: "Z999-1", title: "Blue", available: false }]
+        })
+      });
+    }
     if (requestUrl.pathname === "/cart/add.js" && route.request().method() === "POST") {
       cartPostCount += 1;
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
+      const payload = route.request().postDataJSON();
+      cartAddPayloads.push(payload);
+      cartSnapshot = (Array.isArray(payload?.items) ? payload.items : []).map(item => ({
+        sku: "Z999-1",
+        product_title: "Mellojoy - E2E Cart Product 【Z999-1】",
+        title: "Blue",
+        variant_title: "Blue",
+        variant_id: Number(item.id),
+        quantity: Number(item.quantity)
+      }));
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: cartSnapshot })
+      });
     }
     if (/^\/checkouts?(?:\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
       orderSubmissionCount += 1;
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
     }
     if (requestUrl.pathname === "/cart.js") {
-      const sku = cartScenario === "sku-mismatch" ? "Z999-2" : "Z999-1";
-      const variantId = cartScenario === "variant-mismatch" ? 700002 : 700001;
+      cartReadCount += 1;
+      const items = cartScenario === "valid"
+        ? cartSnapshot
+        : [{
+            sku: cartScenario === "sku-mismatch" ? "Z999-2" : "Z999-1",
+            product_title: "Mellojoy - E2E Cart Product 【Z999-1】",
+            title: "Blue",
+            variant_title: "Blue",
+            variant_id: cartScenario === "variant-mismatch" ? 700002 : 700001,
+            quantity: 1
+          }];
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({
-          item_count: 1,
-          items: [{
-            sku,
-            product_title: "E2E Cart Product",
-            title: "Blue",
-            variant_title: "Blue",
-            variant_id: variantId,
-            quantity: 1
-          }]
-        })
+        body: JSON.stringify({ item_count: items.reduce((sum, item) => sum + item.quantity, 0), items })
       });
     }
     return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
@@ -137,25 +167,28 @@ try {
     )
   );
 
-  // Exercise the real background cart validator and content-script checkout navigation
-  // using only locally fulfilled fixtures. No live store request is made.
-  await page.goto("https://www.mellojoyjapan.com/pre-cart", { waitUntil: "domcontentloaded" });
+  // Exercise the real Product JSON resolver, cart-add request, background cart validator,
+  // and checkout navigation using only locally fulfilled fixtures. No live store request is made.
   const tabId = await popup.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
-    return tabs.find(tab => tab.url?.endsWith("/pre-cart"))?.id ?? null;
+    return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
   });
-  assert.ok(Number.isInteger(tabId), "The fixture tab must be addressable by the extension");
+  assert.ok(Number.isInteger(tabId), "The homepage fixture tab must be addressable by the extension");
   const expectedCandidate = {
     code: "Z999-1",
     name: "E2E Cart Product",
     variantName: "Blue",
-    variantId: 700001,
-    sku: "Z999-1"
+    variantId: null,
+    sku: "Z999-1",
+    url: "https://www.mellojoyjapan.com/products/e2e-initial-product",
+    productUrl: "https://www.mellojoyjapan.com/products/e2e-initial-product",
+    registeredProductUrl: "https://www.mellojoyjapan.com/products/e2e-initial-product",
+    status: "未確認"
   };
   await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
     chrome.storage.local.set({
       purchaseSession: {
-        status: "checking-cart",
+        status: "adding-to-cart",
         mode: "batch",
         code: expectedCandidate.code,
         batchCandidates: [expectedCandidate],
@@ -167,8 +200,13 @@ try {
       variantMappings: {}
     }, resolve);
   }), { tabId, expectedCandidate });
+  await popup.evaluate(({ tabId, expectedCandidate }) =>
+    chrome.tabs.sendMessage(tabId, {
+      type: "START_BATCH_PURCHASE",
+      candidates: [expectedCandidate],
+      detectionTiming: { detectionObservedAt: Date.now() }
+    }), { tabId, expectedCandidate });
 
-  await page.goto("https://www.mellojoyjapan.com/cart", { waitUntil: "domcontentloaded" });
   await page.waitForURL("**/checkout", { timeout: 10000 });
   let successfulCheckoutState = null;
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -179,7 +217,13 @@ try {
     await page.waitForTimeout(100);
   }
   assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
-    "A fully verified cart must navigate to checkout and stop for manual review");
+    "A Product JSON-verified and cart-verified candidate must navigate to checkout");
+  assert.equal(productJsonRequestCount, 1, "The candidate must be identified from its official Product JSON");
+  assert.equal(cartPostCount, 1, "The verified candidate must be added with exactly one cart POST");
+  assert.deepEqual(cartAddPayloads[0], { items: [{ id: 700001, quantity: 1 }] },
+    "Only the exact resolved Variant ID may be added, with quantity one");
+  assert.ok(cartReadCount >= 2, "The flow must read the cart before adding and verify it after adding");
+  const cartVerifiedCandidate = { ...expectedCandidate, variantId: 700001 };
 
   // A mismatched SKU alone is diagnostic only when the expected variant ID matches.
   cartScenario = "sku-mismatch";
@@ -196,7 +240,7 @@ try {
         startedAt: Date.now()
       }
     }, resolve);
-  }), { tabId, expectedCandidate });
+  }), { tabId, expectedCandidate: cartVerifiedCandidate });
   await page.goto("https://www.mellojoyjapan.com/cart?case=sku-mismatch", { waitUntil: "domcontentloaded" });
   await page.waitForURL("**/checkout", { timeout: 10000 });
   let skuMismatchState = null;
@@ -230,7 +274,7 @@ try {
         startedAt: Date.now()
       }
     }, resolve);
-  }), { tabId, expectedCandidate });
+  }), { tabId, expectedCandidate: cartVerifiedCandidate });
   await page.goto("https://www.mellojoyjapan.com/cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
   let mismatchState = null;
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -243,15 +287,16 @@ try {
   assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
   assert.equal(mismatchState.purchaseSession.status, "stopped",
     "A mismatched variant ID must stop the purchase flow");
-  assert.equal(cartPostCount, 0, "The E2E must not issue cart-add POST requests");
+  assert.equal(cartPostCount, 1, "Only the initial verified purchase may issue one cart-add POST");
   assert.equal(orderSubmissionCount, 0, "The E2E must never submit an order or payment");
 
   console.log("Chromium extension E2E: PASS");
   console.log("- Manifest V3 service worker and popup started");
   console.log("- MAIN-world page bridge extracted initial and dynamically inserted product JSON");
-  console.log("- Verified cart automatically navigated to checkout");
-  console.log("- SKU-only mismatch was accepted; mismatched variant ID stopped on cart");
-  console.log("- No cart-add POST, order submission, or payment request was made");
+  console.log("- Product JSON identity and Variant ID were resolved in the real content script");
+  console.log("- Exactly one cart-add POST was verified against the official cart before checkout");
+  console.log("- SKU-only mismatch was diagnostic; mismatched Variant ID stopped on cart");
+  console.log("- No order submission or payment request was made");
 } finally {
   if (context) await context.close();
   fs.rmSync(path.dirname(extensionDir), { recursive: true, force: true });
