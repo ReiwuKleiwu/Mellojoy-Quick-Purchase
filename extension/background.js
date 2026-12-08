@@ -859,7 +859,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CHECKOUT_PROGRESS") {
     const task = purchaseQueue.then(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
+      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id ||
+          !["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) return;
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
       if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"].includes(state)) return;
@@ -910,7 +911,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       next.checkoutLastObservedAt = observedAt;
       next.updatedAt = Date.now();
-      await chrome.storage.local.set({ purchaseSession: next });
+      const statusLabels = {
+        "navigation-dispatched": "Checkout遷移要求済み",
+        "checkout-arrived": "Checkout画面に到達・待機状態確認中",
+        "queue-waiting": "順番待ち中",
+        "queue-passed": "順番待ち通過・Checkout準備中",
+        "checkout-ready": "Checkout画面で最終確認待ち"
+      };
+      await chrome.storage.local.set({ purchaseSession: next, status: statusLabels[state] || "Checkout進行状況を記録中" });
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
         checkoutPreparationMs: Number(next.checkoutPreparationMs) || null,
