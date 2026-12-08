@@ -784,7 +784,8 @@
     const detectedProductCode = String(candidate.detectedProductCode || "").trim().toUpperCase();
     const detectedProductCodeMatches = acceptedCodes.includes(detectedProductCode);
     const titleProductCodeMatches = productCodes.some(foundCode => acceptedCodes.includes(foundCode));
-    const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);\n    if (productCodes.some(foundCode => !acceptedCodes.includes(foundCode))) {
+    const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
+    if (productCodes.some(foundCode => !acceptedCodes.includes(foundCode))) {
       return result("failed", "product-code-mismatch", "公式タイトル内の商品コードが登録商品コードと一致しません");
     }
     if (!titleProductCodeMatches && !skuMatches.length && !detectedProductCodeMatches) {
