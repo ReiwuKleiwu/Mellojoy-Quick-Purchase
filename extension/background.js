@@ -329,7 +329,9 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
       .map(normalizeMatchText).filter(value => value.length >= 4);
     const seen = normalizeMatchText(page.name);
-    return seen.length >= 4 && wantedNames.some(wanted => seen.includes(wanted));
+    // 一覧名が正式名の一部だけでも候補化する。ただし短すぎる断片は誤検知防止のため使わない。
+    return seen.length >= 5 && wantedNames.some(wanted =>
+      seen.includes(wanted) || wanted.includes(seen));
   };
 
   // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
