@@ -133,6 +133,12 @@
       return groupCode === "A089" ? { ...slot, groupCode: "Z089" } : slot;
     });
 
+    const originalVariantMappings = state.variantMappings && typeof state.variantMappings === "object" && !Array.isArray(state.variantMappings)
+      ? state.variantMappings : {};
+    const variantMappings = { ...originalVariantMappings };
+    delete variantMappings["A089-1"];
+    delete variantMappings["A089-2"];
+
     const originalSeries = Array.isArray(state.productSeries) ? state.productSeries : [];
     const seriesByCode = new Map();
     for (const item of originalSeries) {
@@ -149,12 +155,14 @@
     const changed =
       JSON.stringify(candidates) !== JSON.stringify(migratedCandidates) ||
       JSON.stringify(originalSlots) !== JSON.stringify(prioritySlots) ||
-      JSON.stringify(originalSeries) !== JSON.stringify(productSeries);
+      JSON.stringify(originalSeries) !== JSON.stringify(productSeries) ||
+      JSON.stringify(originalVariantMappings) !== JSON.stringify(variantMappings);
 
     return {
       candidates: migratedCandidates,
       prioritySlots,
       productSeries,
+      variantMappings,
       changed,
       slotsChanged: JSON.stringify(originalSlots) !== JSON.stringify(prioritySlots),
       requiresReconfirmation,
