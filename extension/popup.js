@@ -546,7 +546,7 @@ async function refreshPopup() {
   const htmlSummary = htmlComparison?.summary;
   $("#productPageHtmlCollectionStatus").textContent = htmlSummary
     ? "HTML代替取得 " + htmlSnapshots.length + "件 ／ 両方 " + htmlSummary.both +
-      "件・一括JSONのみ " + htmlSummary.bulkOnly + "件・HTMLのみ " + htmlSummary.htmlOnly +
+      "件・HTML未取得（JSONのみ記録） " + htmlSummary.bulkOnly + "件・HTMLのみ " + htmlSummary.htmlOnly +
       "件・内容不一致 " + htmlSummary.conflicts + "件。HTML取得は.js失敗時のみ実行されます。"
     : "HTML代替取得データはまだありません。.js取得に失敗した商品があれば、通常ページHTMLの取得結果をここに保存します。";
   $("#exportProductPageHtmlComparison").disabled = !htmlComparison;
