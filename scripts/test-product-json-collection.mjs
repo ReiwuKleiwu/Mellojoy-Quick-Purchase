@@ -9,6 +9,7 @@ const catalog = [
  { code:"Z001", name:"贅沢スフレ" },
  { code:"Z001-1", name:"贅沢スフレ ノーマル", parentCode:"Z001", variantName:"ノーマル" },
  { code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム" },
+ { code:"Z002", name:"バター", texture:"もちもちもち" },
  { code:"D002", name:"スターウィッシュツリー ぬいぐるみブリスターパック", variantId:51281641570544 }
 ];
 const products = [
@@ -16,11 +17,13 @@ const products = [
    variants:[{id:100,sku:"Z001-1",title:"ノーマル",options:["ノーマル"],available:true},{id:101,sku:"Z001-2",title:"いちご",options:["いちご"],available:true}] },
  { id:2, handle:"mellojoy-a040", title:"もこもこ山の野菜＆フルーツパーティー【A040】", available:true,
    variants:[{id:400,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true}] },
+ { id:4, handle:"mellojoy-z002", title:"メロジョイ バター【Z002】", available:true,
+   variants:[{id:200,sku:"",title:"もちもちもち",options:["もちもちもち"],available:true},{id:201,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true}] },
  { id:3, handle:"mellojoy-d002", title:"Mellojoy スターウィッシュツリー ぬいぐるみブリスターパック【D002】", available:false,
    variants:[{id:51281641570544,sku:"",title:"Default Title",options:[],available:false}] }
 ];
 const audit = api.auditCatalog(catalog, products);
-assert.equal(audit.summary.candidateCount, 3, "親シリーズ行を除外して購入候補だけを監査する");
+assert.equal(audit.summary.candidateCount, 4, "親シリーズ行を除外して購入候補だけを監査する");
 assert.equal(audit.summary.proceedable, 2, "SKU完全一致と登録Variant IDで特定できる商品を進行可能にする");
 assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
