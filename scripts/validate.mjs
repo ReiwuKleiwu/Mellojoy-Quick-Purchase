@@ -230,17 +230,27 @@ assert.equal(d002?.enabledForPurchase, false, "D002は初期状態で購入OFF�
 
 const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
+const productMemoIndex = fs.readFileSync("products/README.md", "utf8");
+const documentedUnregisteredParentCodes = new Set(
+  [...productMemoIndex.matchAll(/^\|\s*(Z\d{3})\s*\|/gm)].map(match => match[1])
+);
 for (const directory of ["products/items", "products/series"]) {
   for (const filename of fs.readdirSync(directory)) {
     const match = filename.match(/^((?:A|D|Z)\d{3}(?:-\d{1,2})?)/i);
     if (!match) continue;
     const code = match[1].toUpperCase();
     const memo = fs.readFileSync(directory + "/" + filename, "utf8");
-    assert.ok(catalog.some(item => item.code === code), directory + "/" + filename + " が現行商品台帳に存在すること");
+    const catalogItem = catalog.find(item => item.code === code);
+    const isDocumentedUnregisteredParent = directory === "products/series" &&
+      documentedUnregisteredParentCodes.has(code) && catalog.some(item => item.parentCode === code);
+    assert.ok(catalogItem || isDocumentedUnregisteredParent,
+      directory + "/" + filename + " のコードが現行商品台帳または明示済み親コード一覧に存在すること");
     assert.ok(memo.toUpperCase().includes(code), directory + "/" + filename + " の本文にファイル名と同じ商品コードがあること");
     const memoStatus = memo.match(/確認ステータス:\*\*\s*(未確認|要確認|確認済み|コード不一致)/)?.[1];
-    if (memoStatus) assert.equal(memoStatus, catalog.find(item => item.code === code)?.status, directory + "/" + filename + " の確認ステータスが現行カタログと一致すること");
-    assert.ok(!/\b(?:Z067-2|Z072-5|Z072-10|Z027(?:-5|-8)?)/i.test(memo), directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
+    if (memoStatus && catalogItem) assert.equal(memoStatus, catalogItem.status,
+      directory + "/" + filename + " の確認ステータスが現行カタログと一致すること");
+    assert.ok(!/\b(?:Z067-2|Z072-5|Z072-10|Z027(?:-5|-8)?)/i.test(memo),
+      directory + "/" + filename + " に廃止済み候補コードが残っていないこと");
   }
 }
 
