@@ -42,7 +42,7 @@
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "Variant IDを確認できません");
     return { status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode };
   }
-  function auditCatalog(catalog, products) {
+  function auditCatalog(catalog, products, publishedProductCount = null) {
     const all = Array.isArray(catalog) ? catalog : [];
     const published = Array.isArray(products) ? products : [];
     const parentCodes = new Set(all.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
@@ -82,7 +82,7 @@
       else if (handleProducts.length === 1) { product = handleProducts[0]; matchReason = "registered-product-url"; }
       else if (possible.length === 1) { product = possible[0]; matchReason = "title-or-code"; }
       else if (possible.length > 1) {
-        return { code, name: candidate.name, classification: "要確認", reason: "複数の商品JSONが候補に一致しました", matchMode: "", productTitle: "", handle: "", variantId: null, availability: "不明", matchReason: "multiple-products" };
+        return { code, name: candidate.name, classification: "要確認", reason: "複数の商品JSONが候補に一致しました", matchMode: "", productTitle: "", handle: "", handles: possible.map(item => String(item.handle || "")).filter(Boolean), variantId: null, availability: "不明", matchReason: "multiple-products" };
       }
       if (!product) return { code, name: candidate.name, classification: "停止", reason: "取得した公式Product JSONに該当商品がありません", matchMode: "", productTitle: "", handle: "", variantId: null, availability: "未公開・未取得", matchReason: "not-found" };
       if (expectedHandle && String(product.handle || "") !== expectedHandle) {
@@ -97,6 +97,7 @@
       return {
         code, name: candidate.name, classification,
         reason: resolved.reason || (resolved.status === "matched" ? "商品・Variantを一意に特定できました（在庫ありを仮定した判定）" : ""),
+        handles: [String(product.handle || "")].filter(Boolean),
         matchMode: resolved.matchMode || "", productTitle: String(product.title || ""),
         handle: String(product.handle || ""), variantId: resolved.variantId || null,
         sku: String(variant?.sku || ""), variantTitle: String(variant?.title || ""),
@@ -106,7 +107,7 @@
     });
     const summary = {
       catalogCount: all.length, parentSeriesCount: all.length - candidates.length,
-      candidateCount: candidates.length, publishedProductCount: published.length,
+      candidateCount: candidates.length, publishedProductCount: Number.isFinite(Number(publishedProductCount)) ? Number(publishedProductCount) : published.length,
       proceedable: results.filter(item => item.classification === "進行可能").length,
       review: results.filter(item => item.classification === "要確認").length,
       stopped: results.filter(item => item.classification === "停止").length,
