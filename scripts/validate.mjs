@@ -132,7 +132,7 @@ assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && b
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 const productIdentityBundle = new Function(productIdentityUtils + "\nreturn globalThis.MellojoyProductIdentityUtils;")();
-const { extractOfficialProductIdentity, resolveProductVariant } = productIdentityBundle;
+const { extractOfficialProductIdentity, resolveProductVariant, resolvePurchasableProductVariantWithLearnedId } = productIdentityBundle;
 assert.ok(typeof resolveProductVariant === "function" && typeof extractOfficialProductIdentity === "function",
   "商品識別・Variant照合関数を独立ユーティリティからテストできること");
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
@@ -162,7 +162,20 @@ const cartWrongId = validateCartSnapshotForOptionalHints({ item_count: 1, items:
 assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止すること");
 
 const buildBatchCartPayload = productIdentityBundle.buildBatchCartPayload;
-assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544 }]), { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadはSKUなしでもvariant IDから生成できること");
+const d002PurchaseReady = resolvePurchasableProductVariantWithLearnedId(d002Candidate, d002Product, 51281641570544, null, d002Product.handle);
+assert.equal(d002PurchaseReady.status, "matched", "available=trueのVariantだけ購入可能判定を通過すること");
+assert.equal(d002PurchaseReady.inventoryVerified, true, "購入可能判定で在庫確認済みフラグを付与すること");
+const d002SoldOut = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
+  ...d002Product, variants: [{ ...d002Product.variants[0], available: false }]
+}, 51281641570544, null, d002Product.handle);
+assert.equal(d002SoldOut.reasonCode, "variant-sold-out", "available=falseは購入不可とすること");
+const d002Unknown = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
+  ...d002Product, variants: [{ ...d002Product.variants[0], available: undefined }]
+}, 51281641570544, null, d002Product.handle);
+assert.equal(d002Unknown.reasonCode, "variant-availability-unknown", "available欠落は購入不可とすること");
+assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544, inventoryVerified: true, available: true }]),
+  { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadは在庫確認済みVariantだけ生成できること");
+assert.throws(() => buildBatchCartPayload([{ variantId: 51281641570544 }]), "在庫確認フラグのないVariantのpayload生成を拒否すること");
 
 
 
