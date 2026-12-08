@@ -742,8 +742,11 @@
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
     const actualTitle = normalizeBatchText(product.title);
-    const expectedTitles = [candidate.name, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
-      .map(normalizeBatchText).filter(title => title.length >= 4);
+    const expectedTitles = [
+      candidate.name,
+      candidate.parentName,
+      ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
+    ].map(normalizeBatchText).filter(title => title.length >= 4);
     if (!actualTitle || !expectedTitles.some(expectedTitle =>
       actualTitle.includes(expectedTitle) || expectedTitle.includes(actualTitle))) {
       return result("failed", "product-title-mismatch", "商品名が登録情報と一致しません");
