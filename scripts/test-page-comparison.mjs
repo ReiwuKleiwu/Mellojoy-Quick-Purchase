@@ -69,7 +69,7 @@ console.log("オフライン実行: 公式サイト・カート・チェック�
 
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
 const helperStart = backgroundSource.indexOf("async function shouldRecordPageComparisonMetric(");
-const helperEnd = backgroundSource.indexOf("\nfunction japanClock(", helperStart);
+const helperEnd = backgroundSource.indexOf("\nasync function buildPageComparisonDeltaMetric(", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "バックグラウンドの永続重複判定関数を取得できる");
 const sessionState = {};
 const storage = {
