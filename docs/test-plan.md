@@ -38,6 +38,7 @@ GitHub Actionsで次を実行する。
 ## オフライン自動テスト
 
 - GitHub Actionsでは `scripts/test-monitor-network-cancellation.mjs` で監視世代の無効化、トップ/一覧の並行通信中断、古い応答の破棄、個別タイムアウトとの区別を検証する
+- GitHub Actionsでは `scripts/test-page-comparison.mjs` で約4分10秒・30秒間隔のcontent script再生成を模擬し、first-seenの永続重複抑止と同一商品コードのトップ/一覧初回検知時刻差を検証する
 
 - GitHub Actionsでは `scripts/test-purchase-network.mjs` と `scripts/test-batch-communication.mjs` で購入前通信の中断・継続条件をモック検証する
 - GitHub Actionsでは `scripts/benchmark-batch-flow.mjs` の1〜3商品別の旧順序・並列化後のp50と計測範囲をログに出力する。固定遅延の仮想計測であり、実サイトの速度保証には使わない
