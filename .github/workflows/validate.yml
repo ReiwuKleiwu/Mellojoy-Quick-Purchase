@@ -149,3 +149,21 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Chromium extension E2E
         run: xvfb-run -a node scripts/test-chromium-e2e.mjs
+
+  package-extension:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read extension version
+        id: version
+        run: |
+          VERSION="$(node -p "require('./extension/manifest.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Upload installable extension folder
+        uses: actions/upload-artifact@v6
+        with:
+          name: Mellojoy-Quick-Purchase-${{ steps.version.outputs.version }}
+          path: extension/
+          if-no-files-found: error
+          retention-days: 30
