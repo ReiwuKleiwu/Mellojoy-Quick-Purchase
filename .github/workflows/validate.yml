@@ -123,6 +123,23 @@ jobs:
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
           node --check scripts/test-chromium-e2e.mjs
+
+  chromium-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Cache Playwright package and Chromium
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-node24-playwright-1.57.0-chromium-v1
+          restore-keys: |
+            ${{ runner.os }}-node24-playwright-1.57.0-chromium-
       - name: Install Playwright
         run: npm install --no-save --package-lock=false playwright@1.57.0
       - name: Install Chromium for extension E2E
