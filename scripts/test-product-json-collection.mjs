@@ -41,4 +41,4 @@ const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュ�
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));
 assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "Product JSON未取得商品は停止として明示する");
-console.log("Product JSON collection audit tests passed: 10 assertions.");
+console.log("Product JSON collection audit tests passed: 11 assertions.");
