@@ -590,7 +590,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (index >= 0 && Number(records[index].fetchedAt) > snapshot.fetchedAt) return { ok: true, changed: false };
       if (index >= 0) records[index] = snapshot; else records.unshift(snapshot);
       records.sort((a, b) => Number(b.fetchedAt || 0) - Number(a.fetchedAt || 0));
-      const bounded = records.slice(0, 100);
+      let bounded = records.slice(0, 100);
+      while (bounded.length && JSON.stringify(bounded).length * 2 > 1024 * 1024) bounded.pop();
       const comparison = MellojoyProductPageHtmlUtils.compareProductSources(state.productJsonSnapshots || [], bounded);
       await chrome.storage.local.set({
         productPageHtmlSnapshots: bounded,
