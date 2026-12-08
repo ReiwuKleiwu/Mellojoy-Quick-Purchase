@@ -172,6 +172,9 @@ GitHub Actionsで次を実行する。
 - [x] MAIN-worldページブリッジが初期JSONと後からDOMへ追加されたJSON scriptを読み取る
 - [x] テスト中の公式ショップURLはPlaywrightのローカル応答で置き換え、外部通信を遮断する
 - [x] 選択済み候補から実Content ScriptのProduct JSON取得・商品名・商品コード・Handle照合を実行する
+- [x] A035のProduct JSON HTTP 404を再現し、同一Handleの商品ページHTMLへフォールバックする
+- [x] HTML埋め込み商品データから登録済みVariant ID（49705257763056）を取得し、実カート検証・チェックアウト遷移まで確認する
+- [x] HTML内Variant ID欠落・別Variant ID・別商品コード・HTML取得失敗ではカート追加せず停止する
 - [x] 登録Variant IDがない候補について、SKU完全一致でVariant IDを一意に解決する
 - [x] カート事前確認で空カートを確認してから、解決したVariant ID・数量1を1回の `/cart/add.js` POSTで送る
 - [x] 追加後に公式カートJSONを再取得し、Variant ID・商品名・数量の全体照合が成功した場合だけチェックアウトへ遷移する
