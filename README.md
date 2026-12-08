@@ -33,7 +33,8 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 - [x] 事前の公式確認・購入ON状態に依存せず、購入優先枠の商品を検知
 - [x] 親シリーズコードと子バリエーションコードの照合
 - [x] 第1〜第3希望の同時検知と優先順位順の候補整理
-- [x] 公開Shopify Product JSONを並列取得し、商品名・商品CD・handle・variant IDを確認（在庫状態は診断情報）\n- [x] .js取得失敗時だけ通常商品ページHTMLを代替取得し、JSON-LD・ShopifyAnalytics・埋め込みJSONから商品・Variant情報を解析
+- [x] 公開Shopify Product JSONを並列取得し、商品名・商品CD・handle・variant IDを確認（在庫状態は診断情報）
+- [x] .js取得失敗時だけ通常商品ページHTMLを代替取得し、JSON-LD・ShopifyAnalytics・埋め込みJSONから商品・Variant情報を解析
 - [x] Shopify Cart APIで複数商品を1回のリクエストで一括追加
 - [x] 公式カート全体をvariant ID・商品名・数量で厳密照合（SKU・variant titleは取得状況をログに記録）
 - [x] カート追加確認後のチェックアウト画面への移動
