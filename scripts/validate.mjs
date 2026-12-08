@@ -23,6 +23,22 @@ assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id=
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
 assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js")'), "Service Workerで発見商品重複判定ユーティリティを先に読み込むこと");
+assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
+  background.includes("/products.json?limit=") &&
+  background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
+  background.includes("relevantHandles") &&
+  background.includes("collectedHandles"), "全商品Product JSON収集はページ上限・候補照合・今回取得Handleを記録すること");
+const collectionStart = background.indexOf("async function runProductJsonCollection()");
+const collectionEnd = background.indexOf("chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {", collectionStart);
+assert.ok(collectionStart >= 0 && collectionEnd > collectionStart, "独立したProduct JSON収集関数を特定できること");
+const collectionSource = background.slice(collectionStart, collectionEnd);
+assert.ok(collectionSource.includes('credentials: "omit"') &&
+  !collectionSource.includes("/cart/add.js") &&
+  !collectionSource.includes("/checkout"), "全商品JSON収集は認証情報を送らずカート・チェックアウトに触れないこと");
+assert.ok(popupHtml.includes('id="scheduleProductJsonCollection"') &&
+  popupHtml.includes('id="runProductJsonAudit"') &&
+  popupHtml.includes('id="exportProductJsonAudit"') &&
+  popupScript.includes("MellojoyProductJsonCollectionUtils.auditCatalog"), "ポップアップから収集予約・候補照合・結果出力ができること");
 assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('src="discovery-utils.js"') < popupHtml.indexOf('src="popup.js"'), "ポップアップで発見商品重複判定ユーティリティを先に読み込むこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
 assert.ok(popupScript.includes("① 既存商品に統合") && popupScript.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
