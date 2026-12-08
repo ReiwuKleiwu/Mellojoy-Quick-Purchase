@@ -17,6 +17,8 @@ jobs:
           node-version: 24
       - name: Validate manifest and product catalog
         run: node scripts/validate.mjs
+      - name: Test canonical catalog and local data merge
+        run: node scripts/test-catalog-sync.mjs
       - name: Test A089 to Z089 local catalog migration
         run: node scripts/test-catalog-migration.mjs
       - name: Check generated product catalog documentation
@@ -107,6 +109,8 @@ jobs:
           node --check extension/performance-log-utils.js
           node --check scripts/test-performance-log-utils.mjs
           node --check extension/catalog-migration-utils.js
+          node --check extension/catalog-sync-utils.js
+          node --check scripts/test-catalog-sync.mjs
           node --check scripts/test-catalog-migration.mjs
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
