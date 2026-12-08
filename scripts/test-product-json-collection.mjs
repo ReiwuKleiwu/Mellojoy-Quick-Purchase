@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const context = { URL, Date, JSON, Array, Object, String, Number, RegExp, Math, Map, Set, Error, globalThis: null };
+context.globalThis = context;
+vm.runInNewContext(fs.readFileSync("extension/product-json-collection-utils.js", "utf8"), context);
+const api = context.MellojoyProductJsonCollectionUtils;
+const catalog = [
+ { code:"Z001", name:"贅沢スフレ" },
+ { code:"Z001-1", name:"贅沢スフレ ノーマル", parentCode:"Z001", variantName:"ノーマル" },
+ { code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム" },
+ { code:"D002", name:"スターウィッシュツリー ぬいぐるみブリスターパック", variantId:51281641570544 }
+];
+const products = [
+ { id:1, handle:"mellojoy-souffle", title:"メロジョイ 贅沢スフレ【Z001】", available:true,
+   variants:[{id:100,sku:"Z001-1",title:"ノーマル",options:["ノーマル"],available:true},{id:101,sku:"Z001-2",title:"いちご",options:["いちご"],available:true}] },
+ { id:2, handle:"mellojoy-a040", title:"もこもこ山の野菜＆フルーツパーティー【A040】", available:true,
+   variants:[{id:400,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true}] },
+ { id:3, handle:"mellojoy-d002", title:"Mellojoy スターウィッシュツリー ぬいぐるみブリスターパック【D002】", available:false,
+   variants:[{id:51281641570544,sku:"",title:"Default Title",options:[],available:false}] }
+];
+const audit = api.auditCatalog(catalog, products);
+assert.equal(audit.summary.candidateCount, 3, "親シリーズ行を除外して購入候補だけを監査する");
+assert.equal(audit.summary.proceedable, 2, "SKU完全一致と登録Variant IDで特定できる商品を進行可能にする");
+assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
+assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
+assert.equal(audit.results.find(x=>x.code==="D002").classification, "進行可能", "売り切れでも在庫あり仮定の識別可否は維持する");
+assert.equal(api.resolveVariant({code:"A040",name:"もこもこ山の野菜＆フルーツパーティー",texture:"ムースクリーム"}, products[1]).status, "matched");
+const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜＆フルーツパーティー",texture:"ムースクリーム"}, {
+ ...products[1], variants:[...products[1].variants,{id:401,sku:"",title:"別種",options:["別種"],available:true}]
+});
+assert.equal(ambiguous.status, "ambiguous", "option名だけで複数Variantを選択しない");
+const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[2], 999);
+assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
+const missing = api.auditCatalog(catalog, products.slice(1));
+assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "Product JSON未取得商品は停止として明示する");
+console.log("Product JSON collection audit tests passed: 8 assertions.");
