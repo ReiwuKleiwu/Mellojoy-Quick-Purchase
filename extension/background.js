@@ -808,8 +808,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }).catch(() => {});
       // 学習済みVariantマッピングはチェックアウト遷移に必須ではないため、遷移要求後に保存する。
       const checkoutPreparationStartedAt = Date.now();
-      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
-      const variantMappingsChanged = JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {});
       const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
         expectedCandidates.map(candidate => {
           const cartItem = result.items.find(item => item.code === candidate.code);
@@ -847,7 +845,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
         });
       }
-      if (variantMappingsChanged) await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
+      // Variant学習データの構築・保存はCheckout遷移要求の後に行い、画面遷移を待たせない。
+      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
+      if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
+        await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
+      }
     });
     purchaseQueue = task.catch(() => {});
     task.then(() => sendResponse({ ok: true })).catch(error => {
