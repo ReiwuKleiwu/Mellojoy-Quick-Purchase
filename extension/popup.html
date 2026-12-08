@@ -107,6 +107,15 @@
     </section>
     <section class="discovery-section">
       <div class="section-head"><h2>新しく見つかった商品</h2><span id="discoveryCount" class="count">0件</span></div>
+      <div class="discovery-keyword-settings">
+        <label for="discoveryKeywords">新商品検知キーワード（1行に1つ）</label>
+        <textarea id="discoveryKeywords" rows="3" placeholder="例：チョコレコード\n桜シーズン\n新作スフレ"></textarea>
+        <div class="discovery-keyword-actions">
+          <button id="saveDiscoveryKeywords" type="button" class="small-button">キーワードを保存</button>
+          <span id="discoveryKeywordStatus" class="hint">キーワード未設定</span>
+        </div>
+        <p class="hint">商品名に含まれるキーワードを検知候補として記録します。1つでも一致すれば対象です。キーワード一致だけで購入・カート追加することはありません。</p>
+      </div>
       <div id="discoveredList" class="candidate-list"></div>
       <p class="hint">既存商品と商品名・商品URLが一致する候補は自動で除外します。残った商品は「既存商品に統合」または「新規登録」から選べます。希望順位・購入対象は自動変更されません。</p>
     </section>

@@ -5,6 +5,24 @@
       .replace(/(?:^|\s)(?:A|D|Z)\d{3}(?:-\d{1,2})?(?=$|\s)/gi, " ")
       .replace(/[\s　·・‐‑–—ー:：,，.。()（）\[\]【】「」『』]/g, "");
   }
+  function normalizeKeyword(value) {
+    return String(value || "").normalize("NFKC").toLocaleLowerCase("ja")
+      .replace(/[\\s　·・‐‑–—ー:：,，.。()（）\\[\\]【】「」『』]/g, "");
+  }
+  function matchKeywords(item, keywords) {
+    const title = normalizeKeyword([item?.name, item?.title, item?.productTitle].filter(Boolean).join(" "));
+    if (!title) return [];
+    const matches = [];
+    const seen = new Set();
+    for (const raw of Array.isArray(keywords) ? keywords : []) {
+      const keyword = String(raw || "").trim();
+      const normalized = normalizeKeyword(keyword);
+      if (normalized.length < 2 || seen.has(normalized) || !title.includes(normalized)) continue;
+      seen.add(normalized);
+      matches.push(keyword);
+    }
+    return matches;
+  }
   function normalizeProductUrl(value) {
     try {
       const url = new URL(String(value || ""));
@@ -27,5 +45,5 @@
   function removeCatalogDuplicates(discoveries, candidates) {
     return (Array.isArray(discoveries) ? discoveries : []).filter(item => !findCatalogDuplicate(item, candidates));
   }
-  root.MellojoyDiscoveryUtils = { normalizeName, normalizeProductUrl, findCatalogDuplicate, removeCatalogDuplicates };
+  root.MellojoyDiscoveryUtils = { normalizeName, normalizeKeyword, matchKeywords, normalizeProductUrl, findCatalogDuplicate, removeCatalogDuplicates };
 })(typeof self !== "undefined" ? self : globalThis);
