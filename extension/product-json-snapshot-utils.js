@@ -1,7 +1,7 @@
 (() => {
   "use strict";
-  const MAX_PRODUCTS = 120, MAX_VERSIONS_PER_PRODUCT = 3;
-  const MAX_TOTAL_BYTES = 1.5 * 1024 * 1024, MAX_SNAPSHOT_BYTES = 32 * 1024;
+  const MAX_PRODUCTS = 250, MAX_VERSIONS_PER_PRODUCT = 3;
+  const MAX_TOTAL_BYTES = 3 * 1024 * 1024, MAX_SNAPSHOT_BYTES = 32 * 1024;
   const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
   const integer = v => Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null;
   const officialUrl = value => { try { const u = new URL(String(value || "")); return u.protocol === "https:" && (u.hostname === "www.mellojoyjapan.com" || u.hostname.endsWith(".shopify.com")) ? u.href : ""; } catch { return ""; } };
