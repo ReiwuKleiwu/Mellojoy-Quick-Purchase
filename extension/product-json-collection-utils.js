@@ -86,7 +86,7 @@
       }
       if (!product) return { code, name: candidate.name, classification: "停止", reason: "取得した公式Product JSONに該当商品がありません", matchMode: "", productTitle: "", handle: "", variantId: null, availability: "未公開・未取得", matchReason: "not-found" };
       if (expectedHandle && String(product.handle || "") !== expectedHandle) {
-        return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", variantId: null, availability: "不明", matchReason };
+        return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", handles: [String(product.handle || "")].filter(Boolean), variantId: null, availability: "不明", matchReason };
       }
       const resolved = resolveVariant(prepared, product, expectedId);
       const variant = resolved.variant;
@@ -107,7 +107,7 @@
     });
     const summary = {
       catalogCount: all.length, parentSeriesCount: all.length - candidates.length,
-      candidateCount: candidates.length, publishedProductCount: Number.isFinite(Number(publishedProductCount)) ? Number(publishedProductCount) : published.length,
+      candidateCount: candidates.length, publishedProductCount: publishedProductCount !== null && publishedProductCount !== undefined && Number.isFinite(Number(publishedProductCount)) ? Number(publishedProductCount) : published.length,
       proceedable: results.filter(item => item.classification === "進行可能").length,
       review: results.filter(item => item.classification === "要確認").length,
       stopped: results.filter(item => item.classification === "停止").length,
