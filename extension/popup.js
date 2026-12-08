@@ -315,6 +315,74 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
     host.append(wrap);
   });
 }
+
+function purchaseProgressState(session, code, testRun) {
+  const activeCandidates = Array.isArray(session?.batchCandidates) ? session.batchCandidates : [];
+  const isActive = activeCandidates.some(item => item.code === code) || session?.code === code;
+  if (isActive) {
+    if (["opening-product", "adding-to-cart"].includes(session.status))
+      return { label: "在庫・Variant確認中", detail: "公式情報を照合しています", tone: "working" };
+    if (["cart-added", "checking-cart"].includes(session.status))
+      return { label: "カート投入済み", detail: "カート内容を照合しています", tone: "working" };
+    if (session.status === "checkout-opening")
+      return { label: "Checkoutへ移動中", detail: "カート検証後に画面を開いています", tone: "working" };
+    if (session.status === "checkout-ready")
+      return { label: "Checkout到達", detail: "注文内容の最終確認待ちです", tone: "success" };
+    if (session.status === "completed")
+      return { label: "注文完了を記録", detail: "注文完了の記録済みです", tone: "success" };
+    if (["stopped", "error"].includes(session.status))
+      return { label: session.status === "error" ? "要確認" : "停止", detail: session.reason || "購入処理が停止しました", tone: "warning" };
+  }
+  if ((testRun?.candidates || []).some(item => item.code === code))
+    return { label: "検知済み（テスト）", detail: "検知のみモードの記録です。購入処理は行っていません", tone: "neutral" };
+  return { label: "未検出", detail: "販売ページでの検知を待っています", tone: "neutral" };
+}
+
+function renderPurchaseProgress(candidates, slots, session, testRun) {
+  const host = $("#purchaseProgressList");
+  const selected = normalizePrioritySlots(slots, candidates)
+    .map((slot, index) => ({ ...slot, priority: index + 1 }))
+    .filter(slot => slot.variantCode);
+  host.replaceChildren();
+  $("#purchaseProgressCount").textContent = selected.length + "商品";
+  if (!selected.length) {
+    const empty = document.createElement("p");
+    empty.className = "purchase-progress-empty";
+    empty.textContent = "購入希望に商品を登録すると、ここに状況が表示されます。";
+    host.append(empty);
+    return;
+  }
+  for (const slot of selected) {
+    const item = candidates.find(candidate => candidate.code === slot.variantCode);
+    if (!item) continue;
+    const row = document.createElement("article");
+    row.className = "purchase-progress-item";
+    row.dataset.productCode = item.code;
+    const image = document.createElement("img");
+    image.className = "purchase-progress-thumb";
+    image.alt = "";
+    image.loading = "lazy";
+    if (item.imageUrl) image.src = item.imageUrl;
+    image.hidden = !item.imageUrl;
+    const body = document.createElement("div");
+    body.className = "purchase-progress-body";
+    const heading = document.createElement("strong");
+    heading.textContent = "第" + slot.priority + "希望 · " + (item.customName || item.name || item.code);
+    const meta = document.createElement("small");
+    meta.textContent = item.code + (item.variantName ? " ／ " + item.variantName : "");
+    const state = purchaseProgressState(session, item.code, testRun);
+    const status = document.createElement("span");
+    status.className = "purchase-progress-status " + state.tone;
+    status.textContent = state.label;
+    const detail = document.createElement("small");
+    detail.className = "purchase-progress-detail";
+    detail.textContent = state.detail;
+    body.append(heading, meta, status, detail);
+    row.append(image, body);
+    host.append(row);
+  }
+}
+
 async function refreshPopup() {
   await ensureSeedCatalog();
   const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots"]);
@@ -398,6 +466,7 @@ async function refreshPopup() {
   $("#resetPurchase").disabled = !canResetPurchase(session.status);
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
+  renderPurchaseProgress(candidates, state.prioritySlots || ["", "", ""], session, (state.detectionTestRuns || []).at(-1));
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);

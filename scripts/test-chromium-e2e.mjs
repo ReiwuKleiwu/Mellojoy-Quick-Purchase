@@ -57,6 +57,32 @@ try {
   assert.ok(!initialState.purchaseSession || initialState.purchaseSession.status === "idle",
     "A fresh E2E profile must have no active purchase session");
 
+  // Purchase progress shows only selected wishlist items, in priority order,
+  // and immediately removes rows when a slot is cleared.
+  const seededCandidates = await popup.evaluate(() =>
+    new Promise(resolve => chrome.storage.local.get("candidates", state => resolve(state.candidates || [])))
+  );
+  const progressCandidates = seededCandidates.slice(0, 3);
+  assert.equal(progressCandidates.length, 3, "The seeded catalog must provide three progress-panel fixtures");
+  const progressSlots = progressCandidates.map(item => ({
+    groupCode: item.parentCode || item.code, variantCode: item.code
+  }));
+  await popup.evaluate(slots => new Promise(resolve =>
+    chrome.storage.local.set({ prioritySlots: slots }, resolve)
+  ), progressSlots);
+  await popup.waitForFunction(() => document.querySelectorAll("#purchaseProgressList [data-product-code]").length === 3);
+  const displayedProgressCodes = await popup.locator("#purchaseProgressList [data-product-code]").evaluateAll(rows =>
+    rows.map(row => row.dataset.productCode)
+  );
+  assert.deepEqual(displayedProgressCodes, progressCandidates.map(item => item.code),
+    "The progress panel must contain only wishlist items in their saved priority order");
+  await popup.evaluate(slot => new Promise(resolve =>
+    chrome.storage.local.set({ prioritySlots: [slot, { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }] }, resolve)
+  ), progressSlots[1]);
+  await popup.waitForFunction(() => document.querySelectorAll("#purchaseProgressList [data-product-code]").length === 1);
+  assert.equal(await popup.locator("#purchaseProgressList [data-product-code]").getAttribute("data-product-code"),
+    progressCandidates[1].code, "Clearing wishlist slots must remove their progress rows without touching catalog entries");
+
   const page = await context.newPage();
   await page.addInitScript(() => {
     window.__e2ePageStateSnapshots = [];

@@ -23,6 +23,12 @@
         <button id="markOrderComplete" type="button" disabled>注文完了を記録</button>
         <button id="resetPurchase" type="button" disabled>購入ロックを解除</button>
       </div>
+      <section class="purchase-progress" aria-live="polite">
+        <div class="section-head"><h2>購入状況</h2><span id="purchaseProgressCount" class="count">0商品</span></div>
+        <div id="purchaseProgressList" class="purchase-progress-list">
+          <p class="purchase-progress-empty">購入希望に商品を登録すると、ここに状況が表示されます。</p>
+        </div>
+      </section>
       <div class="detection-test">
         <strong>複数ページ検知の安全テスト</strong>
         <p class="hint">ONにすると、トップページと商品一覧の統合候補だけを記録します。商品JSON照合・カート追加・チェックアウトには進みません。</p>
