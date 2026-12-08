@@ -5,56 +5,21 @@ import assert from "node:assert/strict";
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 
-function extract(source, startText, endText, label) {
-  const start = source.indexOf(startText);
-  const end = source.indexOf(endText, start);
-  assert.ok(start >= 0 && end > start, label + "を本番コードから抽出できる");
-  return source.slice(start, end).trim();
-}
+const identityUtilsSource = fs.readFileSync("extension/product-identity-utils.js", "utf8");
+const identityUtils = vm.runInNewContext(
+  identityUtilsSource + "\nglobalThis.MellojoyProductIdentityUtils",
+  { URL, decodeURIComponent }
+);
+const {
+  buildBatchCartPayload,
+  normalizeBatchText,
+  extractOfficialProductIdentity,
+  resolveProductVariant,
+  buildVariantFailureDiagnostic,
+  buildRejectedCandidateRecord,
+  resolveProductVariantWithLearnedId
+} = identityUtils;
 
-const validatorSource = extract(
-  background,
-  "function validateCartSnapshot(",
-  "\n\nfunction buildVerifiedVariantMappings",
-  "一括カート検証関数"
-);
-const validateCartSnapshot = vm.runInNewContext(
-  "(" + validatorSource + ")",
-  { String, Number, Set, Map, Array }
-);
-
-const payloadSource = extract(
-  contentScript,
-  "function buildBatchCartPayload(",
-  "\n  function shopifyAjaxPath",
-  "一括カートpayload生成関数"
-);
-const buildBatchCartPayload = vm.runInNewContext(
-  "(" + payloadSource + ")",
-  { String, Number, Set, Array, Error }
-);
-
-const resolverSource = extract(
-  contentScript,
-  "function normalizeBatchText(",
-  "\n  async function startBatchPurchase(",
-  "Product JSONバリエーション照合関数"
-);
-const resolverHarness = vm.runInNewContext(
-  "(function(){ " + resolverSource + "; return { normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic }; })()",
-  { String, Number, Array, URL, decodeURIComponent }
-);
-const { extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic } = resolverHarness;
-const rejectedRecordSource = extract(
-  contentScript,
-  "function buildRejectedCandidateRecord(",
-  "\n  function resolveProductVariantWithLearnedId(",
-  "商品照合失敗診断の保存関数"
-);
-const buildRejectedCandidateRecord = vm.runInNewContext(
-  "(" + rejectedRecordSource + ")",
-  { String }
-);
 const z072Candidate = {
   code: "Z072-2",
   name: "メロジョイ贅沢スフレ ノーマル",
