@@ -74,7 +74,9 @@ assert.ok(helperStart >= 0 && helperEnd > helperStart, "バックグラウンド
 const sessionState = {};
 const storage = {
   session: {
-    get: async key => ({ [key]: sessionState[key] }),
+    get: async keys => Array.isArray(keys)
+      ? Object.fromEntries(keys.map(key => [key, sessionState[key]]))
+      : { [keys]: sessionState[keys] },
     set: async values => Object.assign(sessionState, values)
   }
 };
@@ -96,4 +98,101 @@ assert.equal(await shouldRecord({ ...metric, pageType:"collection" }), true, "�
 assert.equal(await shouldRecord({ ...metric, event:"stock-state-change" }), true, "在庫状態変化イベントは重複抑止しない");
 assert.equal(await shouldRecord({ ...metric, productCode:"A040" }), true, "別商品コードは初回記録する");
 assert.equal(Object.keys(sessionState.pageComparisonMetricKeys).length, 3, "同日分のイベントキーだけを保持する");
+
+// Simulate a 4m10s monitoring window with a content-script reload every 30 seconds.
+// Each fresh content-script Map emits first-seen again, but session storage must persistently keep one.
+const repeatedState = {};
+const repeatedStorage = {
+  session: {
+    get: async keys => Array.isArray(keys)
+      ? Object.fromEntries(keys.map(key => [key, repeatedState[key]]))
+      : { [keys]: repeatedState[keys] },
+    set: async values => Object.assign(repeatedState, values)
+  }
+};
+const shouldRecordRepeated = vm.runInNewContext(
+  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
+  { chrome: { storage: repeatedStorage }, URL, Date, Object, String, Number, Intl, japanDate }
+);
+const repeatedProduct = {
+  code: "A035", name: "ミニランド",
+  url: "https://www.mellojoyjapan.com/products/mellojoy-a035",
+  state: "unknown"
+};
+let contentFirstSeenCount = 0;
+let persistedFirstSeenCount = 0;
+for (let elapsedMs = 0; elapsedMs <= 240000; elapsedMs += 30000) {
+  const eventsAfterReload = buildEvents("homepage", [repeatedProduct], new Map(), 100000 + elapsedMs);
+  assert.equal(eventsAfterReload.length, 1, "各30秒後のcontent script再生成はfirst-seenを再送する");
+  contentFirstSeenCount += eventsAfterReload.length;
+  if (await shouldRecordRepeated({ ...eventsAfterReload[0], source: "page-comparison" })) {
+    persistedFirstSeenCount += 1;
+  }
+}
+assert.equal(contentFirstSeenCount, 9, "0〜4分の30秒間隔で9回の再検知を再現する");
+assert.equal(persistedFirstSeenCount, 1, "約4分10秒相当の監視中、永続記録は初回1件だけに抑止する");
+
+// Build and verify a cross-page timestamp delta for the same product code.
+const deltaState = {};
+const deltaStorage = {
+  session: {
+    get: async keys => Array.isArray(keys)
+      ? Object.fromEntries(keys.map(key => [key, deltaState[key]]))
+      : { [keys]: deltaState[keys] },
+    set: async values => Object.assign(deltaState, values)
+  }
+};
+const deltaContext = { chrome: { storage: deltaStorage }, URL, Date, Object, String, Number, Math, Intl, japanDate };
+const shouldRecordDelta = vm.runInNewContext(
+  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")", deltaContext
+);
+const deltaStart = backgroundSource.indexOf("async function buildPageComparisonDeltaMetric(");
+const deltaEnd = backgroundSource.indexOf("\\nfunction japanClock(", deltaStart);
+assert.ok(deltaStart >= 0 && deltaEnd > deltaStart, "トップ/一覧の初回検知差分生成関数を取得できる");
+const buildDelta = vm.runInNewContext(
+  "(" + backgroundSource.slice(deltaStart, deltaEnd).trim() + ")", deltaContext
+);
+const homepageMetric = {
+  source: "page-comparison", event: "first-seen", pageType: "homepage",
+  productCode: "A035", productUrl: "https://www.mellojoyjapan.com/products/mellojoy-a035",
+  firstSeenAt: 100000, observedAt: 100000
+};
+const collectionMetric = {
+  ...homepageMetric, pageType: "collection", firstSeenAt: 103250, observedAt: 103250
+};
+assert.equal(await shouldRecordDelta(homepageMetric), true);
+assert.equal(await buildDelta(homepageMetric), null, "片方だけの検知では差分を作らない");
+assert.equal(await shouldRecordDelta(collectionMetric), true);
+const homepageEarlierDelta = await buildDelta(collectionMetric);
+assert.equal(homepageEarlierDelta.productCode, "A035");
+assert.equal(homepageEarlierDelta.homepageFirstSeenAt, 100000);
+assert.equal(homepageEarlierDelta.collectionFirstSeenAt, 103250);
+assert.equal(homepageEarlierDelta.collectionMinusHomepageMs, 3250, "一覧がトップより3250ms遅いことを記録する");
+assert.equal(homepageEarlierDelta.absoluteDeltaMs, 3250);
+assert.equal(homepageEarlierDelta.firstSeenEarlierOn, "homepage");
+assert.equal(await buildDelta(collectionMetric), null, "同一商品コードの差分は1日1回だけ記録する");
+
+const reverseHome = {
+  ...homepageMetric, productCode: "Z089", firstSeenAt: 208500, observedAt: 208500
+};
+const reverseCollection = {
+  ...collectionMetric, productCode: "Z089", firstSeenAt: 207000, observedAt: 207000
+};
+assert.equal(await shouldRecordDelta(reverseCollection), true);
+assert.equal(await buildDelta(reverseCollection), null);
+assert.equal(await shouldRecordDelta(reverseHome), true);
+const collectionEarlierDelta = await buildDelta(reverseHome);
+assert.equal(collectionEarlierDelta.collectionMinusHomepageMs, -1500, "一覧がトップより1500ms早い場合は負の差分を記録する");
+assert.equal(collectionEarlierDelta.firstSeenEarlierOn, "collection");
+
+const metricsHandlerStart = backgroundSource.indexOf('if (message?.type === "PERFORMANCE_METRICS")');
+const metricsHandlerEnd = backgroundSource.indexOf('if (message?.type === "PRODUCT_DETECTIONS")', metricsHandlerStart);
+const metricsHandler = backgroundSource.slice(metricsHandlerStart, metricsHandlerEnd);
+assert.ok(metricsHandler.includes("buildPageComparisonDeltaMetric(metrics)"),
+  "ページ比較イベント受信時にトップ/一覧の差分生成を呼び出す");
+assert.ok(metricsHandler.includes("addPerformanceMetric(deltaMetric)"),
+  "生成した差分を性能ログへ保存する");
+
 console.log("バックグラウンド永続重複抑止テスト: PASS（再読み込み・ページ別・状態変化・別SKU）");
+console.log("4分10秒相当の再読み込みシミュレーション: content scriptの9回再検知を永続ログ1件へ抑止");
+console.log("トップ/一覧の検知時刻差: 同一商品コードの差分・先行ページ・重複記録防止を確認");
