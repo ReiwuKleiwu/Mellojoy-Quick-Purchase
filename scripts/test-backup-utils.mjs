@@ -42,7 +42,8 @@ assert.equal(merged.imageLibrary[0].id, "unassigned-image", "未割り当て画�
 assert.equal(merged.candidates.find(x => x.code === "A035").imageUrl, "https://cdn.shopify.com/s/files/1/0000/local.webp", "現在PCの商品画像URLを保持する");
 assert.equal(merged.productJsonSnapshots.length, 1, "商品JSON履歴をhandle単位で重複排除する");
 assert.equal(merged.productJsonSnapshots[0].versions.length, 2, "別PCで取得した商品JSON履歴を統合する");
-assert.equal(merged.productPageHtmlSnapshots.length, 1, "HTML取得履歴をHandle単位で重複排除する");\nassert.equal(merged.productPageHtmlSnapshots[0].fetchedAt, 2, "より新しいHTML取得結果を保持する");
+assert.equal(merged.productPageHtmlSnapshots.length, 1, "HTML取得履歴をHandle単位で重複排除する");
+assert.equal(merged.productPageHtmlSnapshots[0].fetchedAt, 2, "より新しいHTML取得結果を保持する");
 assert.equal(merged.enabled, false);
 assert.equal(merged.purchaseSession.status, "idle");
 assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの希望枠を復元する");
