@@ -10,7 +10,8 @@ function simulateFastPurchaseFlow({
   stageMs,
   cart = { itemCount: 1, variantId: 710006, sku: "Z071-6", quantity: 1 },
   expectedVariantId = 710006,
-  variantMatches = true
+  variantMatches = true,
+  inventoryAvailable = true
 }) {
   const stages = [];
   let elapsedMs = 0;
@@ -27,6 +28,9 @@ function simulateFastPurchaseFlow({
   record("商品情報・variant ID照合", stageMs.verifyProduct);
   if (!variantMatches) {
     return { ok: false, stoppedAt: "商品情報・variant ID照合", reason: "variant ID不一致", elapsedMs, stages };
+  }
+  if (inventoryAvailable !== true) {
+    return { ok: false, stoppedAt: "商品情報・variant ID照合", reason: inventoryAvailable === false ? "在庫切れ" : "在庫不明", elapsedMs, stages };
   }
 
   record("カート投入", stageMs.addToCart);
@@ -89,15 +93,21 @@ const skuMismatchOnly = simulateFastPurchaseFlow({
 });
 assert.equal(skuMismatchOnly.ok, true, "variant IDが一致していればSKU不一致だけでは停止しない");
 
-const unavailableButIdentified = simulateFastPurchaseFlow({
+const soldOut = simulateFastPurchaseFlow({
   stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
   inventoryAvailable: false
 });
-assert.equal(unavailableButIdentified.ok, true, "available=falseでも商品とvariant IDを特定できればチェックアウトへ進む");
-assert.equal(unavailableButIdentified.stages.some(stage => stage.name === "カート投入"), true, "在庫状態の確認を待たずにカート追加を試みる");
+assert.equal(soldOut.ok, false, "available=falseは商品とvariant IDを特定できても停止する");
+assert.equal(soldOut.stages.some(stage => stage.name === "カート投入"), false, "売り切れVariantはカートへ追加しない");
+const availabilityUnknown = simulateFastPurchaseFlow({
+  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
+  inventoryAvailable: null
+});
+assert.equal(availabilityUnknown.ok, false, "在庫不明は停止する");
+assert.equal(availabilityUnknown.stages.some(stage => stage.name === "カート投入"), false, "在庫不明Variantはカートへ追加しない");
 
 console.log("3秒以内・高速購入フロー模擬テスト");
 console.log(`正常ケース: ${fast.elapsedMs}ms / ${TARGET_MS}ms ${fast.withinTarget ? "PASS" : "FAIL"}`);
 console.log(`遅延ケース: ${slow.elapsedMs}ms / ${TARGET_MS}ms ${slow.withinTarget ? "PASS" : "TARGET MISS"}`);
-console.log("安全停止テスト: variant ID不一致 / 余分な商品、在庫情報なし・SKU不一致のみ許容 PASS");
+console.log("安全停止テスト: variant ID不一致 / 余分な商品 / 在庫なし・不明をカート追加前に除外 PASS");
 console.log("注意: すべて固定遅延によるオフライン模擬値。実サイトの速度を示すものではありません。");
