@@ -45,6 +45,8 @@ jobs:
         run: node scripts/test-detection.mjs
       - name: Test thumbnail assignment scenarios
         run: node scripts/test-thumbnails.mjs
+      - name: Test official thumbnail collector
+        run: node scripts/test-thumbnail-collector.mjs
       - name: Test discovered product duplicate filtering
         run: node scripts/test-discovery-utils.mjs
       - name: Test 3-second fast purchase flow simulation
@@ -107,6 +109,8 @@ jobs:
           node --check extension/page-bridge.js
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js
+          node --check extension/official-thumbnail-collector.js
+          node --check scripts/test-thumbnail-collector.mjs
           node --check extension/discovery-utils.js
           node --check scripts/test-discovery-utils.mjs
           node --check extension/backup-utils.js
