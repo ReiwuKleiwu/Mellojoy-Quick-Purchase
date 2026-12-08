@@ -179,7 +179,7 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-net
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js")'), "Service WorkerでProduct JSON保存ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js")'), "Service WorkerでProduct JSON保存ユーティリティを先に読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
 assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
 assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
