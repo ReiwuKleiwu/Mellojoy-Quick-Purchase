@@ -29,7 +29,8 @@ assert.ok(background.includes('"product-page-html-utils.js"') &&
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
 assert.ok(contentScript.includes("MellojoyProductPageHtmlUtils.parseProductPageHtml") &&
   contentScript.includes('source: "product-page-html-fetch"') &&
-  contentScript.includes('Accept: "text/html"'),
+  contentScript.includes('Accept: "text/html"') &&
+  contentScript.includes("通常商品ページHTMLと一括Product JSONの内容が一致しません"),
   ".js API失敗時に日本公式の商品ページHTMLを代替取得し、取得結果を計測すること");
 assert.ok(background.includes('message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT"') &&
   background.includes("compareProductSources") && background.includes("productPageHtmlSnapshots"),
