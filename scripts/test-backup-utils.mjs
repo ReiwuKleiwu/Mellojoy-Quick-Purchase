@@ -14,7 +14,7 @@ const original = {
   purchaseSession: { status: "adding-to-cart" }, status: "監視中",
   candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }],
   discoveredProducts: [{ id: "d1", code: "Z099", url: "https://shop.example/products/z099" }],
-  productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "old", fetchedAt: 1 }] }],
+  productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "old", fetchedAt: 1 }] }],\n  productPageHtmlSnapshots: [{ handle: "mellojoy-z099", title: "Z099", fetchedAt: 1, sourceType: "product-page-html" }],
   imageLibrary: [{ id: "img1", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }],
   variantMappings: { Z099: { variantId: 999, verifiedAt: 123 } },
   prioritySlots: [{ groupCode: "A035", variantCode: "A035" }],
@@ -31,7 +31,7 @@ assert.equal(api.validateBackupEnvelope(JSON.parse(JSON.stringify(envelope))).ca
 assert.throws(() => api.validateBackupEnvelope({}), /バックアップではありません/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /未対応/);
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
-const current = { candidates: [{ code: "A035", name: "ローカル編集名", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { id: "unassigned-image", url: "https://cdn.shopify.com/s/files/1/0000/unassigned.webp" }], productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "new", fetchedAt: 2 }] }], communicationLogs: [] };
+const current = { candidates: [{ code: "A035", name: "ローカル編集名", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { id: "unassigned-image", url: "https://cdn.shopify.com/s/files/1/0000/unassigned.webp" }], productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "new", fetchedAt: 2 }] }], productPageHtmlSnapshots: [{ handle: "mellojoy-z099", title: "Z099", fetchedAt: 2, sourceType: "product-page-html" }], communicationLogs: [] };
 const merged = api.mergeBackupData(current, envelope.data);
 assert.equal(merged.candidates.length, 2, "既存とバックアップの商品をコード単位で統合する");
 assert.equal(merged.candidates.find(x => x.code === "A035").name, "ミニランド", "バックアップの候補データを復元する");
@@ -40,13 +40,13 @@ assert.equal(merged.imageLibrary.length, 1, "復元時に割り当て済み画�
 assert.equal(merged.imageLibrary[0].id, "unassigned-image", "未割り当て画像は復元後も保持する");
 assert.equal(merged.candidates.find(x => x.code === "A035").imageUrl, "https://cdn.shopify.com/s/files/1/0000/local.webp", "現在PCの商品画像URLを保持する");
 assert.equal(merged.productJsonSnapshots.length, 1, "商品JSON履歴をhandle単位で重複排除する");
-assert.equal(merged.productJsonSnapshots[0].versions.length, 2, "別PCで取得した商品JSON履歴を統合する");
+assert.equal(merged.productJsonSnapshots[0].versions.length, 2, "別PCで取得した商品JSON履歴を統合する");\nassert.equal(merged.productPageHtmlSnapshots.length, 1, "HTML取得履歴をHandle単位で重複排除する");\nassert.equal(merged.productPageHtmlSnapshots[0].fetchedAt, 2, "より新しいHTML取得結果を保持する");
 assert.equal(merged.enabled, false);
 assert.equal(merged.purchaseSession.status, "idle");
 assert.equal(merged.prioritySlots[0].variantCode, "A035", "バックアップの希望枠を復元する");
 const summary = api.summarizeBackup(envelope.data);
 assert.equal(summary.candidates, 1);
-assert.equal(summary.discoveredProducts, 1);
+assert.equal(summary.discoveredProducts, 1);\nassert.equal(summary.productPageHtmlSnapshots, 1, "HTML取得履歴をバックアップ件数に含める");
 assert.equal(summary.imageLibrary, 0, "割り当て済み画像をバックアップのライブラリ件数に含めない");
 assert.equal(summary.performanceMetrics, 2, "バックアップ件数は通常・重要ログを合算する");
 assert.equal(summary.criticalPerformanceMetrics, 1);
@@ -60,4 +60,4 @@ assert.equal(proposal.catalog.find(x => x.code === "Z099").parentCode, "Z090", "
 assert.deepEqual(Array.from(proposal.addedCodes), ["Z099"]);
 assert.ok(proposal.markdown.includes("| Z099 | 新商品 |"));
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: { huge: "x".repeat(8 * 1024 * 1024) } }), /大きすぎます/);
-console.log("Backup and catalog export tests passed: 20 assertions.");
+console.log("Backup and catalog export tests passed: 23 assertions.");
