@@ -29,6 +29,7 @@ const audit = api.auditCatalog(catalog, products);
 assert.equal(audit.summary.candidateCount, 5, "親シリーズ行を除外して購入候補だけを監査する");
 assert.equal(audit.summary.proceedable, 3, "SKU完全一致・単一Variant・登録Variant IDで特定できる商品を進行可能にする");
 assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
+assert.equal(audit.summary.stopped, 1, "商品名が厳格照合できない候補を停止にする");
 assert.equal(audit.summary.publishedProductCount, products.length, "公開Product JSONの総数を監査件数として保持する");
 assert.ok(audit.results.find(x=>x.code==="A041").handles.includes("mellojoy-a041"), "曖昧候補の商品Handleを保存対象として返す");
 assert.equal(audit.results.find(x=>x.code==="Z002").classification, "停止", "短すぎる商品名だけでは厳格な商品名照合を通過させない");
@@ -39,8 +40,10 @@ const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜
  ...products[1], variants:[...products[1].variants,{id:401,sku:"",title:"別種",options:["別種"],available:true}]
 });
 assert.equal(ambiguous.status, "ambiguous", "option名だけで複数Variantを選択しない");
+const learnedFallback = api.auditCatalog(catalog, products, products.length, { A040: { variantId: 999 } });
+assert.equal(learnedFallback.results.find(x=>x.code==="A040").classification, "進行可能", "古い学習Variant IDが不一致ならSKU・単一Variantの厳格ルートへ戻す");
 const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[4], 999);
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));
 assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "Product JSON未取得商品は停止として明示する");
-console.log("Product JSON collection audit tests passed: 13 assertions.");
+console.log("Product JSON collection audit tests passed: 15 assertions.");
