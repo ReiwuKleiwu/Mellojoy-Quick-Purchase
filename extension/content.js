@@ -733,18 +733,18 @@
     return root + String(path || "").replace(/^\/+/, "");
   }
   function normalizeBatchText(value) {
-    return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\\s　·・‐‑–—]+/g, "");
+    return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
   function extractOfficialProductIdentity(value) {
     const rawTitle = String(value || "").normalize("NFKC").trim();
-    const productCodes = [...new Set(rawTitle.toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\\d{3}(?:-\\d{1,2})?(?![A-Z0-9])/g) || [])];
+    const productCodes = [...new Set(rawTitle.toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/g) || [])];
     const productName = rawTitle
-      .replace(/^mellojoy\\s*[-–—:：]\\s*/i, "")
-      .replace(/【[^】]*】|\\[[^\\]]*\\]/g, " ")
-      .replace(/(?<![A-Z0-9])(?:A|D|Z)\\d{3}(?:-\\d{1,2})?(?![A-Z0-9])/gi, " ")
+      .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
+      .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
+      .replace(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/gi, " ")
       .replace(/[|｜]/g, " ")
-      .replace(/\\s*[-–—:：]\\s*/g, " ")
-      .replace(/[\\s　]+/g, " ")
+      .replace(/\s*[-–—:：]\s*/g, " ")
+      .replace(/[\s　]+/g, " ")
       .trim();
     return { rawTitle, productName, productCodes };
   }
