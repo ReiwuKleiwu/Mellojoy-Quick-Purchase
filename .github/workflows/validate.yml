@@ -87,7 +87,7 @@ jobs:
           node --check extension/monitor-network-utils.js
           node --check extension/product-json-diagnostics.js
           node --check extension/product-json-snapshot-utils.js
-          node --check extension/product-json-collection-utils.js
+          node --check extension/product-json-collection-utils.js\n          node --check extension/product-page-html-utils.js\n          node --check scripts/test-product-page-html.mjs
           node --check scripts/test-product-json-collection.mjs
           node --check scripts/test-product-json-snapshots.mjs
           node --check scripts/test-product-json-diagnostics.mjs
