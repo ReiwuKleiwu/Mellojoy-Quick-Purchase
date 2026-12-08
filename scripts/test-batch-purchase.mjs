@@ -103,6 +103,11 @@ const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
 assert.equal(a040Resolution.matchMode, "sku-hint", "登録商品コードと完全一致するSKUでVariantを特定する");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
+const a040DetectedCodeEvidence = resolveProductVariant({
+  ...a040Candidate, detectedProductCode: "A040"
+}, { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "" }] }, 700040, a040Product.handle);
+assert.equal(a040DetectedCodeEvidence.status, "matched", "公式商品ページ検知で商品コードを確認でき、Variant IDも一致すればSKU欠落時も照合できる");
+assert.ok(a040DetectedCodeEvidence.matchedFields.includes("detectedProductCode"), "公式ページで確認した商品コードを照合根拠として記録する");
 const a040RegisteredUrlMatch = resolveProductVariant({
   ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/mellojoy-a040"
 }, a040Product, null, a040Product.handle);
