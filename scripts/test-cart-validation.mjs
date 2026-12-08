@@ -4,14 +4,12 @@ import assert from "node:assert/strict";
 
 // Exercise the production cart validator without Chrome, network, store access,
 // cart mutation, checkout, or payment.
-const source = fs.readFileSync("extension/background.js", "utf8");
-const start = source.indexOf("function validateCartSnapshot(");
-const end = source.indexOf("\n\nfunction buildVerifiedVariantMappings", start);
-assert.ok(start >= 0 && end > start, "本番のカート検証関数を取得できる");
-const validateCartSnapshot = vm.runInNewContext(
-  "(" + source.slice(start, end).trim() + ")",
-  { String, Number, Boolean, Map, Set, Array }
+const source = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
+const cartValidationUtils = vm.runInNewContext(
+  source + "\nglobalThis.MellojoyCartValidationUtils",
+  { URL, decodeURIComponent }
 );
+const { validateCartSnapshot } = cartValidationUtils;
 
 const candidate = {
   code: "Z071-6",
