@@ -17,7 +17,7 @@ function syncPurchaseFlags(candidates, slots) {
 async function ensureSeedCatalog() {
   // Retired candidates use the corrected Z072 codes. Z027 was never a released product; remove any stale local entries too.
   const obsoleteCodes = new Set(["Z072-5", "Z072-10", "Z067-2", "Z027", "Z027-5", "Z027-8"]);
-  const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
+  const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries", "variantMappings"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
   const migration = MellojoyCatalogMigrationUtils.migrateLegacyZ089(state, seed);
@@ -82,6 +82,7 @@ async function ensureSeedCatalog() {
       candidatesSeeded: true,
       prioritySlots: cleanedSlots,
       productSeries: withSakura,
+      variantMappings: migration.variantMappings,
       ...(needsReconfirmation ? { enabled: false, dailyConfirmedDate: "", status: "旧候補を安全に整理したため起動未確定" } : {})
     });
   }
