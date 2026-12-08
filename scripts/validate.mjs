@@ -15,6 +15,7 @@ const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
+const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
@@ -666,7 +667,12 @@ for (const [code, textures] of Object.entries(expectedTextureOptions)) {
 assert.equal(catalog.find(item => item.code === "Z028-4").parentCode, "Z028", "Z028-4をチーズベアーシリーズに紐付けること");
 assert.equal(catalog.find(item => item.code === "Z060-1").parentCode, "Z060", "Z060-1をダブルブレッドシリーズに紐付けること");
 assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.parentCode), ["Z072", "Z072", "Z072"], "Z072の3バリエーションを親シリーズへ紐付けること");
-assert.ok(popupScript.includes('item.code === "Z072-8"'), "既存ローカルデータの旧Z072-8情報を正しい商品情報へ更新すること");
+assert.ok(popupHtml.includes('src="catalog-sync-utils.js"') && popupHtml.indexOf('src="catalog-sync-utils.js"') < popupHtml.indexOf('src="popup.js"') &&
+  catalogSync.includes("mergeCatalogCandidates") && popupScript.includes("MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed)"),
+  "公式カタログを優先する共通マージ処理をポップアップ起動前に読み込んで使うこと");
+assert.ok(popupScript.includes("const syncedCandidates = merged;") &&
+  !popupScript.includes("syncPurchaseFlags(merged, cleanedSlots)"),
+  "カタログ更新時に優先枠から購入ON/OFFを再計算しないこと");
 assert.deepEqual(["Z072-2", "Z072-8", "Z072-15"].map(code => catalog.find(item => item.code === code)?.variantName), [
   "ノーマル / ミディアムサイズ / ムースクリーム",
   "いちご / ミディアムサイズ / クリーミークリーム",
