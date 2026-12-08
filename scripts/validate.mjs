@@ -124,10 +124,15 @@ assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && b
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
 const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+const identityParserStart = contentScript.indexOf("function extractOfficialProductIdentity(");
+const identityParserEnd = contentScript.indexOf("\n  function resolveProductVariant(", identityParserStart);
+assert.ok(identityParserStart >= 0 && identityParserEnd > identityParserStart, "公式タイトルの商品名・コード解析関数を独立してテストできること");
+const extractOfficialProductIdentity = new Function(contentScript.slice(identityParserStart, identityParserEnd) + "\nreturn extractOfficialProductIdentity;")();
 const resolverStart = contentScript.indexOf("function resolveProductVariant(");
 const resolverEnd = contentScript.indexOf("function buildVariantFailureDiagnostic(", resolverStart);
 assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
-const resolveProductVariant = new Function("normalizeBatchText", contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText);
+const resolveProductVariant = new Function("normalizeBatchText", "extractOfficialProductIdentity",
+  contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText, extractOfficialProductIdentity);
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
   variants: [{ id: 51281641570544, sku: "", title: "", options: [], available: true }] };
 const d002Candidate = { code: "D002", name: "スターウィッシュツリー ぬいぐるみブリスターパック", variantName: "登録オプション", variantId: 51281641570544 };
