@@ -10,6 +10,7 @@ const catalog = [
  { code:"Z001-1", name:"贅沢スフレ ノーマル", parentCode:"Z001", variantName:"ノーマル" },
  { code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム" },
  { code:"Z002", name:"バター", texture:"もちもちもち" },
+ { code:"A041", name:"オー！ドーナツ", texture:"ムースクリーム" },
  { code:"D002", name:"スターウィッシュツリー ぬいぐるみブリスターパック", variantId:51281641570544 }
 ];
 const products = [
@@ -17,13 +18,15 @@ const products = [
    variants:[{id:100,sku:"Z001-1",title:"ノーマル",options:["ノーマル"],available:true},{id:101,sku:"Z001-2",title:"いちご",options:["いちご"],available:true}] },
  { id:2, handle:"mellojoy-a040", title:"もこもこ山の野菜＆フルーツパーティー【A040】", available:true,
    variants:[{id:400,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true}] },
+ { id:5, handle:"mellojoy-a041", title:"メロジョイ オー！ドーナツ【A041】", available:true,
+   variants:[{id:410,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true},{id:411,sku:"",title:"クリーミークリーム",options:["クリーミークリーム"],available:true}] },
  { id:4, handle:"mellojoy-z002", title:"メロジョイ バター【Z002】", available:true,
    variants:[{id:200,sku:"",title:"もちもちもち",options:["もちもちもち"],available:true},{id:201,sku:"",title:"ムースクリーム",options:["ムースクリーム"],available:true}] },
  { id:3, handle:"mellojoy-d002", title:"Mellojoy スターウィッシュツリー ぬいぐるみブリスターパック【D002】", available:false,
    variants:[{id:51281641570544,sku:"",title:"Default Title",options:[],available:false}] }
 ];
 const audit = api.auditCatalog(catalog, products);
-assert.equal(audit.summary.candidateCount, 4, "親シリーズ行を除外して購入候補だけを監査する");
+assert.equal(audit.summary.candidateCount, 5, "親シリーズ行を除外して購入候補だけを監査する");
 assert.equal(audit.summary.proceedable, 3, "SKU完全一致・単一Variant・登録Variant IDで特定できる商品を進行可能にする");
 assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
@@ -33,7 +36,7 @@ const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜
  ...products[1], variants:[...products[1].variants,{id:401,sku:"",title:"別種",options:["別種"],available:true}]
 });
 assert.equal(ambiguous.status, "ambiguous", "option名だけで複数Variantを選択しない");
-const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[2], 999);
+const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[4], 999);
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));
 assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "Product JSON未取得商品は停止として明示する");
