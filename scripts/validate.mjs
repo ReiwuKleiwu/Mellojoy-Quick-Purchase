@@ -40,9 +40,10 @@ const htmlSnapshotEnd = background.indexOf('if (message?.type === "MONITOR_ACCES
 assert.ok(htmlSnapshotStart >= 0 && htmlSnapshotEnd > htmlSnapshotStart, "HTMLスナップショット保存ゲートを特定できること");
 const htmlSnapshotSource = background.slice(htmlSnapshotStart, htmlSnapshotEnd);
 assert.ok(htmlSnapshotSource.includes("monitorOwnerTabId") &&
-  htmlSnapshotSource.includes('"adding-to-cart", "checking-cart", "checkout-opening"') &&
+  htmlSnapshotSource.includes('senderUrl.origin !== "https://www.mellojoyjapan.com"') &&
+  htmlSnapshotSource.includes('!/^\\/products\\/[^/]+\\/?$/.test(senderUrl.pathname)') &&
   !htmlSnapshotSource.includes("/cart/add.js") && !htmlSnapshotSource.includes("/checkout"),
-  "HTMLスナップショットは公式商品ページの進行中セッションだけ保存し、カートを操作しないこと");
+  "HTMLスナップショットは監視所有タブの公式商品ページだけ保存し、カートを操作しないこと");
 assert.ok(!background.includes("SCHEDULE_PRODUCT_PAGE_HTML_COLLECTION") &&
   !background.includes("runProductPageHtmlCollection"),
   "HTML代替取得のための追加ポーリング・定期収集を設けないこと");
