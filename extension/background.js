@@ -461,7 +461,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidateResults: batchCandidates.map(item => ({
           code: item.code, name: item.name, variantName: item.variantName || "",
           variantId: Number(item.variantId) || null,
-          status: "verifying", stage: "variant-check", updatedAt: startedAt
+          status: "fetching", stage: "product-json", updatedAt: startedAt
         })),
         sourceUrl: sender.tab.url || "",
         tabId: sender.tab.id,
@@ -838,6 +838,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "PURCHASE_PROGRESS") {
+    const task = purchaseQueue.then(async () => {
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      if (!purchaseSession || purchaseSession.mode !== "batch" ||
+          purchaseSession.tabId !== sender.tab?.id || purchaseSession.status !== "adding-to-cart") return;
+      const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults, message.candidateResults);
+      await chrome.storage.local.set({ purchaseSession: { ...purchaseSession, candidateResults, updatedAt: Date.now() } });
+    });
+    purchaseQueue = task.catch(() => {});
+    task.then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (message?.type === "PURCHASE_RESULT") {
     const task = purchaseQueue.then(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
@@ -917,8 +929,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.status === "cart-added") {
         try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
+          const reason = "カートページを開けませんでした";
+          const candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+            item => item.status === "cart-added",
+            { status: "cart-verification-failed", stage: "cart-validation", reason });
           await chrome.storage.local.set({
-            purchaseSession: { ...next, status: "stopped", reason: "カートページを開けませんでした" },
+            purchaseSession: { ...next, status: "stopped", reason, candidateResults },
             status: "カート確認で停止"
           });
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");

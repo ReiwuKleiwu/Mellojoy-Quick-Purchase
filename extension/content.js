@@ -969,6 +969,25 @@
       verifiedCandidates = checks
         .filter(result => result.status === "fulfilled")
         .map(result => result.value);
+      const preCartCandidateResults = candidates.map(candidate => {
+        const code = String(candidate.code || "").trim().toUpperCase();
+        const verified = verifiedCandidates.find(item => String(item.sku || "").trim().toUpperCase() === code);
+        const rejected = rejectedCandidates.find(item => String(item.code || "").trim().toUpperCase() === code);
+        return verified ? {
+          code, name: verified.candidate.name || candidate.name,
+          variantName: verified.candidate.variantName || candidate.variantName || "",
+          variantId: verified.variantId, matchMode: verified.candidate.matchMode || "",
+          available: true, inventoryCheckedAt: verified.inventoryCheckedAt,
+          inventorySource: verified.inventorySource || "",
+          status: "verified", stage: "variant-check", reason: ""
+        } : {
+          code, name: candidate.name || code, variantName: candidate.variantName || "",
+          status: "stopped", stage: "variant-check",
+          reason: rejected?.reason || "在庫・Variant照合を完了できませんでした",
+          reasonCode: rejected?.diagnostic?.reasonCode || ""
+        };
+      });
+      await chrome.runtime.sendMessage({ type: "PURCHASE_PROGRESS", candidateResults: preCartCandidateResults }).catch(() => {});
       if (!verifiedCandidates.length) {
         throw new Error("在庫ありと確認できたVariantがありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
       }

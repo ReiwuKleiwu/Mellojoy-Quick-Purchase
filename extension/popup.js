@@ -321,7 +321,9 @@ function purchaseProgressState(session, code, testRun) {
     .find(item => String(item.code || "").toUpperCase() === String(code || "").toUpperCase());
   if (itemResult) {
     const states = {
+      fetching: ["Product JSON取得中", "公式商品情報を取得しています", "working"],
       verifying: ["在庫・Variant確認中", "公式Product JSONと希望バリエーションを照合しています", "working"],
+      verified: ["在庫確認済み", "在庫ありVariantを一意に確認しました", "success"],
       verified: ["在庫確認済み", "在庫ありVariantを一意に確認しました", "success"],
       "cart-added": ["カート追加処理済み", "カート内容の照合を待っています", "working"],
       "cart-verified": ["カート照合済み", "商品ID・商品名・数量を確認しました", "success"],
@@ -332,6 +334,15 @@ function purchaseProgressState(session, code, testRun) {
       "cart-verification-failed": ["カート照合失敗", itemResult.reason || "カート内容が一致しません", "warning"],
       error: ["要確認", itemResult.reason || "商品単位の処理でエラーが発生しました", "warning"]
     };
+    if (itemResult.status === "stopped" && itemResult.reasonCode === "variant-sold-out") {
+      return { label: "在庫なし", detail: itemResult.reason || "選択Variantは在庫切れです", tone: "warning", result: itemResult };
+    }
+    if (itemResult.status === "stopped" && itemResult.reasonCode === "variant-availability-unknown") {
+      return { label: "在庫不明", detail: itemResult.reason || "available=trueを確認できません", tone: "warning", result: itemResult };
+    }
+    if (itemResult.status === "stopped" && itemResult.reasonCode === "inventory-snapshot-stale") {
+      return { label: "在庫情報が古いため停止", detail: itemResult.reason || "Product JSONを再取得する必要があります", tone: "warning", result: itemResult };
+    }
     const state = states[itemResult.status] || ["処理中", itemResult.reason || "商品別の状態を確認しています", "neutral"];
     return { label: state[0], detail: state[1], tone: state[2], result: itemResult };
   }
@@ -400,6 +411,7 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
       "variant-check": "Variant・在庫確認", "cart-add": "カート追加",
       "cart-validation": "カート照合", checkout: "Checkout", preflight: "事前確認"
     }[result.stage] || result.stage));
+    if (result?.available === true) evidence.push("在庫あり確認済み");
     if (result?.variantId) evidence.push("Variant ID " + result.variantId);
     if (result?.inventoryCheckedAt) {
       evidence.push("在庫確認 " + new Date(result.inventoryCheckedAt).toLocaleTimeString("ja-JP") +
