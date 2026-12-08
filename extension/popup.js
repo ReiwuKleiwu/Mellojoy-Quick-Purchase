@@ -22,22 +22,10 @@ async function ensureSeedCatalog() {
   const seed = await response.json();
   const migration = MellojoyCatalogMigrationUtils.migrateLegacyZ089(state, seed);
   const existing = (migration.candidates || []).filter(item => !obsoleteCodes.has(item.code));
-  const existingByCode = new Map(existing.map(item => [item.code, item]));
-  const seedCodes = new Set(seed.map(item => item.code));
 
-  // Merge the canonical catalog while preserving user-managed fields for valid entries.
-  const mergedSeed = seed.map(item => {
-    const old = existingByCode.get(item.code) || {};
-    return {
-      ...item,
-      ...old,
-      parentCode: item.parentCode,
-      ...(item.code === "Z072-8" ? { name: item.name, texture: item.texture, status: item.status, variantName: item.variantName || "" } : {}),
-      variantName: item.code === "Z072-8" ? (item.variantName || "") : (old.variantName || item.variantName || "")
-    };
-  });
-  const customCandidates = existing.filter(item => !seedCodes.has(item.code));
-  const merged = [...mergedSeed, ...customCandidates];
+  // Official product identity always comes from the packaged catalog. Local user settings
+  // (purchase flags, status, manual images, notes and custom fields) remain untouched.
+  const merged = MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed);
 
   // Remove retired codes from saved priority slots so they cannot remain selectable.
   const slots = Array.isArray(migration.prioritySlots) ? migration.prioritySlots : ["", "", ""];
@@ -72,7 +60,8 @@ async function ensureSeedCatalog() {
       name
     }))
   ];
-  const syncedCandidates = syncPurchaseFlags(merged, cleanedSlots);
+  // Catalog refresh must not recalculate or overwrite the user's purchase ON/OFF settings.
+  const syncedCandidates = merged;
   const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(syncedCandidates);
 
   if (candidatesChanged || !state.candidatesSeeded || slotsChanged || migration.changed ||
