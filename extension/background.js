@@ -405,6 +405,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidate: {
           ...candidate,
           parentCode: parentOf(candidate),
+          detectedProductCode: String(page.code || ""),
           variantName: candidate.variantName || page.variantName || "",
           variantId: Number(candidate.variantId || page.variantId) || null
         },
