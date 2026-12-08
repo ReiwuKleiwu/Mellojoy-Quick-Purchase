@@ -437,7 +437,7 @@ assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verified
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
-assert.ok(!contentScript.includes("variant.available !== true") && !contentScript.includes("在庫ありと判断できる表示がありません"), "在庫状態を購入可否の必須条件にしないこと");
+assert.ok(contentScript.includes("selectPriorityCandidates") && contentScript.includes("在庫不明のため保留") && contentScript.includes("在庫確認エラーのため再確認"), "Variant在庫ありのみ進行し、売り切れだけ次順位へ進み、不明・通信失敗は保留すること");
 assert.ok(background.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示が売り切れ・不明でも商品候補の照合を継続すること");
 assert.ok(background.includes('if (productPage) {'), "旧単品フローでも商品ページの在庫表示を必須にしないこと");
 
