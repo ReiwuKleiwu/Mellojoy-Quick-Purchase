@@ -422,7 +422,9 @@ assert.deepEqual(sakuraGroup.variants.map(item => item.code).sort(), ["Z071-6", 
 
 const seedCatalogBlock = popupScript.slice(popupScript.indexOf("async function ensureSeedCatalog()"), popupScript.indexOf("function sessionLabel"));
 assert.ok(!seedCatalogBlock.includes('item.code.includes("-")'), "初期カタログ取込時に枝番だけで親シリーズを自動推定しないこと");
-assert.ok(popupScript.includes('parentCode: item.parentCode,'), "商品台帳の明示的な親コードをローカル候補へ反映すること");
+assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[field] = canonical[field]') &&
+  popupScript.includes("MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed)"),
+  "商品台帳の明示的な親コードを共通マージ処理でローカル候補へ反映すること");
 assert.ok(popupScript.includes('const parentCode = candidate.parentCode || "";'), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
