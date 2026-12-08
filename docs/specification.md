@@ -207,7 +207,7 @@ Mellojoy日本公式ショップで登録商品の出現検知と購入フロー
 - 購入時のAjax Product JSON（.js）取得が失敗した場合だけ、同じHandleの日本公式商品ページHTMLをGETする。通常の成功経路ではHTMLを追加取得せず、ページ遷移もしない。
 - 解析対象はJSON-LD（Product / ProductGroup / Offer）、ShopifyAnalytics.meta.product、application/json形式の埋め込み商品データ。取得元のオリジンとHandleを検証し、別商品へのリダイレクトは拒否する。
 - HTML内でVariant IDが見つからない場合も商品名等の観測データは比較用に保存するが、Variant IDを推測・補完せず購入照合を停止する。複数Variantが曖昧な場合も既存の厳格ルールで停止する。
-- HTML取得結果はProduct JSONスナップショットとHandle・商品名・Product ID・Variant IDを比較し、「両方に存在」「一括JSONのみ」「HTMLのみ」「内容不一致」を記録する。HTML取得は.js失敗時の代替経路であり、購入可否の独立した許可根拠にはしない。
+- HTML取得結果はProduct JSONスナップショットとHandle・商品名・Product ID・Variant IDを比較し、「両方に存在」「一括JSONのみ」「HTMLのみ」「内容不一致」を記録する。購入時に既存の一括JSONと内容が食い違う場合は停止する。HTML取得は.js失敗時の代替経路であり、購入可否の独立した許可根拠にはしない。
 - HTML取得結果と比較データはローカル保存・バックアップ・JSON出力の対象。追加の定期HTMLポーリングや全商品ページ一括取得は行わず、購入処理中の保存は非同期で行う。
 
 ## 全商品Product JSON収集・購入候補監査
