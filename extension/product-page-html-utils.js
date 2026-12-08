@@ -88,7 +88,7 @@
       if (type.includes("json")) {
         try { collectObjects(JSON.parse(body), handle, candidates, new Set()); } catch {}
       }
-      const assignments = /(?:window\\.)?ShopifyAnalytics\\.meta\\.product\\s*=\\s*/g;
+      const assignments = /(?:window\.)?ShopifyAnalytics\.meta\.product\s*=\s*/g;
       let assignment;
       while ((assignment = assignments.exec(body))) {
         const embedded = extractJsonAfterAssignment(body, assignment.index + assignment[0].length);
