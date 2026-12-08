@@ -993,11 +993,13 @@
                 }}).catch(() => {});
                 return product;
               } catch (htmlError) {
-                chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
-                  source: "product-page-html-fetch", productCode, productHandle: handle,
-                  status: Number(htmlResponse?.status) || null, elapsedMs: performance.now() - htmlStartedAt,
-                  error: String(htmlError?.message || htmlError).slice(0, 200), fallbackFor: "product-json-js"
-                }}).catch(() => {});
+                if (htmlError?.name !== "AbortError" || htmlTimedOut) {
+                  chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+                    source: "product-page-html-fetch", productCode, productHandle: handle,
+                    status: Number(htmlResponse?.status) || null, elapsedMs: performance.now() - htmlStartedAt,
+                    error: String(htmlError?.message || htmlError).slice(0, 200), fallbackFor: "product-json-js"
+                  }}).catch(() => {});
+                }
                 throw new Error("商品情報API取得失敗（" + String(error?.message || error) +
                   "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
               } finally {
