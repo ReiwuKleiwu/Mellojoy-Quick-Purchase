@@ -1236,7 +1236,7 @@ function downloadPerformanceData(format) {
         "detectionObservedAt", "detectionSourcePages", "sourcePages",
         "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
         "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
-        "productHandle", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
+        "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
         "responseBodyTruncated", "errorName", "errorMessage", "elapsedMs"
       ];
       const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
