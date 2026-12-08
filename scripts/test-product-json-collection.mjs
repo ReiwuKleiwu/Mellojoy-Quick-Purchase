@@ -27,14 +27,20 @@ const products = [
 ];
 const audit = api.auditCatalog(catalog, products);
 assert.equal(audit.summary.candidateCount, 5, "親シリーズ行を除外して購入候補だけを監査する");
-assert.equal(audit.summary.proceedable, 3, "SKU完全一致・単一Variant・登録Variant IDで特定できる商品を進行可能にする");
+assert.equal(audit.summary.proceedable, 2, "商品・Variantを特定でき、選択Variantがavailable=trueの商品だけ進行可能にする");
 assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
-assert.equal(audit.summary.stopped, 1, "商品名が厳格照合できない候補を停止にする");
+assert.equal(audit.summary.stopped, 2, "商品名不一致と在庫なしVariantを停止にする");
 assert.equal(audit.summary.publishedProductCount, products.length, "公開Product JSONの総数を監査件数として保持する");
 assert.ok(audit.results.find(x=>x.code==="A041").handles.includes("mellojoy-a041"), "曖昧候補の商品Handleを保存対象として返す");
 assert.equal(audit.results.find(x=>x.code==="Z002").classification, "停止", "短すぎる商品名だけでは厳格な商品名照合を通過させない");
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
-assert.equal(audit.results.find(x=>x.code==="D002").classification, "進行可能", "売り切れでも在庫あり仮定の識別可否は維持する");
+assert.equal(audit.results.find(x=>x.code==="D002").classification, "停止", "識別できても選択Variantが売り切れなら進行不可にする");
+const unknownAvailabilityAudit = api.auditCatalog(
+  [{ code:"A040", name:"もこもこ山の野菜＆フルーツパーティー" }],
+  [{ ...products[1], available:true, variants:[{ ...products[1].variants[0], available:undefined }] }]
+);
+assert.equal(unknownAvailabilityAudit.results[0].availability, "不明", "商品単位available=trueでもVariant在庫不明は不明のままにする");
+assert.equal(unknownAvailabilityAudit.results[0].classification, "要確認", "Variant在庫不明は要確認にする");
 assert.equal(api.resolveVariant({code:"A040",name:"もこもこ山の野菜＆フルーツパーティー",texture:"ムースクリーム"}, products[1]).status, "matched");
 const missingCodeEvidence = api.resolveVariant({
   code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム"
