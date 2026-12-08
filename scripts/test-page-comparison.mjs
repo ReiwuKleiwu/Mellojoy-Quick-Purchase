@@ -147,7 +147,7 @@ const shouldRecordDelta = vm.runInNewContext(
   "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")", deltaContext
 );
 const deltaStart = backgroundSource.indexOf("async function buildPageComparisonDeltaMetric(");
-const deltaEnd = backgroundSource.indexOf("\\nfunction japanClock(", deltaStart);
+const deltaEnd = backgroundSource.indexOf("\nfunction japanClock(", deltaStart);
 assert.ok(deltaStart >= 0 && deltaEnd > deltaStart, "トップ/一覧の初回検知差分生成関数を取得できる");
 const buildDelta = vm.runInNewContext(
   "(" + backgroundSource.slice(deltaStart, deltaEnd).trim() + ")", deltaContext
