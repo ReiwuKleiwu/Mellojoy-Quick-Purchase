@@ -306,7 +306,7 @@ const partialProductFailure = await runScenario("one product API failure", {
 assert.equal(partialProductFailure.postCount, 1, ".js API失敗後にHTML代替取得できた商品も一括POSTへ進める");
 assert.equal(partialProductFailure.htmlFallbackCount, 1, "失敗した商品だけ通常HTMLを1回取得する");
 const partialPayload = JSON.parse(partialProductFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body);
-assert.deepEqual(partialPayload, { items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }] }, "HTMLから厳格に取得できたVariant IDを一括payloadへ含める");
+assert.deepEqual(partialPayload, { items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }] }, "HTMLから厳格に取得できたVariant IDを一括payloadへ含める: " + JSON.stringify({ htmlFallbackCount: partialProductFailure.htmlFallbackCount, result: partialProductFailure.result, messages: partialProductFailure.messages }));
 assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 0, "HTML代替取得に成功した商品は除外しない");
 
 const htmlFallbackFailure = await runScenario("HTML fallback unavailable", {
