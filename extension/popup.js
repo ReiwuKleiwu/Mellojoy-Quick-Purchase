@@ -529,7 +529,8 @@ async function refreshPopup() {
     (collectionStatus.productsFetched !== undefined ? " ／ 一覧 " + collectionStatus.productsFetched + "件" : "") +
     (collectionStatus.snapshotsSaved !== undefined ? " ／ 保存 " + collectionStatus.snapshotsSaved + "件" : "") +
     (collectionStatus.error ? " ／ " + collectionStatus.error : "");
-  $("#scheduleProductJsonCollection").disabled = collectionStatus.state === "running" || collectionStatus.state === "scheduled";
+  const scheduledForFuture = collectionStatus.state === "scheduled" && Number(collectionStatus.scheduledFor) > Date.now();
+  $("#scheduleProductJsonCollection").disabled = collectionStatus.state === "running" || scheduledForFuture;
   $("#cancelProductJsonCollection").disabled = collectionStatus.state !== "scheduled";
   const audit = state.productJsonCatalogAudit;
   const auditSummary = audit?.summary;
