@@ -41,6 +41,7 @@
         "page-state-utils.js",
         "product-json-diagnostics.js",
         "product-json-snapshot-utils.js",
+        "product-page-html-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"
