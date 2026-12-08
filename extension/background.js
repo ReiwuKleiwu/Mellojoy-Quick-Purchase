@@ -846,6 +846,7 @@ async function runProductJsonCollection() {
   const startedAt = Date.now();
   const seenHandles = new Set();
   let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
+  await chrome.storage.local.set({ productJsonCatalogAudit: null });
   await setProductJsonCollectionStatus({
     state: "running", startedAt, completedAt: null, productsFetched: 0,
     snapshotsSaved: 0, pagesFetched: 0, failedProducts: 0, error: ""
@@ -876,30 +877,33 @@ async function runProductJsonCollection() {
       const products = payload.products;
       pagesFetched += 1;
       productsFetched += products.length;
-      let stored = (await chrome.storage.local.get("productJsonSnapshots")).productJsonSnapshots || [];
+      const pageSnapshots = [];
       for (const product of products) {
         const handle = String(product?.handle || "").trim();
         if (!handle || seenHandles.has(handle)) continue;
         seenHandles.add(handle);
         try {
           const sourceUrl = "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle);
-          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+          pageSnapshots.push(MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
             handle, sourceUrl, fetchedAt: Date.now()
-          });
-          const saveTask = productJsonSnapshotQueue.then(async () => {
-            const latest = (await chrome.storage.local.get("productJsonSnapshots")).productJsonSnapshots || stored;
-            const merged = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(latest, snapshot);
-            await chrome.storage.local.set({ productJsonSnapshots: merged.records });
-            stored = merged.records;
-            return merged;
-          });
-          productJsonSnapshotQueue = saveTask.catch(() => {});
-          await saveTask;
-          snapshotsSaved += 1;
+          }));
         } catch (error) {
           failedProducts += 1;
           addCommunicationLog({ direction: "収集", message: "商品JSON保存をスキップ: " + handle + " / " + String(error?.message || error).slice(0, 100) }).catch(() => {});
         }
+      }
+      if (pageSnapshots.length) {
+        const saveTask = productJsonSnapshotQueue.then(async () => {
+          let records = (await chrome.storage.local.get("productJsonSnapshots")).productJsonSnapshots || [];
+          for (const snapshot of pageSnapshots) {
+            records = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(records, snapshot).records;
+          }
+          await chrome.storage.local.set({ productJsonSnapshots: records });
+          return records;
+        });
+        productJsonSnapshotQueue = saveTask.catch(() => {});
+        await saveTask;
+        snapshotsSaved += pageSnapshots.length;
       }
       await setProductJsonCollectionStatus({
         state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
