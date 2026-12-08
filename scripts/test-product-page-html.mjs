@@ -34,6 +34,7 @@ const comparison = api.compareProductSources([
 ]);
 assert.equal(comparison.summary.both, 1);
 assert.equal(comparison.summary.bulkOnly, 1);
+assert.equal(comparison.results.find(item => item.handle === "bulk-only").status, "HTML未取得（JSONのみ記録）");
 assert.equal(comparison.summary.htmlOnly, 1);
 assert.equal(comparison.summary.conflicts, 0);
 const conflict = api.compareProductSources(
