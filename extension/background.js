@@ -1075,7 +1075,7 @@ async function runProductPageHtmlCollection() {
       productPageHtmlSnapshots: records,
       productPageHtmlComparison: comparison
     });
-    const complete = fetched + failed === targets.length && japanClock() < "12:10:00";
+    const complete = targets.length > 0 && fetched + failed === targets.length && japanClock() < "12:10:00";
     const result = {
       state: complete ? "completed" : "partial", startedAt, completedAt: Date.now(),
       durationMs: Date.now() - startedAt, targetCount: targets.length, fetched, failed,
