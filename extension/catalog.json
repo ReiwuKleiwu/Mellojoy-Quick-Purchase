@@ -136,22 +136,22 @@
     "variantId": 51085871874288
   },
   {
-    "code": "A089-1",
+    "code": "Z089-1",
     "name": "チョコレコード",
-    "parentCode": "A089",
-    "texture": "ムースクリーム",
-    "status": "要確認",
-    "enabledForPurchase": false,
-    "variantName": "A089-1 ムースクリーム"
-  },
-  {
-    "code": "A089-2",
-    "name": "チョコレコード",
-    "parentCode": "A089",
+    "parentCode": "Z089",
     "texture": "もちもちもち",
     "status": "要確認",
     "enabledForPurchase": false,
-    "variantName": "A089-2 もちもちもち"
+    "variantName": "Z089-1 もちもちもち"
+  },
+  {
+    "code": "Z089-2",
+    "name": "チョコレコード",
+    "parentCode": "Z089",
+    "texture": "ムースクリーム",
+    "status": "要確認",
+    "enabledForPurchase": false,
+    "variantName": "Z089-2 ムースクリーム"
   },
   {
     "code": "D002",
