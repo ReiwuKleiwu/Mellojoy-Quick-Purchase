@@ -5,7 +5,7 @@ const content = fs.readFileSync("extension/content.js", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const communicationTest = fs.readFileSync("scripts/test-batch-communication.mjs", "utf8");
 
-// 回帰条件: メイン一括ルートは商品ページHTMLを取得・表示せず、Product JSONから照合する。
+// 回帰条件: 通常時はProduct JSONだけを使い、.js失敗時に限って同一商品のHTMLへフォールバックする。
 const batchStart = content.indexOf("async function startBatchPurchase(");
 const batchEnd = content.indexOf("\n  chrome.runtime.onMessage.addListener", batchStart);
 assert.ok(batchStart >= 0 && batchEnd > batchStart, "メイン一括購入関数を特定できる");
