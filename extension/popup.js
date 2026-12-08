@@ -571,7 +571,25 @@ async function refreshPopup() {
     const keywordNote = Array.isArray(item.matchedKeywords) && item.matchedKeywords.length
       ? " ／ 一致キーワード：" + item.matchedKeywords.join("・") : "";
     detail.textContent = (item.state === "available" ? "在庫あり表示を検知" : item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定") + keywordNote + " ／ 登録前の照合候補";
-    body.append(link, detail);
+    const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate(item, candidates);
+    const evidence = document.createElement("small");
+    evidence.className = "discovery-state";
+    if (assessment.codeConflicts.length) {
+      evidence.textContent = "要確認：同じ商品コードが別URLで登録済み（" +
+        assessment.codeConflicts.map(match => match.candidate.code + " · " + match.candidate.name).join(" / ") +
+        "）。コードを確認するまで新規登録できません。";
+      evidence.dataset.risk = "code-conflict";
+    } else if (assessment.nameMatches.length) {
+      evidence.textContent = "名称一致の既存商品あり（" +
+        assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join(" / ") +
+        "）。公式URLが異なるため、同一商品か確認してください。";
+      evidence.dataset.risk = "possible-duplicate";
+    } else {
+      evidence.textContent = (item.code ? "商品コード取得済み" : "商品コード未確認") +
+        (MellojoyDiscoveryUtils.normalizeProductUrl(item.url) ? " ／ 日本公式商品URL確認済み" : " ／ 公式商品URL未確認");
+      evidence.dataset.risk = "new";
+    }
+    body.append(link, detail, evidence);
 
     const controls = document.createElement("div");
     controls.className = "discovery-controls discovery-workflow";
@@ -742,11 +760,11 @@ async function refreshPopup() {
     parentSummary.addEventListener("click", () => { parentOptions.hidden = !parentOptions.hidden; });
 
     const refreshMatches = () => {
-      const query = (codeInput.value + " " + nameInput.value).trim().toLocaleLowerCase("ja");
-      const terms = query.split(/\s+/).filter(Boolean);
+      const query = (codeInput.value + " " + nameInput.value).trim();
+      const terms = query.split(/\s+/).map(value => MellojoyDiscoveryUtils.normalizeKeyword(value)).filter(value => value.length >= 2);
       const matches = candidates.filter(candidate => terms.some(term =>
-        String(candidate.code || "").toLocaleLowerCase("ja").includes(term) ||
-        String(candidate.name || "").toLocaleLowerCase("ja").includes(term)
+        MellojoyDiscoveryUtils.normalizeKeyword(candidate.code).includes(term) ||
+        MellojoyDiscoveryUtils.normalizeName(candidate.name).includes(term)
       )).slice(0, 8);
       matchList.replaceChildren();
       for (const candidate of matches) {
@@ -758,6 +776,7 @@ async function refreshPopup() {
       }
       matchList.hidden = !matches.length;
       if (!matches.length) selectedMatch.textContent = query ? "一致する既存商品はありません。新規登録できます。" : "コードまたは商品名を入力すると、既存商品を候補表示します。";
+      else if (matches.length > 1) selectedMatch.textContent = "複数の既存商品が一致しています。必ず対象を選択してから統合してください。";
     };
     codeInput.addEventListener("input", () => {
       if (kind.value === "variant" && codeInput.value.includes("-") && !selectedParent) {
@@ -858,12 +877,24 @@ async function refreshPopup() {
       const code = codeInput.value.trim().toUpperCase();
       const name = nameInput.value.trim();
       const parentName = parentNameInput.value.trim();
-            if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
+      if (!CODE_PATTERN.test(code)) { alert("商品コードは A089 または A089-1 の形式で入力してください。"); return; }
       if (!name) { alert("商品名を入力してください。"); return; }
+      if (!MellojoyDiscoveryUtils.normalizeProductUrl(item.url)) {
+        alert("日本公式の商品ページURLを確認できないため、新規登録を停止しました。公式商品ページで確認してから再試行してください。");
+        return;
+      }
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
       const current = latest.candidates || [];
       const series = [...(latest.productSeries || [])];
-      if (current.some(candidate => candidate.code === code)) { alert("同じ商品コードが登録済みです。既存商品への統合を選択してください。"); return; }
+      const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate(item, current);
+      if (assessment.codeConflicts.length || current.some(candidate => candidate.code === code)) {
+        alert("同じ商品コードが別商品または別URLで登録済みです。コードの衝突を解消するまで新規登録できません。");
+        return;
+      }
+      if (assessment.nameMatches.length) {
+        const matches = assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join("\\n");
+        if (!confirm("既存カタログに同じ正規化商品名がありますが、公式URLは異なります。別商品として登録することを確認しますか？\\n\\n" + matches)) return;
+      }
       if (kind.value === "series") {
         if (code.includes("-")) { alert("親シリーズコードには枝番を付けないでください。"); return; }
         const seriesName = parentName || name;
