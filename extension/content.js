@@ -735,6 +735,19 @@
   function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
+  function extractOfficialProductIdentity(value) {
+    const rawTitle = String(value || "").normalize("NFKC").trim();
+    const productCodes = [...new Set(rawTitle.toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/g) || [])];
+    const productName = rawTitle
+      .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
+      .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
+      .replace(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/gi, " ")
+      .replace(/[|｜]/g, " ")
+      .replace(/\s*[-–—:：]\s*/g, " ")
+      .replace(/[\s　]+/g, " ")
+      .trim();
+    return { rawTitle, productName, productCodes };
+  }
   function resolveProductVariant(candidate, product, expectedVariantId = null, expectedHandle = "") {
     const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
     const code = String(candidate?.code || "").trim().toUpperCase();
@@ -754,30 +767,32 @@
         return result("failed", "registered-product-url-mismatch", "カタログ登録URL・検知URL・公式商品JSONのHandleが一致しません");
       }
     }
-    const actualTitle = normalizeBatchText(product.title);
+    const officialIdentity = extractOfficialProductIdentity(product.title);
+    const actualTitle = normalizeBatchText(officialIdentity.productName);
     const expectedTitles = [
       candidate.name,
       candidate.parentName,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
-    ].map(normalizeBatchText).filter(title => title.length >= 4);
-    // 登録名・親シリーズ名の全文が公式タイトルに含まれる場合だけ許可する。逆方向の部分一致は許可しない。
+    ].map(title => normalizeBatchText(extractOfficialProductIdentity(title).productName)).filter(title => title.length >= 4);
+    // ショップ名・【商品コード】・【注意書き】を除いた正式商品名で照合する。
     if (!actualTitle || !expectedTitles.some(expectedTitle =>
       actualTitle === expectedTitle || actualTitle.includes(expectedTitle))) {
-      return result("failed", "product-title-mismatch", "登録商品名または親シリーズ名の全文を公式商品名で確認できません");
+      return result("failed", "product-title-mismatch", "ショップ名・商品コード・注意書きを除いた正式商品名が登録名と一致しません");
     }
-    const productCodes = [...new Set(String(product.title || "").toUpperCase().match(/\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g) || [])];
+    const productCodes = officialIdentity.productCodes;
     const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
     const detectedProductCode = String(candidate.detectedProductCode || "").trim().toUpperCase();
     const detectedProductCodeMatches = acceptedCodes.includes(detectedProductCode);
+    const titleProductCodeMatches = productCodes.some(foundCode => acceptedCodes.includes(foundCode));
     const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
-    if (productCodes.length) {
-      if (!productCodes.every(foundCode => acceptedCodes.includes(foundCode))) {
-        return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
-      }
-    } else if (skuMatches.length > 1 && !detectedProductCodeMatches) {
+    if (productCodes.some(foundCode => !acceptedCodes.includes(foundCode))) {
+      return result("failed", "product-code-mismatch", "公式タイトル内の商品コードが登録商品コードと一致しません");
+    }
+    if (!titleProductCodeMatches && !skuMatches.length && !detectedProductCodeMatches) {
+      return result("failed", "product-code-unconfirmed", "【商品コード】・SKU・公式ページ検知情報から登録商品コードを確認できません");
+    }
+    if (!titleProductCodeMatches && skuMatches.length > 1 && !detectedProductCodeMatches) {
       return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
-    } else if (!skuMatches.length && !detectedProductCodeMatches) {
-      return result("failed", "product-code-unconfirmed", "公式商品名・SKU・公式ページ検知情報から登録商品コードを確認できません");
     }
     const wantedVariant = normalizeBatchText(candidate.variantName || candidate.texture);
     const optionMatches = wantedVariant ? product.variants.filter(variant => {
@@ -793,8 +808,9 @@
       options: Array.isArray(variant?.options) ? variant.options.map(value => String(value || "")) : []
     }));
     const observations = {
+      officialProductName: officialIdentity.productName,
       productCodes,
-      productCodeMatches: productCodes.length ? productCodes.every(foundCode => acceptedCodes.includes(foundCode)) : null,
+      productCodeMatches: titleProductCodeMatches,
       detectedProductCode,
       detectedProductCodeMatches,
       skuAvailable: skuObserved.length > 0,
@@ -842,7 +858,9 @@
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "バリエーションIDを確認できません");
     return {
       status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode, observations,
-      matchedFields: ["productHandle", "productTitle", "variantId",
+      matchedFields: ["productHandle", "productTitle", "productCode", "variantId",
+        ...(registeredProductUrl ? ["registeredProductUrl"] : []),
+        ...(titleProductCodeMatches ? ["titleProductCode"] : []),
         ...(detectedProductCodeMatches ? ["detectedProductCode"] : []),
         ...(skuMatches.some(item => Number(item.id) === variantId) ? ["skuObservedMatch"] : []),
         ...(optionMatches.some(item => Number(item.id) === variantId) ? ["optionObservedMatch"] : [])]
@@ -855,6 +873,7 @@
       productHandle: String(product?.handle || "").slice(0, 180),
       productTitle: String(product?.title || "").slice(0, 240),
       expectedName: String(candidate?.name || "").slice(0, 180),
+      officialProductIdentity: extractOfficialProductIdentity(product?.title || ""),
       expectedTitleAliases: (Array.isArray(candidate?.productTitleAliases) ? candidate.productTitleAliases : [])
         .slice(0, 4).map(value => String(value || "").slice(0, 120)),
       expectedVariantId: Number(expectedVariantId) || null,
