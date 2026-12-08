@@ -408,7 +408,7 @@ assert.equal(differentSkuOnly.observations.skuMatchesCode, false, "SKU不一致�
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, code: "Z002" }, { ...dynamicProduct, title: "メロジョイ贅沢スフレ いちご Z002-1", variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle").reasonCode, "product-code-mismatch", "公式商品名に明示されたZ002-1をZ002と混同しないこと");
 const noSkuMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }] }, null, "mellojoy-souffle");
 assert.equal(noSkuMatch.status, "matched", "SKUが全variantで欠落していても商品名・variant属性が一致すれば第2ルートで照合すること");
-assert.equal(noSkuMatch.matchMode, "unique-variant-option-hint", "SKUなしでは一意variantと取得できたoptionを補助情報として使うこと");
+assert.equal(noSkuMatch.matchMode, "unique-variant", "SKU・variant IDがなくVariantが1件だけなら採用すること");
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle").status, "matched", "別SKUだけでは停止しないこと");
 const unavailableMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, available: false }] }, null, "mellojoy-souffle");
 assert.equal(unavailableMatch.status, "matched", "available=falseでも商品識別情報が一致すればカート追加へ進めること");
@@ -420,6 +420,7 @@ assert.equal(optionMismatch.status, "matched", "variantが一意ならoption不�
 assert.equal(optionMismatch.observations.optionMatched, false, "option不一致を診断情報に残すこと");
 const ambiguousProduct = { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "" }, { ...dynamicVariant, id: 600000000002, sku: "", title: "別オプション" }] };
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "複数候補は曖昧として停止すること");
+assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "option名が一件に一致しても複数variantからは選ばず停止すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "ambiguous", "SKU・optionがなく複数variantがある場合は停止すること");
 const staleMapping = resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle");
 assert.equal(staleMapping.status, "matched", "古い学習IDはSKU・バリエーション名で再照合できること");
