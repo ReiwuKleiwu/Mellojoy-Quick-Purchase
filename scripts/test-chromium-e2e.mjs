@@ -16,6 +16,7 @@ let productJsonRequestCount = 0;
 let a035ProductJsonRequestCount = 0;
 let a035HtmlRequestCount = 0;
 let a035HtmlScenario = "valid";
+let checkoutQueueScenario = false;
 let cartReadCount = 0;
 const a035Handle = "mellojoy-メロージョイ-ミニランド-a035-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象";
 const a035OfficialTitle = "Mellojoy - もちもちもち - メロージョイ ミニランド【A035】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】";
@@ -27,6 +28,11 @@ const fixtureHtml = `<!doctype html>
 <body><main><h1>Mellojoy test fixture</h1><div id="products"></div>
 <a id="checkout-link" href="/checkout">ご購入手続きへ</a>
 </main></body></html>`;
+const checkoutHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Checkout fixture</title></head>
+<body><main><h1>Checkout</h1><form action="/checkouts"><label>連絡先<input type="email" name="email"></label></form></main></body></html>`;
+const queueHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Queue fixture</title></head>
+<body><main><h1>順番待ち</h1><p id="queue-message">順番待ちです。順番が来るまでこのページを開いたままお待ちください。</p></main>
+<script>setTimeout(() => { document.body.innerHTML = '<main><h1>Checkout</h1><form action="/checkouts"><label>連絡先<input type="email" name="email"></label></form></main>'; }, 1500);</script></body></html>`;
 
 let context;
 try {
@@ -156,6 +162,12 @@ try {
         body: JSON.stringify({ items: cartSnapshot })
       });
     }
+    if (requestUrl.pathname === "/checkout" && route.request().method() === "GET") {
+      return route.fulfill({
+        status: 200, contentType: "text/html; charset=utf-8",
+        body: checkoutQueueScenario ? queueHtml : checkoutHtml
+      });
+    }
     if (/^\/checkouts?(?:\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
       orderSubmissionCount += 1;
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
@@ -259,6 +271,7 @@ try {
       variantMappings: {}
     }, resolve);
   }), { tabId, expectedCandidate });
+  checkoutQueueScenario = true;
   await popup.evaluate(({ tabId, expectedCandidate }) =>
     chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
@@ -277,6 +290,21 @@ try {
   }
   assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
     "A Product JSON-verified and cart-verified candidate must navigate to checkout");
+  const checkoutTiming = successfulCheckoutState.purchaseSession;
+  assert.ok(Number.isFinite(checkoutTiming.checkoutPreparationMs) && checkoutTiming.checkoutPreparationMs >= 0,
+    "Checkout前処理時間を記録する");
+  assert.ok(Number.isFinite(checkoutTiming.checkoutNavigationRequestedAt), "Checkout遷移要求時刻を記録する");
+  assert.ok(Number.isFinite(checkoutTiming.checkoutPageArrivedAt), "Checkout画面の到達時刻を記録する");
+  assert.ok(Number.isFinite(checkoutTiming.checkoutRequestToArrivalMs), "遷移要求から画面到達までを測定する");
+  assert.ok(Number.isFinite(checkoutTiming.queueStartedAt) && Number.isFinite(checkoutTiming.queuePassedAt),
+    "順番待ちの開始・通過時刻を記録する");
+  assert.ok(checkoutTiming.queueWaitMs >= 1000, "順番待ち経過時間を独立して測定する");
+  assert.ok(Number.isFinite(checkoutTiming.checkoutReadyAt) &&
+    Number.isFinite(checkoutTiming.checkoutReadyAfterQueueMs) &&
+    Number.isFinite(checkoutTiming.cartVerifiedToCheckoutReadyMs),
+    "待機通過後のCheckout準備とカート照合からの総時間を測定する");
+  await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("順番待ち"));
+  checkoutQueueScenario = false;
   assert.equal(productJsonRequestCount, 1, "The candidate must be identified from its official Product JSON");
   assert.equal(cartPostCount, 1, "The verified candidate must be added with exactly one cart POST");
   assert.deepEqual(cartAddPayloads[0], { items: [{ id: 700001, quantity: 1 }] },
@@ -432,6 +460,7 @@ try {
   console.log("- A035 Product JSON HTTP 404 fell back to HTML and verified the exact registered Variant ID");
   console.log("- A035 missing/wrong Variant ID, wrong product code, and HTML failure all stopped before cart add");
   console.log("- Initial and A035 cart-add POSTs were verified against the official cart before checkout");
+  console.log("- Checkout前処理・遷移時間・模擬順番待ちの開始/通過を計測し、UIへ表示"); 
   console.log("- SKU-only mismatch was diagnostic; mismatched Variant ID stopped on cart");
   console.log("- No order submission or payment request was made");
 } finally {

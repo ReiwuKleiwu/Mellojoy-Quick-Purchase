@@ -1221,7 +1221,7 @@
   function detectCheckoutQueueIndicator(value) {
     const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
-      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列|アクセス集中/],
+      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列/],
       ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active/]
     ];
     const match = patterns.find(([, pattern]) => pattern.test(text));
@@ -1236,7 +1236,8 @@
     return /連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text);
   }
   function startCheckoutProgressObserver() {
-    if (location.origin !== "https://www.mellojoyjapan.com") return;
+    if (location.origin !== "https://www.mellojoyjapan.com" ||
+        !/^\/checkouts?(?:\/|$)/.test(location.pathname)) return;
     let queueObserved = false;
     let checkoutArrivalSent = false;
     let checkoutReadySent = false;
