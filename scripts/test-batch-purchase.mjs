@@ -11,6 +11,38 @@ function extract(source, startText, endText, label) {
   return source.slice(start, end).trim();
 }
 
+const decisionSource = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
+const decisionUtils = vm.runInNewContext(decisionSource + "\nglobalThis.MellojoyPurchaseDecisionUtils", {});
+const { classifyAvailability, selectPriorityCandidates } = decisionUtils;
+assert.equal(classifyAvailability({ available: true }, { available: true }), "available");
+assert.equal(classifyAvailability({ available: false }, { available: true }), "sold-out");
+assert.equal(classifyAvailability({ available: true }, { available: false }), "sold-out");
+assert.equal(classifyAvailability({ available: true }, { available: undefined }), "unknown");
+assert.equal(classifyAvailability({ available: undefined }, { available: true }), "unknown");
+const p1 = { candidate: { code: "A001" }, product: { available: true }, variant: { available: false } };
+const p2 = { candidate: { code: "A002" }, product: { available: true }, variant: { available: true } };
+const p3 = { candidate: { code: "A003" }, product: { available: true }, variant: { available: true } };
+const fallback = selectPriorityCandidates([
+  { candidate: p1.candidate, result: { status: "fulfilled", value: p1 } },
+  { candidate: p2.candidate, result: { status: "fulfilled", value: p2 } },
+  { candidate: p3.candidate, result: { status: "fulfilled", value: p3 } }
+]);
+assert.equal(fallback.status, "ready");
+assert.deepEqual(fallback.skippedSoldOut, ["A001"]);
+assert.deepEqual(fallback.selected.map(x => x.candidate.code), ["A002", "A003"]);
+const unknownHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "fulfilled", value: { candidate: { code: "A001" }, product: { available: true }, variant: { available: null } } } },
+  { candidate: p2.candidate, result: { status: "fulfilled", value: p2 } }
+]);
+assert.equal(unknownHold.status, "hold");
+assert.equal(unknownHold.selected.length, 0);
+const retryHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: new Error("Failed to fetch") } },
+  { candidate: p2.candidate, result: { status: "fulfilled", value: p2 } }
+]);
+assert.equal(retryHold.status, "retry");
+assert.equal(retryHold.selected.length, 0);
+
 const cartValidationSource = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const cartValidationUtils = vm.runInNewContext(
   cartValidationSource + "\nglobalThis.MellojoyCartValidationUtils",
