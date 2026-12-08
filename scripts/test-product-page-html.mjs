@@ -13,6 +13,12 @@ assert.equal(parsed.productId, 12345);
 assert.equal(parsed.variants[0].id, 50159556395248);
 assert.equal(parsed.variants[0].sku, "A040");
 assert.equal(parsed.variants[0].available, true);
+const ldOnly = api.parseProductPageHtml("<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"LD product\",\"offers\":{\"sku\":\"A040\",\"url\":\"https://www.mellojoyjapan.com/products/mellojoy-a040?variant=50159556395248\",\"availability\":\"https://schema.org/InStock\"}}</script></html>", url);
+assert.equal(ldOnly.variants[0].id, 50159556395248, "JSON-LDのVariant URLからVariant IDを抽出する");
+const sanitized = api.sanitizeSnapshot(parsed);
+assert.equal(sanitized.sourceType, "product-page-html");
+assert.equal(sanitized.identityEvidence.variantsWithId, 1);
+assert.throws(() => api.sanitizeSnapshot({ ...parsed, sourceUrl: "https://evil.example/products/mellojoy-a040" }), /Handle・URL/);
 assert.equal(api.parseProductPageHtml("<html><head><title>Product title</title></head></html>", url).variants.length, 0, "商品名だけのHTMLではVariant IDを捏造しない");
 assert.throws(() => api.parseProductPageHtml(html, "https://evil.example/products/mellojoy-a040"), /日本公式/);
 assert.throws(() => api.parseProductPageHtml("x".repeat(5*1024*1024+1), url), /サイズ上限/);
@@ -32,4 +38,4 @@ const conflict = api.compareProductSources(
  [{handle:"same",productId:2,title:"New",variants:[{id:11}]}]
 );
 assert.equal(conflict.results[0].status, "内容不一致");
-console.log("Product page HTML parser and source comparison tests passed: 15 assertions.");
+console.log("Product page HTML parser and source comparison tests passed: 18 assertions.");
