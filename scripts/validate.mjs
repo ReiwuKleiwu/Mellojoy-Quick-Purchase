@@ -728,7 +728,7 @@ assert.ok(thumbnailCollector.includes("isWithinOfficialWindow"), "ポップア�
 assert.ok(thumbnailCollector.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
 assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
-assert.ok(popupScript.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
+assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
 assert.ok(background.includes("for (const item of items.filter(item => item.code))"), "既存登録済みSKUも新商品照合リストへ記録すること");
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
