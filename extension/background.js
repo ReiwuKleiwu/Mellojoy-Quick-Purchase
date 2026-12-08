@@ -370,9 +370,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     // SKUが検出できた場合はSKUを優先し、別バリエーションを商品名だけで誤認しない。
     if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);
     // SKUが表示されない商品一覧に限り、商品名で候補を補完する。
-    const wanted = normalizeMatchText(candidate.name);
+    const wantedNames = [candidate.name, candidate.parentName,
+      ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
+      .map(normalizeMatchText).filter(value => value.length >= 4);
     const seen = normalizeMatchText(page.name);
-    return wanted.length >= 4 && seen.length >= 4 && (seen.includes(wanted) || wanted.includes(seen));
+    return seen.length >= 4 && wantedNames.some(wanted => seen.includes(wanted));
   };
 
   // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
