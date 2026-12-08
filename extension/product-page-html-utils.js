@@ -156,7 +156,7 @@
     const results = handles.map(handle => {
       const a = bulkMap.get(handle), b = htmlMap.get(handle);
       if (!a) return { handle, status: "HTMLのみ", bulkTitle: "", htmlTitle: b.title || "", productIdMatch: null, variantIdOverlap: [] };
-      if (!b) return { handle, status: "一括JSONのみ", bulkTitle: a.title || "", htmlTitle: "", productIdMatch: null, variantIdOverlap: [] };
+      if (!b) return { handle, status: "HTML未取得（JSONのみ記録）", bulkTitle: a.title || "", htmlTitle: "", productIdMatch: null, variantIdOverlap: [] };
       const bulkIds = new Set((a.variants || []).map(v => Number(v.id)).filter(Boolean));
       const htmlIds = (b.variants || []).map(v => v.id).filter(id => id && bulkIds.has(Number(id)));
       const titleMatch = clean(a.title).normalize("NFKC") === clean(b.title).normalize("NFKC");
