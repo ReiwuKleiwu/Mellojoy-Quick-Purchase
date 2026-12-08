@@ -53,6 +53,29 @@
     const candidate = productFromObject(root, expectedHandle); if (candidate) output.push(candidate);
     for (const value of Object.values(root)) if (value && typeof value === "object") collectObjects(value, expectedHandle, output, seen, depth + 1);
   }
+  function extractJsonAfterAssignment(source, start) {
+    const objectStart = source.indexOf("{", start);
+    if (objectStart < 0) return null;
+    let depth = 0, inString = false, escaped = false;
+    for (let index = objectStart; index < source.length; index += 1) {
+      const char = source[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') { inString = true; continue; }
+      if (char === "{") depth += 1;
+      else if (char === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          try { return JSON.parse(source.slice(objectStart, index + 1)); } catch { return null; }
+        }
+      }
+    }
+    return null;
+  }
   function parseProductPageHtml(html, sourceUrl, fetchedAt = Date.now()) {
     const handle = getOfficialHandle(sourceUrl);
     if (!handle) throw new Error("日本公式の商品ページURLではありません");
@@ -61,8 +84,16 @@
     const candidates = [], scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
     for (const match of scripts) {
       const type = attr(match[1], "type").toLowerCase(), body = match[2].trim();
-      if (!body || body.length > 2 * 1024 * 1024 || !type.includes("json")) continue;
-      try { collectObjects(JSON.parse(body), handle, candidates, new Set()); } catch {}
+      if (!body || body.length > 2 * 1024 * 1024) continue;
+      if (type.includes("json")) {
+        try { collectObjects(JSON.parse(body), handle, candidates, new Set()); } catch {}
+      }
+      const assignments = /(?:window\\.)?ShopifyAnalytics\\.meta\\.product\\s*=\\s*/g;
+      let assignment;
+      while ((assignment = assignments.exec(body))) {
+        const embedded = extractJsonAfterAssignment(body, assignment.index + assignment[0].length);
+        if (embedded) collectObjects(embedded, handle, candidates, new Set());
+      }
     }
     const meta = [...source.matchAll(/<meta\b[^>]*>/gi)].map(match => match[0]);
     const metaValue = (property, name) => {
