@@ -1170,7 +1170,7 @@ $("#clearLogs").addEventListener("click", async () => {
   refreshPopup();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison)) refreshPopup();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison || changes.prioritySlots || changes.candidates)) refreshPopup();
 });
 
 $("#toggleDetectionTest").addEventListener("click", async () => {
