@@ -167,6 +167,29 @@ const noSku = await detect({
 });
 assert.equal(noSku.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "SKUが表示されない場合も商品名で候補URLを補完する");
 
+const partialTitle = await detect({
+  candidates: variants,
+  prioritySlots: [{ groupCode: "Z078", variantCode: "Z078-3" }, { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
+  items: [{
+    code: "", name: "肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/partial-title",
+    state: "available", isProductPage: false
+  }]
+});
+assert.equal(partialTitle.tabMessages[0]?.message.type, "START_BATCH_PURCHASE",
+  "公式一覧名が登録商品名の5文字以上の一部でも希望候補として検知する");
+assert.equal(partialTitle.state.purchaseSession.batchCandidates[0]?.code, "Z078-3",
+  "部分一致でも選択中の優先Variantだけを候補にする");
+
+const tooShortTitle = await detect({
+  candidates: variants,
+  prioritySlots: [{ groupCode: "Z078", variantCode: "Z078-3" }, { groupCode: "", variantCode: "" }, { groupCode: "", variantCode: "" }],
+  items: [{
+    code: "", name: "肉球", url: "https://www.mellojoyjapan.com/products/too-short-title",
+    state: "available", isProductPage: false
+  }]
+});
+assert.equal(tooShortTitle.tabMessages.length, 0, "短すぎる一般語の断片では誤検知しない");
+
 const soldOut = await detect({
   candidates: variants,
   prioritySlots: slots,
@@ -180,7 +203,7 @@ assert.equal(soldOut.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "売�
 assert.equal(soldOut.state.purchaseSession.status, "adding-to-cart", "在庫表示が売り切れでも商品識別情報の照合へ進む");
 assert.equal(soldOut.state.purchaseSession.batchCandidates[0]?.detectedState, "sold-out", "売り切れ表示は診断情報として候補に保持する");
 
-console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / SKUなし名称補完 / 希望順位順の複数候補 / 在庫表示非ゲート");
+console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / SKUなし名称補完 / 優先順位 / 在庫表示非ゲート");
 
 
 const bothVariants = await detect({

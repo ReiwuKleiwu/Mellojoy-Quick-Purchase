@@ -114,6 +114,18 @@ const a040Resolution = resolveProductVariant(a040Candidate, a040Product, null, a
 assert.equal(a040Resolution.status, "matched", "A040は登録商品名の完全な文字列・質感・一意variant IDで第2ルート照合できる");
 assert.equal(a040Resolution.matchMode, "sku-hint", "登録商品コードと完全一致するSKUでVariantを特定する");
 assert.equal(a040Resolution.variantId, 700040, "第2ルートでもvariant IDを確定する");
+const a040PartialOfficialTitle = resolveProductVariant(a040Candidate, {
+  ...a040Product,
+  title: "Mellojoy - もこもこ山【A040】"
+}, 700040, a040Product.handle);
+assert.equal(a040PartialOfficialTitle.status, "matched",
+  "公式タイトルが登録商品名の5文字以上の一部でも、商品コード・Handle・Variant IDが一致すれば照合できる");
+const a040TooShortOfficialTitle = resolveProductVariant(a040Candidate, {
+  ...a040Product,
+  title: "Mellojoy - 山【A040】"
+}, 700040, a040Product.handle);
+assert.equal(a040TooShortOfficialTitle.reasonCode, "product-title-mismatch",
+  "短すぎる一般的な商品名断片だけでは購入照合を通過させない");
 const a040DetectedCodeEvidence = resolveProductVariant({
   ...a040Candidate, detectedProductCode: "A040"
 }, { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "" }] }, 700040, a040Product.handle);

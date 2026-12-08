@@ -59,8 +59,11 @@ function normalizeBatchText(value) {
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
     ].map(title => normalizeBatchText(extractOfficialProductIdentity(title).productName)).filter(title => title.length >= 4);
     // ショップ名・【商品コード】・【注意書き】を除いた正式商品名で照合する。
+    // 公式タイトルが登録名の一部だけを表示する場合も、5文字以上の固有断片なら候補にできる。
+    // 商品コード・Handle・Variant IDの後続検証は省略しない。
     if (!actualTitle || !expectedTitles.some(expectedTitle =>
-      actualTitle === expectedTitle || actualTitle.includes(expectedTitle))) {
+      actualTitle === expectedTitle || actualTitle.includes(expectedTitle) ||
+      (actualTitle.length >= 5 && expectedTitle.includes(actualTitle)))) {
       return result("failed", "product-title-mismatch", "ショップ名・商品コード・注意書きを除いた正式商品名が登録名と一致しません");
     }
     const productCodes = officialIdentity.productCodes;
