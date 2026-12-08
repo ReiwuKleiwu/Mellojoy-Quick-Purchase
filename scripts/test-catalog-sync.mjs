@@ -10,6 +10,7 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const oldZ089 = {
   code: "Z089-2",
   name: "古い商品名",
+  customName: "自分で付けた表示名",
   parentCode: "A089",
   texture: "もちもちもち",
   variantName: "古いVariant名",
@@ -52,7 +53,8 @@ assert.ok(canonicalZ089 && nextZ089, "Z089-2のカタログ・ローカル双方
 for (const field of ["code", "name", "parentCode", "texture", "variantName", "productUrl", "officialTitle", "variantId", "priceJPY", "textureOptions"]) {
   assert.deepEqual(nextZ089[field], canonicalZ089[field], field + "は公式カタログ値を優先すること");
 }
-assert.equal(nextZ089.name, canonicalZ089.name, "古い商品名を更新すること");
+assert.equal(nextZ089.name, canonicalZ089.name, "照合用の商品名は公式カタログ値を維持すること");
+assert.equal(nextZ089.customName, "自分で付けた表示名", "ユーザーが変更した表示名はカタログ同期後も維持すること");
 assert.equal(nextZ089.productUrl, canonicalZ089.productUrl, "古い商品URLを更新すること");
 assert.equal(nextZ089.officialTitle, canonicalZ089.officialTitle, "古い公式タイトルを更新すること");
 assert.equal(nextZ089.variantId, canonicalZ089.variantId, "古いVariant IDを更新すること");
