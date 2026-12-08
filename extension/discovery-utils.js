@@ -63,7 +63,8 @@
     };
   }
   function findCatalogDuplicate(item, candidates) {
-    return findCatalogMatches(item, candidates).find(match => match.urlMatch) || null;
+    const match = findCatalogMatches(item, candidates).find(entry => entry.urlMatch);
+    return match ? { ...match, reason: "url" } : null;
   }
   function removeCatalogDuplicates(discoveries, candidates) {
     // URL完全一致だけを既存商品として除外する。名称・コードだけの一致は別商品や登録ミスの可能性があるため候補に残して警告する。
