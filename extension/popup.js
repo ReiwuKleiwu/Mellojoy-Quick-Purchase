@@ -1454,8 +1454,8 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
   button.disabled = true;
   status.textContent = "保存済みProduct JSONと正式カタログを照合しています…";
   try {
-    const [{ productJsonSnapshots = [] }, response] = await Promise.all([
-      chrome.storage.local.get("productJsonSnapshots"),
+    const [{ productJsonSnapshots = [], variantMappings = [] , productJsonCollectionStatus = {} }, response] = await Promise.all([
+      chrome.storage.local.get(["productJsonSnapshots", "variantMappings", "productJsonCollectionStatus"]),
       fetch(chrome.runtime.getURL("catalog.json"))
     ]);
     if (!response.ok) throw new Error("正式カタログを読み込めませんでした");
@@ -1464,8 +1464,7 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
       const latest = Array.isArray(entry.versions) ? entry.versions.at(-1) : null;
       return latest ? [{ ...latest, handle: entry.handle || latest.handle }] : [];
     });
-    const { productJsonCollectionStatus = {} } = await chrome.storage.local.get("productJsonCollectionStatus");
-    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched);
+    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched, variantMappings);
     await chrome.storage.local.set({ productJsonCatalogAudit: audit });
     const s = audit.summary;
     status.textContent = "照合 " + s.candidateCount + "件 ／ 進行可能 " + s.proceedable +
