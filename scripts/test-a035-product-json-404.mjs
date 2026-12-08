@@ -27,7 +27,7 @@ const parseOfficialProductHandle = new Function(
 const ajaxPathSource = extractFunction(
   contentScript,
   "function shopifyAjaxPath(",
-  "\n  function normalizeBatchText",
+  "\n  async function startBatchPurchase",
   "Shopify Ajax URL生成関数"
 );
 const shopifyAjaxPath = new Function(
