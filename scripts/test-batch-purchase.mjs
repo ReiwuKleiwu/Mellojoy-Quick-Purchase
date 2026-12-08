@@ -4,6 +4,24 @@ import assert from "node:assert/strict";
 
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+function extract(source, startText, endText, label) {
+  const start = source.indexOf(startText);
+  const end = source.indexOf(endText, start);
+  assert.ok(start >= 0 && end > start, label + "を本番コードから抽出できる");
+  return source.slice(start, end).trim();
+}
+
+const validatorSource = extract(
+  background,
+  "function validateCartSnapshot(",
+  "\n\nfunction buildVerifiedVariantMappings",
+  "一括カート検証関数"
+);
+const validateCartSnapshot = vm.runInNewContext(
+  "(" + validatorSource + ")",
+  { String, Number, Set, Map, Array }
+);
+
 
 const identityUtilsSource = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const identityUtils = vm.runInNewContext(
