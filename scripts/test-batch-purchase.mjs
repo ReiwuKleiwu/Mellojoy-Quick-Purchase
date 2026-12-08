@@ -111,6 +111,10 @@ const a040RegisteredUrlMismatch = resolveProductVariant({
   ...a040Candidate, registeredProductUrl: "https://www.mellojoyjapan.com/products/another-product"
 }, a040Product, null, a040Product.handle);
 assert.equal(a040RegisteredUrlMismatch.reasonCode, "registered-product-url-mismatch", "カタログ登録URLと検知URLのHandle不一致を停止する");
+const a040MultipleCodes = resolveProductVariant(a040Candidate, {
+  ...a040Product, title: a040Product.title + " A040 A041"
+}, 700040, a040Product.handle);
+assert.equal(a040MultipleCodes.reasonCode, "product-code-mismatch", "公式商品名に登録コード以外のコードが混在する場合は停止する");
 const a040DuplicateSku = resolveProductVariant(a040Candidate, {
   ...a040Product, variants: [
     a040Product.variants[0],
