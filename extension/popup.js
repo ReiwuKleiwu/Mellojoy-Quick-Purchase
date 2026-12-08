@@ -88,7 +88,9 @@ function sessionLabel(session = {}) {
     "cart-added": "カート追加済み",
     "checking-cart": "カート内容を照合中",
     "checkout-opening": "チェックアウトへ移動中",
-    "checkout-ready": "チェックアウト画面で確認待ち",
+    "checkout-arrived": "Checkout画面に到達・状態確認中",
+    "queue-waiting": "順番待ち中",
+    "checkout-ready": "Checkout画面で確認待ち",
     completed: "注文完了を記録済み",
     stopped: "安全確認で停止",
     error: "エラー・要確認"
@@ -316,6 +318,48 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
   });
 }
 
+let checkoutTimingTimer = null;
+let checkoutTimingSession = null;
+function renderCheckoutTiming(session) {
+  checkoutTimingSession = session || {};
+  const element = $("#checkoutTiming");
+  if (!element) return;
+  const queueActive = checkoutTimingSession.status === "queue-waiting" && Number(checkoutTimingSession.queueStartedAt) > 0;
+  if (queueActive && !checkoutTimingTimer) {
+    checkoutTimingTimer = setInterval(() => renderCheckoutTiming(checkoutTimingSession), 1000);
+  } else if (!queueActive && checkoutTimingTimer) {
+    clearInterval(checkoutTimingTimer);
+    checkoutTimingTimer = null;
+  }
+  const duration = value => {
+    const ms = Math.max(0, Number(value) || 0);
+    return ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "秒";
+  };
+  const lines = [];
+  if (checkoutTimingSession.checkoutPreparationMs !== undefined && checkoutTimingSession.checkoutPreparationMs !== null)
+    lines.push("Checkout前処理 " + duration(checkoutTimingSession.checkoutPreparationMs));
+  if (checkoutTimingSession.checkoutNavigationDispatchMs !== undefined && checkoutTimingSession.checkoutNavigationDispatchMs !== null)
+    lines.push("遷移要求→実行 " + duration(checkoutTimingSession.checkoutNavigationDispatchMs));
+  if (checkoutTimingSession.checkoutRequestToArrivalMs !== undefined && checkoutTimingSession.checkoutRequestToArrivalMs !== null)
+    lines.push("遷移要求→画面到達 " + duration(checkoutTimingSession.checkoutRequestToArrivalMs));
+  if (Number(checkoutTimingSession.queueStartedAt) > 0) {
+    const waitMs = checkoutTimingSession.queueWaitMs !== undefined && checkoutTimingSession.queueWaitMs !== null
+      ? checkoutTimingSession.queueWaitMs : Date.now() - checkoutTimingSession.queueStartedAt;
+    const start = new Date(checkoutTimingSession.queueStartedAt).toLocaleTimeString("ja-JP");
+    lines.push("順番待ち " + duration(waitMs) + (checkoutTimingSession.queueWaitMs == null ? "（開始 " + start + "）" : ""));
+  } else if (checkoutTimingSession.status === "checkout-ready") {
+    lines.push("順番待ち表示は未検知");
+  }
+  if (checkoutTimingSession.checkoutReadyAfterQueueMs !== undefined && checkoutTimingSession.checkoutReadyAfterQueueMs !== null)
+    lines.push("待機終了→Checkout準備 " + duration(checkoutTimingSession.checkoutReadyAfterQueueMs));
+  if (checkoutTimingSession.cartVerifiedToCheckoutReadyMs !== undefined && checkoutTimingSession.cartVerifiedToCheckoutReadyMs !== null)
+    lines.push("カート照合→Checkout準備 " + duration(checkoutTimingSession.cartVerifiedToCheckoutReadyMs));
+  if (checkoutTimingSession.checkoutNavigationMethod)
+    lines.push("遷移方法 " + checkoutTimingSession.checkoutNavigationMethod);
+  element.textContent = lines.join(" ／ ");
+  element.hidden = lines.length === 0;
+}
+
 function purchaseProgressState(session, code, testRun) {
   const itemResult = (Array.isArray(session?.candidateResults) ? session.candidateResults : [])
     .find(item => String(item.code || "").toUpperCase() === String(code || "").toUpperCase());
@@ -325,6 +369,9 @@ function purchaseProgressState(session, code, testRun) {
       verified: ["在庫確認済み", "在庫ありVariantを一意に確認しました", "success"],
       "cart-added": ["カート追加処理済み", "カート内容の照合を待っています", "working"],
       "cart-verified": ["カート照合済み", "商品ID・商品名・数量を確認しました", "success"],
+      "checkout-arrived": ["Checkout画面に到達", "待機画面の有無を確認しています", "working"],
+      "queue-waiting": ["順番待ち中", "公式サイトの待機画面を検知しています", "working"],
+      "queue-passed": ["順番待ち通過を検知", "Checkout画面の準備を確認しています", "working"],
       "checkout-ready": ["Checkout到達", "注文内容の最終確認待ちです", "success"],
       completed: ["注文完了を記録", "ユーザーが注文完了を確認・記録しました", "success"],
       stopped: ["この商品は停止", itemResult.reason || "商品単位の安全確認で停止しました", "warning"],
@@ -344,6 +391,10 @@ function purchaseProgressState(session, code, testRun) {
       return { label: "カート投入済み", detail: "カート内容を照合しています", tone: "working" };
     if (session.status === "checkout-opening")
       return { label: "Checkoutへ移動中", detail: "カート検証後に画面を開いています", tone: "working" };
+    if (session.status === "checkout-arrived")
+      return { label: "Checkout画面に到達", detail: "待機画面の有無を確認しています", tone: "working" };
+    if (session.status === "queue-waiting")
+      return { label: "順番待ち中", detail: "公式サイトの待機画面を監視しています", tone: "working" };
     if (session.status === "checkout-ready")
       return { label: "Checkout到達", detail: "注文内容の最終確認待ちです", tone: "success" };
     if (session.status === "completed")
@@ -505,6 +556,7 @@ async function refreshPopup() {
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
   renderPurchaseProgress(candidates, state.prioritySlots || ["", "", ""], session, (state.detectionTestRuns || []).at(-1));
+  renderCheckoutTiming(session);
   renderProductSeries(state.productSeries || [], candidates);
   renderImageLibrary(state.imageLibrary || [], candidates);
   renderCommunication(state.communicationLogs || []);
