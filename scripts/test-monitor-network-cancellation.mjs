@@ -28,6 +28,66 @@ timeoutRequest.controller.abort();
 assert.equal(timeoutRequest.isInvalidated(), false, "個別タイムアウトは監視停止と区別する");
 assert.equal(timeoutRequest.isCurrent(), true, "個別タイムアウトを監視世代全体の停止にしない");
 timeoutRequest.finish();
+
+// Delayed responses from two in-flight monitor requests may arrive after stop + restart.
+// They must neither update page state nor be counted as communication failures.
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+const delayedHomepage = deferred();
+const delayedCollection = deferred();
+const oldHomepageRequest = gate.begin();
+const oldCollectionRequest = gate.begin();
+let acceptedResponses = [];
+let communicationFailureCount = 0;
+const consumeDelayed = async (request, pending) => {
+  try {
+    const value = await pending.promise;
+    if (request.isCurrent()) acceptedResponses.push(value);
+  } catch (error) {
+    if (!request.isInvalidated()) communicationFailureCount += 1;
+  } finally {
+    request.finish();
+  }
+};
+const oldHomepageTask = consumeDelayed(oldHomepageRequest, delayedHomepage);
+const oldCollectionTask = consumeDelayed(oldCollectionRequest, delayedCollection);
+assert.equal(gate.getActiveCount(), 2, "トップ・一覧の遅延通信を同時に追跡する");
+const stoppedGeneration = gate.invalidate();
+assert.equal(oldHomepageRequest.controller.signal.aborted, true, "停止時に遅延トップ通信をAbortする");
+assert.equal(oldCollectionRequest.controller.signal.aborted, true, "停止時に遅延一覧通信をAbortする");
+const restartedRequest = gate.begin();
+assert.equal(restartedRequest.generation, stoppedGeneration, "再開後は新しい監視世代を使う");
+delayedHomepage.resolve({ page: "homepage", result: "stale-success" });
+delayedCollection.reject(new Error("late network failure after stop"));
+await Promise.all([oldHomepageTask, oldCollectionTask]);
+assert.deepEqual(acceptedResponses, [], "再開後に到着した旧世代の成功応答も破棄する");
+assert.equal(communicationFailureCount, 0, "停止済み世代の遅延失敗を通信障害として数えない");
+assert.equal(restartedRequest.isCurrent(), true, "旧応答の到着で再開後の監視世代を無効化しない");
+restartedRequest.finish();
+
+const liveFailureRequest = gate.begin();
+try {
+  await Promise.reject(new Error("temporary network failure"));
+} catch (error) {
+  if (!liveFailureRequest.isInvalidated()) communicationFailureCount += 1;
+}
+assert.equal(communicationFailureCount, 1, "再開後の有効な通信失敗は障害回数へ加算する");
+const failurePolicy = context.MellojoyMonitorNetwork.pollingFailureDecision(
+  new Error("temporary network failure"), communicationFailureCount
+);
+assert.equal(failurePolicy.stop, false, "再開後の単発通信失敗では監視を停止しない");
+assert.equal(failurePolicy.delayMs, 1000, "再開後の単発通信失敗は1秒後に再試行する");
+liveFailureRequest.finish();
+
+const freshResponseRequest = gate.begin();
+if (freshResponseRequest.isCurrent()) acceptedResponses.push({ page: "homepage", result: "fresh-success" });
+assert.deepEqual(acceptedResponses, [{ page: "homepage", result: "fresh-success" }],
+  "再開後の新しい監視世代の応答だけを反映する");
+freshResponseRequest.finish();
+
 const scripts = manifest.content_scripts.find(entry => entry.js.includes("content.js")).js;
 assert.ok(scripts.indexOf("monitor-network-utils.js") < scripts.indexOf("content.js"), "監視ユーティリティを先に読み込む");
 for (const [fn,next] of [["async function pollOfficialPage()","async function pollComparisonCollection()"],["async function pollComparisonCollection()",'chrome.storage.local.get(["enabled"']]) {
@@ -39,5 +99,5 @@ for (const [fn,next] of [["async function pollOfficialPage()","async function po
 assert.ok(content.includes("probeAjaxProduct(items, request.generation)"),"一覧由来の補助JSON診断へ世代を引き継ぐ");
 assert.ok(content.includes("if (!isMonitorRequestCurrent(request)) return;"),"補助JSON診断もawait後に状態を再確認する");
 assert.ok(content.includes('message?.type === "START_BATCH_PURCHASE"')&&content.includes("invalidateMonitorRequests();"),"購入開始時に監視通信を中断する");
-console.log("監視通信キャンセル: PASS（世代無効化・並行通信中断・古い応答破棄・タイムアウト分離）");
+console.log("監視通信キャンセル: PASS（世代無効化・並行通信中断・古い応答破棄・タイムアウト分離・遅延応答後の再開）");
 console.log("オフライン実行: 実ショップ・カート・注文・決済には接続していません。");
