@@ -773,7 +773,7 @@
       candidate.name,
       candidate.parentName,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
-    ].map(normalizeBatchText).filter(title => title.length >= 4);
+    ].map(title => normalizeBatchText(extractOfficialProductIdentity(title).productName)).filter(title => title.length >= 4);
     // ショップ名・【商品コード】・【注意書き】を除いた正式商品名で照合する。
     if (!actualTitle || !expectedTitles.some(expectedTitle =>
       actualTitle === expectedTitle || actualTitle.includes(expectedTitle))) {
