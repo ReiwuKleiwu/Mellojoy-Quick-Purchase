@@ -20,7 +20,8 @@ async function ensureSeedCatalog() {
   const state = await chrome.storage.local.get(["candidatesSeeded", "candidates", "prioritySlots", "productSeries"]);
   const response = await fetch(chrome.runtime.getURL("catalog.json"));
   const seed = await response.json();
-  const existing = (state.candidates || []).filter(item => !obsoleteCodes.has(item.code));
+  const migration = MellojoyCatalogMigrationUtils.migrateLegacyZ089(state, seed);
+  const existing = (migration.candidates || []).filter(item => !obsoleteCodes.has(item.code));
   const existingByCode = new Map(existing.map(item => [item.code, item]));
   const seedCodes = new Set(seed.map(item => item.code));
 
@@ -39,15 +40,17 @@ async function ensureSeedCatalog() {
   const merged = [...mergedSeed, ...customCandidates];
 
   // Remove retired codes from saved priority slots so they cannot remain selectable.
-  const slots = Array.isArray(state.prioritySlots) ? state.prioritySlots : ["", "", ""];
+  const slots = Array.isArray(migration.prioritySlots) ? migration.prioritySlots : ["", "", ""];
   const cleanedSlots = slots.map(slot => {
     const variantCode = typeof slot === "string" ? slot : slot?.variantCode;
     const groupCode = typeof slot === "string" ? "" : slot?.groupCode;
     return obsoleteCodes.has(variantCode) || obsoleteCodes.has(groupCode)
       ? { groupCode: "", variantCode: "" } : slot;
   });
-  const slotsChanged = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
-  const series = Array.isArray(state.productSeries) ? state.productSeries : [];
+  const obsoleteSlotsRemoved = JSON.stringify(slots) !== JSON.stringify(cleanedSlots);
+  const slotsChanged = migration.slotsChanged || obsoleteSlotsRemoved;
+  const needsReconfirmation = migration.requiresReconfirmation || obsoleteSlotsRemoved;
+  const series = Array.isArray(migration.productSeries) ? migration.productSeries : [];
   const withoutRetiredSeries = series.filter(item => !["Z027"].includes(item.code));
   const managedSeries = [
     ["A029", "カップケーキ（仮）"],
@@ -72,14 +75,14 @@ async function ensureSeedCatalog() {
   const syncedCandidates = syncPurchaseFlags(merged, cleanedSlots);
   const candidatesChanged = JSON.stringify(state.candidates || []) !== JSON.stringify(syncedCandidates);
 
-  if (candidatesChanged || !state.candidatesSeeded || slotsChanged ||
+  if (candidatesChanged || !state.candidatesSeeded || slotsChanged || migration.changed ||
       JSON.stringify(series) !== JSON.stringify(withSakura)) {
     await chrome.storage.local.set({
       candidates: syncedCandidates,
       candidatesSeeded: true,
       prioritySlots: cleanedSlots,
       productSeries: withSakura,
-      ...(slotsChanged ? { enabled: false, dailyConfirmedDate: "", status: "旧候補を整理したため起動未確定" } : {})
+      ...(needsReconfirmation ? { enabled: false, dailyConfirmedDate: "", status: "旧候補を安全に整理したため起動未確定" } : {})
     });
   }
 }
