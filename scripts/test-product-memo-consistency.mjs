@@ -42,7 +42,7 @@ for (const file of itemFiles) {
 const seriesDir = path.join(root, "products/series");
 const seriesFiles = fs.readdirSync(seriesDir).filter(file => file.endsWith(".md")).sort();
 const seriesParents = new Set();
-const historicalAliases = new Map([["Z001-06", "Z001-6"]]);
+const historicalAliases = new Map([["Z001-06", "Z001-6"], ["A089-2", "Z089-1"], ["A089-1", "Z089-2"]]);
 for (const file of seriesFiles) {
   const content = fs.readFileSync(path.join(seriesDir, file), "utf8");
   const match = content.match(/(?:親シリーズコード|親コード参照):\s*`?([A-Z]\d{3})/i);
