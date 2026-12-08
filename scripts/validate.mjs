@@ -5,6 +5,7 @@ const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
+const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
@@ -28,7 +29,7 @@ assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js")'), "Service Workerで発見商品重複判定ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")') && background.includes("globalThis.MellojoyCartValidationUtils"), "Service Workerでカート検証ユーティリティを先に読み込むこと");
 assert.ok(background.includes('"product-page-html-utils.js"') &&
   manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
@@ -121,7 +122,7 @@ assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.val
 for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832 })) {
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
 }
-assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && background.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
+assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(productIdentityUtils.includes("candidate.parentName") && background.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
 assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
@@ -148,10 +149,8 @@ assert.equal(mismatchedHints.observations.optionMatched, false, "option不一致
 assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.handle).status, "failed", "variant ID不一致は引き続き停止すること");
 assert.equal(resolveProductVariant(d002Candidate, { ...d002Product, title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D003" }, 51281641570544, d002Product.handle).reasonCode, "product-code-mismatch", "公式商品名に明示された別商品CDはSKU判定を外しても拒否すること");
 
-const cartStart = background.indexOf("function validateCartSnapshot(");
-const cartEnd = background.indexOf("function buildVerifiedVariantMappings(", cartStart);
-assert.ok(cartStart >= 0 && cartEnd > cartStart, "カート照合関数を独立してテストできること");
-const validateCartSnapshotForOptionalHints = new Function(background.slice(cartStart, cartEnd) + "\nreturn validateCartSnapshot;")();
+const cartValidationBundle = new Function(cartValidationUtils + "\nreturn globalThis.MellojoyCartValidationUtils;")();
+const validateCartSnapshotForOptionalHints = cartValidationBundle.validateCartSnapshot;
 const cartWithoutHints = validateCartSnapshotForOptionalHints({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544, variantName: "未取得でも可" }]);
 assert.equal(cartWithoutHints.ok, true, "カートSKU・variant titleが欠落していてもvariant IDと商品名が一致すれば通過すること");
@@ -333,15 +332,8 @@ assert.ok(background.includes("cart.items.length !== expected.length"), "不足�
 assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
 
 // カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
-const validatorStart = background.indexOf("function validateCartSnapshot(cart, candidates) {");
-const validatorEnd = background.indexOf("\nfunction normalizeMatchText", validatorStart);
-assert.ok(validatorStart >= 0 && validatorEnd > validatorStart, "カート照合関数を単独でテスト可能な位置に定義すること");
-const validateCartSnapshot = new Function(background.slice(validatorStart, validatorEnd) + "\nreturn validateCartSnapshot;")();
-
-const mappingBuilderStart = background.indexOf("function buildVerifiedVariantMappings(");
-const mappingBuilderEnd = background.indexOf("\nfunction normalizeMatchText", mappingBuilderStart);
-assert.ok(mappingBuilderStart >= 0 && mappingBuilderEnd > mappingBuilderStart, "学習済みID保存関数を独立してテストできること");
-const buildVerifiedVariantMappings = new Function(background.slice(mappingBuilderStart, mappingBuilderEnd) + "\nreturn buildVerifiedVariantMappings;")();
+const validateCartSnapshot = cartValidationBundle.validateCartSnapshot;
+const buildVerifiedVariantMappings = cartValidationBundle.buildVerifiedVariantMappings;
 const learnedCandidate = { code: "Z072-8", name: "メロジョイ贅沢スフレ いちご", url: "https://www.mellojoyjapan.com/products/mellojoy-souffle" };
 const learnedCartItem = { sku: "Z072-8", variantId: 600000000001, title: "メロジョイ贅沢スフレ いちご", variantTitle: "いちご / ミディアムサイズ / クリーミークリーム", quantity: 1 };
 const learnedMappings = buildVerifiedVariantMappings([learnedCandidate], [learnedCartItem], { A035: { variantId: 49705257763056 } }, 123456);
