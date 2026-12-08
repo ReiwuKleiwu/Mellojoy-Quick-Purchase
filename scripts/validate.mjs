@@ -22,7 +22,7 @@ const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js"
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js")'), "Service Workerで発見商品重複判定ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js")'), "Service Workerで発見商品重複判定ユーティリティを先に読み込むこと");
 assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('src="discovery-utils.js"') < popupHtml.indexOf('src="popup.js"'), "ポップアップで発見商品重複判定ユーティリティを先に読み込むこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
 assert.ok(popupScript.includes("① 既存商品に統合") && popupScript.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
