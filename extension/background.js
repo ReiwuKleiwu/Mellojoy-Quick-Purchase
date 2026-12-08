@@ -334,7 +334,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       // parentCodeが古いユーザーデータにない場合も、子コード形式から親コードを補完する。
       // 親コードに一致する登録済み候補が存在するときだけ、親商品名を照合aliasとして採用する。
       const inferredParentCode = parentOf(item) ||
-        (String(item.code || "").match(/^((?:A|D|Z)\\d{3})-\\d{1,2}$/)?.[1] || "");
+        (String(item.code || "").match(/^((?:A|D|Z)\d{3})-\d{1,2}$/)?.[1] || "");
       const parentCandidate = inferredParentCode
         ? candidates.find(other => other.code === inferredParentCode)
         : null;
