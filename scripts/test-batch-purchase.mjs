@@ -28,8 +28,8 @@ const fallback = selectPriorityCandidates([
   { candidate: p3.candidate, result: { status: "fulfilled", value: p3 } }
 ]);
 assert.equal(fallback.status, "ready");
-assert.deepEqual(fallback.skippedSoldOut, ["A001"]);
-assert.deepEqual(fallback.selected.map(x => x.candidate.code), ["A002", "A003"]);
+assert.deepEqual([...fallback.skippedSoldOut], ["A001"]);
+assert.deepEqual(Array.from(fallback.selected, x => x.candidate.code), ["A002", "A003"]);
 const unknownHold = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "fulfilled", value: { candidate: { code: "A001" }, product: { available: true }, variant: { available: null } } } },
   { candidate: p2.candidate, result: { status: "fulfilled", value: p2 } }
