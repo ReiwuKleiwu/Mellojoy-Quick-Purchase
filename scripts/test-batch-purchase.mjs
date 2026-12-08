@@ -284,8 +284,8 @@ assert.ok(contentScript.includes("return productRequests.get(handle)"), "同じ�
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(!contentScript.includes("variant.available !== true") && !contentScript.includes("在庫ありと判断できる表示がありません"), "在庫情報を購入可否の必須条件にしない");
-assert.ok(contentScript.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
-assert.ok(contentScript.includes('matchMode = "variant-id"') && contentScript.includes("skuMatchesCode") && contentScript.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
+assert.ok(identityUtilsSource.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
+assert.ok(identityUtilsSource.includes('matchMode = "variant-id"') && identityUtilsSource.includes("skuMatchesCode") && identityUtilsSource.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
 assert.ok(background.includes("expectedByVariantId.get(actualVariantId)") && background.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
 assert.ok(contentScript.includes("buildVariantFailureDiagnostic") && contentScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
 assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
