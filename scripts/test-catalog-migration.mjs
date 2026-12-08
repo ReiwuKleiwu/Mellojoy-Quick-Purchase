@@ -60,7 +60,7 @@ assert.equal(migratedMousse.productUrl, canonicalMousse.productUrl, "古い商�
 assert.equal(migratedMousse.officialTitle, canonicalMousse.officialTitle, "古い公式タイトルを正規値で更新すること");
 assert.equal(migratedMousse.status, "確認済み", "既存Z089側のユーザー確認状態を保持すること");
 assert.equal(migratedMousse.manualImageUrl, "manual-new", "既存Z089側の手動画像を保持すること");
-assert.equal(migratedMousse.userMemo, "既存Z089側のユーザー設定を保持すること");
+assert.equal(migratedMousse.userMemo, "既存Z089側の設定");
 assert.equal(result.prioritySlots[0].groupCode, "Z089", "希望枠の親コードをZ089へ移行すること");
 assert.equal(result.prioritySlots[0].variantCode, "Z089-2", "旧A089-1（ムース）をZ089-2へ移行すること");
 assert.equal(result.prioritySlots[1], "Z089-1", "旧A089-2（もちもち）をZ089-1へ移行すること");
