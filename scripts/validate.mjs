@@ -14,12 +14,15 @@ const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js"
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
+const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+assert.ok(popupHtml.includes('src="catalog-migration-utils.js"') && popupHtml.indexOf('src="catalog-migration-utils.js"') < popupHtml.indexOf('src="popup.js"'), "商品コード移行ユーティリティをポップアップより先に読み込むこと");
+assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes("MellojoyCatalogMigrationUtils.migrateLegacyZ089"), "旧A089からZ089への移行を共通ユーティリティで実行すること");
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
