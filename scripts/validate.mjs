@@ -6,6 +6,7 @@ const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
@@ -127,16 +128,10 @@ assert.ok(contentScript.includes("variantMatchObservations: resolution.observati
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
-const normalizeTestText = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
-const identityParserStart = contentScript.indexOf("function extractOfficialProductIdentity(");
-const identityParserEnd = contentScript.indexOf("\n  function resolveProductVariant(", identityParserStart);
-assert.ok(identityParserStart >= 0 && identityParserEnd > identityParserStart, "公式タイトルの商品名・コード解析関数を独立してテストできること");
-const extractOfficialProductIdentity = new Function(contentScript.slice(identityParserStart, identityParserEnd) + "\nreturn extractOfficialProductIdentity;")();
-const resolverStart = contentScript.indexOf("function resolveProductVariant(");
-const resolverEnd = contentScript.indexOf("function buildVariantFailureDiagnostic(", resolverStart);
-assert.ok(resolverStart >= 0 && resolverEnd > resolverStart, "variant照合関数を独立してテストできること");
-const resolveProductVariant = new Function("normalizeBatchText", "extractOfficialProductIdentity",
-  contentScript.slice(resolverStart, resolverEnd) + "\nreturn resolveProductVariant;")(normalizeTestText, extractOfficialProductIdentity);
+const productIdentityBundle = new Function(productIdentityUtils + "\nreturn globalThis.MellojoyProductIdentityUtils;")();
+const { extractOfficialProductIdentity, resolveProductVariant } = productIdentityBundle;
+assert.ok(typeof resolveProductVariant === "function" && typeof extractOfficialProductIdentity === "function",
+  "商品識別・Variant照合関数を独立ユーティリティからテストできること");
 const d002Product = { handle: "mellojoy-melloya-star-wish-tree", title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D002",
   variants: [{ id: 51281641570544, sku: "", title: "", options: [], available: true }] };
 const d002Candidate = { code: "D002", name: "スターウィッシュツリー ぬいぐるみブリスターパック", variantName: "登録オプション", variantId: 51281641570544 };
@@ -165,10 +160,7 @@ const cartWrongId = validateCartSnapshotForOptionalHints({ item_count: 1, items:
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544 }]);
 assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止すること");
 
-const payloadStart = contentScript.indexOf("function buildBatchCartPayload(");
-const payloadEnd = contentScript.indexOf("function shopifyAjaxPath(", payloadStart);
-assert.ok(payloadStart >= 0 && payloadEnd > payloadStart, "一括payload関数を独立してテストできること");
-const buildBatchCartPayload = new Function(contentScript.slice(payloadStart, payloadEnd) + "\nreturn buildBatchCartPayload;")();
+const buildBatchCartPayload = productIdentityBundle.buildBatchCartPayload;
 assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544 }]), { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadはSKUなしでもvariant IDから生成できること");
 
 
@@ -191,6 +183,7 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-net
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js")'), "Service WorkerでProduct JSON保存ユーティリティを先に読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
 assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
@@ -446,7 +439,7 @@ assert.ok(background.includes("normalizeMatchText"), "商品コードが未表�
 assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
 assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
-assert.ok(contentScript.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数があること");
+assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates)"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
@@ -455,11 +448,7 @@ assert.ok(background.includes('item.isProductPage !== true &&') && !background.i
 assert.ok(background.includes('if (productPage) {'), "旧単品フローでも商品ページの在庫表示を必須にしないこと");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
-const dynamicResolverStart = contentScript.indexOf("  function normalizeBatchText(value) {");
-const dynamicResolverEnd = contentScript.indexOf("\n  async function startBatchPurchase", dynamicResolverStart);
-assert.ok(dynamicResolverStart >= 0 && dynamicResolverEnd > dynamicResolverStart, "variant照合関数を独立してテストできること");
-const resolverBundle = new Function(contentScript.slice(dynamicResolverStart, dynamicResolverEnd) +
-  "\nreturn { resolveProductVariant, resolveProductVariantWithLearnedId };")();
+const resolverBundle = productIdentityBundle;
 const dynamicCandidate = { code: "Z072-8", name: "メロジョイ贅沢スフレ いちご", variantName: "いちご / ミディアムサイズ / クリーミークリーム" };
 const dynamicVariant = { id: 600000000001, sku: "Z072-8", title: "いちご / ミディアムサイズ / クリーミークリーム", options: ["いちご", "ミディアムサイズ", "クリーミークリーム"], available: true };
 const dynamicProduct = { handle: "mellojoy-souffle", title: "メロジョイ贅沢スフレ いちご", variants: [dynamicVariant] };
