@@ -1,4 +1,4 @@
-importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js");
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -853,6 +853,9 @@ async function runProductJsonCollection() {
   });
   addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集を開始（購入処理とは独立・読み取り専用）" }).catch(() => {});
   try {
+    const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
+    if (!catalogResponse.ok) throw new Error("正式カタログを読み込めませんでした");
+    const auditCatalog = await catalogResponse.json();
     for (let page = 1; page <= PRODUCT_JSON_COLLECTION_MAX_PAGES; page += 1) {
       if (japanClock() >= "12:10:00") break;
       const requestUrl = "https://www.mellojoyjapan.com/products.json?limit=" +
@@ -877,10 +880,12 @@ async function runProductJsonCollection() {
       const products = payload.products;
       pagesFetched += 1;
       productsFetched += products.length;
+      const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products);
+      const relevantHandles = new Set(pageAudit.results.flatMap(item => item.handles || (item.handle ? [item.handle] : [])));
       const pageSnapshots = [];
       for (const product of products) {
         const handle = String(product?.handle || "").trim();
-        if (!handle || seenHandles.has(handle)) continue;
+        if (!handle || seenHandles.has(handle) || !relevantHandles.has(handle)) continue;
         seenHandles.add(handle);
         try {
           const sourceUrl = "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle);
