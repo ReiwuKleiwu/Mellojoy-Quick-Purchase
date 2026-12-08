@@ -15,7 +15,7 @@ assert.equal(parsed.variants[0].sku, "A040");
 assert.equal(parsed.variants[0].available, true);
 const ldOnly = api.parseProductPageHtml("<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"LD product\",\"offers\":{\"sku\":\"A040\",\"url\":\"https://www.mellojoyjapan.com/products/mellojoy-a040?variant=50159556395248\",\"availability\":\"https://schema.org/InStock\"}}</script></html>", url);
 assert.equal(ldOnly.variants[0].id, 50159556395248, "JSON-LDのVariant URLからVariant IDを抽出する");
-const assigned = api.parseProductPageHtml("<html><script>window.ShopifyAnalytics.meta.product = {\\"id\\":77,\\"handle\\":\\"mellojoy-a040\\",\\"title\\":\\"A040 embedded\\",\\"variants\\":[{\\"id\\":50159556395248,\\"sku\\":\\"A040\\"}]};</script></html>", url);
+const assigned = api.parseProductPageHtml('<html><script>window.ShopifyAnalytics.meta.product = {"id":77,"handle":"mellojoy-a040","title":"A040 embedded","variants":[{"id":50159556395248,"sku":"A040"}]};</script></html>', url);
 assert.equal(assigned.productId, 77, "ShopifyAnalytics.meta.productの埋め込みデータを解析する");
 assert.equal(assigned.variants[0].id, 50159556395248);
 const sanitized = api.sanitizeSnapshot(parsed);
