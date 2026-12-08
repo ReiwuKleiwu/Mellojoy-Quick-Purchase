@@ -772,6 +772,8 @@
       if (!productCodes.some(foundCode => acceptedCodes.includes(foundCode))) {
         return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
       }
+    } else if (skuMatches.length > 1) {
+      return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
     } else if (!skuMatches.length) {
       return result("failed", "product-code-unconfirmed", "公式商品名にもSKUにも登録商品コードを確認できません");
     }
