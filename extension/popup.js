@@ -118,7 +118,7 @@ async function fetchOfficialThumbnails() {
 
 function productGroupSearchText(item) {
   return [
-    item.code, item.name,
+    item.code, item.customName || item.name, item.name,
     ...item.variants.flatMap(variant => [
       variant.code, variant.name, variant.texture, variant.variantName || ""
     ])
@@ -260,7 +260,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
       for (const item of chosen?.variants || []) {
         const option = document.createElement("option");
         option.value = item.code;
-        option.textContent = item.code + " · " + item.name + (item.texture ? "（" + item.texture + "）" : "");
+        option.textContent = item.code + " · " + (item.customName || item.name) + (item.texture ? "（" + item.texture + "）" : "");
         variant.append(option);
       }
       variant.value = selectedCode;
@@ -420,7 +420,7 @@ async function refreshPopup() {
     const info = document.createElement("div");
     info.className = "candidate-info";
     const title = document.createElement("strong");
-    title.textContent = item.code + " · " + item.name;
+    title.textContent = item.code + " · " + (item.customName || item.name);
     const detail = document.createElement("small");
     detail.textContent = item.texture + " ／ " + item.status + (item.variantName ? " ／ " + item.variantName : "") + (item.enabledForPurchase ? " ／ 購入ON（希望登録）" : " ／ 購入OFF（希望未登録）");
     info.append(title, detail);
@@ -430,19 +430,19 @@ async function refreshPopup() {
     const rename = document.createElement("button");
     rename.type = "button"; rename.textContent = "名前変更"; rename.title = "商品名を変更";
     rename.addEventListener("click", async () => {
-      const nextName = prompt("商品名を入力してください", item.name || "");
+      const nextName = prompt("表示する商品名を入力してください", item.customName || item.name || "");
       if (nextName === null) return;
       const cleanName = nextName.trim();
       if (!cleanName) { alert("商品名を空欄にはできません。"); return; }
       const latest = await chrome.storage.local.get("candidates");
-      const updated = (latest.candidates || []).map(candidate => candidate.code === item.code ? { ...candidate, name: cleanName } : candidate);
+      const updated = (latest.candidates || []).map(candidate => candidate.code === item.code ? { ...candidate, customName: cleanName } : candidate);
       await chrome.storage.local.set({ candidates: updated });
       await refreshPopup();
     });
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "削除"; remove.title = "商品カタログから削除"; remove.className = "remove";
     remove.addEventListener("click", async () => {
-      if (!confirm(item.code + "「" + item.name + "」を商品カタログから削除しますか？購入優先枠に設定されている場合は、その枠も解除します。")) return;
+      if (!confirm(item.code + "「" + (item.customName || item.name) + "」を商品カタログから削除しますか？購入優先枠に設定されている場合は、その枠も解除します。")) return;
       const latest = await chrome.storage.local.get(["candidates", "prioritySlots"]);
       const updated = (latest.candidates || []).filter(x => x.code !== item.code);
       const slots = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || []).map(slot =>
