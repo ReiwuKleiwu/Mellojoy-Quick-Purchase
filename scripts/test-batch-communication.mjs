@@ -223,6 +223,9 @@ assert.deepEqual(JSON.parse(addCall.body), {
   items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }]
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
 assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
+assert.equal(success.result.candidateResults.length, 2, "商品ごとの処理結果を個別に返す");
+assert.ok(success.result.candidateResults.every(item => item.status === "cart-added" && item.variantId && item.inventoryCheckedAt),
+  "成功商品ごとにVariant ID・在庫確認時刻・取得元を保持する");
 assert.deepEqual(success.result.batchCandidates.map(item => item.variantId), [9000, 49705257763056], "商品JSONで確定したvariant IDを背景側のカート照合へ渡す");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
 assert.deepEqual(success.result.metrics.batchVariantIds, [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
@@ -253,6 +256,8 @@ assert.equal(success.calls[0].url.endsWith("/cart.js"), true, "購入前に既�
 const variantMismatch = await runScenario("variant ID mismatch", { variantMismatchFor: "A035" });
 assert.equal(variantMismatch.postCount, 1, "variant ID不一致の商品は除外し、他の確認済み候補だけを処理する");
 assert.equal(variantMismatch.result.metrics.skippedCandidates.length, 1, "variant ID不一致を除外理由として記録する");
+assert.equal(variantMismatch.result.candidateResults.find(item => item.code === "A035").status, "stopped",
+  "Variant ID不一致を商品別停止状態に反映する");
 assert.match(variantMismatch.result.metrics.skippedCandidates[0].reason, /登録情報または公式URLのvariant IDが商品JSONにありません/);
 assert.deepEqual(JSON.parse(variantMismatch.calls.find(call => call.url.endsWith("/cart/add.js")).body), {
   items: [{ id: 9000, quantity: 1 }]
@@ -296,6 +301,8 @@ const baselineFailure = await runScenario("cart baseline failure cancels product
 assert.equal(baselineFailure.result.status, "stopped", "カート事前確認失敗時は購入前に停止する");
 assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追加POSTしない");
 assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
+assert.ok(baselineFailure.result.candidateResults.every(item => item.status === "stopped"),
+  "事前確認失敗時は各商品に停止理由を保持する");
 
 const unavailable = await runScenario("all products report unavailable", { unavailableAll: true });
 assert.equal(unavailable.result.status, "stopped", "全商品がavailable=falseならカート追加前に停止する");
@@ -306,6 +313,10 @@ assert.equal(oneUnavailable.result.status, "cart-added", "一部が売り切れ�
 assert.equal(oneUnavailable.postCount, 1, "在庫あり候補だけを1回POSTする");
 assert.deepEqual(JSON.parse(oneUnavailable.calls.find(call => call.url.endsWith("/cart/add.js")).body),
   { items: [{ id: 9000, quantity: 1 }] }, "売り切れA035を除外して在庫あり候補だけ追加する");
+assert.equal(oneUnavailable.result.candidateResults.find(item => item.code === "A035").status, "stopped",
+  "売り切れ商品だけを商品別に停止表示する");
+assert.equal(oneUnavailable.result.candidateResults.find(item => item.code === "Z071-6").status, "cart-added",
+  "別の在庫あり商品は個別にカート追加処理済みと表示する");
 assert.equal(oneUnavailable.result.metrics.skippedCandidates.length, 1, "売り切れ候補の除外理由を記録する");
 assert.match(oneUnavailable.result.metrics.skippedCandidates[0].reason, /在庫切れ/);
 assert.ok(oneUnavailable.result.metrics.variantRejectedCandidates?.length || oneUnavailable.result.metrics.skippedCandidates.length,
