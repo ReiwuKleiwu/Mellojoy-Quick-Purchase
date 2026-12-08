@@ -61,6 +61,14 @@
         <button id="exportProductJsonAudit" type="button" class="small-button" disabled>照合結果をJSON/CSV出力</button>
       </div>
       <p id="productJsonAuditSummary" class="hint">取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。</p>
+      <div class="section-head"><h3>通常の商品ページHTML（.js代替取得・照合）</h3></div>
+      <p class="hint">.js APIが404でも、通常の商品ページHTMLからJSON-LD・埋め込み商品データを読み取ります。HTML内にVariant IDが見つからない場合は推測せず、購入照合で停止します。</p>
+      <div class="backup-actions">
+        <button id="scheduleProductPageHtmlCollection" type="button" class="small-button">今日11:55のHTML収集を予約／開始</button>
+        <button id="cancelProductPageHtmlCollection" type="button" class="small-button">HTML収集予約をキャンセル</button>
+        <button id="exportProductPageHtmlComparison" type="button" class="small-button">HTML取得・比較結果をJSON保存</button>
+      </div>
+      <p id="productPageHtmlCollectionStatus" class="hint">商品検知URL・登録URL・取得済みHandleを対象に、通常ページHTMLを読み取り専用で取得します。</p>
     </section>
     <section class="priority-section">
       <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
