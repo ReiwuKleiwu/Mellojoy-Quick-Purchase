@@ -751,7 +751,7 @@
   function resolveProductVariant(candidate, product, expectedVariantId = null, expectedHandle = "") {
     const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
     const registeredProductUrl = String(candidate.registeredProductUrl || candidate.productUrl || "").trim();
@@ -759,7 +759,7 @@
       let registeredHandle = "";
       try {
         const registeredUrl = new URL(registeredProductUrl);
-        const registeredPath = registeredUrl.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+        const registeredPath = registeredUrl.pathname.match(/^\/products\/([^/]+)\/?$/);
         if (registeredUrl.origin === "https://www.mellojoyjapan.com" && registeredPath) registeredHandle = decodeURIComponent(registeredPath[1]);
       } catch {}
       if (!registeredHandle) return result("failed", "registered-product-url-invalid", "カタログ登録URLを公式商品ページとして確認できません");
