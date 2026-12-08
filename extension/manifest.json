@@ -43,6 +43,7 @@
         "product-json-snapshot-utils.js",
         "product-page-html-utils.js",
         "product-identity-utils.js",
+        "purchase-decision-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"
