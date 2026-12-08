@@ -15,7 +15,7 @@ assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取
 const senderGate = vm.runInNewContext("(" + source.slice(gateStart, gateEnd).trim() + ")", { URL });
 assert.equal(senderGate("https://www.mellojoyjapan.com/", 7, 7, { status: "idle" }), true, "所有者トップページの検知を許可する");
 
-async function detect({ candidates, prioritySlots, items, purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
+async function detect({ candidates, prioritySlots, items, discoveryKeywords = [], purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
   const state = {
     enabled: true,
     dailyConfirmedDate,
@@ -24,6 +24,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     prioritySlots,
     lastDetections: {},
     discoveredProducts: [],
+    discoveryKeywords,
     purchaseSession,
     monitorOwnerTabId: 7,
     communicationLogs: []
@@ -110,6 +111,14 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   assert.equal(response?.ok, true, "商品検知処理が正常終了する");
   return { state, tabUpdates, tabMessages, listeners };
 }
+
+const discoveryUtilsContext = { URL };
+vm.runInNewContext(discoveryUtilsSource, discoveryUtilsContext);
+assert.equal(discoveryUtilsContext.MellojoyDiscoveryUtils.normalizeKeyword(" チョコ　レコード "), "チョコレコード",
+  "キーワードは全角半角・空白を正規化する");
+assert.equal(discoveryUtilsContext.MellojoyDiscoveryUtils.matchKeywords(
+  { name: "メロジョイ チョコレコード" }, ["チョコ レコード", "桜"]
+).join(","), "チョコ レコード", "正規化した商品名の部分に一致したキーワードだけを返す");
 
 const variants = [
   { code: "Z078-1", parentCode: "Z078", name: "ふわふわ肉球ミルクパフ", texture: "ねっとりヨーグルト", variantId: 780781 },
@@ -203,7 +212,47 @@ assert.equal(soldOut.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "売�
 assert.equal(soldOut.state.purchaseSession.status, "adding-to-cart", "在庫表示が売り切れでも商品識別情報の照合へ進む");
 assert.equal(soldOut.state.purchaseSession.batchCandidates[0]?.detectedState, "sold-out", "売り切れ表示は診断情報として候補に保持する");
 
-console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / SKUなし名称補完 / 優先順位 / 在庫表示非ゲート");
+const keywordOnlyDiscovery = await detect({
+  candidates: variants,
+  prioritySlots: [],
+  discoveryKeywords: ["チョコ レコード", "桜"],
+  items: [{
+    code: "", name: "メロジョイ　チョコレコード", url: "https://www.mellojoyjapan.com/products/choco-record",
+    state: "available", isProductPage: false
+  }]
+});
+assert.equal(keywordOnlyDiscovery.state.discoveredProducts.length, 1,
+  "商品コードが取得できなくても、公式商品名が自由キーワードに一致すれば検知履歴へ保存する");
+assert.equal(keywordOnlyDiscovery.state.discoveredProducts[0].matchedKeywords.join(","), "チョコ レコード",
+  "一致したキーワードを候補に保存する");
+assert.equal(keywordOnlyDiscovery.state.purchaseSession.status, "idle",
+  "自由キーワード一致だけでは購入セッションを開始しない");
+assert.equal(keywordOnlyDiscovery.tabMessages.length, 0, "自由キーワード一致だけでは購入メッセージを送らない");
+assert.equal(keywordOnlyDiscovery.tabUpdates.length, 0, "自由キーワード一致だけでは商品ページへ遷移しない");
+
+const keywordMiss = await detect({
+  candidates: variants,
+  prioritySlots: [],
+  discoveryKeywords: ["チョコレコード"],
+  items: [{
+    code: "", name: "メロジョイ新作ケーキ", url: "https://www.mellojoyjapan.com/products/new-cake",
+    state: "available", isProductPage: false
+  }]
+});
+assert.equal(keywordMiss.state.discoveredProducts.length, 0, "キーワードに一致しないコード未確認商品は候補に保存しない");
+
+const keywordNonOfficial = await detect({
+  candidates: variants,
+  prioritySlots: [],
+  discoveryKeywords: ["チョコレコード"],
+  items: [{
+    code: "", name: "チョコレコード", url: "https://example.com/products/choco-record",
+    state: "available", isProductPage: false
+  }]
+});
+assert.equal(keywordNonOfficial.state.discoveredProducts.length, 0, "コード未確認のキーワード候補は日本公式の商品URLに限定する");
+
+console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / 自由キーワード / コードなし候補 / 購入処理非連動 / 優先順位 / 在庫表示非ゲート");
 
 
 const bothVariants = await detect({

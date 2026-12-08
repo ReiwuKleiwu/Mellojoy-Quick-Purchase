@@ -385,8 +385,15 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots"]);
   const candidates = state.candidates || [];
+  const keywordInput = $("#discoveryKeywords");
+  if (keywordInput && document.activeElement !== keywordInput) {
+    keywordInput.value = (state.discoveryKeywords || []).join("\n");
+  }
+  const keywordStatus = $("#discoveryKeywordStatus");
+  if (keywordStatus) keywordStatus.textContent = (state.discoveryKeywords || []).length
+    ? "保存済み " + state.discoveryKeywords.length + "件" : "キーワード未設定";
   const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(state.discoveredProducts || [], candidates);
   if (discoveries.length !== (state.discoveredProducts || []).length) {
     await chrome.storage.local.set({ discoveredProducts: discoveries });
@@ -561,7 +568,9 @@ async function refreshPopup() {
     link.textContent = (item.code || "SKU未確認") + " · " + (item.name || "商品名未確認");
     const detail = document.createElement("small");
     detail.className = "discovery-state";
-    detail.textContent = (item.state === "available" ? "在庫あり表示を検知" : item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定") + " ／ 登録前の照合候補";
+    const keywordNote = Array.isArray(item.matchedKeywords) && item.matchedKeywords.length
+      ? " ／ 一致キーワード：" + item.matchedKeywords.join("・") : "";
+    detail.textContent = (item.state === "available" ? "在庫あり表示を検知" : item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定") + keywordNote + " ／ 登録前の照合候補";
     body.append(link, detail);
 
     const controls = document.createElement("div");
@@ -1391,6 +1400,23 @@ $("#exportProductJsonAudit").addEventListener("click", async () => {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = "mellojoy-product-json-catalog-audit-" + stamp + ".csv";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("#saveDiscoveryKeywords").addEventListener("click", async () => {
+  const values = $("#discoveryKeywords").value.split(/\r?\n/)
+    .map(value => value.trim()).filter(Boolean);
+  const unique = new Map();
+  let ignoredShort = 0;
+  for (const value of values) {
+    const normalized = MellojoyDiscoveryUtils.normalizeKeyword(value);
+    if (normalized.length < 2) { ignoredShort++; continue; }
+    if (!unique.has(normalized)) unique.set(normalized, value);
+  }
+  const keywords = [...unique.values()];
+  await chrome.storage.local.set({ discoveryKeywords: keywords });
+  $("#discoveryKeywordStatus").textContent = "保存済み " + keywords.length + "件" +
+    (ignoredShort ? " ／ 1文字以下を" + ignoredShort + "件除外" : "");
+  await refreshPopup();
 });
 
 // 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。

@@ -2,7 +2,7 @@ importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "dis
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
-  lastDetections: {}, discoveredProducts: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
+  lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
 function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
   if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
@@ -275,11 +275,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
-    "discoveredProducts", "deletedDiscoveries", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
+    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
-    discoveredProducts = [], deletedDiscoveries = [], variantMappings = {},
+    discoveredProducts = [], deletedDiscoveries = [], discoveryKeywords = [], variantMappings = {},
     purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
@@ -477,16 +477,35 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(discoveredProducts, candidates);
   let discoveriesChanged = discoveries.length !== discoveredProducts.length;
   const deletedDiscoveryKeys = new Set(deletedDiscoveries);
-  for (const item of items.filter(item => item.code)) {
+  for (const item of items) {
+    const matchedKeywords = MellojoyDiscoveryUtils.matchKeywords(item, discoveryKeywords);
+    const officialProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url || item.productUrl);
+    // Code-less products are captured only when a user keyword matches an official product URL.
+    if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;
     if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
-    const discoveryKey = String(item.code || "") + "|" + String(item.url || "");
+    const discoveryUrl = String(item.url || item.productUrl || officialProductUrl);
+    const discoveryKey = String(item.code || "") + "|" + discoveryUrl;
     if (deletedDiscoveryKeys.has(discoveryKey)) continue;
-    const index = discoveries.findIndex(old => old.code === item.code && old.url === item.url);
+    const index = discoveries.findIndex(old =>
+      String(old.code || "") + "|" + String(old.url || "") === discoveryKey
+    );
+    const previous = index >= 0 ? discoveries[index] : null;
+    const nextDiscovery = {
+      ...item,
+      name: String(item.name || item.productTitle || item.title || "").trim(),
+      url: discoveryUrl,
+      matchedKeywords,
+      catalogMatchCode: registered.has(item.code) ? item.code : "",
+      firstSeenAt: previous?.firstSeenAt || Date.now(),
+      lastSeenAt: Date.now()
+    };
     if (index < 0) {
-      discoveries.unshift({ ...item, catalogMatchCode: registered.has(item.code) ? item.code : "", firstSeenAt: Date.now(), lastSeenAt: Date.now() });
+      discoveries.unshift(nextDiscovery);
       discoveriesChanged = true;
-    } else if (discoveries[index].state !== item.state) {
-      discoveries[index] = { ...discoveries[index], ...item, catalogMatchCode: registered.has(item.code) ? item.code : "", lastSeenAt: Date.now() };
+    } else if (previous.state !== item.state ||
+      JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
+      previous.name !== nextDiscovery.name) {
+      discoveries[index] = nextDiscovery;
       discoveriesChanged = true;
     }
   }

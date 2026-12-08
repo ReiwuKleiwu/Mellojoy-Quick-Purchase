@@ -743,7 +743,9 @@ assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像�
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
 assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
-assert.ok(background.includes("for (const item of items.filter(item => item.code))"), "既存登録済みSKUも新商品照合リストへ記録すること");
+assert.ok(background.includes("for (const item of items) {") && background.includes("MellojoyDiscoveryUtils.matchKeywords(item, discoveryKeywords)"), "既存SKUに加え、コード未確認のキーワード一致商品も新商品照合リストへ記録すること");
+assert.ok(background.includes("if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;"), "コード未確認のキーワード候補は一致キーワードと日本公式商品URLを必須にすること");
+assert.ok(popupHtml.includes('id="discoveryKeywords"') && popupHtml.includes('id="saveDiscoveryKeywords"'), "自由な新商品検知キーワードを設定・保存できること");
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
 assert.ok(popupScript.includes("選択した既存商品に統合"), "検出商品を選択した既存商品へ統合できること");
 assert.ok(popupScript.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
