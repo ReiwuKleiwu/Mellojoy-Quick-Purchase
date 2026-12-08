@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const root = process.cwd();
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
-const identityContext = {};
+const identityContext = { URL };
 vm.runInNewContext(fs.readFileSync("extension/product-identity-utils.js", "utf8"), identityContext);
 vm.runInNewContext(fs.readFileSync("extension/cart-validation-utils.js", "utf8"), identityContext);
 const identity = identityContext.MellojoyProductIdentityUtils;
