@@ -81,6 +81,38 @@
       identityEvidence: { titleSource: best.title ? "embedded-product-data" : "meta-or-title", variantCount: variants.length,
         variantsWithId: variants.filter(v => v.id).length, productIdAvailable: Boolean(best.id) } };
   }
+  function sanitizeSnapshot(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("HTML商品スナップショットが不正です");
+    const sourceUrl = String(input.sourceUrl || "");
+    const handle = getOfficialHandle(sourceUrl);
+    if (!handle || handle !== String(input.handle || "")) throw new Error("HTML商品スナップショットのHandle・URLが一致しません");
+    const title = clean(input.title, 240);
+    if (!title) throw new Error("HTML商品スナップショットの商品名がありません");
+    const variants = (Array.isArray(input.variants) ? input.variants : []).slice(0, 50).map(item => ({
+      id: positiveId(item?.id), title: clean(item?.title, 120),
+      options: (Array.isArray(item?.options) ? item.options : []).slice(0, 6).map(value => clean(value, 80)),
+      sku: clean(item?.sku, 64), available: typeof item?.available === "boolean" ? item.available : null,
+      price: Number.isFinite(Number(item?.price)) ? Number(item.price) : null
+    }));
+    const images = (Array.isArray(input.images) ? input.images : []).slice(0, 12)
+      .filter(value => /^https:\/\/(?:www\.mellojoyjapan\.com|cdn\.shopify\.com)\//i.test(String(value)))
+      .map(value => String(value).slice(0, 2048));
+    const options = (Array.isArray(input.options) ? input.options : []).slice(0, 6).map(option => ({
+      name: clean(option?.name, 80), values: (Array.isArray(option?.values) ? option.values : []).slice(0, 20).map(value => clean(value, 80))
+    })).filter(option => option.name);
+    return {
+      productId: positiveId(input.productId), handle, title, price: Number.isFinite(Number(input.price)) ? Number(input.price) : null,
+      available: typeof input.available === "boolean" ? input.available : null, variants, images, options,
+      sourceUrl: "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle),
+      sourceType: "product-page-html", parserVersion: 1,
+      fetchedAt: positiveId(input.fetchedAt) || Date.now(),
+      identityEvidence: {
+        titleSource: input.identityEvidence?.titleSource === "embedded-product-data" ? "embedded-product-data" : "meta-or-title",
+        variantCount: variants.length, variantsWithId: variants.filter(item => item.id).length,
+        productIdAvailable: Boolean(positiveId(input.productId))
+      }
+    };
+  }
   function latestBulkSnapshots(records) {
     return (Array.isArray(records) ? records : []).map(entry => {
       const versions = Array.isArray(entry?.versions) ? entry.versions : []; return versions.length ? versions[versions.length - 1] : null;
@@ -106,5 +138,5 @@
       both: results.filter(item => item.status === "両方に存在").length, bulkOnly: results.filter(item => item.status === "一括JSONのみ").length,
       htmlOnly: results.filter(item => item.status === "HTMLのみ").length, conflicts: results.filter(item => item.status === "内容不一致").length }, results };
   }
-  globalThis.MellojoyProductPageHtmlUtils = Object.freeze({ getOfficialHandle, parseProductPageHtml, compareProductSources });
+  globalThis.MellojoyProductPageHtmlUtils = Object.freeze({ getOfficialHandle, parseProductPageHtml, sanitizeSnapshot, compareProductSources });
 })();
