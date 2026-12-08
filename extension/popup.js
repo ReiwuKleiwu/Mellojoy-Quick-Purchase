@@ -540,6 +540,7 @@ async function refreshPopup() {
       "件 ／ 公開Product JSON " + auditSummary.publishedProductCount + "商品 ／ 販売可能 " + auditSummary.currentAvailable +
       "件・売り切れ " + auditSummary.currentSoldOut + "件・在庫不明 " + auditSummary.availabilityUnknown + "件"
     : "取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。";
+  $("#runProductJsonAudit").disabled = collectionStatus.state === "running";
   $("#exportProductJsonAudit").disabled = !audit?.results?.length;
   const session = state.purchaseSession || { status: "idle" };
   $("#statusText").textContent = state.enabled ? (state.status || "監視準備中") : "停止中";
@@ -1460,11 +1461,15 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
     ]);
     if (!response.ok) throw new Error("正式カタログを読み込めませんでした");
     const catalog = await response.json();
+    const currentHandles = Array.isArray(productJsonCollectionStatus.collectedHandles) ? new Set(productJsonCollectionStatus.collectedHandles) : null;
     const products = productJsonSnapshots.flatMap(entry => {
+      if (currentHandles && !currentHandles.has(entry.handle)) return [];
       const latest = Array.isArray(entry.versions) ? entry.versions.at(-1) : null;
       return latest ? [{ ...latest, handle: entry.handle || latest.handle }] : [];
     });
-    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched, variantMappings);
+    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched, variantMappings, {
+      collectionComplete: productJsonCollectionStatus.complete === true
+    });
     await chrome.storage.local.set({ productJsonCatalogAudit: audit });
     const s = audit.summary;
     status.textContent = "照合 " + s.candidateCount + "件 ／ 進行可能 " + s.proceedable +
