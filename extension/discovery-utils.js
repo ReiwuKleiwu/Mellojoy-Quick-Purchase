@@ -7,7 +7,7 @@
   }
   function normalizeKeyword(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja")
-      .replace(/[\s　·・‐‑–—ー:：,，.。()（）\[\]【】「」『』]/g, "");
+      .replace(/[\s　·・‐‑–—:：,，.。()（）\[\]【】「」『』]/g, "");
   }
   function matchKeywords(item, keywords) {
     const title = normalizeKeyword([item?.name, item?.title, item?.productTitle].filter(Boolean).join(" "));
