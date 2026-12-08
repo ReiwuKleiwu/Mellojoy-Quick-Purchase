@@ -24,6 +24,7 @@
     buildRejectedCandidateRecord,
     resolveProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
+  const { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   function isMonitorRequestCurrent(request) {
@@ -906,8 +907,18 @@
         const hardExpectedVariantId = configuredVariantId || urlVariantId;
         const learnedVariantId = Number(candidate.learnedVariantId) || null;
         let product;
-        try { product = await loadProductJson(handle, code); }
-        catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
+        try {
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            try { product = await loadProductJson(handle, code); break; }
+            catch (error) {
+              const message = String(error?.message || error);
+              const transient = /failed to fetch|networkerror|ネットワーク|HTTP 5\d\d|timed out|timeout/i.test(message) ||
+                error?.name === "AbortError";
+              if (!transient || attempt === 2 || preflightController.signal.aborted) throw error;
+              await new Promise(resolve => setTimeout(resolve, 350 * attempt));
+            }
+          }
+        } catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
         const validationStartedAt = performance.now();
         const resolution = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, handle);
         if (resolution.status !== "matched") {
@@ -932,6 +943,7 @@
             learnedMappingStale: resolution.learnedMappingStale === true
           },
           variantId,
+          product,
           // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
           sku: code,
           variantTitle: String(variant.title || "")
@@ -942,16 +954,23 @@
       phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((sum, value) => sum + value, 0);
       phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
       phaseMetrics.variantValidationMs = variantValidationTotalMs;
+      const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => ({
+        candidate: candidates[index], result
+      })));
       rejectedCandidates = checks
         .map((result, index) => result.status === "rejected"
           ? buildRejectedCandidateRecord(candidates[index], result)
           : null)
         .filter(Boolean);
-      verifiedCandidates = checks
-        .filter(result => result.status === "fulfilled")
-        .map(result => result.value);
+      verifiedCandidates = purchaseDecision.selected;
+      if (purchaseDecision.status === "retry" || purchaseDecision.status === "hold") {
+        throw new Error((purchaseDecision.status === "retry" ? "在庫確認エラーのため再確認が必要です: " : "在庫不明のため保留しました: ") +
+          String(purchaseDecision.blockedCandidate?.code || "") + " " + purchaseDecision.reason);
+      }
       if (!verifiedCandidates.length) {
-        throw new Error("購入可能と確認できた商品がありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
+        throw new Error(purchaseDecision.skippedSoldOut.length
+          ? "一致した希望商品はすべて売り切れでした。"
+          : "購入可能と確認できた商品がありません。");
       }
       const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
       if (uniqueIds.size !== verifiedCandidates.length) {
