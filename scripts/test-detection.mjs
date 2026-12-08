@@ -6,6 +6,7 @@ const source = fs.readFileSync("extension/background.js", "utf8");
 const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
+const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
@@ -32,7 +33,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     runtime: {
       onInstalled: { addListener(fn) { listeners.installed = fn; } },
       onStartup: { addListener(fn) { listeners.startup = fn; } },
-      onMessage: { addListener(fn) { listeners.message = fn; } },
+      onMessage: { addListener(fn) { (listeners.messages ||= []).push(fn); } },
       getURL(path) { return "chrome-extension://test/" + path; }
     },
     alarms: {
@@ -85,6 +86,8 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
       } else if (path === "discovery-utils.js") {
         vm.runInNewContext(discoveryUtilsSource, context, { filename: path });
+      } else if (path === "product-json-collection-utils.js") {
+        vm.runInNewContext(productJsonCollectionUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }
@@ -93,11 +96,9 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
   vm.runInNewContext(source, context, { filename: "background.js" });
   let response;
   await new Promise(resolve => {
-    const keepAlive = listeners.message(
-      { type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() },
-      { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } },
-      value => { response = value; resolve(); }
-    );
+    const message = { type: "PRODUCT_DETECTIONS", items, sentAt: Date.now() };
+    const sender = { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } };
+    const keepAlive = (listeners.messages || []).map(listener => listener(message, sender, value => { response = value; resolve(); })).some(value => value === true);
     assert.equal(keepAlive, true, "商品検知メッセージは非同期応答を維持する");
   });
   assert.equal(response?.ok, true, "商品検知処理が正常終了する");
