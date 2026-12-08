@@ -57,6 +57,8 @@ jobs:
         run: node scripts/test-purchase-network.mjs
       - name: Test batch purchase and multi-item cart validation
         run: node scripts/test-batch-purchase.mjs
+      - name: Test 2026-12-08 catalog snapshot checkout simulation
+        run: node scripts/test-catalog-snapshot-checkout.mjs
       - name: Test batch purchase communication with mocked network
         run: node scripts/test-batch-communication.mjs
       - name: Benchmark simulated batch checkout flow
@@ -119,6 +121,7 @@ jobs:
           node --check extension/catalog-migration-utils.js
           node --check extension/catalog-sync-utils.js
           node --check scripts/test-catalog-sync.mjs
+          node --check scripts/test-catalog-snapshot-checkout.mjs
           node --check scripts/test-catalog-migration.mjs
           node --check extension/popup.js
           node --check scripts/test-detection-only-mode.mjs
