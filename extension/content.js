@@ -767,15 +767,17 @@
     }
     const productCodes = [...new Set(String(product.title || "").toUpperCase().match(/\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g) || [])];
     const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
+    const detectedProductCode = String(candidate.detectedProductCode || "").trim().toUpperCase();
+    const detectedProductCodeMatches = acceptedCodes.includes(detectedProductCode);
     const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
     if (productCodes.length) {
       if (!productCodes.every(foundCode => acceptedCodes.includes(foundCode))) {
         return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
       }
-    } else if (skuMatches.length > 1) {
+    } else if (skuMatches.length > 1 && !detectedProductCodeMatches) {
       return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
-    } else if (!skuMatches.length) {
-      return result("failed", "product-code-unconfirmed", "公式商品名にもSKUにも登録商品コードを確認できません");
+    } else if (!skuMatches.length && !detectedProductCodeMatches) {
+      return result("failed", "product-code-unconfirmed", "公式商品名・SKU・公式ページ検知情報から登録商品コードを確認できません");
     }
     const wantedVariant = normalizeBatchText(candidate.variantName || candidate.texture);
     const optionMatches = wantedVariant ? product.variants.filter(variant => {
@@ -792,7 +794,9 @@
     }));
     const observations = {
       productCodes,
-      productCodeMatches: productCodes.length ? productCodes.some(foundCode => acceptedCodes.includes(foundCode)) : null,
+      productCodeMatches: productCodes.length ? productCodes.every(foundCode => acceptedCodes.includes(foundCode)) : null,
+      detectedProductCode,
+      detectedProductCodeMatches,
       skuAvailable: skuObserved.length > 0,
       skuMatchesCode: skuMatches.length > 0,
       skuValues: skuObserved.slice(0, 20),
@@ -839,6 +843,7 @@
     return {
       status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode, observations,
       matchedFields: ["productHandle", "productTitle", "variantId",
+        ...(detectedProductCodeMatches ? ["detectedProductCode"] : []),
         ...(skuMatches.some(item => Number(item.id) === variantId) ? ["skuObservedMatch"] : []),
         ...(optionMatches.some(item => Number(item.id) === variantId) ? ["optionObservedMatch"] : [])]
     };
