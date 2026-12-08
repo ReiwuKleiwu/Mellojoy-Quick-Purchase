@@ -113,7 +113,7 @@ try {
         id: a035HtmlScenario === "wrong-variant" ? 49705257763057 : 49705257763056,
         title: "1 * ボックス",
         sku: "",
-        available: true,
+        ...(a035HtmlScenario === "availability-unknown" ? {} : { available: a035HtmlScenario !== "sold-out" }),
         options: ["1 * ボックス"]
       }];
       const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
@@ -131,7 +131,7 @@ try {
           id: 800001,
           handle: "e2e-initial-product",
           title: "Mellojoy - E2E Cart Product 【Z999-1】",
-          variants: [{ id: 700001, sku: "Z999-1", title: "Blue", available: false }]
+          variants: [{ id: 700001, sku: "Z999-1", title: "Blue", available: true }]
         })
       });
     }
@@ -351,7 +351,7 @@ try {
   assert.deepEqual(cartAddPayloads.at(-1), { items: [{ id: 49705257763056, quantity: 1 }] },
     "A035 must add only the exact catalog Variant ID");
   assert.ok(cartReadCount >= 4, "A035 must have its cart checked before and after adding");
-  for (const negativeScenario of ["missing-variant", "wrong-variant", "wrong-code", "html-failure"]) {
+  for (const negativeScenario of ["missing-variant", "wrong-variant", "wrong-code", "sold-out", "availability-unknown", "html-failure"]) {
     const postsBefore = cartPostCount;
     const stopped = await runA035Scenario(negativeScenario);
     assert.equal(stopped.status, "stopped", `A035 ${negativeScenario} must stop safely`);
@@ -359,6 +359,7 @@ try {
     assert.equal(cartPostCount, postsBefore, `A035 ${negativeScenario} must not issue a cart-add POST`);
   }
 
+  // Sold-out or unknown availability must never reach the cart-add request.
   // A mismatched SKU alone is diagnostic only when the expected variant ID matches.
   cartScenario = "sku-mismatch";
   await page.goto("https://www.mellojoyjapan.com/pre-cart?case=sku-mismatch", { waitUntil: "domcontentloaded" });

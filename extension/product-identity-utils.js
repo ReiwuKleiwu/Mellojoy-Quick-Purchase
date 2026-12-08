@@ -3,6 +3,9 @@ function buildBatchCartPayload(verifiedCandidates) {
     if (!Array.isArray(verifiedCandidates) || verifiedCandidates.length < 1 || verifiedCandidates.length > 3) {
       throw new Error("一括カート投入の商品数が不正です");
     }
+    if (verifiedCandidates.some(item => item?.inventoryVerified !== true || item?.available !== true)) {
+      throw new Error("在庫ありと確認できていないVariantはカートに追加できません");
+    }
     const ids = verifiedCandidates.map(item => Number(item?.variantId));
     if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
       throw new Error("一括カート投入に必要なvariant IDが不足しています");
@@ -186,6 +189,24 @@ function normalizeBatchText(value) {
     return primary;
   }
 
+  // 商品の同一性確認と購入可能性確認を分離し、Variant自身のavailable=trueを購入条件にする。
+  function resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
+    const identity = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle);
+    if (identity.status !== "matched") return identity;
+    if (identity.variant?.available !== true) {
+      const soldOut = identity.variant?.available === false;
+      return {
+        ...identity,
+        status: "failed",
+        reasonCode: soldOut ? "variant-sold-out" : "variant-availability-unknown",
+        reason: soldOut ? "選択したVariantは在庫切れです" : "選択したVariantの在庫状態を確認できません（available=trueではありません）",
+        inventoryVerified: false,
+        available: false
+      };
+    }
+    return { ...identity, inventoryVerified: true, available: true, inventoryStatus: "available" };
+  }
+
   globalThis.MellojoyProductIdentityUtils = Object.freeze({
     buildBatchCartPayload,
     normalizeBatchText,
@@ -193,6 +214,7 @@ function normalizeBatchText(value) {
     resolveProductVariant,
     buildVariantFailureDiagnostic,
     buildRejectedCandidateRecord,
-    resolveProductVariantWithLearnedId
+    resolveProductVariantWithLearnedId,
+    resolvePurchasableProductVariantWithLearnedId
   });
 })();

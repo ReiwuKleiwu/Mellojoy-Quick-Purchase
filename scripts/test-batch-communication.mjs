@@ -13,7 +13,7 @@ assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析
 const start = source.indexOf("function shopifyAjaxPath(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "Shopify通信・一括購入関数群を本番コードから抽出できる");
-const identityBindings = "const { buildBatchCartPayload, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;";
+const identityBindings = "const { buildBatchCartPayload, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;";
 const executable = identityUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
@@ -298,11 +298,18 @@ assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追
 assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
 
 const unavailable = await runScenario("all products report unavailable", { unavailableAll: true });
-assert.equal(unavailable.result.status, "cart-added", "全商品がavailable=falseでも商品識別情報が一致すればCart API追加を試みる");
-assert.equal(unavailable.postCount, 1, "在庫状態を確認せず1回だけ追加POSTする");
-assert.equal(unavailable.result.metrics.batchVariantIds.length, 2, "在庫なし表示でも確定したVariant IDをpayloadに含める");
-assert.ok(unavailable.result.metrics.variantMatches.every(item => item.observations?.availabilityValues?.[0]?.available === false),
-  "available=falseの観測値を購入判定とは分離して診断ログへ残す");
+assert.equal(unavailable.result.status, "stopped", "全商品がavailable=falseならカート追加前に停止する");
+assert.equal(unavailable.postCount, 0, "在庫なしVariantでは追加POSTしない");
+assert.equal(unavailable.result.metrics.batchCount, 0, "在庫なし商品は購入候補から除外する");
+const oneUnavailable = await runScenario("one product reports unavailable", { unavailableFor: "A035" });
+assert.equal(oneUnavailable.result.status, "cart-added", "一部が売り切れでも別の在庫あり候補は継続する");
+assert.equal(oneUnavailable.postCount, 1, "在庫あり候補だけを1回POSTする");
+assert.deepEqual(JSON.parse(oneUnavailable.calls.find(call => call.url.endsWith("/cart/add.js")).body),
+  { items: [{ id: 9000, quantity: 1 }] }, "売り切れA035を除外して在庫あり候補だけ追加する");
+assert.equal(oneUnavailable.result.metrics.skippedCandidates.length, 1, "売り切れ候補の除外理由を記録する");
+assert.match(oneUnavailable.result.metrics.skippedCandidates[0].reason, /在庫切れ/);
+assert.ok(oneUnavailable.result.metrics.variantRejectedCandidates?.length || oneUnavailable.result.metrics.skippedCandidates.length,
+  "売り切れ候補の診断を残す");
 
 const partialProductFailure = await runScenario("one product API failure", {
   productFailureFor: candidates[0].code

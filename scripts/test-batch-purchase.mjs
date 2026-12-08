@@ -31,7 +31,8 @@ const {
   resolveProductVariant,
   buildVariantFailureDiagnostic,
   buildRejectedCandidateRecord,
-  resolveProductVariantWithLearnedId
+  resolveProductVariantWithLearnedId,
+  resolvePurchasableProductVariantWithLearnedId
 } = identityUtils;
 
 const z072Candidate = {
@@ -171,15 +172,18 @@ const a040NoAttributes = resolveProductVariant({ ...a040Candidate, texture: "" }
   ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", title: "Default Title", options: [] }]
 }, null, a040Product.handle);
 assert.equal(a040NoAttributes.status, "matched", "variantが1件だけならSKU・optionがなくても一意に特定できる");
-const a040Unavailable = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: false }]
-}, null, a040Product.handle);
-assert.equal(a040Unavailable.status, "matched", "available=falseでも商品名・handle・一意variant IDが一致すれば購入候補にする");
+const a040UnavailableProduct = { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: false }] };
+const a040Unavailable = resolveProductVariant(a040Candidate, a040UnavailableProduct, null, a040Product.handle);
+assert.equal(a040Unavailable.status, "matched", "商品識別と在庫判定は独立し、在庫なしでも同一性確認自体は成功する");
 assert.equal(a040Unavailable.observations.availabilityValues[0].available, false, "在庫なし情報は診断ログ用に保持する");
-const a040UnknownAvailability = resolveProductVariant(a040Candidate, {
-  ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: undefined }]
-}, null, a040Product.handle);
-assert.equal(a040UnknownAvailability.status, "matched", "在庫情報が取得できなくても一致したvariantを候補にする");
+const a040SoldOutPurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnavailableProduct, null, null, a040Product.handle);
+assert.equal(a040SoldOutPurchase.reasonCode, "variant-sold-out", "在庫なしVariantは購入候補から除外する");
+const a040UnknownProduct = { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: undefined }] };
+const a040UnknownAvailability = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnknownProduct, null, null, a040Product.handle);
+assert.equal(a040UnknownAvailability.reasonCode, "variant-availability-unknown", "available欠落・不明のVariantは購入候補から除外する");
+const a040AvailablePurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040Product, null, null, a040Product.handle);
+assert.equal(a040AvailablePurchase.status, "matched", "available=trueのVariantだけ購入可能判定を通過する");
+assert.equal(a040AvailablePurchase.inventoryVerified, true, "在庫あり確認済みフラグを付与する");
 const a040DiagnosticProduct = { ...a040Product, title: "別の商品タイトル", variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };
 const a040DiagnosticFailure = resolveProductVariant(a040Candidate, a040DiagnosticProduct, null, a040Product.handle);
 const a040Diagnostic = buildVariantFailureDiagnostic(a040Candidate, a040DiagnosticProduct, a040DiagnosticFailure, null);
@@ -258,28 +262,32 @@ assert.equal(validateCartSnapshot({ item_count: 2, items: [item(candidates[0]), 
 assert.equal(validateCartSnapshot(twoCart, [candidates[0], candidates[0]]).ok, false, "期待SKU自体の重複を拒否する");
 assert.equal(validateCartSnapshot(null, candidates.slice(0, 2)).ok, false, "カート情報欠落を拒否する");
 
-const onePayload = buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }]);
+const verified = (variantId, sku) => ({ variantId, sku, inventoryVerified: true, available: true });
+const onePayload = buildBatchCartPayload([verified(123, "Z071-6")]);
 assert.deepEqual(JSON.parse(JSON.stringify(onePayload)), { items: [{ id: 123, quantity: 1 }] }, "1商品を数量1でpayload化する");
 const threePayload = buildBatchCartPayload([
-  { variantId: 123, sku: "Z071-6" },
-  { variantId: 124, sku: "Z071-7" },
-  { variantId: 125, sku: "A041" }
+  verified(123, "Z071-6"),
+  verified(124, "Z071-7"),
+  verified(125, "A041")
 ]);
 assert.equal(threePayload.items.length, 3, "最大3商品を1つのpayloadにまとめる");
 assert.ok(threePayload.items.every(entry => entry.quantity === 1), "全商品を数量1に固定する");
 assert.throws(() => buildBatchCartPayload([]), "空の一括追加を拒否する");
-assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }, { variantId: 123, sku: "Z071-7" }]), "variant ID重複を拒否する");
-assert.deepEqual(JSON.parse(JSON.stringify(buildBatchCartPayload([{ variantId: 123 }, { variantId: 124 }]))), { items: [{ id: 123, quantity: 1 }, { id: 124, quantity: 1 }] }, "SKU欠落でもvariant IDからpayloadを生成する");
-assert.throws(() => buildBatchCartPayload([{ variantId: 0, sku: "Z071-6" }]), "不正なvariant IDを拒否する");
-assert.deepEqual(JSON.parse(JSON.stringify(buildBatchCartPayload([{ variantId: 123, sku: "" }]))), { items: [{ id: 123, quantity: 1 }] }, "SKU欠落を拒否せずvariant IDからpayloadを生成する");
-assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) => ({ variantId: index + 1, sku: "Z" + String(index + 1).padStart(3, "0") }))), "4商品以上を拒否する");
+assert.throws(() => buildBatchCartPayload([verified(123, "Z071-6"), verified(123, "Z071-7")]), "variant ID重複を拒否する");
+assert.deepEqual(JSON.parse(JSON.stringify(buildBatchCartPayload([verified(123, ""), verified(124, "")]))), { items: [{ id: 123, quantity: 1 }, { id: 124, quantity: 1 }] }, "SKU欠落でも在庫確認済みVariant IDからpayloadを生成する");
+assert.throws(() => buildBatchCartPayload([{ variantId: 0, inventoryVerified: true, available: true }]), "不正なvariant IDを拒否する");
+assert.throws(() => buildBatchCartPayload([{ variantId: 123, inventoryVerified: false, available: false }]), "在庫なしVariantのpayload生成を拒否する");
+assert.throws(() => buildBatchCartPayload([{ variantId: 123, inventoryVerified: false, available: null }]), "在庫不明Variantのpayload生成を拒否する");
+assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }]), "在庫確認フラグがないVariantのpayload生成を拒否する");
+assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) => verified(index + 1, "Z" + String(index + 1).padStart(3, "0")))), "4商品以上を拒否する");
 
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
 assert.ok(contentScript.includes("const productRequests = new Map()"), "同じ商品ページのProduct JSONを重複取得しない");
 assert.ok(contentScript.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
-assert.ok(!contentScript.includes("variant.available !== true") && !contentScript.includes("在庫ありと判断できる表示がありません"), "在庫情報を購入可否の必須条件にしない");
+assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");
+assert.ok(identityUtilsSource.includes("inventoryVerified !== true") && identityUtilsSource.includes("item?.available !== true"), "Cart payload builderも在庫確認済みVariant以外を拒否する");
 assert.ok(identityUtilsSource.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
 assert.ok(identityUtilsSource.includes('matchMode = "variant-id"') && identityUtilsSource.includes("skuMatchesCode") && identityUtilsSource.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
 assert.ok(cartValidationSource.includes("expectedByVariantId.get(actualVariantId)") && cartValidationSource.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
@@ -292,5 +300,5 @@ assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(mat
 console.log("一括購入テスト: PASS");
 console.log("カート検証: 2商品・3商品・不足・余分・variant ID違い・数量違い・SKU/option欠落許容・重複");
 console.log("payload検証: 1〜3商品・数量1固定・重複ID・不正ID・SKU欠落許容・4商品超");
-console.log("並列照合・一括POST・在庫情報ログ・再送禁止の静的検査: PASS");
+console.log("並列照合・在庫ありVariant限定・在庫なし/不明の除外・一括POST・再送禁止の静的検査: PASS");
 console.log("オフライン実行: 実ショップ、実カート、チェックアウト、注文、決済には接続していません。");

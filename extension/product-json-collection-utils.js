@@ -100,13 +100,15 @@
         resolved = resolveVariant(prepared, product, null);
       }
       const variant = resolved.variant;
-      const available = typeof variant?.available === "boolean" ? variant.available :
-        typeof product.available === "boolean" ? product.available : null;
-      const classification = resolved.status === "matched" ? "進行可能" :
-        resolved.status === "ambiguous" ? "要確認" : "停止";
+      // 商品単位のavailableではなく、選択したVariant自身のavailableで購入可否を判定する。
+      const available = typeof variant?.available === "boolean" ? variant.available : null;
+      const classification = resolved.status !== "matched" ? (resolved.status === "ambiguous" ? "要確認" : "停止") :
+        available === true ? "進行可能" : available === false ? "停止" : "要確認";
+      const availabilityReason = available === true ? "" :
+        available === false ? "選択したVariantは売り切れです" : "選択したVariantの在庫状態が不明です";
       return {
         code, name: candidate.name, classification,
-        reason: resolved.reason || (resolved.status === "matched" ? "商品・Variantを一意に特定できました（在庫ありを仮定した判定）" : ""),
+        reason: resolved.reason || availabilityReason,
         handles: [String(product.handle || "")].filter(Boolean),
         matchMode: resolved.matchMode || "", productTitle: String(product.title || ""),
         handle: String(product.handle || ""), variantId: resolved.variantId || null,
@@ -125,7 +127,7 @@
       currentSoldOut: results.filter(item => item.availability === "売り切れ").length,
       availabilityUnknown: results.filter(item => item.availability === "不明" || item.availability === "未公開・未取得").length
     };
-    return { generatedAt: Date.now(), assumption: "商品が公開され、売り切れていない場合のVariant識別可否。availabilityは観測値として別表示し、在庫なしでも識別判定は変更しない。", summary, results };
+    return { generatedAt: Date.now(), assumption: "進行可能は商品・Variantを一意に識別でき、選択Variant自身のavailable=trueを確認できた場合に限る。available=falseは停止、在庫不明は要確認とする。", summary, results };
   }
   globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({ auditCatalog, resolveVariant });
 })();
