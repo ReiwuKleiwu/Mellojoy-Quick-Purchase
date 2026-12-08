@@ -513,7 +513,9 @@ assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同�
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
 assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
-assert.ok(background.includes('message.status === "checkout-ready" && purchaseSession.status !== "checkout-opening"'), "カート確認前のcheckout通知を拒否すること");
+assert.ok(background.includes('message.status === "checkout-ready" &&') &&
+  background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
+  "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
 assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
 assert.ok(background.includes("/checkouts?(?:[/?#]|$)/.test(sender.tab.url)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
