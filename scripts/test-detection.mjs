@@ -33,7 +33,7 @@ async function detect({ candidates, prioritySlots, items, purchaseSession = { st
     runtime: {
       onInstalled: { addListener(fn) { listeners.installed = fn; } },
       onStartup: { addListener(fn) { listeners.startup = fn; } },
-      onMessage: { addListener(fn) { (listeners.messages ||= []).push(fn); } },
+      onMessage: { addListener(fn) { (listeners.messages ||= []).push(fn); listeners.message ||= fn; } },
       getURL(path) { return "chrome-extension://test/" + path; }
     },
     alarms: {
