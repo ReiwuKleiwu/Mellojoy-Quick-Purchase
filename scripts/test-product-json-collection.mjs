@@ -45,5 +45,7 @@ assert.equal(learnedFallback.results.find(x=>x.code==="A040").classification, "�
 const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[4], 999);
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));
-assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "Product JSON未取得商品は停止として明示する");
+assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "全ページ取得完了時に未公開商品を停止として明示する");
+const incomplete = api.auditCatalog(catalog, products.slice(1), products.length, {}, { collectionComplete: false });
+assert.equal(incomplete.results.find(x=>x.code==="Z001-1").classification, "要確認", "収集途中終了時は未取得商品を停止と断定しない");
 console.log("Product JSON collection audit tests passed: 15 assertions.");
