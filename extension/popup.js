@@ -537,7 +537,8 @@ async function refreshPopup() {
   $("#productJsonAuditSummary").textContent = auditSummary
     ? "照合 " + auditSummary.candidateCount + "件 ／ 進行可能 " + auditSummary.proceedable +
       "件 ／ 要確認 " + auditSummary.review + "件 ／ 停止 " + auditSummary.stopped +
-      "件 ／ 公開Product JSON " + auditSummary.publishedProductCount + "商品（在庫状態は別集計）"
+      "件 ／ 公開Product JSON " + auditSummary.publishedProductCount + "商品 ／ 販売可能 " + auditSummary.currentAvailable +
+      "件・売り切れ " + auditSummary.currentSoldOut + "件・在庫不明 " + auditSummary.availabilityUnknown + "件"
     : "取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。";
   $("#exportProductJsonAudit").disabled = !audit?.results?.length;
   const session = state.purchaseSession || { status: "idle" };
