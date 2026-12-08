@@ -389,7 +389,7 @@ async function refreshPopup() {
   const candidates = state.candidates || [];
   const keywordInput = $("#discoveryKeywords");
   if (keywordInput && document.activeElement !== keywordInput) {
-    keywordInput.value = (state.discoveryKeywords || []).join("\\n");
+    keywordInput.value = (state.discoveryKeywords || []).join("\n");
   }
   const keywordStatus = $("#discoveryKeywordStatus");
   if (keywordStatus) keywordStatus.textContent = (state.discoveryKeywords || []).length
@@ -1403,7 +1403,7 @@ $("#exportProductJsonAudit").addEventListener("click", async () => {
 });
 
 $("#saveDiscoveryKeywords").addEventListener("click", async () => {
-  const values = $("#discoveryKeywords").value.split(/\\r?\\n/)
+  const values = $("#discoveryKeywords").value.split(/\r?\n/)
     .map(value => value.trim()).filter(Boolean);
   const unique = new Map();
   let ignoredShort = 0;

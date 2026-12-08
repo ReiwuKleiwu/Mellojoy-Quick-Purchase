@@ -491,6 +491,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const previous = index >= 0 ? discoveries[index] : null;
     const nextDiscovery = {
       ...item,
+      name: String(item.name || item.productTitle || item.title || "").trim(),
       matchedKeywords,
       catalogMatchCode: registered.has(item.code) ? item.code : "",
       firstSeenAt: previous?.firstSeenAt || Date.now(),
