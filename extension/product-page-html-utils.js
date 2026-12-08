@@ -125,15 +125,12 @@
       sku: clean(item?.sku, 64), available: typeof item?.available === "boolean" ? item.available : null,
       price: Number.isFinite(Number(item?.price)) ? Number(item.price) : null
     }));
-    const images = (Array.isArray(input.images) ? input.images : []).slice(0, 12)
-      .filter(value => /^https:\/\/(?:www\.mellojoyjapan\.com|cdn\.shopify\.com)\//i.test(String(value)))
-      .map(value => String(value).slice(0, 2048));
-    const options = (Array.isArray(input.options) ? input.options : []).slice(0, 6).map(option => ({
+        const options = (Array.isArray(input.options) ? input.options : []).slice(0, 6).map(option => ({
       name: clean(option?.name, 80), values: (Array.isArray(option?.values) ? option.values : []).slice(0, 20).map(value => clean(value, 80))
     })).filter(option => option.name);
     return {
       productId: positiveId(input.productId), handle, title, price: Number.isFinite(Number(input.price)) ? Number(input.price) : null,
-      available: typeof input.available === "boolean" ? input.available : null, variants, images, options,
+      available: typeof input.available === "boolean" ? input.available : null, variants, options,
       sourceUrl: "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle),
       sourceType: "product-page-html", parserVersion: 1,
       fetchedAt: positiveId(input.fetchedAt) || Date.now(),
