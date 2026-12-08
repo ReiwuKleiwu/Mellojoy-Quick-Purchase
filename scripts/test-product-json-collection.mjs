@@ -24,7 +24,7 @@ const products = [
 ];
 const audit = api.auditCatalog(catalog, products);
 assert.equal(audit.summary.candidateCount, 4, "親シリーズ行を除外して購入候補だけを監査する");
-assert.equal(audit.summary.proceedable, 2, "SKU完全一致と登録Variant IDで特定できる商品を進行可能にする");
+assert.equal(audit.summary.proceedable, 3, "SKU完全一致・単一Variant・登録Variant IDで特定できる商品を進行可能にする");
 assert.equal(audit.summary.review, 1, "複数VariantでSKU一致がない商品を要確認にする");
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
 assert.equal(audit.results.find(x=>x.code==="D002").classification, "進行可能", "売り切れでも在庫あり仮定の識別可否は維持する");
