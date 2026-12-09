@@ -1341,8 +1341,10 @@ $("#toggleMonitor").addEventListener("click", async () => {
 $("#markOrderComplete").addEventListener("click", async () => {
   if (!confirm("公式サイトの注文完了画面を確認しましたか？ 注文完了として記録し、Discordへ通知します。")) return;
   const orderNumber = prompt("注文番号を入力してください（不明・未表示なら空欄でOK）", "") || "";
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
   const result = await chrome.runtime.sendMessage({
-    type: "RECORD_PURCHASE_OUTCOME", outcome: "completed", orderNumber: orderNumber.trim()
+    type: "RECORD_PURCHASE_OUTCOME", sessionId: purchaseSession?.sessionId || "",
+    outcome: "completed", orderNumber: orderNumber.trim()
   });
   if (!result?.ok) alert(result?.reason || "注文完了を記録できませんでした。");
   await refreshPopup();
@@ -1351,8 +1353,10 @@ $("#markOrderComplete").addEventListener("click", async () => {
 $("#markOrderFailed").addEventListener("click", async () => {
   if (!confirm("公式サイトで注文が完了しなかったことを確認しましたか？ 購入失敗として記録し、Discordへ通知します。")) return;
   const reason = prompt("失敗理由（任意）", "") || "";
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
   const result = await chrome.runtime.sendMessage({
-    type: "RECORD_PURCHASE_OUTCOME", outcome: "failed", reason: reason.trim()
+    type: "RECORD_PURCHASE_OUTCOME", sessionId: purchaseSession?.sessionId || "",
+    outcome: "failed", reason: reason.trim()
   });
   if (!result?.ok) alert(result?.reason || "購入失敗を記録できませんでした。");
   await refreshPopup();
@@ -1367,8 +1371,11 @@ $("#resetPurchase").addEventListener("click", async () => {
   }
   const ok = confirm("公式サイトのカート・チェックアウト状態を確認し、必要な場合はカートを整理しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
   if (!ok) return;
-  await chrome.storage.local.set({ purchaseSession: { status: "idle" }, status: enabled ? "監視中" : "停止中" });
-  refreshPopup();
+  const result = await chrome.runtime.sendMessage({
+    type: "RESET_PURCHASE_SESSION", sessionId: purchaseSession?.sessionId || "", enabled
+  });
+  if (!result?.ok) alert(result?.reason || "購入セッションを解除できませんでした。");
+  await refreshPopup();
 });
 
 
