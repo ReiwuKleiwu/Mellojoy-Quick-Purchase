@@ -2,7 +2,7 @@
   if (window.__mellojoyCheckoutProgressLoaded) return;
   window.__mellojoyCheckoutProgressLoaded = true;
   if (location.origin !== "https://www.mellojoyjapan.com" ||
-      !/^\\/checkouts?(?:\\/|$)/.test(location.pathname)) return;
+      !/^\/checkouts?(?:\/|$)/.test(location.pathname)) return;
 
   function detectCheckoutQueueIndicator(value) {
     const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
@@ -82,7 +82,7 @@
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
-  const isCheckoutRoute = () => /^\\/checkouts?(?:\\/|$)/.test(location.pathname);
+  const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
       diagnostics.accessChallengeIndicator || ""].join("|");
