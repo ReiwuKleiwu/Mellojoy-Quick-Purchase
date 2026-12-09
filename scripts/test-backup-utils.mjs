@@ -23,8 +23,11 @@ const original = {
 };
 const webhookSecret = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 original.discordWebhookUrl = webhookSecret;
+original.discordNotificationPreferences = { productDetection: false, queue: false };
 const envelope = api.createBackupEnvelope(original, "2026-12-04T00:00:00.000Z");
 assert.equal(envelope.data.discordWebhookUrl, undefined, "Webhook URLをバックアップへ含めない");
+assert.deepEqual(JSON.parse(JSON.stringify(envelope.data.discordNotificationPreferences)), { productDetection: false, queue: false },
+  "通知カテゴリのON/OFF設定は新PCへ移行できるようバックアップへ含める");
 assert.equal(envelope.format, "mellojoy-quick-purchase-backup");
 assert.equal(envelope.schemaVersion, 1);
 assert.equal(envelope.data.enabled, false, "監視ON状態を復元しない");
@@ -37,7 +40,11 @@ assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 
 assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
 const current = { candidates: [{ code: "A035", name: "ローカル編集名", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { id: "unassigned-image", url: "https://cdn.shopify.com/s/files/1/0000/unassigned.webp" }], productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "new", fetchedAt: 2 }] }], productPageHtmlSnapshots: [{ handle: "mellojoy-z099", title: "Z099", fetchedAt: 2, sourceType: "product-page-html" }], communicationLogs: [] };
 current.discordWebhookUrl = webhookSecret;
+current.discordNotificationPreferences = { errors: false };
 const merged = api.mergeBackupData(current, envelope.data);
+assert.deepEqual(JSON.parse(JSON.stringify(merged.discordNotificationPreferences)),
+  { errors: false, productDetection: false, queue: false },
+  "通知設定をバックアップから統合し、現在PCだけの設定も保持する");
 assert.equal(merged.discordWebhookUrl, webhookSecret, "復元時に現在PCのWebhook URLを維持する");
 const untrustedIncoming = api.mergeBackupData({}, { discordWebhookUrl: "https://attacker.example/secret" });
 assert.equal(untrustedIncoming.discordWebhookUrl, undefined, "バックアップからWebhook URLを注入できない");

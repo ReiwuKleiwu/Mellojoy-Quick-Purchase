@@ -17,6 +17,26 @@
       allowed_mentions: { parse: [] }
     };
   }
+  const DEFAULT_NOTIFICATION_PREFERENCES = Object.freeze({
+    productDetection: true, inventoryConfirmed: true, cartAdded: true,
+    cartVerified: true, checkout: true, queue: true, errors: true
+  });
+  const NOTIFICATION_EVENT_CATEGORY = Object.freeze({
+    "商品検知": "productDetection", "在庫ありVariant確定": "inventoryConfirmed",
+    "カート追加API成功": "cartAdded", "カート照合成功": "cartVerified",
+    "Checkout到達": "checkout", "順番待ち開始": "queue",
+    "順番待ち通過": "queue", "安全停止": "errors"
+  });
+  function normalizeNotificationPreferences(value) {
+    const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    return Object.fromEntries(Object.entries(DEFAULT_NOTIFICATION_PREFERENCES)
+      .map(([key, fallback]) => [key, typeof source[key] === "boolean" ? source[key] : fallback]));
+  }
+  function shouldNotifyEvent(preferences, event) {
+    const category = NOTIFICATION_EVENT_CATEGORY[String(event || "")];
+    if (!category) return true;
+    return normalizeNotificationPreferences(preferences)[category];
+  }
   function claimNotificationDedupe(existing, key, now = Date.now(), ttlMs = 12 * 60 * 60 * 1000, maxEntries = 500) {
     const entries = { ...(existing && typeof existing === "object" ? existing : {}) };
     for (const [storedKey, timestamp] of Object.entries(entries)) {
@@ -71,6 +91,7 @@
   }
   globalThis.MellojoyDiscordWebhookUtils = Object.freeze({
     normalizeWebhookUrl, createTestPayload, sendTestWebhook,
+    DEFAULT_NOTIFICATION_PREFERENCES, normalizeNotificationPreferences, shouldNotifyEvent,
     claimNotificationDedupe, createEventPayload, sendEventWebhook
   });
 })();

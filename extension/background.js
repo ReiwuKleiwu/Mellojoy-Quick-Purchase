@@ -212,7 +212,11 @@ async function startMonitoringForToday() {
 let discordNotificationQueue = Promise.resolve();
 async function notifyDiscordEvent(event, title, message, identity = "session") {
   discordNotificationQueue = discordNotificationQueue.catch(() => {}).then(async () => {
-    const { discordWebhookUrl = "" } = await chrome.storage.local.get("discordWebhookUrl");
+    const { discordWebhookUrl = "", discordNotificationPreferences = null } =
+      await chrome.storage.local.get(["discordWebhookUrl", "discordNotificationPreferences"]);
+    if (!MellojoyDiscordWebhookUtils.shouldNotifyEvent(discordNotificationPreferences, event)) {
+      return { ok: false, skipped: "disabled" };
+    }
     if (!discordWebhookUrl) return { ok: false, skipped: "not-configured" };
     const dedupeKey = [String(event || "event"), String(identity || "session")].join("|").slice(0, 300);
     const stored = await chrome.storage.session.get("discordNotificationDedupe");

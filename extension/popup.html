@@ -102,6 +102,17 @@
         <button id="testDiscordWebhook" type="button" class="small-button">接続テストを送信</button>
       </div>
       <p id="discordWebhookStatus" class="hint" aria-live="polite">未設定。接続テストを送るまではDiscordへ通信しません。</p>
+      <div class="discord-notification-preferences">
+        <strong>通知するイベント</strong>
+        <label><input id="discordNotifyProductDetection" type="checkbox"> 新商品・商品候補の検知</label>
+        <label><input id="discordNotifyInventoryConfirmed" type="checkbox"> 在庫ありVariantの確認</label>
+        <label><input id="discordNotifyCartAdded" type="checkbox"> カート追加APIの成功</label>
+        <label><input id="discordNotifyCartVerified" type="checkbox"> カート内容の照合成功</label>
+        <label><input id="discordNotifyCheckout" type="checkbox"> Checkout到達</label>
+        <label><input id="discordNotifyQueue" type="checkbox"> 順番待ちの開始・通過</label>
+        <label><input id="discordNotifyErrors" type="checkbox"> エラー・安全停止</label>
+        <p class="hint">初期設定はすべてON。同じイベントの重複通知は引き続き抑止します。</p>
+      </div>
       <p class="hint">URLはこのPCの拡張機能内に保存し、Git・ログ・バックアップには含めません。ただしローカル保存のため、PC上の開発者ツール等から確認できる可能性があります。Webhook URLを知る人は通知を送信できるため、共有しないでください。</p>
     </section>
     <section>

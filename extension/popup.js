@@ -467,11 +467,21 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences"]);
   const webhookInput = $("#discordWebhookUrl");
   if (webhookInput && document.activeElement !== webhookInput) webhookInput.value = state.discordWebhookUrl || "";
   const webhookStatus = $("#discordWebhookStatus");
   if (webhookStatus) webhookStatus.textContent = state.discordWebhookUrl ? "Webhook URLをローカル保存済み（接続テストは未確認の場合があります）。" : "未設定。接続テストを送るまではDiscordへ通信しません。";
+  const notificationPreferences = MellojoyDiscordWebhookUtils.normalizeNotificationPreferences(state.discordNotificationPreferences);
+  const notificationPreferenceInputs = {
+    productDetection: "#discordNotifyProductDetection", inventoryConfirmed: "#discordNotifyInventoryConfirmed",
+    cartAdded: "#discordNotifyCartAdded", cartVerified: "#discordNotifyCartVerified",
+    checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors"
+  };
+  for (const [key, selector] of Object.entries(notificationPreferenceInputs)) {
+    const input = $(selector);
+    if (input) input.checked = notificationPreferences[key];
+  }
   const candidates = state.candidates || [];
   const keywordInput = $("#discoveryKeywords");
   if (keywordInput && document.activeElement !== keywordInput) {
@@ -1575,6 +1585,20 @@ $("#testDiscordWebhook").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+
+const discordNotificationPreferenceInputs = {
+  productDetection: "#discordNotifyProductDetection", inventoryConfirmed: "#discordNotifyInventoryConfirmed",
+  cartAdded: "#discordNotifyCartAdded", cartVerified: "#discordNotifyCartVerified",
+  checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors"
+};
+for (const [key, selector] of Object.entries(discordNotificationPreferenceInputs)) {
+  $(selector).addEventListener("change", async () => {
+    const current = await chrome.storage.local.get("discordNotificationPreferences");
+    const next = MellojoyDiscordWebhookUtils.normalizeNotificationPreferences(current.discordNotificationPreferences);
+    next[key] = $(selector).checked;
+    await chrome.storage.local.set({ discordNotificationPreferences: next });
+  });
+}
 
 // 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。
 refreshPopup();
