@@ -222,8 +222,8 @@ async function notifyDiscordEvent(event, title, message, identity = "session") {
     await chrome.storage.session.set({ discordNotificationDedupe: claim.entries });
     const result = await MellojoyDiscordWebhookUtils.sendEventWebhook(discordWebhookUrl, { label: event, title, message }, fetch);
     if (!result.ok) {
-      const retryClaim = MellojoyDiscordWebhookUtils.claimNotificationDedupe(claim.entries, dedupeKey, now, 60 * 1000);
-      await chrome.storage.session.set({ discordNotificationDedupe: retryClaim.entries });
+      const retryEntries = { ...claim.entries, [dedupeKey]: now - (12 * 60 * 60 * 1000 - 60 * 1000) };
+      await chrome.storage.session.set({ discordNotificationDedupe: retryEntries });
     }
     return result;
   });
