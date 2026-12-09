@@ -13,6 +13,17 @@ const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapsho
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
+  purchaseNetworkUtils.includes("isRetryableStatus") &&
+  purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
+assert.ok(contentScript.includes("MellojoyPurchaseNetwork.fetchReadWithRetry") &&
+  contentScript.includes("response.status === 404") &&
+  contentScript.includes("productJsonRetryCount"), "Product JSON/HTML GETの再試行・404区別・再試行回数記録を行うこと");
+assert.ok(contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
+  contentScript.includes("monitor-generation-changed") &&
+  contentScript.includes("assertPurchaseGeneration();"), "監視世代変更時に購入前GETとカートPOST前処理を中止すること");
+assert.ok(contentScript.includes("(purchaseSessionChanged && !purchaseBusy)"),
+  "購入中のセッション進行更新で購入前通信を誤って中断しないこと");
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
