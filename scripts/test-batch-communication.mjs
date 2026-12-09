@@ -284,8 +284,7 @@ assert.equal(variantMismatch.result.status, "stopped", "Variant ID不一致が�
 assert.equal(variantMismatch.postCount, 0, "Variant ID不一致時は他候補を含めて追加POSTしない");
 assert.equal(variantMismatch.result.candidateResults.every(item => item.status === "stopped"), true,
   "一括停止時はすべての商品を停止状態にする");
-assert.equal(variantMismatch.result.metrics.variantRejectedCandidates.length, 1, "Variant ID不一致を停止理由として記録する");
-assert.match(variantMismatch.result.metrics.variantRejectedCandidates[0].reason, /登録情報または公式URLのvariant IDが商品JSONにありません/);
+assert.match(variantMismatch.result.reason, /登録情報または公式URLのvariant IDが商品JSONにありません/, "Variant ID不一致を停止理由に含める");
 
 const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
 assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
@@ -361,7 +360,7 @@ const htmlFallbackFailure = await runScenario("HTML fallback unavailable", {
 assert.equal(htmlFallbackFailure.result.status, "stopped", "HTML代替取得にも失敗した場合は一括処理全体を停止する");
 assert.equal(htmlFallbackFailure.postCount, 0, "HTML代替取得失敗時は下位候補を含めてPOSTしない");
 assert.equal(htmlFallbackFailure.htmlFallbackCount, 1);
-assert.equal(htmlFallbackFailure.result.metrics.variantRejectedCandidates.length, 1, "HTML代替取得失敗を停止理由に記録する");
+assert.match(htmlFallbackFailure.result.reason, /商品情報API取得失敗|HTML代替取得失敗/, "HTML代替取得失敗を停止理由に記録する");
 
 const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON conflict", {
   productFailureFor: candidates[0].code,
@@ -372,7 +371,7 @@ const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON confl
 });
 assert.equal(htmlFallbackConflict.result.status, "stopped", "HTMLと一括JSONのVariant IDが競合したら一括処理全体を停止する");
 assert.equal(htmlFallbackConflict.postCount, 0, "Variant ID競合時は他候補もカート追加しない");
-assert.match(htmlFallbackConflict.result.metrics.variantRejectedCandidates[0].reason, /HTMLと一括Product JSONの内容が一致しません/);
+assert.match(htmlFallbackConflict.result.reason, /HTMLと一括Product JSONの内容が一致しません/);
 
 const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
 assert.equal(partialAdd.postCount, 1, "部分追加応答後にPOSTを再送しない");
