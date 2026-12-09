@@ -34,7 +34,10 @@ const context = {
   document,
   MutationObserver: FakeMutationObserver,
   chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve(); } } },
-  performance: { getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; } },
+  performance: {
+    getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; },
+    getEntriesByName() { return [{ startTime: 160 }]; }
+  },
   getComputedStyle() { return { display: "block", visibility: "visible" }; },
   queueMicrotask,
   Date, Number, Math, String, RegExp, URL
