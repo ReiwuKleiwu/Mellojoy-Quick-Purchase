@@ -41,6 +41,8 @@ const blockedCheckoutHtml = `<!doctype html><html lang="ja"><head><meta charset=
 <body><main><a id="checkout-link" href="/checkout" onclick="event.preventDefault()">ご購入手続きへ</a></main></body></html>`;
 
 let context;
+let diagnosticPopup;
+let diagnosticPage;
 try {
   context = await chromium.launchPersistentContext(profileDir, {
     headless: false,
@@ -56,7 +58,7 @@ try {
   assert.match(serviceWorker.url(), /^chrome-extension:\/\/[a-p]{32}\/background\.js$/, "Manifest V3 service worker must start");
   const extensionId = new URL(serviceWorker.url()).host;
 
-  const popup = await context.newPage();
+  const popup = diagnosticPopup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.locator("#exportFullBackup").waitFor({ state: "visible", timeout: 10000 });
   await popup.locator("#importFullBackup").waitFor({ state: "attached" });
@@ -95,7 +97,7 @@ try {
   assert.equal(await popup.locator("#purchaseProgressList [data-product-code]").getAttribute("data-product-code"),
     progressCandidates[1].code, "Clearing wishlist slots must remove their progress rows without touching catalog entries");
 
-  const page = await context.newPage();
+  const page = diagnosticPage = await context.newPage();
   await page.addInitScript(() => {
     window.__e2ePageStateSnapshots = [];
     window.addEventListener("message", event => {
@@ -536,6 +538,37 @@ try {
   console.log("- Checkout遷移未到達はChrome Alarmでタイムアウト停止");
   console.log("- SKU-only mismatch was diagnostic; mismatched Variant ID stopped on cart");
   console.log("- No order submission or payment request was made");
+} catch (error) {
+  console.error("Chromium extension E2E: FAIL");
+  console.error("Failure:", String(error?.stack || error));
+  if (diagnosticPopup) {
+    try {
+      const storedDiagnostics = await diagnosticPopup.evaluate(() =>
+        new Promise(resolve => chrome.storage.local.get(
+          ["checkoutProgressDiagnostics", "purchaseSession"], resolve
+        ))
+      );
+      console.error("Checkout progress background diagnostics:",
+        JSON.stringify(storedDiagnostics.checkoutProgressDiagnostics || [], null, 2));
+      console.error("Purchase session at failure:",
+        JSON.stringify(storedDiagnostics.purchaseSession || null, null, 2));
+    } catch (diagnosticError) {
+      console.error("Could not read background diagnostics:", String(diagnosticError?.message || diagnosticError));
+    }
+  }
+  if (diagnosticPage) {
+    try {
+      const pageDiagnostics = await diagnosticPage.evaluate(() => ({
+        url: location.origin + location.pathname,
+        progress: window.__mellojoyCheckoutProgressDiagnostics || [],
+        loaded: Boolean(window.__mellojoyCheckoutProgressLoaded)
+      }));
+      console.error("Checkout progress page diagnostics:", JSON.stringify(pageDiagnostics, null, 2));
+    } catch (diagnosticError) {
+      console.error("Could not read page diagnostics:", String(diagnosticError?.message || diagnosticError));
+    }
+  }
+  throw error;
 } finally {
   if (context) await context.close();
   fs.rmSync(path.dirname(extensionDir), { recursive: true, force: true });
