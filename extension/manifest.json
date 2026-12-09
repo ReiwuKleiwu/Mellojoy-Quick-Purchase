@@ -11,7 +11,8 @@
     "activeTab"
   ],
   "host_permissions": [
-    "https://www.mellojoyjapan.com/*"
+    "https://www.mellojoyjapan.com/*",
+    "https://discord.com/api/webhooks/*"
   ],
   "background": {
     "service_worker": "background.js"
