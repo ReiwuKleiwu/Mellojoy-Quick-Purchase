@@ -468,6 +468,10 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 async function refreshPopup() {
   await ensureSeedCatalog();
   const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots"]);
+  const webhookInput = $("#discordWebhookUrl");
+  if (webhookInput && document.activeElement !== webhookInput) webhookInput.value = state.discordWebhookUrl || "";
+  const webhookStatus = $("#discordWebhookStatus");
+  if (webhookStatus) webhookStatus.textContent = state.discordWebhookUrl ? "Webhook URLをローカル保存済み（接続テストは未確認の場合があります）。" : "未設定。接続テストを送るまではDiscordへ通信しません。";
   const candidates = state.candidates || [];
   const keywordInput = $("#discoveryKeywords");
   if (keywordInput && document.activeElement !== keywordInput) {
@@ -1537,6 +1541,39 @@ $("#saveDiscoveryKeywords").addEventListener("click", async () => {
   $("#discoveryKeywordStatus").textContent = "保存済み " + keywords.length + "件" +
     (ignoredShort ? " ／ 1文字以下を" + ignoredShort + "件除外" : "");
   await refreshPopup();
+});
+
+$("#saveDiscordWebhook").addEventListener("click", async () => {
+  const status = $("#discordWebhookStatus");
+  const button = $("#saveDiscordWebhook");
+  button.disabled = true;
+  try {
+    const value = MellojoyDiscordWebhookUtils.normalizeWebhookUrl($("#discordWebhookUrl").value);
+    const result = await chrome.runtime.sendMessage({ type: "SAVE_DISCORD_WEBHOOK", url: value });
+    if (!result?.ok) throw new Error(result?.reason || "Webhook URLを保存できませんでした。");
+    status.textContent = value ? "Webhook URLをこのPCに保存しました。接続テストはまだ送信していません。" : "Webhook URLを削除しました。Discord通知は無効です。";
+    await refreshPopup();
+  } catch (error) {
+    status.textContent = String(error?.message || error);
+  } finally {
+    button.disabled = false;
+  }
+});
+$("#testDiscordWebhook").addEventListener("click", async () => {
+  const status = $("#discordWebhookStatus");
+  const button = $("#testDiscordWebhook");
+  button.disabled = true;
+  status.textContent = "Discordへ接続テストを送信しています…";
+  try {
+    const result = await chrome.runtime.sendMessage({ type: "TEST_DISCORD_WEBHOOK" });
+    status.textContent = result?.ok
+      ? "接続テスト成功（HTTP " + result.status + "）。Discordチャンネルを確認してください。"
+      : (result?.reason || "接続テストに失敗しました。");
+  } catch {
+    status.textContent = "接続テストに失敗しました。拡張機能の状態を確認してください。";
+  } finally {
+    button.disabled = false;
+  }
 });
 
 // 商品登録は「新しく見つかった商品」の照合・登録フローに集約する。
