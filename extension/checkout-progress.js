@@ -84,18 +84,27 @@
   let checkoutReadySent = false;
   let lastProgressSignature = "";
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
+  // MutationObserver may report queue transitions back-to-back. Serialize message
+  // delivery and wait for the background's storage acknowledgement so a later
+  // checkout-ready result cannot overtake queue-start/queue-pass persistence.
+  let progressSendQueue = Promise.resolve();
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
       diagnostics.accessChallengeIndicator || ""].join("|");
-    if (lastProgressSignature === signature) return;
+    if (lastProgressSignature === signature) return progressSendQueue;
     lastProgressSignature = signature;
-    chrome.runtime.sendMessage({
+    const message = {
       type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
       ...diagnostics, observedAt: Date.now(), pageUrl: location.href
+    };
+    progressSendQueue = progressSendQueue.then(async () => {
+      const acknowledgement = await chrome.runtime.sendMessage(message);
+      if (acknowledgement?.ok === false) throw new Error("Checkout progress was not saved");
+      if (state === "checkout-ready") {
+        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" });
+      }
     }).catch(() => {});
-    if (state === "checkout-ready") {
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
-    }
+    return progressSendQueue;
   };
   const inspect = () => {
     if (!document.body) return;
