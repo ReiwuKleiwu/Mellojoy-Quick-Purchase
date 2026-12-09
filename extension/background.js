@@ -935,7 +935,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CART_PAGE_LOADED") {
-    const task = purchaseQueue.then(async () => {
+    const task = enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
@@ -1064,7 +1064,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
       }
     });
-    purchaseQueue = task.catch(() => {});
     task.then(() => sendResponse({ ok: true })).catch(error => {
       console.error("Mellojoy cart verification error", error);
       sendResponse({ ok: false });
@@ -1072,7 +1071,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CHECKOUT_PROGRESS") {
-    const task = purchaseQueue.then(async () => {
+    const task = enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
       const senderPageUrl = String(sender.url || sender.tab?.url || "");
@@ -1258,7 +1257,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           (Number.isFinite(Number(next.queueWaitMs)) ? " / 順番待ち " + Number(next.queueWaitMs).toFixed(0) + "ms" : "")
       }).catch(() => {});
     });
-    purchaseQueue = task.catch(() => {});
     task.then(result => sendResponse(result || { ok: true })).catch(error => {
       console.error("Mellojoy checkout progress error", error);
       sendResponse({ ok: false, reason: "background-exception" });
@@ -1266,7 +1264,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "PURCHASE_RESULT") {
-    const task = purchaseQueue.then(async () => {
+    const task = enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
@@ -1378,7 +1376,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           "purchase-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
       }
     });
-    purchaseQueue = task.catch(() => {});
     task.then(() => sendResponse({ ok: true })).catch(error => {
       console.error("Mellojoy purchase result error", error);
       sendResponse({ ok: false });
