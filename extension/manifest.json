@@ -56,6 +56,7 @@
         "product-identity-utils.js",
         "purchase-decision-utils.js",
         "page-comparison-utils.js",
+        "detection-aggregation-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"

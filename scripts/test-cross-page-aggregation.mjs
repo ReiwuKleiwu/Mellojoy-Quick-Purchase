@@ -3,20 +3,19 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
+const aggregationSource = fs.readFileSync("extension/detection-aggregation-utils.js", "utf8");
 function extract(startText, endText, label) {
   const start = source.indexOf(startText);
   const end = source.indexOf(endText, start);
   assert.ok(start >= 0 && end > start, label + "を本番コードから抽出できる");
   return source.slice(start, end).trim();
 }
-const hasPair = vm.runInNewContext(
-  "(" + extract("function hasFreshDetectionSourcePair(", "\n\n  function mergeDetectionSnapshots(", "ページペア判定") + ")",
-  { Set, Number, DETECTION_SNAPSHOT_TTL_MS: 2600 }
-);
-const merge = vm.runInNewContext(
-  "(" + extract("function mergeDetectionSnapshots(", "\n\n  function sendDetectionItems(", "ページ横断マージ") + ")",
-  { Map, Set, Number, Array, String, URL, DETECTION_SNAPSHOT_TTL_MS: 2600 }
-);
+const aggregationContext = vm.createContext({ URL });
+vm.runInContext(aggregationSource, aggregationContext);
+const hasPair = aggregationContext.MellojoyDetectionAggregationUtils.hasFreshDetectionSourcePair;
+const merge = aggregationContext.MellojoyDetectionAggregationUtils.mergeDetectionSnapshots;
+assert.equal(typeof hasPair, "function", "本番のページペア判定ユーティリティを読み込める");
+assert.equal(typeof merge, "function", "本番のページ横断マージユーティリティを読み込める");
 
 function createDispatchHarness() {
   const messages = [], timers = new Map();
@@ -24,6 +23,9 @@ function createDispatchHarness() {
   const context = {
     Map, Set, Number, Array, String, URL,
     DETECTION_SNAPSHOT_TTL_MS: 2600,
+    hasFreshDetectionSourcePair: hasPair,
+    mergeDetectionSnapshots: merge,
+    globalThis: { MellojoyDetectionAggregationUtils: { hasFreshDetectionSourcePair: hasPair, mergeDetectionSnapshots: merge } },
     Date,
     performance: { now: () => Date.now() },
     lastItemSignatures: new Map(),
