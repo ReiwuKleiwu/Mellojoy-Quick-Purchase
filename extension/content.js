@@ -1366,6 +1366,7 @@
       pageTitle: String(document.title || "").replace(/\s+/g, " ").trim().slice(0, 120)
     };
   }
+
   function detectCheckoutError(value) {
     const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
@@ -1373,6 +1374,24 @@
       ["explicit-error-en", /something went wrong|an error occurred|unable to process your request|temporarily unavailable|please try again later/]
     ];
     return patterns.find(([, pattern]) => pattern.test(text))?.[0] || "";
+  }
+  function extractCheckoutNavigationTiming() {
+    const entry = performance.getEntriesByType("navigation")[0];
+    const finite = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : null;
+    const pathname = String(location.pathname || "").toLocaleLowerCase("en");
+    return {
+      checkoutPageRoute: /checkout/.test(pathname) ? "checkout" :
+        /queue|waiting|line/.test(pathname) ? "waiting-room" : "other",
+      navigationRedirectCount: finite(entry?.redirectCount),
+      navigationRedirectDurationMs: finite(entry?.redirectEnd - entry?.redirectStart),
+      navigationRequestStartMs: finite(entry?.requestStart),
+      navigationResponseStartMs: finite(entry?.responseStart),
+      navigationTtfbMs: finite(entry?.responseStart - entry?.requestStart),
+      navigationResponseStatus: finite(entry?.responseStatus),
+      navigationDomInteractiveMs: finite(entry?.domInteractive),
+      navigationDomContentLoadedMs: finite(entry?.domContentLoadedEventEnd),
+      navigationLoadEventEndMs: finite(entry?.loadEventEnd)
+    };
   }
   function checkoutUiIsReady() {
     const fields = [...document.querySelectorAll(
@@ -1407,7 +1426,10 @@
     const inspect = () => {
       const pageText = document.body?.innerText || "";
       const indicator = detectCheckoutQueueIndicator(pageText);
-      const diagnostics = extractCheckoutQueueDiagnostics(pageText);
+      const diagnostics = {
+        ...extractCheckoutQueueDiagnostics(pageText),
+        ...extractCheckoutNavigationTiming()
+      };
       const errorCode = detectCheckoutError(pageText);
       if (errorCode) {
         sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, diagnostics);

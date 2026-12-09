@@ -1,5 +1,98 @@
 importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
-importScripts("discord-webhook-utils.js");
+importScripts("checkout-navigation-trace-utils.js");
+const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
+let checkoutTraceWriteQueue = Promise.resolve();
+
+function recordCheckoutNavigationEvent(tabId, event) {
+  checkoutTraceWriteQueue = checkoutTraceWriteQueue.then(async () => {
+    const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+    if (!purchaseSession || purchaseSession.tabId !== tabId ||
+        !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
+    const observedAt = Number(event.observedAt) || Date.now();
+    const requestedAt = Number(purchaseSession.checkoutNavigationRequestedAt) || 0;
+    if (!requestedAt || observedAt < requestedAt || observedAt - requestedAt > 120000) return;
+    const trace = event.type === "navigation-start" ? [] :
+      (Array.isArray(purchaseSession.checkoutNavigationTrace) ? purchaseSession.checkoutNavigationTrace : []);
+    const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
+      ...event, observedAt,
+      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
+        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null
+    });
+    const next = { ...purchaseSession, checkoutNavigationTrace: nextTrace };
+    if (event.type === "navigation-start") {
+      next.checkoutNavigationStartedAt = observedAt;
+      next.checkoutNavigationFirstResponseMs = null;
+      next.checkoutNavigationFirstResponseStatus = null;
+      next.checkoutNavigationCommittedAt = null;
+      next.checkoutNavigationCompletedAt = null;
+      next.checkoutNavigationError = "";
+    }
+    if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
+      next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
+      next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
+    }
+    if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) {
+      next.checkoutNavigationCommittedAt = observedAt;
+    }
+    if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
+    if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
+    next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
+    await chrome.storage.local.set({ purchaseSession: next });
+    addPerformanceMetric({
+      source: "checkout-navigation-trace", ...event, observedAt,
+      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
+        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null,
+      redirectCount: next.checkoutNavigationRedirectCount || 0
+    }).catch(() => {});
+  }).catch(() => {});
+  return checkoutTraceWriteQueue;
+}
+
+function navigationTraceEvent(type, details, extra = {}) {
+  const location = checkoutTraceUtils.classifyNavigationUrl(details.url || details.redirectUrl || "");
+  return { type, ...location, observedAt: Number(details.timeStamp) || Date.now(), ...extra };
+}
+
+function registerCheckoutTraceListener(api, eventName, listener, filter, extraInfoSpec) {
+  try {
+    const event = api?.[eventName];
+    if (!event?.addListener) return;
+    if (filter && extraInfoSpec) event.addListener(listener, filter, extraInfoSpec);
+    else if (filter) event.addListener(listener, filter);
+    else event.addListener(listener);
+  } catch (error) {
+    console.warn("Mellojoy Checkout trace listener unavailable:", eventName, String(error?.message || error));
+  }
+}
+
+registerCheckoutTraceListener(chrome.webNavigation, "onBeforeNavigate", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-start", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onBeforeRedirect", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  const destination = checkoutTraceUtils.classifyNavigationUrl(details.redirectUrl);
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("redirect", details, {
+    destination: destination.hostClass + ":" + destination.routeClass,
+    statusCode: Number(details.statusCode) || null
+  }));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onCommitted", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-committed", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onCompleted", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-completed", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-error", details, {
+    error: String(details.error || "").slice(0, 120)
+  }));
+});
+
+
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
 const DEFAULTS = {
@@ -963,6 +1056,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
       if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
       if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
+      if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
+      for (const field of [
+        "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
+        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
+        "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
+      ]) {
+        const value = message[field];
+        if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
+      }
       if (errorStates.includes(state)) {
         const reason = state === "queue-error"
           ? "順番待ち画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。"
@@ -1065,7 +1167,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         queueIndicator: next.queueIndicator || "",
         queueEstimateText: next.queueEstimateText || "",
         accessChallengeIndicator: next.accessChallengeIndicator || "",
-        checkoutPageTitle: next.checkoutPageTitle || ""
+        checkoutPageTitle: next.checkoutPageTitle || "",
+        checkoutPageRoute: next.checkoutPageRoute || "",
+        navigationRedirectCount: Number(next.navigationRedirectCount) || 0,
+        navigationRedirectDurationMs: Number(next.navigationRedirectDurationMs) || null,
+        navigationRequestStartMs: Number(next.navigationRequestStartMs) || null,
+        navigationResponseStartMs: Number(next.navigationResponseStartMs) || null,
+        navigationTtfbMs: Number(next.navigationTtfbMs) || null,
+        navigationResponseStatus: Number(next.navigationResponseStatus) || null,
+        navigationDomInteractiveMs: Number(next.navigationDomInteractiveMs) || null,
+        navigationDomContentLoadedMs: Number(next.navigationDomContentLoadedMs) || null,
+        navigationLoadEventEndMs: Number(next.navigationLoadEventEndMs) || null
       }).catch(() => {});
       addCommunicationLog({
         direction: "計測",

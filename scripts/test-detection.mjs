@@ -10,6 +10,7 @@ const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json
 const productPageHtmlUtilsSource = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const cartValidationUtilsSource = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const discordWebhookUtilsSource = fs.readFileSync("extension/discord-webhook-utils.js", "utf8");
+const checkoutNavigationTraceUtilsSource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
 assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
@@ -98,6 +99,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(cartValidationUtilsSource, context, { filename: path });
       } else if (path === "discord-webhook-utils.js") {
         vm.runInNewContext(discordWebhookUtilsSource, context, { filename: path });
+      } else if (path === "checkout-navigation-trace-utils.js") {
+        vm.runInNewContext(checkoutNavigationTraceUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }
