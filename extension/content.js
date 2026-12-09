@@ -1332,9 +1332,7 @@
   });
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
     (async () => {
-      const storedSession = stateCache.purchaseSession?.sessionId
-        ? stateCache.purchaseSession
-        : (await chrome.storage.local.get("purchaseSession")).purchaseSession;
+      const storedSession = (await chrome.storage.local.get("purchaseSession")).purchaseSession;
       const cartSessionId = String(activePurchaseSessionId || storedSession?.sessionId || "");
       const startedAt = performance.now();
       const controller = new AbortController();
