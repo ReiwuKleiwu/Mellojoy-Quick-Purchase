@@ -48,7 +48,7 @@ for (const dependency of requiredBeforeContent) {
 
 
 const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
-const popupScripts = [...popupHtml.matchAll(/<script\\s+src=["']([^"']+)["']/g)].map(match => match[1]);
+const popupScripts = [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup.js"),
   "Popup状態ユーティリティとpopup.jsを読み込むこと");
 assert.ok(popupScripts.indexOf("popup-state-utils.js") < popupScripts.indexOf("popup.js"),
