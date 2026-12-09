@@ -61,12 +61,8 @@ observerCallback();
 await new Promise(resolve => queueMicrotask(resolve));
 assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
 
-document.body.innerText = "Checkout";
-document.body.fields = [{
-  hidden: false,
-  getAttribute() { return null; },
-  getBoundingClientRect() { return { width: 100, height: 20 }; }
-}];
+document.body.innerText = "連絡先";
+document.body.fields = [];
 observerCallback();
 await new Promise(resolve => queueMicrotask(resolve));
 assert.equal(sent.at(-1).state, "checkout-ready", "Checkout入力欄の表示を検知する");
