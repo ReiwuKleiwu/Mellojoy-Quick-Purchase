@@ -148,10 +148,10 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 ## 動的variant ID照合・学習
 
 - カタログにvariant IDがない場合も、検知した日本公式商品ページのハンドルとShopify公開Product JSONのhandleが完全一致することを確認する。
-- 商品名はカタログとの正規化比較を行い、登録Variant IDまたは日本公式URLのVariant IDがある場合はJSON内で完全一致させる。IDが未登録の場合のSKU完全一致・単一Variantへのフォールバック条件は本節の上記ルールに従う。Variant title/optionsは取得できた値を診断ログへ記録するが、類似一致による選択には使わない。
-- カタログ登録Variant IDまたは日本公式商品URLで観測したVariant IDがある場合は、Product JSON内のVariant IDとの完全一致を必須とする。過去に学習したIDは補助情報として扱い、毎回Product JSONで再検証する。
-- 登録Variant ID・公式URLのVariant IDがない場合、取得できたSKUと完全一致するVariantが1件だけなら、そのVariant IDを採用できる。SKUが取得できない場合は、Product JSON内のVariantが1件だけのときに限り採用できる。
-- SKUが複数Variantに一致する場合、SKUが欠落した複数Variantの場合、または一意に特定できない場合は停止する。Variant title / option名の類似一致だけでVariantを選択しない。
+- 商品名はカタログとの正規化比較を行い、登録Variant IDまたは日本公式URLのVariant IDがある場合はJSON内で完全一致させる。過去に学習したIDは補助情報として扱い、毎回Product JSONで再検証する。
+- 登録Variant ID・公式URLのVariant IDがある場合はIDを優先する。SKU・variant title/optionsの欠落や不一致だけでは停止しない。ただし、公式商品コードやVariant子コードなどの強い識別情報が登録情報と矛盾する場合は停止する。
+- Variant IDが未登録の場合は、商品名・Handle・商品コードを確認したうえで、公式Variant title/options内の子商品コードが一意に一致する場合、商品コードと完全一致するSKUが1件の場合、登録済みの完全なオプション組が一意に一致する場合、Product JSONのVariantが1件だけの場合の順に特定を試みる。
+- SKUと完全オプション組が別Variantを示す場合、複数SKU・複数オプションなどで一意に特定できない場合は停止する。Variant title/optionsの単なる類似一致では選択しない。
 - 商品識別結果は matched / failed / ambiguous に分け、購入可否は別に判定する。商品ハンドル・商品名・商品CD・variant IDが確認できない候補、またはvariant IDが一意でない候補はカート追加しない。さらに選択Variant自身のavailable=trueが必須で、available=falseは停止、欠落・null・取得不能は要確認としてカート追加しない。SKU・option欠落だけでは停止しない。
 - 学習済みマッピングは chrome.storage.local.variantMappings に商品コード、handle、商品名、取得できたSKU、variant ID、取得できたバリエーション名、照合根拠、観測日時とともに保存する。これはパッケージ内 catalog.json を書き換えるものではなく、ユーザー端末上の補助台帳。
 - 保存はProduct JSONの照合だけでは行わず、公式カート全体のvariant ID・商品名・数量が一致した後に限定する。SKU・optionは取得できた場合のみ補助情報として保存する。
