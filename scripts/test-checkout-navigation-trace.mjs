@@ -37,7 +37,7 @@ assert.ok(background.includes("checkoutNavigationRedirectCount"), "webNavigation
 assert.ok(background.includes("navigationTtfbMs"), "Navigation Timingの応答開始時間を保持する");
 assert.ok(!background.includes("checkoutPageUrl"), "Checkoutの完全URLを永続保存しない");
 
-const content = fs.readFileSync("extension/content.js", "utf8");
+const content = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const timingStart = content.indexOf("  function extractCheckoutNavigationTiming(");
 const timingEnd = content.indexOf("\n  function checkoutUiIsReady", timingStart);
 assert.ok(timingStart >= 0 && timingEnd > timingStart, "本番のNavigation Timing抽出関数を取得できる");
