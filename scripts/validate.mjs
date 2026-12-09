@@ -52,6 +52,7 @@ const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8");
+const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -284,7 +285,7 @@ assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJs
 assert.ok(contentScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
 assert.ok(contentScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
 assert.ok(contentScript.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
-assert.ok(popupScript.includes('"requestUrl"') && popupScript.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
+assert.ok(popupExportUtils.includes('"requestUrl"') && popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
 assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.includes("invalidateMonitorRequests()"), "監視リクエストを世代単位で開始・中断すること");
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
@@ -422,7 +423,7 @@ assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態�
 assert.ok(cartValidationUtils.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
 assert.ok(cartValidationUtils.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
 assert.ok(cartValidationUtils.includes("cart.items.length !== expected.length"), "不足・余分な商品行があるカートを停止すること");
-assert.ok(popupScript.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
+assert.ok(popupExportUtils.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
 
 // カート照合ロジックの動作テスト（実際の購入・通信は行わない）。
 const validateCartSnapshot = cartValidationBundle.validateCartSnapshot;
@@ -600,8 +601,8 @@ assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
 assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
 assert.ok(contentScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
-assert.ok(popupScript.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
-assert.ok(popupScript.includes('"productJsonWallMs"') && popupScript.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
+assert.ok(popupExportUtils.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
+assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
