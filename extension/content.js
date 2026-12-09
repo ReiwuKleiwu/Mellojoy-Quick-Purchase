@@ -26,6 +26,9 @@
     buildRejectedCandidateRecord,
     resolvePurchasableProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
+  // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
+  // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
+  const recentProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   function isMonitorRequestCurrent(request) {
@@ -40,6 +43,7 @@
   }
   function invalidateMonitorRequests() {
     monitorRequestGate.invalidate();
+    recentProductJsonByHandle.clear();
     if (typeof detectionMergeTimer !== "undefined" && detectionMergeTimer !== null) {
       clearTimeout(detectionMergeTimer);
       detectionMergeTimer = null;
@@ -300,9 +304,6 @@
   const snapshotCaptureQueued = new Set();
   const snapshotCaptureFailedAt = new Map();
   const snapshotCaptureSaved = new Set();
-  // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
-  // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
-  const recentProductJsonByHandle = new Map();
   const snapshotCaptureQueue = [];
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
