@@ -10,9 +10,8 @@
 
     let tail = Promise.resolve();
 
-    function mutate(mutator, options = {}) {
+    async function mutateNow(mutator, options = {}) {
       if (typeof mutator !== "function") throw new TypeError("A mutation callback is required");
-      const task = tail.then(async () => {
         const state = await storage.get(["purchaseSession", "purchaseSessionGeneration"]);
         const current = state.purchaseSession || { status: "idle" };
         if (options.sessionId && current.sessionId !== options.sessionId) {
@@ -46,13 +45,23 @@
         });
         return { ok: true, session: next, value: decision.value };
       });
-
-      tail = task.catch(() => {});
       return task;
+    }
+
+    function run(task) {
+      if (typeof task !== "function") throw new TypeError("A queued task is required");
+      const next = tail.then(() => task(mutateNow), () => task(mutateNow));
+      tail = next.catch(() => {});
+      return next;
+    }
+
+    function mutate(mutator, options = {}) {
+      return run(commit => commit(mutator, options));
     }
 
     return {
       mutate,
+      run,
       waitForIdle: () => tail
     };
   }
