@@ -790,6 +790,12 @@ assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
   manifest.content_scripts.some(item => item.js?.includes("checkout-progress.js") && item.run_at === "document_start") &&
   !contentScript.includes("startCheckoutProgressObserver"),
   "Checkout専用の軽量検知をdocument_startで起動し、固定300ms待機と重複監視をなくすこと");
+assert.ok(contentScript.includes("function preArmCheckoutButton()") &&
+  contentScript.includes("checkoutButtonPreArmedAt") &&
+  contentScript.includes("checkoutButtonIsUsable(cachedCheckoutButton)") &&
+  background.includes("Promise.all([") &&
+  background.includes("checkoutButtonPreArmAgeMs"),
+  "カート画面でCheckoutボタンを事前検出し、遷移準備を並行処理して時間を記録すること");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&
