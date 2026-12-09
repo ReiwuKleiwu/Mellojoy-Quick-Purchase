@@ -1,23 +1,12 @@
 const $ = selector => document.querySelector(selector);
-const { productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState } =
-  globalThis.MellojoyPopupStateUtils;
+const {
+  productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
+  syncPurchaseFlags, canResetPurchase, sessionLabel
+} = globalThis.MellojoyPopupStateUtils;
 const CODE_PATTERN = /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/i;
 
 // 手動結果記録の開始時点で表示していた購入セッションを保持し、確認ダイアログ中の切替を検出する。
 let displayedPurchaseSessionIdentity = null;
-
-function syncPurchaseFlags(candidates, slots) {
-  const list = Array.isArray(candidates) ? candidates : [];
-  const selectedCodes = new Set((Array.isArray(slots) ? slots : [])
-    .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
-    .filter(Boolean));
-  const parentOf = item => item.parentCode || "";
-  const eligibleCodes = new Set(list
-    .filter(item => selectedCodes.has(item.code) && item.status !== "コード不一致" &&
-      !list.some(other => other.code !== item.code && parentOf(other) === item.code))
-    .map(item => item.code));
-  return list.map(item => ({ ...item, enabledForPurchase: eligibleCodes.has(item.code) }));
-}
 
 async function ensureSeedCatalog() {
   // Retired candidates use the corrected Z072 codes. Z027 was never a released product; remove any stale local entries too.
@@ -81,29 +70,6 @@ async function ensureSeedCatalog() {
     });
   }
 }
-function canResetPurchase(status) {
-  return ["checkout-ready", "stopped", "error", "completed", "failed"].includes(status);
-}
-
-function sessionLabel(session = {}) {
-  const labels = {
-    idle: "待機中",
-    "opening-product": "商品ページへ移動中",
-    "adding-to-cart": session.mode === "batch" ? "複数商品を一括投入・確認中" : "カート投入を確認中",
-    "cart-added": "カート追加済み",
-    "checking-cart": "カート内容を照合中",
-    "checkout-opening": "チェックアウトへ移動中",
-    "checkout-arrived": "Checkout画面に到達・状態確認中",
-    "queue-waiting": "順番待ち中",
-    "checkout-ready": "Checkout画面で確認待ち",
-    completed: "注文完了を記録済み",
-    failed: "購入失敗を記録済み",
-    stopped: "安全確認で停止",
-    error: "エラー・要確認"
-  };
-  return labels[session.status] || session.status || "待機中";
-}
-
 async function saveCandidates(candidates) {
   const { prioritySlots = [] } = await chrome.storage.local.get("prioritySlots");
   await chrome.storage.local.set({ candidates: syncPurchaseFlags(candidates, prioritySlots) });
