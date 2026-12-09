@@ -46,6 +46,17 @@ for (const dependency of requiredBeforeContent) {
     `${dependency}をcontent.jsより先に読み込むこと`);
 }
 
+
+const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
+const popupScripts = [...popupHtml.matchAll(/<script\\s+src=["']([^"']+)["']/g)].map(match => match[1]);
+assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup.js"),
+  "Popup状態ユーティリティとpopup.jsを読み込むこと");
+assert.ok(popupScripts.indexOf("popup-state-utils.js") < popupScripts.indexOf("popup.js"),
+  "popup-state-utils.jsをpopup.jsより先に読み込むこと");
+for (const file of popupScripts) {
+  assert.ok(!path.isAbsolute(file) && !file.split(/[\\\\/]/).includes(".."), `Popup script参照がextension内に限定されること: ${file}`);
+  assert.ok(fs.existsSync(path.join(extensionDir, file)), `Popup script参照先が存在すること: ${file}`);
+}
 const background = fs.readFileSync(backgroundPath, "utf8");
 const importCalls = [...background.matchAll(/\bimportScripts\s*\(([^)]*)\)\s*;/g)];
 assert.ok(importCalls.length > 0, "Service WorkerのimportScripts依存を宣言すること");
