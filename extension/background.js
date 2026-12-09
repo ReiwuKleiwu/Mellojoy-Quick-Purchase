@@ -1,5 +1,6 @@
 importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
+const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -268,7 +269,34 @@ function addPerformanceMetric(metrics) {
   });
   return communicationLogQueue;
 }
+async function stopCheckoutNavigation(reason, failureCode) {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (!purchaseSession || purchaseSession.status !== "checkout-opening" || purchaseSession.checkoutPageArrivedAt) return false;
+  const stoppedAt = Date.now();
+  await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+  await chrome.storage.local.set({
+    purchaseSession: {
+      ...purchaseSession, status: "stopped", reason,
+      checkoutNavigationFailedAt: stoppedAt, checkoutNavigationFailureCode: failureCode,
+      candidateResults: updatePurchaseCandidateResults(purchaseSession.candidateResults,
+        item => ["cart-verified", "checkout-opening"].includes(item.status),
+        { status: "checkout-navigation-failed", stage: "checkout", reason }),
+      updatedAt: stoppedAt
+    },
+    status: "Checkout遷移失敗・安全停止"
+  });
+  addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+  await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
+  return true;
+}
 chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name === CHECKOUT_NAVIGATION_TIMEOUT_ALARM) {
+    await stopCheckoutNavigation(
+      "Checkout遷移要求後、30秒以内にCheckout画面への到達を確認できませんでした。",
+      "arrival-timeout"
+    );
+    return;
+  }
   if (alarm.name !== "mellojoy-daily-start") return;
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
   if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() >= "12:10:00") {
@@ -832,18 +860,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         purchaseSession: checkoutSession,
         status: "カート照合完了・チェックアウトへ移動中"
       });
+      // MV3 Service WorkerのsetTimeoutには依存せず、Chrome Alarmsで遷移未確認を監視する。
+      await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
       try {
         await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
       } catch {
-        const dispatchedAt = Date.now();
-        await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
-        await chrome.storage.local.set({
-          purchaseSession: {
-            ...checkoutSession, checkoutNavigationDispatchedAt: dispatchedAt,
-            checkoutNavigationMethod: "tabs-update-fallback",
-            checkoutNavigationDispatchMs: dispatchedAt - checkoutNavigationRequestedAt
-          }
-        });
+        try {
+          const dispatchedAt = Date.now();
+          await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
+          await chrome.storage.local.set({
+            purchaseSession: {
+              ...checkoutSession, checkoutNavigationDispatchedAt: dispatchedAt,
+              checkoutNavigationMethod: "tabs-update-fallback",
+              checkoutNavigationDispatchMs: dispatchedAt - checkoutNavigationRequestedAt
+            }
+          });
+        } catch {
+          await stopCheckoutNavigation(
+            "Checkoutへの遷移要求を送信できず、公式Checkoutページも開けませんでした。",
+            "navigation-dispatch-failed"
+          );
+          return;
+        }
       }
       // Variant学習データの構築・保存はCheckout遷移要求の後に行い、画面遷移を待たせない。
       const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
@@ -865,10 +903,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           !["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) return;
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
-      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"].includes(state)) return;
-      if (["checkout-arrived", "checkout-ready"].includes(state) &&
+      const errorStates = ["queue-error", "checkout-error"];
+      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) return;
+      const errorCode = String(message.errorCode || "");
+      if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
           sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+      if (state === "checkout-error" && errorCode !== "navigation-dispatch-failed" &&
+          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+      if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
+          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const next = { ...purchaseSession };
+      if (errorStates.includes(state)) {
+        const reason = state === "queue-error"
+          ? "順番待ち画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。"
+          : errorCode === "navigation-dispatch-failed"
+            ? "Checkoutへの遷移操作を実行できませんでした。自動再試行せず停止しました。"
+            : "Checkout画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。";
+        const failedAt = Date.now();
+        next.status = "stopped";
+        next.reason = reason;
+        next.checkoutErrorCode = errorCode || state;
+        next.checkoutErrorAt = failedAt;
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "checkout-opening", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          { status: state === "queue-error" ? "queue-failed" : "checkout-failed",
+            stage: state === "queue-error" ? "queue" : "checkout", reason });
+        next.updatedAt = failedAt;
+        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+        await chrome.storage.local.set({ purchaseSession: next, status: "Checkout進行中のエラー・安全停止" });
+        addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+        await notify("Checkout処理を停止しました", reason + " 注文確定・決済は行っていません。画面を手動で確認してください。");
+        return;
+      }
       if (state === "navigation-dispatched") {
         if (!next.checkoutNavigationDispatchedAt) {
           next.checkoutNavigationDispatchedAt = observedAt;
@@ -878,6 +944,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
       } else if (state === "checkout-arrived") {
         if (!next.checkoutPageArrivedAt) next.checkoutPageArrivedAt = observedAt;
+        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         next.checkoutRequestToArrivalMs = next.checkoutNavigationRequestedAt
           ? observedAt - next.checkoutNavigationRequestedAt : null;
         next.status = "checkout-arrived";

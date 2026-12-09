@@ -16,7 +16,8 @@ let productJsonRequestCount = 0;
 let a035ProductJsonRequestCount = 0;
 let a035HtmlRequestCount = 0;
 let a035HtmlScenario = "valid";
-let checkoutQueueScenario = false;
+let checkoutQueueScenario = "normal";
+let checkoutGetCount = 0;
 let cartReadCount = 0;
 const a035Handle = "mellojoy-メロージョイ-ミニランド-a035-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象";
 const a035OfficialTitle = "Mellojoy - もちもちもち - メロージョイ ミニランド【A035】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】";
@@ -33,6 +34,11 @@ const checkoutHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"
 const queueHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Queue fixture</title></head>
 <body><main><h1>順番待ち</h1><p id="queue-message">順番待ちです。順番が来るまでこのページを開いたままお待ちください。</p></main>
 <script>setTimeout(() => { document.body.innerHTML = '<main><h1>Checkout</h1><form action="/checkouts"><label>連絡先<input type="email" name="email"></label></form></main>'; }, 1500);</script></body></html>`;
+const queueErrorHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Queue error fixture</title></head>
+<body><main><h1>順番待ち</h1><p>順番が来るまでお待ちください。</p></main>
+<script>setTimeout(() => { document.body.innerHTML = '<main><h1>エラーが発生しました</h1><p>もう一度お試しください。</p></main>'; }, 500);</script></body></html>`;
+const blockedCheckoutHtml = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Blocked checkout fixture</title></head>
+<body><main><a id="checkout-link" href="/checkout" onclick="event.preventDefault()">ご購入手続きへ</a></main></body></html>`;
 
 let context;
 try {
@@ -163,10 +169,13 @@ try {
       });
     }
     if (requestUrl.pathname === "/checkout" && route.request().method() === "GET") {
-      return route.fulfill({
-        status: 200, contentType: "text/html; charset=utf-8",
-        body: checkoutQueueScenario ? queueHtml : checkoutHtml
-      });
+      checkoutGetCount += 1;
+      const body = checkoutQueueScenario === "queue" ? queueHtml
+        : checkoutQueueScenario === "error" ? queueErrorHtml : checkoutHtml;
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body });
+    }
+    if (requestUrl.pathname === "/cart" && requestUrl.searchParams.get("case") === "navigation-failure") {
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: blockedCheckoutHtml });
     }
     if (/^\/checkouts?(?:\/|$)/.test(requestUrl.pathname) && route.request().method() === "POST") {
       orderSubmissionCount += 1;
@@ -271,7 +280,7 @@ try {
       variantMappings: {}
     }, resolve);
   }), { tabId, expectedCandidate });
-  checkoutQueueScenario = true;
+  checkoutQueueScenario = "queue";
   await popup.evaluate(({ tabId, expectedCandidate }) =>
     chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
@@ -304,7 +313,7 @@ try {
     Number.isFinite(checkoutTiming.cartVerifiedToCheckoutReadyMs),
     "待機通過後のCheckout準備とカート照合からの総時間を測定する");
   await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("順番待ち"));
-  checkoutQueueScenario = false;
+  checkoutQueueScenario = "normal";
   assert.equal(productJsonRequestCount, 1, "The candidate must be identified from its official Product JSON");
   assert.equal(cartPostCount, 1, "The verified candidate must be added with exactly one cart POST");
   assert.deepEqual(cartAddPayloads[0], { items: [{ id: 700001, quantity: 1 }] },
@@ -359,9 +368,8 @@ try {
       state = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
       );
-      if (scenario === "valid"
-        ? state.purchaseSession?.status === "checkout-ready"
-        : state.purchaseSession?.status === "stopped") break;
+      if (state.purchaseSession?.status === "stopped" ||
+          (scenario === "valid" && state.purchaseSession?.status === "checkout-ready")) break;
       await page.waitForTimeout(100);
     }
     return state.purchaseSession;
@@ -379,6 +387,17 @@ try {
   assert.deepEqual(cartAddPayloads.at(-1), { items: [{ id: 49705257763056, quantity: 1 }] },
     "A035 must add only the exact catalog Variant ID");
   assert.ok(cartReadCount >= 4, "A035 must have its cart checked before and after adding");
+  // A visible error while the queue is active must stop the session without a retry.
+  checkoutQueueScenario = "error";
+  const postsBeforeQueueError = cartPostCount;
+  const queueErrorState = await runA035Scenario("valid");
+  assert.equal(queueErrorState.status, "stopped", "An explicit queue error must stop checkout safely");
+  assert.equal(queueErrorState.checkoutErrorCode, "explicit-error-ja", "The queue error code must be recorded");
+  assert.match(queueErrorState.reason, /順番待ち画面/);
+  assert.equal(new URL(page.url()).pathname, "/checkout", "A queue error must not trigger a new navigation");
+  assert.equal(cartPostCount, postsBeforeQueueError + 1, "A queue error must not repeat the cart-add request");
+  checkoutQueueScenario = "normal";
+
   for (const negativeScenario of ["missing-variant", "wrong-variant", "wrong-code", "sold-out", "availability-unknown", "html-failure"]) {
     const postsBefore = cartPostCount;
     const stopped = await runA035Scenario(negativeScenario);
@@ -450,7 +469,49 @@ try {
   assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
   assert.equal(mismatchState.purchaseSession.status, "stopped",
     "A mismatched variant ID must stop the purchase flow");
-  assert.equal(cartPostCount, 2, "Only the initial and A035 verified candidates may issue cart-add POSTs");
+  assert.equal(cartPostCount, 3, "Only the initial, A035 verified, and queue-error fixtures may issue one cart-add POST each");
+
+  // A repeated GO_TO_CHECKOUT command for the same request must dispatch only once.
+  const duplicateRequestAt = Date.now();
+  const checkoutGetsBeforeDuplicate = checkoutGetCount;
+  await popup.evaluate(async ({ tabId, requestedAt }) => {
+    await new Promise(resolve => chrome.storage.local.set({
+      purchaseSession: { status: "checkout-opening", tabId, checkoutNavigationRequestedAt: requestedAt }
+    }, resolve));
+    await Promise.all([1, 2].map(() => chrome.tabs.sendMessage(tabId, {
+      type: "GO_TO_CHECKOUT", requestedAt
+    })));
+  }, { tabId, requestedAt: duplicateRequestAt });
+  await page.waitForURL("**/checkout", { timeout: 10000 });
+  assert.equal(checkoutGetCount - checkoutGetsBeforeDuplicate, 1,
+    "Duplicate checkout navigation messages for the same request must cause one navigation");
+
+  // If the checkout button does not navigate, the persistent alarm must stop the session.
+  cartScenario = "valid";
+  cartSnapshot = [{
+    sku: "Z999-1", product_title: "Mellojoy - E2E Cart Product 【Z999-1】",
+    title: "Blue", variant_title: "Blue", variant_id: 700001, quantity: 1
+  }];
+  await popup.evaluate(({ tabId, candidate }) => new Promise(resolve => chrome.storage.local.set({
+    purchaseSession: {
+      status: "checking-cart", mode: "batch", code: candidate.code,
+      batchCandidates: [candidate], batchSize: 1, tabId, startedAt: Date.now()
+    }
+  }, resolve)), { tabId, candidate: cartVerifiedCandidate });
+  await page.goto("https://www.mellojoyjapan.com/cart?case=navigation-failure", { waitUntil: "domcontentloaded" });
+  let navigationFailureState = null;
+  for (let attempt = 0; attempt < 360; attempt++) {
+    navigationFailureState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+    );
+    if (navigationFailureState.purchaseSession?.status === "stopped") break;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(navigationFailureState.purchaseSession.status, "stopped",
+    "A checkout navigation that never reaches checkout must stop after the alarm timeout");
+  assert.equal(navigationFailureState.purchaseSession.checkoutNavigationFailureCode, "arrival-timeout",
+    "A checkout arrival timeout must be recorded with a stable failure code");
+  assert.equal(new URL(page.url()).pathname, "/cart", "A failed checkout navigation must not force another navigation");
   assert.equal(orderSubmissionCount, 0, "The E2E must never submit an order or payment");
 
   console.log("Chromium extension E2E: PASS");
@@ -460,7 +521,9 @@ try {
   console.log("- A035 Product JSON HTTP 404 fell back to HTML and verified the exact registered Variant ID");
   console.log("- A035 missing/wrong Variant ID, wrong product code, and HTML failure all stopped before cart add");
   console.log("- Initial and A035 cart-add POSTs were verified against the official cart before checkout");
-  console.log("- Checkout前処理・遷移時間・模擬順番待ちの開始/通過を計測し、UIへ表示"); 
+  console.log("- Checkout前処理・遷移時間・模擬順番待ちの開始/通過を計測し、UIへ表示");
+  console.log("- 明示的な待機エラーは再試行せず停止し、Checkout二重遷移は1回に抑止");
+  console.log("- Checkout遷移未到達はChrome Alarmでタイムアウト停止");
   console.log("- SKU-only mismatch was diagnostic; mismatched Variant ID stopped on cart");
   console.log("- No order submission or payment request was made");
 } finally {
