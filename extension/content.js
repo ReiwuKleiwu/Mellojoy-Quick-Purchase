@@ -751,11 +751,14 @@
     purchaseBusy = true;
     let addAttempted = false;
     let preflightController = null;
+    let preflightRootLink = null;
+    let purchaseRequest = null;
+    let purchaseGeneration = null;
     let verifiedCandidates = [];
     let rejectedCandidates = [];
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
-      productJsonMaxMs: null, variantValidationMs: null, cartAddRequestMs: null,
+      productJsonMaxMs: null, productJsonRetryCount: 0, variantValidationMs: null, cartAddRequestMs: null,
       preCartAddReadyMs: null, productJsonPrefetchHitCount: 0
     };
     try {
@@ -766,9 +769,23 @@
       if (!Array.isArray(candidates) || !candidates.length || candidates.length > 3) {
         throw new Error("一括購入の商品数が不正です");
       }
+      // 購入処理も監視世代に結び付け、所有権喪失・監視無効化後の再試行を中止する。
+      purchaseGeneration = monitorRequestGate.getGeneration();
+      purchaseRequest = monitorRequestGate.begin(purchaseGeneration);
+      if (!purchaseRequest) throw new Error("監視世代を確認できないため購入前通信を停止しました");
+      preflightRootLink = MellojoyPurchaseNetwork.linkAbortController(purchaseRequest.controller.signal);
+      preflightController = preflightRootLink.controller;
+      const assertPurchaseGeneration = () => {
+        if (!purchaseRequest?.isCurrent() || purchaseRequest.generation !== purchaseGeneration ||
+            preflightController?.signal.aborted) {
+          const error = new Error("監視世代が変更されたため商品情報の取得・再試行を中止しました");
+          error.name = "AbortError";
+          error.code = "monitor-generation-changed";
+          throw error;
+        }
+      };
       // 購入前の読み取り通信をまとめて管理する。カート事前確認に失敗したら
       // 並行中の商品JSON取得も中断し、不要な通信を残さない。
-      preflightController = new AbortController();
       // 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
       // 両方の完了前にカート追加POSTへ進まない。
       const baselinePromise = (async () => {
@@ -844,12 +861,24 @@
             let response = null;
             try {
               if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
-              response = await fetch(requestPath, {
+              assertPurchaseGeneration();
+              const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
                 method: "GET", credentials: "same-origin", cache: "no-store",
-                headers: { Accept: "application/json" }, signal: controller.signal
+                headers: { Accept: "application/json" }
+              }, {
+                signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+                isCurrent: () => purchaseRequest?.isCurrent() === true &&
+                  purchaseRequest.generation === purchaseGeneration
               });
+              response = jsonFetch.response;
+              phaseMetrics.productJsonRetryCount += jsonFetch.retryCount;
+              assertPurchaseGeneration();
               if (!response.ok || new URL(response.url).origin !== location.origin) {
-                throw new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+                const httpError = new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+                httpError.httpStatus = response.status;
+                httpError.permanentHttpFailure = response.status === 404 ||
+                  (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
+                throw httpError;
               }
               const product = await response.json();
               productFetchedAtByHandle.set(handle, Date.now());
@@ -873,14 +902,20 @@
               const htmlRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
               const htmlController = htmlRequest.controller;
               let htmlResponse = null;
-              let htmlTimedOut = false;
-              const htmlTimeout = setTimeout(() => { htmlTimedOut = true; htmlController.abort(); }, 5000);
               const htmlUrl = new URL("/products/" + encodeURIComponent(handle), location.origin).href;
               try {
-                htmlResponse = await fetch(htmlUrl, {
+                assertPurchaseGeneration();
+                const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, htmlUrl, {
                   method: "GET", credentials: "same-origin", cache: "no-store",
-                  headers: { Accept: "text/html" }, signal: htmlController.signal
+                  headers: { Accept: "text/html" }
+                }, {
+                  signal: htmlController.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+                  isCurrent: () => purchaseRequest?.isCurrent() === true &&
+                    purchaseRequest.generation === purchaseGeneration
                 });
+                htmlResponse = htmlFetch.response;
+                phaseMetrics.productJsonRetryCount += htmlFetch.retryCount;
+                assertPurchaseGeneration();
                 const finalUrl = new URL(htmlResponse.url || htmlUrl);
                 const finalHandle = parseOfficialProductHandle(finalUrl.href, location.origin);
                 if (!htmlResponse.ok || finalUrl.origin !== location.origin || finalHandle !== handle) {
@@ -913,7 +948,7 @@
                 }}).catch(() => {});
                 return product;
               } catch (htmlError) {
-                if (htmlError?.name !== "AbortError" || htmlTimedOut) {
+                if (htmlError?.name !== "AbortError" || htmlError?.timedOut) {
                   chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
                     source: "product-page-html-fetch", productCode, productHandle: handle,
                     status: Number(htmlResponse?.status) || null, elapsedMs: performance.now() - htmlStartedAt,
@@ -923,7 +958,6 @@
                 throw new Error("商品情報API取得失敗（" + String(error?.message || error) +
                   "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
               } finally {
-                clearTimeout(htmlTimeout);
                 htmlRequest.cleanup();
               }
             } finally {
@@ -1014,6 +1048,7 @@
         throw new Error("複数の商品が同じバリエーションIDに一致したため停止しました");
       }
 
+      assertPurchaseGeneration();
       const cartPayloadPreparedAt = Date.now();
       phaseMetrics.inventorySnapshotMaxAgeMs = Math.max(...verifiedCandidates.map(item =>
         cartPayloadPreparedAt - Number(item.inventoryCheckedAt)
@@ -1024,6 +1059,7 @@
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       let addStatus = 0, addResponseItemCount = 0, addError = "";
+      assertPurchaseGeneration();
       addAttempted = true;
       const cartAddStartedAt = performance.now();
       try {
@@ -1135,6 +1171,8 @@
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
+      preflightRootLink?.cleanup();
+      purchaseRequest?.finish();
       purchaseBusy = false;
     }
   }
