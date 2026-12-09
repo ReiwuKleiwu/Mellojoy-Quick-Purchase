@@ -17,6 +17,37 @@
       allowed_mentions: { parse: [] }
     };
   }
+  function claimNotificationDedupe(existing, key, now = Date.now(), ttlMs = 12 * 60 * 60 * 1000, maxEntries = 500) {
+    const entries = { ...(existing && typeof existing === "object" ? existing : {}) };
+    for (const [storedKey, timestamp] of Object.entries(entries)) {
+      if (!Number.isFinite(Number(timestamp)) || now - Number(timestamp) > ttlMs || Number(timestamp) > now) delete entries[storedKey];
+    }
+    if (entries[key]) return { claimed: false, entries };
+    entries[key] = now;
+    const bounded = Object.entries(entries).sort((a, b) => Number(a[1]) - Number(b[1])).slice(-maxEntries);
+    return { claimed: true, entries: Object.fromEntries(bounded) };
+  }
+  function createEventPayload(event) {
+    const label = String(event?.label || "Mellojoy通知").replace(/[\\r\\n]+/g, " ").slice(0, 80);
+    const title = String(event?.title || "").replace(/[\\r\\n]+/g, " ").slice(0, 120);
+    const message = String(event?.message || "").replace(/\\r/g, "").slice(0, 1500);
+    const content = ["【" + label + "】", title, message].filter(Boolean).join("\\n").slice(0, 1900);
+    return { content, allowed_mentions: { parse: [] } };
+  }
+  async function sendEventWebhook(value, event, fetchImpl) {
+    const url = normalizeWebhookUrl(value);
+    if (!url) return { ok: false, reason: "Webhook URLが未設定です。" };
+    if (typeof fetchImpl !== "function") return { ok: false, reason: "通信機能を利用できません。" };
+    try {
+      const response = await fetchImpl(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(createEventPayload(event)), credentials: "omit",
+        cache: "no-store", redirect: "error", referrerPolicy: "no-referrer"
+      });
+      return response.ok ? { ok: true, status: response.status }
+        : { ok: false, status: response.status, reason: "DiscordがHTTP " + response.status + "を返しました。" };
+    } catch { return { ok: false, reason: "Discordへの通知送信に失敗しました。" }; }
+  }
   async function sendTestWebhook(value, fetchImpl) {
     const url = normalizeWebhookUrl(value);
     if (!url) return { ok: false, reason: "Webhook URLが未設定です。" };
@@ -38,5 +69,8 @@
       return { ok: false, reason: "Discordへの接続に失敗しました。URL・ネットワーク・Webhookの状態を確認してください。" };
     }
   }
-  globalThis.MellojoyDiscordWebhookUtils = Object.freeze({ normalizeWebhookUrl, createTestPayload, sendTestWebhook });
+  globalThis.MellojoyDiscordWebhookUtils = Object.freeze({
+    normalizeWebhookUrl, createTestPayload, sendTestWebhook,
+    claimNotificationDedupe, createEventPayload, sendEventWebhook
+  });
 })();
