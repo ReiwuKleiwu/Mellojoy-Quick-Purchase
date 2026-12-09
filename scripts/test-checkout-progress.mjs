@@ -50,6 +50,8 @@ document.body = {
   fields: []
 };
 listeners.DOMContentLoaded();
+// Progress messages are intentionally serialized and acknowledged asynchronously.
+await new Promise(resolve => setImmediate(resolve));
 assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
   "DOMContentLoaded直後に到着・順番待ちを検知する");
 assert.equal(sent[1].queueEstimateText, "26分");
