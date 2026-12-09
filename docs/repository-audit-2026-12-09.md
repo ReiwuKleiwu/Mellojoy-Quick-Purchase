@@ -168,7 +168,7 @@ Playwrightの直接バージョンは固定されているが、開発依存関�
 ### AUD-005 / P2：大きな実行ファイルと検証スクリプトの責務が集中している
 
 **確認できたこと**
-- background.js、content.js、popup.jsはいずれも約90KB、scripts/validate.mjsも約96KB。
+- 現在のmainでは background.js 95,802文字 / 1,676行、content.js 86,483文字 / 1,602行、popup.js 79,860文字 / 1,524行、scripts/validate.mjs 77,538文字 / 891行。サイズはソース文字数であり、圧縮配布サイズではない。
 - 商品識別・カート検証・画像収集・ログ・通信など一部の責務はすでに独立ユーティリティへ分離済み。
 - Content Script / Service Worker / Popupは実行コンテキストと読み込み順が異なる。
 
@@ -188,6 +188,27 @@ Playwrightの直接バージョンは固定されているが、開発依存関�
 - Manifestの読み込み順と実行worldを自動検証する。
 - 既存のStorage schema・バックアップ形式・ユーザーデータを変えない。
 
+
+**2026-12-09実施状況（AUD-005進行中）**
+- PR #150：Popupの性能CSV / Product JSON監査CSVの純粋な整形処理を `popup-export-utils.js` へ分離。Storage読込・Blob生成・ダウンロードは `popup.js` に残し、BOM / CRLF / 引用符 / 欠損値 / 列順を専用テストで固定。
+- PR #151：ページ別初回検知・在庫状態の2回確認処理を `page-comparison-utils.js` へ分離。未知状態の保持、5秒以内の2回観測、ページ別識別を既存テストで維持。
+- PR #152：トップ / 商品一覧 / ページ状態のスナップショット鮮度判定と横断マージを `detection-aggregation-utils.js` へ分離。2.6秒TTL、SKU / URL重複排除、最新観測優先、同時刻の在庫競合をunknownへ倒す動作を維持。
+- PR #153：Variant ID不一致E2Eを現在のsessionIdとcart.js fixture応答に結び付け、前シナリオの古いcheckout-ready状態を誤って判定しないようにした。
+- いずれもStorage schema、バックアップ、購入オーケストレーション、監視間隔、カートPOST、Checkout遷移条件は変更していない。Manifest依存順検証と既存の本番モジュール直接テストを更新。
+- main CI run 48312602359でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（131,025 bytes）を確認。
+- PR #152マージ直後のmain CI run 48310324773では、Variant ID不一致E2Eが一度 `checkout-ready` を観測して失敗した。再実行では成功し、PR #153でテスト側のsessionId / fixture読込確認を追加。その後のmain CI run 48312602359は初回成功。
+
+**現在の責務境界**
+- Popup：`popup-state-utils.js` と `popup-export-utils.js` に状態表示・CSV生成を分離済み。商品一覧・画像ライブラリ・新商品登録などのDOM controllerは `popup.js` に残る。
+- Content Script：ページ比較状態と複数ページ候補マージを分離済み。DOM収集・監視タイマー・Product JSON取得・購入進行は `content.js` に残る。
+- Background：監視所有権・purchaseSession・通知・スケジューラが `background.js` に残る。状態更新経路の変更は別監査・個別テストを前提とする。
+- 検証：構文 / Manifest依存関係はAUD-006で自動化済み。残る `validate.mjs` の静的検査・テスト準備の責務整理は別PR候補。
+
+**残作業**
+- 関数一覧・Storage read/write・runtime message種別の対応表を、ファイル単位ではなく責務単位で完成させる。
+- `popup.js` のカタログ / 画像 / 発見候補UI controllerを、状態更新と混ぜずに小さく分離する。
+- `content.js` のDOM収集と監視制御の境界を調査する。購入オーケストレーションの移動は最後にし、実装変更前に依存関係と中断条件を明記する。
+- `background.js` と `validate.mjs` は現時点では大規模な一括分割を行わない。
 ### AUD-006 / P2：未追跡の構文・依存・Manifest整合性検査を補強する
 
 **確認できたこと**
@@ -286,7 +307,7 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 | 4 | AUD-009 未マージPRの順序・競合整理 | P2 | **完了：PR #139 / #140 / #141、旧PR #63 / #99 / #53をクローズ** |
 | 5 | AUD-004 package.json / lockfile整備 | P2 | **完了：main commit 5e018bf** |
 | 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | **完了：main commit 95499e2** |
-| 7 | AUD-005 大型ファイルの責務分割 | P2 | **次に着手：責務・依存関係の棚卸し** |
+| 7 | AUD-005 大型ファイルの責務分割 | P2 | **進行中：PR #150 / #151 / #152 / #153** |
 | 8 | AUD-007 Checkout Observerの負荷測定 | P3 | CPU / Mutation計測・最適化 |
 | 9 | AUD-008 監視ポーリングの総合性能計測 | P3 | p50/p95・通信量・CPU比較 |
 
@@ -335,3 +356,11 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 - AUD-006完了：Git管理下の全 `.js / .mjs` を自動列挙する構文検査と、Manifest / Service Worker依存関係検査をValidate workflowへ統合。
 - main CI run 48301377889でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
 - 次の作業はAUD-005：background.js / content.js / popup.js / validate.mjsの責務・関数呼び出し・Storage read/write・メッセージ経路を棚卸しし、購入経路を壊さない小さな分割候補を特定する。
+
+
+## 2026-12-09追補：AUD-005責務分割の進捗
+
+- Popup / Content Scriptの純粋なデータ変換を3つの独立ユーティリティへ分離し、専用テストを本番コードから直接実行する形に変更。
+- PR #150 / #151 / #152をSquash Merge。PR #153でVariant ID不一致E2Eのセッション識別を強化。
+- main CI run 48312602359：Validate / Chromium E2E / Package Extensionすべて成功。artifact 131,025 bytes。
+- AUD-005は未完了。次はPopupの非購入UI controllerとContent ScriptのDOM収集境界を調査し、購入処理・Storage schemaを変えない小さな分割を続ける。
