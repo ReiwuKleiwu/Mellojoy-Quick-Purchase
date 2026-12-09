@@ -70,14 +70,6 @@ function normalizeBatchText(value) {
       candidate.parentName,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
     ].map(title => normalizeBatchText(extractOfficialProductIdentity(title).productName)).filter(title => title.length >= 4);
-    // ショップ名・【商品コード】・【注意書き】を除いた正式商品名で照合する。
-    // 公式タイトルが登録名の一部だけを表示する場合も、5文字以上の固有断片なら候補にできる。
-    // 商品コード・Handle・Variant IDの後続検証は省略しない。
-    if (!actualTitle || !expectedTitles.some(expectedTitle =>
-      actualTitle === expectedTitle || actualTitle.includes(expectedTitle) ||
-      (actualTitle.length >= 5 && expectedTitle.includes(actualTitle)))) {
-      return result("failed", "product-title-mismatch", "ショップ名・商品コード・注意書きを除いた正式商品名が登録名と一致しません");
-    }
     const productCodes = officialIdentity.productCodes;
     const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
     const detectedProductCode = String(candidate.detectedProductCode || "").trim().toUpperCase();
@@ -92,6 +84,25 @@ function normalizeBatchText(value) {
     }
     if (!titleProductCodeMatches && skuMatches.length > 1 && !detectedProductCodeMatches) {
       return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
+    }
+    // 商品名に表記揺れがあっても、親商品の公式コードとVariantタイトル内の完全な子コードが
+    // 一意に一致する場合は、後段でVariant IDとの同一性まで照合して判定する。
+    const extractVariantCodes = value =>
+      String(value || "").toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\\d{3}-\\d{1,2}(?![A-Z0-9])/g) || [];
+    const variantCodeMatches = product.variants.filter(variant =>
+      [variant?.title, ...(Array.isArray(variant?.options) ? variant.options : [])]
+        .some(value => extractVariantCodes(value).includes(code)));
+    if (variantCodeMatches.length > 1) {
+      return result("ambiguous", "multiple-variant-code-matches", "Variantタイトル内の商品コードが複数のVariantに一致しています");
+    }
+    const titleMatches = !!actualTitle && expectedTitles.some(expectedTitle =>
+      actualTitle === expectedTitle || actualTitle.includes(expectedTitle) ||
+      (actualTitle.length >= 5 && expectedTitle.includes(actualTitle)));
+    const parentCodeConfirmed = !!candidate.parentCode && productCodes.includes(String(candidate.parentCode).trim().toUpperCase());
+    const variantCodeConfirmsIdentity = parentCodeConfirmed && variantCodeMatches.length === 1;
+    // 名前不一致を補えるのは、親コードとVariant子コードが公式JSON上で一意に一致する場合だけ。
+    if (!titleMatches && !variantCodeConfirmsIdentity) {
+      return result("failed", "product-title-mismatch", "正式商品名が登録名と一致せず、親商品コードとVariant商品コードによる補完照合も成立しません");
     }
     const wantedVariantRaw = String(candidate.variantName || candidate.texture || "");
     const wantedVariant = normalizeBatchText(wantedVariantRaw);
@@ -120,6 +131,11 @@ function normalizeBatchText(value) {
       skuValues: skuObserved.slice(0, 20),
       optionValues: optionObserved.slice(0, 20),
       requestedVariantName: String(candidate.variantName || candidate.texture || ""),
+      variantCodeValues: product.variants.map(variant => ({
+        id: Number(variant?.id) || null,
+        codes: [...new Set([variant?.title, ...(Array.isArray(variant?.options) ? variant.options : [])].flatMap(extractVariantCodes))]
+      })).slice(0, 20),
+      variantCodeMatchedIds: variantCodeMatches.map(variant => Number(variant?.id) || null),
       optionMatched: wantedVariant ? optionMatches.length > 0 : null,
       availabilityObserved: product.variants.some(item => typeof item?.available === "boolean"),
       availabilityValues: product.variants.slice(0, 20).map(item => ({ id: Number(item?.id) || null, available: typeof item?.available === "boolean" ? item.available : null }))
@@ -128,11 +144,22 @@ function normalizeBatchText(value) {
     let matches;
     let matchMode;
     const hardVariantId = Number(expectedVariantId) || null;
+    const variantCodeVariant = variantCodeMatches.length === 1 ? variantCodeMatches[0] : null;
+    if (variantCodeVariant && skuMatches.length === 1 &&
+        Number(variantCodeVariant.id) !== Number(skuMatches[0].id)) {
+      return result("failed", "variant-evidence-conflict", "Variant商品コードと登録商品コード一致SKUが別Variantを示しています");
+    }
+    if (variantCodeVariant && hardVariantId && Number(variantCodeVariant.id) !== hardVariantId) {
+      return result("failed", "variant-id-code-conflict", "登録Variant IDが公式Variantタイトルの商品コードと一致しません");
+    }
     if (hardVariantId) {
       // 登録済みIDまたは公式URLのvariant IDを最優先する。SKU・optionの欠落や不一致は購入判定の必須条件にしない。
       matches = product.variants.filter(variant => Number(variant.id) === hardVariantId);
       matchMode = "variant-id";
       if (!matches.length) return result("failed", "variant-id-mismatch", "登録情報または公式URLのvariant IDが商品JSONにありません");
+    } else if (variantCodeVariant) {
+      matches = [variantCodeVariant];
+      matchMode = "variant-code";
     } else {
       // IDがない場合は、商品コードと完全一致するSKUが1件だけある場合に限りSKUで特定する。
       // SKUも一致しない場合は、Product JSONのVariantが1件だけのときに限り採用する。
@@ -178,7 +205,8 @@ function normalizeBatchText(value) {
         ...(titleProductCodeMatches ? ["titleProductCode"] : []),
         ...(detectedProductCodeMatches ? ["detectedProductCode"] : []),
         ...(skuMatches.some(item => Number(item.id) === variantId) ? ["skuObservedMatch"] : []),
-        ...(optionMatches.some(item => Number(item.id) === variantId) ? ["optionObservedMatch"] : [])]
+        ...(optionMatches.some(item => Number(item.id) === variantId) ? ["optionObservedMatch"] : []),
+        ...(variantCodeVariant && Number(variantCodeVariant.id) === variantId ? ["variantCodeObservedMatch"] : [])]
     };
   }
     function buildVariantFailureDiagnostic(candidate, product, resolution, expectedVariantId) {
