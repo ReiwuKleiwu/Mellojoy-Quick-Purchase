@@ -127,6 +127,12 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 - 旧仕様を削除するだけでなく、SKU欠落時に何を確認し、何を停止条件とするかを明記する。
 - READMEから仕様・テスト・性能計測の正しい参照先を整理する。
 
+**実装状況（2026-12-09追記）**
+- PR #137で性能計測ガイドのカート検証説明を現行のvariant ID・商品名・数量・正確な行数の条件へ同期。
+- PR #138でREADME / specification / performance-measurement / test-planのVariant解決順を現行実装へ統一。登録Variant IDを優先し、子コード・完全一致SKU・完全オプション組・単一Variantの順で補完。矛盾・曖昧さは停止。
+- 商品識別、fresh inventory eligibility（available true・検証済み・5秒以内）、カート全体検証を別段階として記載。
+- PR #137 / #138のPR CIとmain CIを確認。AUD-003完了。
+
 **受け入れテスト**
 - README / specification / test-plan / performance-measurement / cart-validation-utils / testsの条件が一致する。
 - SKU欠落・SKU不一致・Variant ID不一致・商品名不一致・数量違いのテストを維持する。
@@ -244,6 +250,12 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 - PR #63 / #53は古いmainを基点にしていないか確認し、必要なら最新mainへ更新してからマージ判断する。
 - 同じファイルを複数PRで同時に変更しない。PRの順序を決める。
 
+**実装状況（2026-12-09追記）**
+- PR #99の在庫優先判定は古いmainからの直接マージを避け、現行のVariant ID優先照合・5秒鮮度ゲートに合わせてPR #140として再設計。
+- PR #63の手動公式画像取得は最新mainを基点にPR #139として再実装。時間帯制限を撤去しつつ監視確定中の取得停止・公式URL制限を維持。
+- PR #53のD002画像は公式商品ページの画像とCDNファイル名／バージョンを照合し、PR #141で手動割当として復元。D002は購入OFFを維持。
+- PR #139 / #140 / #141のPR CIはすべて成功。各旧PR #63 / #99 / #53は新PRで置き換え、古い差分をマージせずクローズ。AUD-009完了。
+
 **受け入れテスト**
 - 各PRの差分が最新mainに適用できる。
 - すべてのCIが成功する。
@@ -255,9 +267,9 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 |---:|---|---|---|
 | 1 | AUD-001 purchaseSession全更新経路の直列化 | P1 | 共通更新API・競合テスト |
 | 2 | AUD-002 review-uploadのデータ保全・Git除外方針 | P1 | .gitignore・安全なログ共有手順 |
-| 3 | AUD-003 README / 仕様 / テスト / 性能ガイドの整合 | P2 | 文書更新・仕様一致チェック |
-| 4 | AUD-009 未マージPRの順序・競合整理 | P2 | PRごとのマージ判断 |
-| 5 | AUD-004 package.json / lockfile整備 | P2 | npm ciで再現可能なCI |
+| 3 | AUD-003 README / 仕様 / テスト / 性能ガイドの整合 | P2 | **完了：PR #137 / #138** |
+| 4 | AUD-009 未マージPRの順序・競合整理 | P2 | **完了：PR #139 / #140 / #141、旧PR #63 / #99 / #53をクローズ** |
+| 5 | AUD-004 package.json / lockfile整備 | P2 | **次に着手：npm ciで再現可能なCI** |
 | 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | CIの自動検出 |
 | 7 | AUD-005 大型ファイルの責務分割 | P2 | 小さな純粋関数・UIモジュール |
 | 8 | AUD-007 Checkout Observerの負荷測定 | P3 | CPU / Mutation計測・最適化 |
@@ -282,3 +294,15 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 現時点でmainのCIは成功しており、商品識別・カート照合・Checkout進捗・Chromium E2Eの基礎は整っている。一方で、購入セッション更新の全経路統一、Git管理下の大容量バックアップ/ログ、仕様書間の照合条件の不一致は、次の改善に入る前に整理する価値が高い。
 
 今回の監査では購入ロジックを変更していない。まずAUD-001を独立PRで直し、競合テストとChromium E2Eを通してから、データ管理・ドキュメント・依存関係・責務分割・実行時軽量化へ進む。
+
+
+## 2026-12-09追補：AUD-003 / AUD-009実施結果
+
+監査対象mainは `716335be2e95ddc8b850b3fbc102aee6a7e9e592`（PR #141マージ後）。
+
+- AUD-003完了：PR #137 / #138で文書と実装の照合条件を同期。
+- AUD-009完了：PR #139 / #140 / #141を最新mainから作成し、各PR CI成功後にSquash Merge。古いPR #63 / #99 / #53は重複マージせずクローズ。
+- PR #140後のmain CI run 48298473108：validate / chromium-e2e / package-extensionすべて成功。artifact 16280989484、128,147 bytes。
+- PR #141後のmain CI run 48299042716：validate / chromium-e2e / package-extensionすべて成功。artifact 16281107530、128,295 bytes。
+- AUD-002は既存追跡データを維持したまま。ユーザーPC上の別バックアップが確認できていないため、追跡解除・削除・履歴変更は行わない。
+- 次の監査作業はAUD-004。package.json / package-lock.jsonを追加し、Playwright 1.57.0を固定してCIをnpm ciへ移行する。拡張機能本体へnpm runtime dependencyは追加しない。
