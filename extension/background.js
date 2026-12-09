@@ -521,17 +521,27 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         registeredProductUrl: String(candidate.productUrl || candidate.registeredProductUrl || candidate.url || ""),
         variantName: candidate.variantName || productPage.variantName || ""
       };
-      const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
-      await chrome.storage.local.set({ purchaseSession: session, status: "購入処理中" });
+      const started = await enqueuePurchaseSessionTask(mutate => mutate((current, state) => {
+        if (current.status !== "opening-product" || current.tabId !== sender.tab.id) return null;
+        const identity = current.sessionId ? {
+          sessionId: current.sessionId, generation: current.generation
+        } : createPurchaseSessionIdentity(state);
+        return {
+          session: { ...current, ...identity, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() },
+          storage: { purchaseSessionGeneration: Math.max(Number(state.purchaseSessionGeneration) || 0, identity.generation), status: "購入処理中" }
+        };
+      }, { statuses: ["opening-product"] }));
+      if (!started.ok) return;
+      const session = started.session;
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
-          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage
+          type: "START_PURCHASE", sessionId: session.sessionId, candidate: readyCandidate, detected: productPage
         });
       } catch {
-        await chrome.storage.local.set({
-          purchaseSession: { ...session, status: "error", reason: "商品ページとの通信に失敗" },
-          status: "要確認"
-        });
+        await enqueuePurchaseSessionTask(mutate => mutate(current => ({
+          session: { ...current, status: "error", reason: "商品ページとの通信に失敗", updatedAt: Date.now() },
+          storage: { status: "要確認" }
+        }), { sessionId: session.sessionId, statuses: ["adding-to-cart"] }));
         await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
       }
     }
@@ -611,7 +621,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         detectedState: match.page.state
       }));
       const startedAt = Date.now();
-      const session = {
+      const sessionDraft = {
         status: "adding-to-cart",
         mode: "batch",
         code: batchCandidates[0].code,
@@ -627,10 +637,20 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         tabId: sender.tab.id,
         startedAt
       };
-      await chrome.storage.local.set({ purchaseSession: session, status: "複数商品を一括確認中" });
+      const started = await enqueuePurchaseSessionTask(mutate => mutate((current, state) => {
+        if (current.status !== "idle") return null;
+        const identity = createPurchaseSessionIdentity(state);
+        return {
+          session: { ...sessionDraft, ...identity },
+          storage: { purchaseSessionGeneration: identity.generation, status: "複数商品を一括確認中" }
+        };
+      }, { statuses: ["idle"] }));
+      if (!started.ok) return;
+      const session = started.session;
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
           type: "START_BATCH_PURCHASE",
+          sessionId: session.sessionId,
           candidates: batchCandidates,
           detectionTiming: {
             detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
@@ -644,14 +664,15 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
           }
         });
       } catch {
-        await chrome.storage.local.set({
-          purchaseSession: {
-            ...session, status: "error", reason: "一括購入処理を開始できませんでした",
-            candidateResults: mergePurchaseCandidateResults(session.candidateResults,
-              batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" })))
+        await enqueuePurchaseSessionTask(mutate => mutate(current => ({
+          session: {
+            ...current, status: "error", reason: "一括購入処理を開始できませんでした",
+            candidateResults: mergePurchaseCandidateResults(current.candidateResults,
+              batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" }))),
+            updatedAt: Date.now()
           },
-          status: "要確認"
-        });
+          storage: { status: "要確認" }
+        }), { sessionId: session.sessionId, statuses: ["adding-to-cart"] }));
         await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
       }
     }
