@@ -578,9 +578,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     if (index < 0) {
       discoveries.unshift(nextDiscovery);
       discoveriesChanged = true;
-      notifyDiscordEvent("商品検知", "新しい商品候補を検知",
-        [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\n"),
-        discoveryKey).catch(() => {});
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", "新しい商品候補を検知",
+          [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\n"),
+          discoveryKey).catch(() => {});
+      }
     } else if (previous.state !== item.state ||
       JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
       previous.name !== nextDiscovery.name) {
@@ -622,8 +624,10 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const freshMessage = fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n");
     notify(freshTitle, freshMessage).catch(() => {});
     for (const item of fresh.slice(0, 3)) {
-      notifyDiscordEvent("商品検知", freshTitle, item.code + " " + item.name,
-        item.code + "|" + String(item.url || "")).catch(() => {});
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", freshTitle, item.code + " " + item.name,
+          item.code + "|" + String(item.url || "")).catch(() => {});
+      }
     }
   }
 }
