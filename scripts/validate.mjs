@@ -352,10 +352,8 @@ for (const item of catalog) {
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
-const syncPurchaseFlags = new Function(popupScript.slice(
-  popupScript.indexOf("function syncPurchaseFlags("),
-  popupScript.indexOf("\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
-) + "\nreturn syncPurchaseFlags;")();
+const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
+const syncPurchaseFlags = popupStateBundle.syncPurchaseFlags;
 const flagFixture = [
   { code: "A035", status: "未確認" },
   { code: "Z002", status: "未確認" },
@@ -468,7 +466,6 @@ assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
   "シリーズ名・商品名・SKU・手触りを共通検索対象にすること");
 assert.ok(popupScript.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
   "検索結果を件数上限で切り捨てず全一致を表示すること");
-const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
 const visibleVariantCodes = new Set();
@@ -490,7 +487,7 @@ const sakuraGroup = [...uiGroups.values()].find(group => group.code === "Z071");
 assert.ok(sakuraGroup, "桜シリーズが希望選択UIに存在すること");
 assert.deepEqual(sakuraGroup.variants.map(item => item.code).sort(), ["Z071-6", "Z071-7", "Z071-8", "Z071-9"].sort(), "桜シリーズの全4商品が選択UIに存在すること");
 
-const seedCatalogBlock = popupScript.slice(popupScript.indexOf("async function ensureSeedCatalog()"), popupScript.indexOf("function sessionLabel"));
+const seedCatalogBlock = popupScript.slice(popupScript.indexOf("async function ensureSeedCatalog()"), popupScript.indexOf("async function saveCandidates"));
 assert.ok(!seedCatalogBlock.includes('item.code.includes("-")'), "初期カタログ取込時に枝番だけで親シリーズを自動推定しないこと");
 assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[field] = canonical[field]') &&
   popupScript.includes("MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed)"),
@@ -626,7 +623,7 @@ assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の�
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
 assert.ok(popupScript.includes('chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status"'), "ポップアップが本日の起動確定日をstorageから読み込むこと");
-assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
+assert.ok(popupStateUtils.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
 assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
