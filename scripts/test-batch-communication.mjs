@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
 const identityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
+const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
 const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const htmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const diagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
@@ -13,8 +14,8 @@ assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドル解析
 const start = source.indexOf("function shopifyAjaxPath(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "Shopify通信・一括購入関数群を本番コードから抽出できる");
-const identityBindings = "const { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;";
-const executable = identityUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const identityBindings = "const { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;\\nconst { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;";
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
