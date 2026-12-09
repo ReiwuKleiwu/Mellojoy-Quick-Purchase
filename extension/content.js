@@ -8,6 +8,7 @@
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
   let scanQueued = false, purchaseBusy = false;
   let isMonitorOwner = false;
+  let checkoutNavigationRequestHandledAt = 0;
   const lastItemSignatures = new Map();
   let forceNextDispatch = true;
   let pendingMutationObservedAt = 0;
@@ -1123,16 +1124,36 @@
       invalidateMonitorRequests();
       startBatchPurchase(message.candidates, message.detectionTiming || {});
     }
-    if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode && location.origin === "https://www.mellojoyjapan.com") {
-      const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
-        .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
-      const method = button ? "checkout-button" : "direct-navigation";
-      chrome.runtime.sendMessage({
-        type: "CHECKOUT_PROGRESS", state: "navigation-dispatched",
-        observedAt: Date.now(), method
-      }).catch(() => {});
-      if (button) button.click();
-      else location.assign("https://www.mellojoyjapan.com/checkout");
+    if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode &&
+        location.origin === "https://www.mellojoyjapan.com" && /^\/cart(?:\/|$)/.test(location.pathname)) {
+      const requestedAt = Number(message.requestedAt);
+      if (!Number.isFinite(requestedAt) || requestedAt <= 0 || requestedAt === checkoutNavigationRequestHandledAt) return;
+      checkoutNavigationRequestHandledAt = requestedAt;
+      chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
+        if (purchaseSession?.status !== "checkout-opening" ||
+            Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
+        const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
+          .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+        const method = button ? "checkout-button" : "direct-navigation";
+        chrome.runtime.sendMessage({
+          type: "CHECKOUT_PROGRESS", state: "navigation-dispatched",
+          observedAt: Date.now(), method
+        }).catch(() => {});
+        try {
+          if (button) button.click();
+          else location.assign("https://www.mellojoyjapan.com/checkout");
+        } catch {
+          chrome.runtime.sendMessage({
+            type: "CHECKOUT_PROGRESS", state: "checkout-error",
+            errorCode: "navigation-dispatch-failed", observedAt: Date.now()
+          }).catch(() => {});
+        }
+      }).catch(() => {
+        chrome.runtime.sendMessage({
+          type: "CHECKOUT_PROGRESS", state: "checkout-error",
+          errorCode: "navigation-dispatch-failed", observedAt: Date.now()
+        }).catch(() => {});
+      });
     }
   });
   function hasProductLink(node) {
@@ -1227,6 +1248,14 @@
     const match = patterns.find(([, pattern]) => pattern.test(text));
     return match ? match[0] : "";
   }
+  function detectCheckoutError(value) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+    const patterns = [
+      ["explicit-error-ja", /エラーが発生しました|問題が発生しました|処理を完了できませんでした|もう一度お試しください|一時的に利用できません/],
+      ["explicit-error-en", /something went wrong|an error occurred|unable to process your request|temporarily unavailable|please try again later/]
+    ];
+    return patterns.find(([, pattern]) => pattern.test(text))?.[0] || "";
+  }
   function checkoutUiIsReady() {
     const fields = [...document.querySelectorAll(
       'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
@@ -1244,18 +1273,25 @@
     let lastState = "";
     let timer = null;
     const isCheckoutRoute = () => /\/checkouts?(?:\/|$)/.test(location.pathname);
-    const sendProgress = (state, indicator = "") => {
+    const sendProgress = (state, indicator = "", errorCode = "") => {
       if (lastState === state) return;
       lastState = state;
       chrome.runtime.sendMessage({
-        type: "CHECKOUT_PROGRESS", state, indicator, observedAt: Date.now(), pageUrl: location.href
+        type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
+        observedAt: Date.now(), pageUrl: location.href
       }).catch(() => {});
       if (state === "checkout-ready") {
         chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
       }
     };
     const inspect = () => {
-      const indicator = detectCheckoutQueueIndicator(document.body?.innerText || "");
+      const pageText = document.body?.innerText || "";
+      const indicator = detectCheckoutQueueIndicator(pageText);
+      const errorCode = detectCheckoutError(pageText);
+      if (errorCode) {
+        sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode);
+        return;
+      }
       if (isCheckoutRoute() && !checkoutArrivalSent) {
         sendProgress("checkout-arrived");
         checkoutArrivalSent = true;
