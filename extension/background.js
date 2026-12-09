@@ -1118,6 +1118,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return await recordDiagnostic("rejected", "session-status-" + String(purchaseSession.status || "missing"));
       }
       const errorCode = String(message.errorCode || "");
+      if (observedAt < (Number(purchaseSession.checkoutLastObservedAt) || 0)) {
+        return await recordDiagnostic("rejected", "out-of-order-event");
+      }
+      if (state === "queue-waiting" && purchaseSession.queuePassedAt) {
+        return await recordDiagnostic("rejected", "queue-already-passed");
+      }
+      if (state === "queue-passed" && (!purchaseSession.queueStartedAt || purchaseSession.queuePassedAt)) {
+        return await recordDiagnostic("rejected", "queue-transition-not-current");
+      }
+      if (state === "checkout-ready" && !purchaseSession.checkoutPageArrivedAt) {
+        return await recordDiagnostic("rejected", "checkout-arrival-not-confirmed");
+      }
       // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
       // 実際にメッセージを送信したドキュメントURLを優先して検証する。
       if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
