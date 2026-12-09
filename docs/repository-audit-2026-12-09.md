@@ -206,6 +206,14 @@ Playwrightの直接バージョンは固定されているが、開発依存関�
 - 新規JSファイル追加時に構文検査漏れが起きない。
 - MAIN world / ISOLATED world / Service Worker / Popupの実行コンテキストが仕様と一致する。
 
+
+**実装完了（2026-12-09）**
+- main commit `95499e249fd6ad68fce00099ff8594749593be12` で自動検査を追加。
+- `scripts/check-js-syntax.mjs` が `git ls-files -z` からGit管理下の `.js / .mjs` を列挙し、全ファイルへ `node --check` を実行。個別ファイルの列挙漏れを防ぐ。現行treeでは73ファイルが対象。
+- `scripts/test-manifest-dependencies.mjs` がService Worker / Popup / Content Script参照先の存在、Content Script内の重複、MAIN / ISOLATED world、run_at、購入Content Scriptの依存順、Service WorkerのimportScripts参照と順序を検証。
+- `package.json` に `check:syntax` / `test:manifest` を追加し、Validate workflowで両方を必須実行。
+- main CI run 48301377889でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
+- 以上によりAUD-006の受け入れ条件を満たした。
 ### AUD-007 / P3：Checkoutページ監視のDOM負荷を実測していない
 
 **確認できたこと**
@@ -277,8 +285,8 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 | 3 | AUD-003 README / 仕様 / テスト / 性能ガイドの整合 | P2 | **完了：PR #137 / #138** |
 | 4 | AUD-009 未マージPRの順序・競合整理 | P2 | **完了：PR #139 / #140 / #141、旧PR #63 / #99 / #53をクローズ** |
 | 5 | AUD-004 package.json / lockfile整備 | P2 | **完了：main commit 5e018bf** |
-| 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | **次に着手：CIの自動検出** |
-| 7 | AUD-005 大型ファイルの責務分割 | P2 | 小さな純粋関数・UIモジュール |
+| 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | **完了：main commit 95499e2** |
+| 7 | AUD-005 大型ファイルの責務分割 | P2 | **次に着手：責務・依存関係の棚卸し** |
 | 8 | AUD-007 Checkout Observerの負荷測定 | P3 | CPU / Mutation計測・最適化 |
 | 9 | AUD-008 監視ポーリングの総合性能計測 | P3 | p50/p95・通信量・CPU比較 |
 
@@ -320,3 +328,10 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 - AUD-004完了：main commit `5e018bfeb702bdda5ddf11bf9da6e685b8512fbb` でNode 24 / Playwright 1.57.0の開発依存関係とlockfileを固定し、CIを `npm ci` に移行。
 - main CI run 48300509148でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
 - 次の作業はAUD-006：Git管理下のJavaScript構文検査の自動列挙、Manifest参照先・実行world・importScripts / content_scriptsの依存順検証を追加する。
+
+
+## 2026-12-09追補：AUD-006実施結果
+
+- AUD-006完了：Git管理下の全 `.js / .mjs` を自動列挙する構文検査と、Manifest / Service Worker依存関係検査をValidate workflowへ統合。
+- main CI run 48301377889でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
+- 次の作業はAUD-005：background.js / content.js / popup.js / validate.mjsの責務・関数呼び出し・Storage read/write・メッセージ経路を棚卸しし、購入経路を壊さない小さな分割候補を特定する。
