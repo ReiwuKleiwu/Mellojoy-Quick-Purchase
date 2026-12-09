@@ -5,6 +5,7 @@ const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
+const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
@@ -43,7 +44,17 @@ assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")') && background.includes("globalThis.MellojoyCartValidationUtils"), "Service Workerでカート検証ユーティリティを先に読み込むこと");
+assert.ok(purchaseSessionQueueUtils.includes("createSerialQueue") &&
+  purchaseSessionQueueUtils.includes("createPurchaseSessionStore") &&
+  background.includes("purchaseSessionStore.update") &&
+  background.includes("purchaseQueue.enqueue"),
+  "purchaseSessionの全更新経路で共通の直列キュー・更新ストアを使うこと");
+assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(background),
+  "background.jsからpurchaseSessionを直接Storage保存しないこと");
+assert.ok(popupScript.includes('type: "RESET_PURCHASE_SESSION"') &&
+  background.includes('message?.type === "RESET_PURCHASE_SESSION"'),
+  "Popupの購入セッション解除をbackgroundの共通キュー経由で実行すること");
+assert.ok(background.startsWith('importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")') && background.includes("globalThis.MellojoyCartValidationUtils"), "Service Workerで購入セッションキューとカート検証ユーティリティを先に読み込むこと");
 assert.ok(background.includes('"product-page-html-utils.js"') &&
   manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");

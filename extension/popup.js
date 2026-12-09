@@ -1367,8 +1367,13 @@ $("#resetPurchase").addEventListener("click", async () => {
   }
   const ok = confirm("公式サイトのカート・チェックアウト状態を確認し、必要な場合はカートを整理しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
   if (!ok) return;
-  await chrome.storage.local.set({ purchaseSession: { status: "idle" }, status: enabled ? "監視中" : "停止中" });
-  refreshPopup();
+  const result = await chrome.runtime.sendMessage({ type: "RESET_PURCHASE_SESSION" });
+  if (!result?.ok) {
+    alert(result?.reason || "購入セッションを解除できませんでした。状態を再確認してください。");
+    await refreshPopup();
+    return;
+  }
+  await refreshPopup();
 });
 
 

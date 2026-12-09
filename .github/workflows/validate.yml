@@ -91,6 +91,8 @@ jobs:
         run: node scripts/test-detection-only-mode.mjs
       - name: Test purchase session controls
         run: node scripts/test-purchase-controls.mjs
+      - name: Test single-writer purchase session queue and stale-session guards
+        run: node scripts/test-purchase-session-queue.mjs
       - name: Test Checkout queue and access-challenge diagnostics
         run: node scripts/test-checkout-queue-diagnostics.mjs
       - name: Test early Checkout progress observer
@@ -106,6 +108,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check extension/background.js
+          node --check extension/purchase-session-queue-utils.js
+          node --check scripts/test-purchase-session-queue.mjs
           node --check extension/content.js
           node --check extension/purchase-network-utils.js
           node --check extension/monitor-network-utils.js
