@@ -1577,15 +1577,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
   }
   if (message?.type === "RESET_PURCHASE_SESSION") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const result = await mutatePurchaseSession(current => {
         if (!["checkout-ready", "stopped", "error", "completed", "failed"].includes(current.status)) return null;
         if (current.sessionId && current.sessionId !== String(message.sessionId || "")) return null;
         return {
           session: { status: "idle" },
-          storage: { status: message.enabled ? "監視中" : "停止中" }
+          storage: { status: message.enabled ? "監視中" : "停止中" },
+          value: { previousSessionId: current.sessionId || "" }
         };
       }, { statuses: ["checkout-ready", "stopped", "error", "completed", "failed"], rejectTerminal: false });
+      if (result.ok && result.value?.previousSessionId) {
+        await chrome.alarms.clear(checkoutNavigationTimeoutAlarmName(result.value.previousSessionId));
+      }
       sendResponse(result.ok ? { ok: true } : {
         ok: false, reason: "購入セッションが更新済み、または処理中のため解除できません。画面を更新して確認してください。"
       });
@@ -1593,6 +1602,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "RECORD_PURCHASE_OUTCOME") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const outcome = String(message.outcome || "");
       const completed = outcome === "completed";
