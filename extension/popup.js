@@ -1159,31 +1159,7 @@ function downloadPerformanceData(format) {
     let mime;
     let extension;
     if (format === "csv") {
-      const columns = [
-        "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
-        "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
-        "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-        "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
-        "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
-        "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount",
-        "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
-        "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
-        "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
-        "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
-        "detectionObservedAt", "detectionSourcePages", "sourcePages",
-        "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
-        "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
-        "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
-        "responseBodyTruncated", "errorName", "errorMessage", "elapsedMs"
-      ];
-      const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
-      const rows = performanceMetrics.map(entry => {
-        const metrics = entry.metrics || {};
-        return columns.map(column => quote(column === "at"
-          ? new Date(entry.at).toISOString()
-          : column === "timestamp" ? entry.at : metrics[column])).join(",");
-      });
-      content = "\uFEFF" + [columns.join(","), ...rows].join("\r\n");
+      content = MellojoyPopupExportUtils.buildPerformanceCsv(performanceMetrics);
       mime = "text/csv;charset=utf-8";
       extension = "csv";
     } else {
@@ -1472,9 +1448,7 @@ $("#exportProductJsonAudit").addEventListener("click", async () => {
   if (!audit?.results?.length) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   downloadLocalJson("mellojoy-product-json-catalog-audit-" + stamp + ".json", audit);
-  const columns = ["code","name","classification","reason","availability","matchMode","productTitle","handle","variantId","sku","variantTitle"];
-  const escapeCsv = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
-  const csv = ["\uFEFF" + columns.join(","), ...audit.results.map(row => columns.map(key => escapeCsv(row[key])).join(","))].join("\r\n");
+  const csv = MellojoyPopupExportUtils.buildProductJsonAuditCsv(audit.results);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = "mellojoy-product-json-catalog-audit-" + stamp + ".csv";

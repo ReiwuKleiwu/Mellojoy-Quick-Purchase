@@ -12,7 +12,8 @@
     "test:e2e": "node scripts/test-chromium-e2e.mjs",
     "check:syntax": "node scripts/check-js-syntax.mjs",
     "test:manifest": "node scripts/test-manifest-dependencies.mjs",
-    "test:popup-state": "node scripts/test-popup-state-utils.mjs"
+    "test:popup-state": "node scripts/test-popup-state-utils.mjs",
+    "test:popup-export": "node scripts/test-popup-export-utils.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"

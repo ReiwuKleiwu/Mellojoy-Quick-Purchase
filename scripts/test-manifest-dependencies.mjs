@@ -49,10 +49,11 @@ for (const dependency of requiredBeforeContent) {
 
 const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
 const popupScripts = [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
-assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup.js"),
-  "Popup状態ユーティリティとpopup.jsを読み込むこと");
-assert.ok(popupScripts.indexOf("popup-state-utils.js") < popupScripts.indexOf("popup.js"),
-  "popup-state-utils.jsをpopup.jsより先に読み込むこと");
+assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup-export-utils.js") && popupScripts.includes("popup.js"),
+  "Popup状態・CSV出力ユーティリティとpopup.jsを読み込むこと");
+assert.ok(popupScripts.indexOf("popup-state-utils.js") < popupScripts.indexOf("popup.js") &&
+  popupScripts.indexOf("popup-export-utils.js") < popupScripts.indexOf("popup.js"),
+  "Popupユーティリティをpopup.jsより先に読み込むこと");
 for (const file of popupScripts) {
   assert.ok(!path.isAbsolute(file) && !file.split(/[\\\\/]/).includes(".."), `Popup script参照がextension内に限定されること: ${file}`);
   assert.ok(fs.existsSync(path.join(extensionDir, file)), `Popup script参照先が存在すること: ${file}`);

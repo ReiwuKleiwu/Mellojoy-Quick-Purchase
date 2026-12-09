@@ -55,6 +55,8 @@ jobs:
         run: node scripts/test-detection.mjs
       - name: Test popup pure state utilities
         run: npm run test:popup-state
+      - name: Test popup CSV export utilities
+        run: npm run test:popup-export
       - name: Test thumbnail assignment scenarios
         run: node scripts/test-thumbnails.mjs
       - name: Test official thumbnail collector
