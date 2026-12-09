@@ -764,7 +764,7 @@
       const selectedVariantId = Number(form.querySelector('[name="id"]')?.value) ||
         Number(candidate.variantId || detected?.variantId) || null;
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "cart-added",
+        type: "PURCHASE_RESULT", sessionId: cartSessionId, status: "cart-added",
         batchCandidates: [{
           code: candidate.code,
           name: candidate.name,
@@ -775,7 +775,7 @@
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "stopped", reason: error?.message || "安全確認で停止しました" });
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", sessionId: cartSessionId, status: "stopped", reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
   function shopifyAjaxPath(path) {
@@ -1141,7 +1141,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
+        type: "PURCHASE_RESULT", sessionId: cartSessionId,
         status: "cart-added",
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         candidateResults,
@@ -1207,7 +1207,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "stopped", reason, candidateResults,
+        type: "PURCHASE_RESULT", sessionId: cartSessionId, status: "stopped", reason, candidateResults,
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
@@ -1332,6 +1332,10 @@
   });
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
     (async () => {
+      const storedSession = stateCache.purchaseSession?.sessionId
+        ? stateCache.purchaseSession
+        : (await chrome.storage.local.get("purchaseSession")).purchaseSession;
+      const cartSessionId = String(activePurchaseSessionId || storedSession?.sessionId || "");
       const startedAt = performance.now();
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -1356,13 +1360,13 @@
           })) : null
         };
         await chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
+          type: "CART_PAGE_LOADED", sessionId: cartSessionId,
           cartData, cartFetchStatus: response.status,
           cartFetchMs: performance.now() - startedAt
         });
       } catch (error) {
         chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
+          type: "CART_PAGE_LOADED", sessionId: cartSessionId,
           cartError: String(error?.message || error),
           cartFetchMs: performance.now() - startedAt
         }).catch(() => {});
