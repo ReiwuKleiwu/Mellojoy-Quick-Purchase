@@ -1108,6 +1108,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             (Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
             " / 候補照合 " + (Number.isFinite(Number(message.metrics?.candidateMatchingMs)) ? Number(message.metrics.candidateMatchingMs).toFixed(1) + "ms" : "計測不可") +
             " / 商品JSON並列 " + (Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs).toFixed(1) + "ms" : "計測不可") +
+            " / JSON再試行 " + (Number(message.metrics?.productJsonRetryCount) || 0) + "回" +
             " / カート事前確認 " + (Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs).toFixed(1) + "ms" : "計測不可") +
             " / SKU等検証 " + (Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs).toFixed(1) + "ms" : "計測不可") +
             " / カート追加POST " + (Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs).toFixed(1) + "ms" : "計測不可") +
@@ -1128,6 +1129,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
           productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
           productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
+          productJsonRetryCount: Number(message.metrics?.productJsonRetryCount) || 0,
           variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
           inventorySnapshotMaxAgeMs: Number.isFinite(Number(message.metrics?.inventorySnapshotMaxAgeMs)) ? Number(message.metrics.inventorySnapshotMaxAgeMs) : null,
           inventoryFreshnessWindowMs: Number.isFinite(Number(message.metrics?.inventoryFreshnessWindowMs)) ? Number(message.metrics.inventoryFreshnessWindowMs) : null,
