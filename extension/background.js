@@ -18,7 +18,14 @@ function recordCheckoutNavigationEvent(tabId, event) {
         ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null
     });
     const next = { ...purchaseSession, checkoutNavigationTrace: nextTrace };
-    if (event.type === "navigation-start") next.checkoutNavigationStartedAt = observedAt;
+    if (event.type === "navigation-start") {
+      next.checkoutNavigationStartedAt = observedAt;
+      next.checkoutNavigationFirstResponseMs = null;
+      next.checkoutNavigationFirstResponseStatus = null;
+      next.checkoutNavigationCommittedAt = null;
+      next.checkoutNavigationCompletedAt = null;
+      next.checkoutNavigationError = "";
+    }
     if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
       next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
       next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
@@ -30,6 +37,12 @@ function recordCheckoutNavigationEvent(tabId, event) {
     if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
     next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
     await chrome.storage.local.set({ purchaseSession: next });
+    addPerformanceMetric({
+      source: "checkout-navigation-trace", ...event, observedAt,
+      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
+        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null,
+      redirectCount: next.checkoutNavigationRedirectCount || 0
+    }).catch(() => {});
   }).catch(() => {});
   return checkoutTraceWriteQueue;
 }
