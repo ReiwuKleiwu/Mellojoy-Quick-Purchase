@@ -84,8 +84,12 @@ await assert.rejects(staleGeneration, error =>
   "再試行待機中に監視世代が変わったら中止する");
 assert.equal(calls, 1, "監視世代変更後に2回目のGETを送らない");
 
+const snapshotStart = contentSource.indexOf("const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 const jsonStart = contentSource.indexOf("const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 const htmlStart = contentSource.indexOf("const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
+assert.ok(snapshotStart >= 0 && snapshotStart < jsonStart, "first-seen Product JSON snapshot取得にも同じ再試行制御を使う");
+assert.ok(contentSource.slice(snapshotStart, jsonStart).includes("isMonitorRequestCurrent(request)"),
+  "first-seenの再試行も監視世代が変わったら中止する");
 const cartPostStart = contentSource.indexOf('fetch(shopifyAjaxPath("cart/add.js")');
 assert.ok(jsonStart >= 0 && htmlStart > jsonStart, "Product JSONとHTML代替GETに再試行関数を使う");
 assert.ok(contentSource.indexOf("response.status === 404", jsonStart) > jsonStart,
