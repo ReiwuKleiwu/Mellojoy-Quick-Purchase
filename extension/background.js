@@ -937,7 +937,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "CART_PAGE_LOADED") {
     const task = enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
-      if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
+      if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) ||
+          purchaseSession.tabId !== sender.tab?.id ||
+          (purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId)) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
       const expectedCandidates = Array.isArray(purchaseSession.batchCandidates) && purchaseSession.batchCandidates.length
@@ -1099,6 +1101,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!purchaseSession) return await recordDiagnostic("rejected", "purchase-session-missing");
       if (purchaseSession.tabId !== sender.tab?.id) return await recordDiagnostic("rejected", "sender-tab-mismatch");
+      if (purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) {
+        return await recordDiagnostic("rejected", "stale-session");
+      }
       if (!["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) {
         return await recordDiagnostic("rejected", "session-status-" + String(purchaseSession.status || "missing"));
       }
@@ -1272,7 +1277,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PURCHASE_RESULT") {
     const task = enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
+      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id ||
+          (purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId)) return;
       if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
       if (message.status === "checkout-ready" &&
           !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
