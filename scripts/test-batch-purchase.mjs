@@ -35,6 +35,53 @@ const {
   resolvePurchasableProductVariantWithLearnedId,
   INVENTORY_FRESHNESS_WINDOW_MS
 } = identityUtils;
+const purchaseDecisionSource = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
+const purchaseDecisionUtils = vm.runInNewContext(
+  purchaseDecisionSource + "\nglobalThis.MellojoyPurchaseDecisionUtils",
+  { Date, Number, String, Array, Object }
+);
+const { selectPriorityCandidates } = purchaseDecisionUtils;
+const decisionNow = 1_800_000_000_000;
+const availableValue = { candidate: { code: "A002" }, productAvailability: true, variantAvailability: true,
+  inventoryVerified: true, inventoryCheckedAt: decisionNow - 100, available: true };
+const soldOutError = new Error("A001: 選択したVariantは在庫切れです");
+soldOutError.purchaseGate = { reasonCode: "variant-sold-out", productAvailability: true,
+  variantAvailability: false, inventoryCheckedAt: decisionNow - 100 };
+const soldOutFallback = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: soldOutError } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(soldOutFallback.status, "ready", "確認済み売り切れだけを飛ばして次候補へ進む");
+assert.deepEqual([...soldOutFallback.skippedSoldOut].map(item => item.candidate.code), ["A001"]);
+assert.deepEqual([...soldOutFallback.selected].map(item => item.candidate.code), ["A002"]);
+const networkHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: new Error("Failed to fetch") } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(networkHold.status, "hold", "通信失敗時は下位候補へ進まない");
+assert.equal(networkHold.selected.length, 0, "通信失敗時は部分投入もしない");
+const unknownHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
+    candidate: { code: "A001" }, variantAvailability: undefined } } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(unknownHold.status, "hold", "在庫不明時は下位候補へ進まない");
+assert.equal(unknownHold.selected.length, 0);
+const conflictHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
+    candidate: { code: "A001" }, productAvailability: false } } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(conflictHold.status, "hold", "商品全体とVariantの在庫情報が矛盾する場合は停止する");
+const staleHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
+    candidate: { code: "A001" }, inventoryCheckedAt: decisionNow - 5001 } } }
+], decisionNow);
+assert.equal(staleHold.status, "hold", "5秒を超えた在庫情報では進まない");
+const allSoldOut = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: soldOutError } }
+], decisionNow);
+assert.equal(allSoldOut.status, "none", "全候補が確認済み売り切れならカート追加しない");
 
 const z078Candidate = {
   code: "Z078-2",
