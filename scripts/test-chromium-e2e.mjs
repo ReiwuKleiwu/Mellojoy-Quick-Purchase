@@ -483,6 +483,16 @@ try {
     })));
   }, { tabId, requestedAt: duplicateRequestAt });
   await page.waitForURL("**/checkout", { timeout: 10000 });
+  let duplicateCheckoutState = null;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    duplicateCheckoutState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
+    );
+    if (duplicateCheckoutState.purchaseSession?.status === "checkout-ready") break;
+    await page.waitForTimeout(50);
+  }
+  assert.equal(duplicateCheckoutState.purchaseSession?.status, "checkout-ready",
+    "The early Checkout observer must report the fixture Checkout as ready before the next scenario");
   assert.equal(checkoutGetCount - checkoutGetsBeforeDuplicate, 1,
     "Duplicate checkout navigation messages for the same request must cause one navigation");
 
