@@ -875,3 +875,12 @@ assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コー�
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
 
 // Keep Checkout progress and navigation-trace persistence on the shared purchase queue.
+
+assert.ok(popupScript.includes("displayedPurchaseSessionIdentity") &&
+  popupScript.includes("sessionStartedAt: expectedSession.startedAt") &&
+  popupScript.includes("tabId: expectedSession.tabId"),
+  "Popupの手動結果記録は表示時点のsessionId・startedAt・tabIdを送信すること");
+assert.ok(background.includes("const expectedSessionKey = expectedSessionId") &&
+  background.includes("expectedSessionKey, expectedTabId, expectedStatuses: [\\"checkout-ready\\"]") &&
+  background.includes("Number(current.startedAt) !== expectedStartedAt"),
+  "手動結果記録は期待したセッション世代・タブ・開始時刻が一致する場合だけ更新すること");
