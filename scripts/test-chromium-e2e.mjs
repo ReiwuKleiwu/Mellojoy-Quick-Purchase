@@ -19,6 +19,7 @@ let a035HtmlScenario = "valid";
 let checkoutQueueScenario = "normal";
 let checkoutGetCount = 0;
 let cartReadCount = 0;
+let variantMismatchCartReadCount = 0;
 const a035Handle = "mellojoy-メロージョイ-ミニランド-a035-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象";
 const a035OfficialTitle = "Mellojoy - もちもちもち - メロージョイ ミニランド【A035】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】";
 const cartAddPayloads = [];
@@ -186,6 +187,7 @@ try {
     }
     if (requestUrl.pathname === "/cart.js") {
       cartReadCount += 1;
+      if (cartScenario === "variant-mismatch") variantMismatchCartReadCount += 1;
       const items = cartScenario === "valid"
         ? cartSnapshot
         : [{
@@ -460,31 +462,44 @@ try {
     return tabs.find(tab => tab.url?.endsWith("/pre-cart?case=variant-mismatch"))?.id ?? null;
   });
   assert.equal(mismatchTabId, tabId, "The same fixture tab must be reused for the mismatch case");
-  await popup.evaluate(({ tabId, expectedCandidate }) => new Promise(resolve => {
+  const mismatchStartedAt = Date.now();
+  const mismatchSessionId = "e2e-variant-mismatch-" + mismatchStartedAt;
+  const mismatchReadsBefore = variantMismatchCartReadCount;
+  await popup.evaluate(({ tabId, expectedCandidate, startedAt, sessionId }) => new Promise(resolve => {
     chrome.storage.local.set({
       purchaseSession: {
+        sessionId,
         status: "checking-cart",
         mode: "batch",
         code: expectedCandidate.code,
         batchCandidates: [expectedCandidate],
         batchSize: 1,
         tabId,
-        startedAt: Date.now()
+        startedAt
       }
     }, resolve);
-  }), { tabId, expectedCandidate: cartVerifiedCandidate });
+  }), { tabId, expectedCandidate: cartVerifiedCandidate, startedAt: mismatchStartedAt, sessionId: mismatchSessionId });
   await page.goto("https://www.mellojoyjapan.com/cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
   let mismatchState = null;
   for (let attempt = 0; attempt < 50; attempt++) {
     mismatchState = await popup.evaluate(() =>
       new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
     );
-    if (mismatchState.purchaseSession?.status === "stopped") break;
+    const currentSession = mismatchState.purchaseSession;
+    if (variantMismatchCartReadCount > mismatchReadsBefore &&
+        currentSession?.sessionId === mismatchSessionId &&
+        ["stopped", "checkout-ready"].includes(currentSession.status)) break;
     await page.waitForTimeout(100);
   }
+  assert.ok(variantMismatchCartReadCount > mismatchReadsBefore,
+    "The variant-mismatch fixture must be read from cart.js before asserting its result");
+  assert.equal(mismatchState.purchaseSession?.sessionId, mismatchSessionId,
+    "The assertion must observe the new mismatch session, not the previous SKU-mismatch session");
   assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
   assert.equal(mismatchState.purchaseSession.status, "stopped",
     "A mismatched variant ID must stop the purchase flow");
+  assert.equal(mismatchState.purchaseSession.cartVerifiedAt, undefined,
+    "A mismatched Variant ID must never receive a cart-verified timestamp");
   assert.equal(cartPostCount, 3, "Only the initial, A035 verified, and queue-error fixtures may issue one cart-add POST each");
 
   // A repeated GO_TO_CHECKOUT command for the same request must dispatch only once.
