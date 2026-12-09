@@ -19,7 +19,7 @@ const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
 assert.ok(performanceRows[1].includes('"say ""hello"""'));
-assert.ok(performanceRows[1].endsWith(',"2"'));
+assert.ok(performanceRows[1].includes(',"2",'));
 assert.equal(utils.buildPerformanceCsv([]), "\uFEFF" + performanceRows[0]);
 
 const auditCsv = utils.buildProductJsonAuditCsv([{
