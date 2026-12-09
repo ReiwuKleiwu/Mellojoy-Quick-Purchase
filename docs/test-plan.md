@@ -196,6 +196,19 @@ GitHub Actionsで次を実行する。
 
 ## CI実行構成
 
+開発用依存関係は `package.json` / `package-lock.json` で固定し、Node.js 24で `npm ci` を実行する。拡張機能本体にはnpm runtime dependencyを含めない。
+
+ローカルでの基本確認:
+
+```bash
+npm ci
+npm run validate
+npm run test:batch
+npx playwright install chromium
+npm run test:e2e
+```
+
+
 - `validate` ジョブ：マニフェスト・カタログ検証、各種ユニット／モックテスト、JavaScript構文検査を実行する。
 - `chromium-e2e` ジョブ：PlaywrightとChromiumを準備し、拡張機能E2Eを実行する。両ジョブは独立して並列実行する。
 - PlaywrightのnpmキャッシュとChromiumブラウザーキャッシュを共有し、同じバージョンの依存物を毎回ダウンロードする時間を減らす。

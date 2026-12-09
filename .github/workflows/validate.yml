@@ -15,8 +15,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked development dependencies
+        run: npm ci --ignore-scripts
       - name: Validate manifest and product catalog
-        run: node scripts/validate.mjs
+        run: npm run validate
       - name: Test canonical catalog and local data merge
         run: node scripts/test-catalog-sync.mjs
       - name: Test A089 to Z089 local catalog migration
@@ -62,7 +66,7 @@ jobs:
       - name: Test purchase request cancellation utility
         run: node scripts/test-purchase-network.mjs
       - name: Test batch purchase and multi-item cart validation
-        run: node scripts/test-batch-purchase.mjs
+        run: npm run test:batch
       - name: Test 2026-12-08 catalog snapshot checkout simulation
         run: node scripts/test-catalog-snapshot-checkout.mjs
       - name: Test batch purchase communication with mocked network
@@ -159,6 +163,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Cache Playwright package and Chromium
         uses: actions/cache@v4
         with:
@@ -168,12 +174,12 @@ jobs:
           key: ${{ runner.os }}-node24-playwright-1.57.0-chromium-v1
           restore-keys: |
             ${{ runner.os }}-node24-playwright-1.57.0-chromium-
-      - name: Install Playwright
-        run: npm install --no-save --package-lock=false playwright@1.57.0
+      - name: Install locked development dependencies
+        run: npm ci
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
       - name: Run Chromium extension E2E
-        run: xvfb-run -a node scripts/test-chromium-e2e.mjs
+        run: xvfb-run -a npm run test:e2e
 
   package-extension:
     if: github.event_name != 'pull_request'

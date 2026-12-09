@@ -90,6 +90,17 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 ポップアップの「カタログJSONを出力」「カタログMarkdownを出力」からGit反映候補を生成できる。正式カタログの既存コード・名称・親子関係を維持し、現在のローカル候補にある未登録コードを重複排除・コード順で追加する。候補には `enabledForPurchase: false` を設定し、希望枠や個人の購入設定は含めない。出力ファイルは差分確認後にGitへ反映する。拡張機能からGitHubへ自動pushする機能ではない。
 
 ## インストール（開発版）
+拡張機能の読み込み自体にnpmは不要です。テスト・CIをローカルで再現する場合のみ、Node.js 24を用意してリポジトリ直下で以下を実行します。
+
+```bash
+npm ci
+npm run validate
+npm run test:batch
+npm run test:e2e
+```
+
+Chromium E2Eでは事前に `npx playwright install chromium` が必要です。Linux CIでは `xvfb-run` を使って実行します。
+
 1. このリポジトリをPCにダウンロード、またはGitでクローンする。
 2. 使用するブラウザーに応じて拡張機能管理画面を開く。
    - Chrome：`chrome://extensions`
