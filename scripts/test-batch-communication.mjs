@@ -65,6 +65,8 @@ async function runScenario(name, options = {}) {
 
   const context = vm.createContext({
     stateCache: { detectionOnlyMode: false },
+    recentProductJsonByHandle: new Map(),
+    monitorRequestGate: { getGeneration: () => 1 },
     window: { Shopify: { routes: { root: "/" } } },
     location: mockLocation,
     performance: { now: () => Date.now() - clockStart },
