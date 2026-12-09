@@ -89,6 +89,7 @@
     if (current.discordWebhookUrl === undefined) delete merged.discordWebhookUrl;
     else merged.discordWebhookUrl = current.discordWebhookUrl;
     for (const [key, value] of Object.entries(incoming)) {
+      if (key === "discordWebhookUrl") continue;
       if (key === "prioritySlots" && (Array.isArray(value) || Array.isArray(current[key]))) {
         const hasSlots = slots => Array.isArray(slots) && slots.some(slot =>
           typeof slot === "string" ? Boolean(slot) : Boolean(slot?.variantCode || slot?.groupCode));
