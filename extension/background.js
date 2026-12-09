@@ -2,7 +2,6 @@ importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "dis
 importScripts("checkout-navigation-trace-utils.js");
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 let checkoutTraceWriteQueue = Promise.resolve();
-const checkoutRequestStartedAt = new Map();
 
 function recordCheckoutNavigationEvent(tabId, event) {
   checkoutTraceWriteQueue = checkoutTraceWriteQueue.then(async () => {
@@ -93,43 +92,6 @@ registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details =
   }));
 });
 
-registerCheckoutTraceListener(chrome.webRequest, "onBeforeRequest", details => {
-  if (details.type !== "main_frame" || details.tabId < 0) return;
-  const location = checkoutTraceUtils.classifyNavigationUrl(details.url);
-  if (location.hostClass !== "official") return;
-  checkoutRequestStartedAt.set(details.requestId, Number(details.timeStamp) || Date.now());
-  if (checkoutRequestStartedAt.size > 100) checkoutRequestStartedAt.delete(checkoutRequestStartedAt.keys().next().value);
-  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-start", details));
-}, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
-registerCheckoutTraceListener(chrome.webRequest, "onHeadersReceived", details => {
-  if (details.type !== "main_frame" || details.tabId < 0) return;
-  const startedAt = checkoutRequestStartedAt.get(details.requestId);
-  if (!startedAt) return;
-  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-response-headers", details, {
-    statusCode: Number(details.statusCode) || null,
-    responseMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
-  }));
-}, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] }, ["responseHeaders"]);
-registerCheckoutTraceListener(chrome.webRequest, "onCompleted", details => {
-  if (details.type !== "main_frame" || details.tabId < 0) return;
-  const startedAt = checkoutRequestStartedAt.get(details.requestId);
-  if (!startedAt) return;
-  checkoutRequestStartedAt.delete(details.requestId);
-  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-completed", details, {
-    statusCode: Number(details.statusCode) || null,
-    requestDurationMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
-  }));
-}, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
-registerCheckoutTraceListener(chrome.webRequest, "onErrorOccurred", details => {
-  if (details.type !== "main_frame" || details.tabId < 0) return;
-  const startedAt = checkoutRequestStartedAt.get(details.requestId);
-  if (!startedAt) return;
-  checkoutRequestStartedAt.delete(details.requestId);
-  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-error", details, {
-    error: String(details.error || "").slice(0, 120),
-    requestDurationMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
-  }));
-}, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
 
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
