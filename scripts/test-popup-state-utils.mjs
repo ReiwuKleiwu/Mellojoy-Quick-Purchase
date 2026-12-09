@@ -3,7 +3,32 @@ import fs from "node:fs";
 import vm from "node:vm";
 const source = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const utils = vm.runInNewContext(source + "\nglobalThis.MellojoyPopupStateUtils");
-const { productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState } = utils;
+const { productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
+  syncPurchaseFlags, canResetPurchase, sessionLabel } = utils;
+const flagFixture = [
+  { code: "A001", status: "未確認" },
+  { code: "A001-1", parentCode: "A001", status: "未確認" },
+  { code: "A001-2", parentCode: "A001", status: "コード不一致" },
+  { code: "B001", status: "未確認" }
+];
+assert.deepEqual(JSON.parse(JSON.stringify(syncPurchaseFlags(flagFixture, [
+  { groupCode: "A001", variantCode: "A001-1" }
+]).map(item => [item.code, item.enabledForPurchase])), [
+  ["A001", false], ["A001-1", true], ["A001-2", false], ["B001", false]
+], "希望した子Variantだけを購入ONにし、親シリーズ・不一致・未希望商品をOFFにする");
+assert.equal(syncPurchaseFlags(flagFixture, ["A001-1"])[1].enabledForPurchase, true,
+  "旧形式の希望枠文字列も個別Variantとして処理する");
+for (const status of ["checkout-ready", "stopped", "error", "completed", "failed"]) {
+  assert.equal(canResetPurchase(status), true, status + "ではセッション解除を許可する");
+}
+for (const status of ["idle", "opening-product", "adding-to-cart", "cart-added", "checking-cart",
+  "checkout-opening", "checkout-arrived", "queue-waiting"]) {
+  assert.equal(canResetPurchase(status), false, status + "ではセッション解除を禁止する");
+}
+assert.equal(sessionLabel({ status: "adding-to-cart", mode: "batch" }), "複数商品を一括投入・確認中");
+assert.equal(sessionLabel({ status: "checkout-ready" }), "Checkout画面で確認待ち");
+assert.equal(sessionLabel({ status: "future-status" }), "future-status");
+
 const searchText = productGroupSearchText({code:"A001",customName:"カスタム名",name:"公式商品名",
   variants:[{code:"A001-1",name:"トースト",texture:"もちもち",variantName:"1個"}]});
 assert.ok(searchText.includes("a001") && searchText.includes("カスタム名") && searchText.includes("トースト") && searchText.includes("もちもち"));
