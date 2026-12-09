@@ -209,6 +209,26 @@ async function startMonitoringForToday() {
   }
   await notify("Mellojoy監視を開始", "本日確定された設定で、日本公式ショップの商品確認を開始しました。");
 }
+let discordNotificationQueue = Promise.resolve();
+async function notifyDiscordEvent(event, title, message, identity = "session") {
+  discordNotificationQueue = discordNotificationQueue.catch(() => {}).then(async () => {
+    const { discordWebhookUrl = "" } = await chrome.storage.local.get("discordWebhookUrl");
+    if (!discordWebhookUrl) return { ok: false, skipped: "not-configured" };
+    const dedupeKey = [String(event || "event"), String(identity || "session")].join("|").slice(0, 300);
+    const stored = await chrome.storage.session.get("discordNotificationDedupe");
+    const now = Date.now();
+    const claim = MellojoyDiscordWebhookUtils.claimNotificationDedupe(stored.discordNotificationDedupe, dedupeKey, now);
+    if (!claim.claimed) return { ok: false, skipped: "duplicate" };
+    await chrome.storage.session.set({ discordNotificationDedupe: claim.entries });
+    const result = await MellojoyDiscordWebhookUtils.sendEventWebhook(discordWebhookUrl, { label: event, title, message }, fetch);
+    if (!result.ok) {
+      const retryEntries = { ...claim.entries, [dedupeKey]: now - (12 * 60 * 60 * 1000 - 60 * 1000) };
+      await chrome.storage.session.set({ discordNotificationDedupe: retryEntries });
+    }
+    return result;
+  });
+  return discordNotificationQueue;
+}
 async function notify(title, message) {
   try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
 }
@@ -287,6 +307,8 @@ async function stopCheckoutNavigation(reason, failureCode) {
     status: "Checkout遷移失敗・安全停止"
   });
   addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+  notifyDiscordEvent("安全停止", "Checkoutへの遷移を安全停止", reason,
+    "checkout-navigation-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
   await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
   return true;
 }
@@ -556,6 +578,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     if (index < 0) {
       discoveries.unshift(nextDiscovery);
       discoveriesChanged = true;
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", "新しい商品候補を検知",
+          [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\n"),
+          discoveryKey).catch(() => {});
+      }
     } else if (previous.state !== item.state ||
       JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
       previous.name !== nextDiscovery.name) {
@@ -592,10 +619,16 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available, state: item.state };
     }
     chrome.storage.local.set({ lastDetections: next }).catch(() => {});
-    notify(
-      fresh.some(item => item.state === "available") ? "Mellojoy 希望商品を検知" : "Mellojoy 希望商品ページを検知",
-      fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n")
-    ).catch(() => {});
+    const freshTitle = fresh.some(item => item.state === "available")
+      ? "Mellojoy 希望商品を検知" : "Mellojoy 希望商品ページを検知";
+    const freshMessage = fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n");
+    notify(freshTitle, freshMessage).catch(() => {});
+    for (const item of fresh.slice(0, 3)) {
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", freshTitle, item.code + " " + item.name,
+          item.code + "|" + String(item.url || "")).catch(() => {});
+      }
+    }
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -791,6 +824,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           status: "購入処理を要確認"
         });
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
+        notifyDiscordEvent("安全停止", "カート確認を安全停止", reason,
+          "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
       const result = validateCartSnapshot(message.cartData, expectedCandidates);
@@ -826,8 +861,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           status: "カート内容の照合で停止"
         });
         await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
+        notifyDiscordEvent("安全停止", "カート照合に失敗・安全停止", reason,
+          "cart-validation|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
+      notifyDiscordEvent("カート照合成功", "カート内の商品・Variant・数量を確認",
+        expectedCandidates.map(item => item.code + " " + (item.name || "")).join("\n") +
+        "\n数量 " + result.quantity,
+        "cart-verified|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
       addCommunicationLog({
         direction: "計測",
         message: "カート照合成功 / SKU " + result.sku + " / SKU取得 " +
@@ -932,6 +973,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         next.updatedAt = failedAt;
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         await chrome.storage.local.set({ purchaseSession: next, status: "Checkout進行中のエラー・安全停止" });
+        notifyDiscordEvent("安全停止", "Checkout・順番待ちでエラー・安全停止", reason,
+          "checkout-error|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
         await notify("Checkout処理を停止しました", reason + " 注文確定・決済は行っていません。画面を手動で確認してください。");
         return;
@@ -944,13 +987,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             ? observedAt - next.checkoutNavigationRequestedAt : null;
         }
       } else if (state === "checkout-arrived") {
-        if (!next.checkoutPageArrivedAt) next.checkoutPageArrivedAt = observedAt;
+        if (!next.checkoutPageArrivedAt) {
+          next.checkoutPageArrivedAt = observedAt;
+          notifyDiscordEvent("Checkout到達", "Checkout画面に到達",
+            "注文確定・決済は行っていません。内容を手動で確認してください。",
+            "checkout-arrived|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         next.checkoutRequestToArrivalMs = next.checkoutNavigationRequestedAt
           ? observedAt - next.checkoutNavigationRequestedAt : null;
         next.status = "checkout-arrived";
       } else if (state === "queue-waiting") {
-        if (!next.queueStartedAt) next.queueStartedAt = observedAt;
+        if (!next.queueStartedAt) {
+          next.queueStartedAt = observedAt;
+          notifyDiscordEvent("順番待ち開始", "公式サイトの順番待ちを検知",
+            String(message.indicator || "順番待ち状態を確認しました"),
+            "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
         next.queueLastObservedAt = observedAt;
         next.queueIndicator = String(message.indicator || "");
         next.status = "queue-waiting";
@@ -958,7 +1011,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           item => ["cart-verified", "checkout-arrived", "checkout-opening"].includes(item.status),
           { status: "queue-waiting", stage: "queue", reason: "公式サイトの順番待ち画面を検知しました" });
       } else if (state === "queue-passed") {
-        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
+        if (next.queueStartedAt && !next.queuePassedAt) {
+          next.queuePassedAt = observedAt;
+          notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
+            "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
         next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
           ? next.queuePassedAt - next.queueStartedAt : null;
         next.status = "checkout-opening";
@@ -1022,6 +1079,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
       if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
       if (message.status === "cart-added") {
+        const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
+          .filter(item => item?.status === "cart-added" && item.available === true &&
+            Number(item.variantId) > 0 && Number(item.inventoryCheckedAt) > 0);
+        for (const item of verifiedInventory) {
+          notifyDiscordEvent("在庫ありVariant確定", "在庫ありVariantを確認",
+            [item.code, item.name, item.variantName, "Variant ID " + item.variantId].filter(Boolean).join(" / "),
+            "inventory|" + item.code + "|" + item.variantId).catch(() => {});
+        }
+        const addStatus = Number(message.metrics?.cartAddStatus) || 0;
+        const addItems = Number(message.metrics?.cartAddResponseItems) || 0;
+        if (addStatus >= 200 && addStatus < 300 && addItems > 0 && !message.metrics?.cartAddError) {
+          notifyDiscordEvent("カート追加API成功", "カート追加APIの成功応答を確認",
+            "追加応答 " + addItems + "件。カート全体の照合を続けています。",
+            "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
         const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
         addCommunicationLog({
@@ -1098,10 +1170,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             status: "カート確認で停止"
           });
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
+          notifyDiscordEvent("安全停止", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
+            "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
-      } else await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
+      } else {
+        await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
+        notifyDiscordEvent("安全停止", "購入処理を安全停止", message.reason || "商品状態を確認できませんでした。",
+          "purchase-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+      }
     });
     purchaseQueue = task.catch(() => {});
     task.then(() => sendResponse({ ok: true })).catch(error => {

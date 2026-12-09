@@ -41,6 +41,8 @@ jobs:
         run: node scripts/test-backup-utils.mjs
       - name: Test Discord webhook URL validation and mocked delivery
         run: node scripts/test-discord-webhook-utils.mjs
+      - name: Test Discord event notification payload and deduplication
+        run: node scripts/test-discord-event-notifications.mjs
       - name: Test prioritized performance log retention
         run: node scripts/test-performance-log-utils.mjs
       - name: Test product detection scenarios
@@ -120,6 +122,7 @@ jobs:
           node --check extension/backup-utils.js
           node --check extension/discord-webhook-utils.js
           node --check scripts/test-discord-webhook-utils.mjs
+          node --check scripts/test-discord-event-notifications.mjs
           node --check extension/performance-log-utils.js
           node --check scripts/test-performance-log-utils.mjs
           node --check extension/catalog-migration-utils.js
