@@ -10,10 +10,22 @@ const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js"
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
+const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
+assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
+  purchaseDecisionUtils.includes("variant-sold-out") &&
+  purchaseDecisionUtils.includes("inventoryVerified !== true"), "売り切れだけを飛ばし、在庫不明・未検証候補は一括投入を止めること");
+assert.ok(contentScript.includes("selectPriorityCandidates") &&
+  contentScript.includes("productAvailability: product.available") &&
+  contentScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
+const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
+assert.ok(purchaseContentScript &&
+  purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("purchase-decision-utils.js") < purchaseContentScript.js.indexOf("content.js"),
+  "購入判定ユーティリティをcontent.jsより先に読み込むこと");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
