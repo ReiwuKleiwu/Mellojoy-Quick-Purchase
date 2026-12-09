@@ -854,7 +854,7 @@ assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズか�
 assert.ok(popupScript.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
 assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ管理欄を表示すること");
-assert.ok(popupScript.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
+assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
 assert.ok(popupScript.includes("buildProductGroups(candidates, productSeries)"), "登録済み親シリーズを検索候補へ統合すること");
 assert.ok(popupScript.includes("state.productSeries || []"), "ローカル親シリーズ一覧を検索UIへ渡すこと");
 assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
