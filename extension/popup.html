@@ -20,7 +20,8 @@
       <div class="purchase-session">
         <strong>購入処理：</strong><span id="purchaseStatus">待機中</span>
         <p id="purchaseReason" class="purchase-reason" hidden></p>
-        <button id="markOrderComplete" type="button" disabled>注文完了を記録</button>
+        <button id="markOrderComplete" type="button" disabled>注文完了を記録・通知</button>
+        <button id="markOrderFailed" type="button" disabled>購入失敗を記録・通知</button>
         <button id="resetPurchase" type="button" disabled>購入ロックを解除</button>
       </div>
       <section class="purchase-progress" aria-live="polite">
@@ -111,6 +112,8 @@
         <label><input id="discordNotifyCheckout" type="checkbox"> Checkout到達</label>
         <label><input id="discordNotifyQueue" type="checkbox"> 順番待ちの開始・通過</label>
         <label><input id="discordNotifyErrors" type="checkbox"> エラー・安全停止</label>
+        <label><input id="discordNotifyPurchaseCompleted" type="checkbox"> 注文完了（手動確認）</label>
+        <label><input id="discordNotifyPurchaseFailed" type="checkbox"> 購入失敗</label>
         <p class="hint">初期設定はすべてON。同じイベントの重複通知は引き続き抑止します。</p>
       </div>
       <p class="hint">URLはこのPCの拡張機能内に保存し、Git・ログ・バックアップには含めません。ただしローカル保存のため、PC上の開発者ツール等から確認できる可能性があります。Webhook URLを知る人は通知を送信できるため、共有しないでください。</p>

@@ -9,7 +9,8 @@ const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 for (const id of [
   "discordNotifyProductDetection", "discordNotifyInventoryConfirmed", "discordNotifyCartAdded",
-  "discordNotifyCartVerified", "discordNotifyCheckout", "discordNotifyQueue", "discordNotifyErrors"
+  "discordNotifyCartVerified", "discordNotifyCheckout", "discordNotifyQueue", "discordNotifyErrors",
+  "discordNotifyPurchaseCompleted", "discordNotifyPurchaseFailed"
 ]) {
   assert.ok(popupHtml.includes('id="' + id + '"'), "設定画面に " + id + " があること");
   assert.ok(popupScript.includes("#" + id), "設定画面で " + id + " を読み書きすること");
@@ -18,7 +19,8 @@ assert.ok(popupScript.includes('addEventListener("change"'), "通知設定は変
 const defaults = api.normalizeNotificationPreferences();
 assert.deepEqual(JSON.parse(JSON.stringify(defaults)), {
   productDetection: true, inventoryConfirmed: true, cartAdded: true,
-  cartVerified: true, checkout: true, queue: true, errors: true
+  cartVerified: true, checkout: true, queue: true, errors: true,
+  purchaseCompleted: true, purchaseFailed: true
 });
 const customized = api.normalizeNotificationPreferences({ productDetection: false, queue: false, unknown: false });
 assert.equal(customized.productDetection, false);
@@ -27,6 +29,10 @@ assert.equal(customized.queue, false);
 assert.equal(api.shouldNotifyEvent(customized, "商品検知"), false);
 assert.equal(api.shouldNotifyEvent(customized, "順番待ち通過"), false);
 assert.equal(api.shouldNotifyEvent(customized, "安全停止"), true);
+assert.equal(api.shouldNotifyEvent(customized, "購入完了"), true);
+assert.equal(api.shouldNotifyEvent(customized, "購入失敗"), true);
+assert.equal(api.shouldNotifyEvent(api.normalizeNotificationPreferences({ purchaseCompleted: false }), "購入完了"), false);
+assert.equal(api.shouldNotifyEvent(api.normalizeNotificationPreferences({ purchaseFailed: false }), "購入失敗"), false);
 assert.equal(api.shouldNotifyEvent(customized, "未定義イベント"), true);
 const valid = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const first = api.claimNotificationDedupe({}, "queue-started|session-1", 1000);

@@ -77,7 +77,7 @@ async function ensureSeedCatalog() {
   }
 }
 function canResetPurchase(status) {
-  return ["checkout-ready", "stopped", "error", "completed"].includes(status);
+  return ["checkout-ready", "stopped", "error", "completed", "failed"].includes(status);
 }
 
 function sessionLabel(session = {}) {
@@ -92,6 +92,7 @@ function sessionLabel(session = {}) {
     "queue-waiting": "順番待ち中",
     "checkout-ready": "Checkout画面で確認待ち",
     completed: "注文完了を記録済み",
+    failed: "購入失敗を記録済み",
     stopped: "安全確認で停止",
     error: "エラー・要確認"
   };
@@ -476,7 +477,8 @@ async function refreshPopup() {
   const notificationPreferenceInputs = {
     productDetection: "#discordNotifyProductDetection", inventoryConfirmed: "#discordNotifyInventoryConfirmed",
     cartAdded: "#discordNotifyCartAdded", cartVerified: "#discordNotifyCartVerified",
-    checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors"
+    checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors",
+    purchaseCompleted: "#discordNotifyPurchaseCompleted", purchaseFailed: "#discordNotifyPurchaseFailed"
   };
   for (const [key, selector] of Object.entries(notificationPreferenceInputs)) {
     const input = $(selector);
@@ -568,6 +570,7 @@ async function refreshPopup() {
   reasonEl.hidden = !reasonText;
   $("#resetPurchase").disabled = !canResetPurchase(session.status);
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
+  $("#markOrderFailed").disabled = session.status !== "checkout-ready";
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
   renderPurchaseProgress(candidates, state.prioritySlots || ["", "", ""], session, (state.detectionTestRuns || []).at(-1));
   renderCheckoutTiming(session);
@@ -1336,21 +1339,23 @@ $("#toggleMonitor").addEventListener("click", async () => {
 });
 
 $("#markOrderComplete").addEventListener("click", async () => {
-  if (!confirm("公式サイトで注文完了画面と注文番号を確認しましたか？")) return;
+  if (!confirm("公式サイトの注文完了画面を確認しましたか？ 注文完了として記録し、Discordへ通知します。")) return;
   const orderNumber = prompt("注文番号を入力してください（不明・未表示なら空欄でOK）", "") || "";
-  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-  if (!purchaseSession || purchaseSession.status !== "checkout-ready") return;
-  await chrome.storage.local.set({
-    purchaseSession: {
-      ...purchaseSession, status: "completed", orderNumber: orderNumber.trim(), completedAt: Date.now(),
-      candidateResults: (purchaseSession.candidateResults || []).map(item =>
-        ["checkout-ready", "cart-verified"].includes(item.status)
-          ? { ...item, status: "completed", stage: "completed", updatedAt: Date.now() } : item
-      )
-    },
-    status: "注文完了を記録済み"
+  const result = await chrome.runtime.sendMessage({
+    type: "RECORD_PURCHASE_OUTCOME", outcome: "completed", orderNumber: orderNumber.trim()
   });
-  refreshPopup();
+  if (!result?.ok) alert(result?.reason || "注文完了を記録できませんでした。");
+  await refreshPopup();
+});
+
+$("#markOrderFailed").addEventListener("click", async () => {
+  if (!confirm("公式サイトで注文が完了しなかったことを確認しましたか？ 購入失敗として記録し、Discordへ通知します。")) return;
+  const reason = prompt("失敗理由（任意）", "") || "";
+  const result = await chrome.runtime.sendMessage({
+    type: "RECORD_PURCHASE_OUTCOME", outcome: "failed", reason: reason.trim()
+  });
+  if (!result?.ok) alert(result?.reason || "購入失敗を記録できませんでした。");
+  await refreshPopup();
 });
 
 $("#resetPurchase").addEventListener("click", async () => {
@@ -1589,7 +1594,8 @@ $("#testDiscordWebhook").addEventListener("click", async () => {
 const discordNotificationPreferenceInputs = {
   productDetection: "#discordNotifyProductDetection", inventoryConfirmed: "#discordNotifyInventoryConfirmed",
   cartAdded: "#discordNotifyCartAdded", cartVerified: "#discordNotifyCartVerified",
-  checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors"
+  checkout: "#discordNotifyCheckout", queue: "#discordNotifyQueue", errors: "#discordNotifyErrors",
+  purchaseCompleted: "#discordNotifyPurchaseCompleted", purchaseFailed: "#discordNotifyPurchaseFailed"
 };
 for (const [key, selector] of Object.entries(discordNotificationPreferenceInputs)) {
   $(selector).addEventListener("change", async () => {

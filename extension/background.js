@@ -311,7 +311,7 @@ async function stopCheckoutNavigation(reason, failureCode) {
     status: "Checkout遷移失敗・安全停止"
   });
   addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
-  notifyDiscordEvent("安全停止", "Checkoutへの遷移を安全停止", reason,
+  notifyDiscordEvent("購入失敗", "Checkoutへの遷移を安全停止", reason,
     "checkout-navigation-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
   await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
   return true;
@@ -828,7 +828,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           status: "購入処理を要確認"
         });
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
-        notifyDiscordEvent("安全停止", "カート確認を安全停止", reason,
+        notifyDiscordEvent("購入失敗", "カート確認を安全停止", reason,
           "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
@@ -865,7 +865,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           status: "カート内容の照合で停止"
         });
         await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
-        notifyDiscordEvent("安全停止", "カート照合に失敗・安全停止", reason,
+        notifyDiscordEvent("購入失敗", "カート照合に失敗・安全停止", reason,
           "cart-validation|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
@@ -977,7 +977,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         next.updatedAt = failedAt;
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         await chrome.storage.local.set({ purchaseSession: next, status: "Checkout進行中のエラー・安全停止" });
-        notifyDiscordEvent("安全停止", "Checkout・順番待ちでエラー・安全停止", reason,
+        notifyDiscordEvent("購入失敗", "Checkout・順番待ちでエラー・安全停止", reason,
           "checkout-error|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
         await notify("Checkout処理を停止しました", reason + " 注文確定・決済は行っていません。画面を手動で確認してください。");
@@ -1174,14 +1174,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             status: "カート確認で停止"
           });
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
-          notifyDiscordEvent("安全停止", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
+          notifyDiscordEvent("購入失敗", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
             "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
       } else {
         await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
-        notifyDiscordEvent("安全停止", "購入処理を安全停止", message.reason || "商品状態を確認できませんでした。",
+        notifyDiscordEvent("購入失敗", "購入処理を安全停止", message.reason || "商品状態を確認できませんでした。",
           "purchase-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
       }
     });
@@ -1362,6 +1362,49 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
       return false;
     }
+  }
+  if (message?.type === "RECORD_PURCHASE_OUTCOME") {
+    (async () => {
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      const outcome = String(message.outcome || "");
+      if (!purchaseSession || purchaseSession.status !== "checkout-ready" ||
+          !["completed", "failed"].includes(outcome)) {
+        return { ok: false, reason: "Checkoutで確認待ちの購入セッションがありません。" };
+      }
+      const at = Date.now();
+      const orderNumber = String(message.orderNumber || "").trim().slice(0, 80);
+      const reason = String(message.reason || "").trim().slice(0, 500);
+      const completed = outcome === "completed";
+      const next = {
+        ...purchaseSession,
+        status: completed ? "completed" : "failed",
+        ...(completed ? { completedAt: at, orderNumber } : { failedAt: at, failureReason: reason || "注文を完了できませんでした。" }),
+        candidateResults: (purchaseSession.candidateResults || []).map(item =>
+          ["checkout-ready", "cart-verified"].includes(item.status)
+            ? { ...item, status: completed ? "completed" : "failed", stage: completed ? "completed" : "failed", updatedAt: at }
+            : item
+        ),
+        updatedAt: at
+      };
+      await chrome.storage.local.set({
+        purchaseSession: next,
+        status: completed ? "注文完了を記録済み" : "購入失敗を記録済み"
+      });
+      const sessionId = String(purchaseSession.startedAt || purchaseSession.tabId || at);
+      if (completed) {
+        notifyDiscordEvent("購入完了", "注文完了を確認",
+          "公式サイトで注文完了を手動確認しました。",
+          "purchase-completed|" + sessionId).catch(() => {});
+      } else {
+        notifyDiscordEvent("購入失敗", "購入失敗を記録",
+          reason || "公式サイトで注文を完了できませんでした。注文状況を手動で確認してください。",
+          "purchase-failed-manual|" + sessionId).catch(() => {});
+      }
+      return { ok: true, status: next.status };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "購入結果を記録できませんでした。").slice(0, 160)
+    }));
+    return true;
   }
   if (message?.type === "SAVE_DISCORD_WEBHOOK") {
     (async () => {
