@@ -29,6 +29,8 @@ jobs:
         run: node scripts/test-product-memo-consistency.mjs
       - name: Reproduce A035 Product JSON HTTP 404 URL path with mocked fetch
         run: node scripts/test-a035-product-json-404.mjs
+      - name: Test bounded Product JSON retries and generation cancellation
+        run: node scripts/test-product-json-retry.mjs
       - name: Test bounded Product JSON failure diagnostics
         run: node scripts/test-product-json-diagnostics.mjs
       - name: Test bounded Product JSON snapshot storage
