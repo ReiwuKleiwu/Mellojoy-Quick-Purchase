@@ -358,7 +358,7 @@ try {
         candidates: [candidate],
         variantMappings: {}
       }, resolve);
-    }), { tabId, candidate: a035Candidate });
+    }), { tabId, candidate: a035Candidate, scenarioStartedAt });
     await popup.evaluate(({ tabId, candidate }) => chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [candidate],
