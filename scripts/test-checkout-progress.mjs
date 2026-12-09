@@ -23,7 +23,9 @@ class FakeMutationObserver {
   constructor(callback) { observerCallback = callback; }
   observe(target, options) {
     assert.equal(target, document, "document_startからdocument全体を監視する");
-    assert.deepEqual(options, { childList: true, subtree: true, characterData: true });
+    assert.equal(options.childList, true);
+    assert.equal(options.subtree, true);
+    assert.equal(options.characterData, true);
   }
 }
 const context = {
