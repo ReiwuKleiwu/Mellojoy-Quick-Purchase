@@ -48,6 +48,7 @@ const timing = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).tr
     domInteractive: 420, domContentLoadedEventEnd: 510, loadEventEnd: 700
   }] },
   location: { pathname: "/checkout" },
+  performance: { getEntriesByName: () => [{ startTime: 390 }] },
   Number, Math, String
 });
 assert.equal(timing.checkoutPageRoute, "checkout");
@@ -57,6 +58,7 @@ assert.equal(timing.navigationRequestStartMs, 30);
 assert.equal(timing.navigationResponseStartMs, 180);
 assert.equal(timing.navigationTtfbMs, 150);
 assert.equal(timing.navigationResponseStatus, 200);
+assert.equal(timing.navigationFirstContentfulPaintMs, 390);
 assert.equal(timing.navigationDomInteractiveMs, 420);
 assert.equal(timing.navigationLoadEventEndMs, 700);
 
