@@ -344,7 +344,7 @@
 ## 2026-12-09追補：リポジトリ総合監査
 
 - [x] AUD-001：purchaseSessionの全更新経路を共通直列キューへ統一し、Checkout到達・タイムアウト・手動結果記録の競合テストを追加する（PR #131・#134。PR CIおよびmain CI run 48275015300のvalidate / chromium-e2e / package-extension成功）。
-- [ ] AUD-002：review-uploadの大容量バックアップ・実測ログをGit管理から外す方針を確定し、.gitignoreと安全な共有手順を整備する。既存ファイル削除や履歴変更はデータ保全確認後に行う。
+- [~] AUD-002：PR #135で新規review-uploadファイルのGit混入防止と安全な共有手順を整備済み。既存追跡4データファイルの構造・サイズ・限定スキャンをdocs/review-upload-inventory-2026-12-09.mdに記録。PC上の別保管確認後に追跡解除の可否を判断し、履歴変更は別途明示合意がある場合のみ。
 - [ ] AUD-003：README・仕様書・テスト計画・性能計測ガイドのSKU / Variant ID / 商品名 / 数量の説明を現行実装へ統一する。
 - [ ] AUD-009：Open PR #99 / #63 / #53の最新mainとの競合と実装整合性を確認する。
 - [ ] AUD-004：package.json / package-lock.jsonを追加し、CIをnpm ciで再現可能にする。
