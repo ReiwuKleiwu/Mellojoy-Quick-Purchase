@@ -353,10 +353,8 @@ for (const item of catalog) {
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
-const syncPurchaseFlags = new Function(popupScript.slice(
-  popupScript.indexOf("function syncPurchaseFlags("),
-  popupScript.indexOf("\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
-) + "\nreturn syncPurchaseFlags;")();
+const popupStateUtilsBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
+const { syncPurchaseFlags } = popupStateUtilsBundle;
 const flagFixture = [
   { code: "A035", status: "未確認" },
   { code: "Z002", status: "未確認" },
@@ -627,7 +625,8 @@ assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の�
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
 assert.ok(popupScript.includes('chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status"'), "ポップアップが本日の起動確定日をstorageから読み込むこと");
-assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
+assert.ok(popupStateUtils.includes("function canResetPurchase(status)") &&
+  popupScript.includes("canResetPurchase, sessionLabel"), "購入セッションの解除可否と表示名を共通ユーティリティで判定すること");
 assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");

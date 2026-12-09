@@ -1,5 +1,39 @@
 (() => {
 "use strict";
+function syncPurchaseFlags(candidates, slots) {
+  const list = Array.isArray(candidates) ? candidates : [];
+  const selectedCodes = new Set((Array.isArray(slots) ? slots : [])
+    .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
+    .filter(Boolean));
+  const parentOf = item => item.parentCode || "";
+  const eligibleCodes = new Set(list
+    .filter(item => selectedCodes.has(item.code) && item.status !== "コード不一致" &&
+      !list.some(other => other.code !== item.code && parentOf(other) === item.code))
+    .map(item => item.code));
+  return list.map(item => ({ ...item, enabledForPurchase: eligibleCodes.has(item.code) }));
+}
+function canResetPurchase(status) {
+  return ["checkout-ready", "stopped", "error", "completed", "failed"].includes(status);
+}
+function sessionLabel(session = {}) {
+  const labels = {
+    idle: "待機中",
+    "opening-product": "商品ページへ移動中",
+    "adding-to-cart": session.mode === "batch" ? "複数商品を一括投入・確認中" : "カート投入を確認中",
+    "cart-added": "カート追加済み",
+    "checking-cart": "カート内容を照合中",
+    "checkout-opening": "チェックアウトへ移動中",
+    "checkout-arrived": "Checkout画面に到達・状態確認中",
+    "queue-waiting": "順番待ち中",
+    "checkout-ready": "Checkout画面で確認待ち",
+    completed: "注文完了を記録済み",
+    failed: "購入失敗を記録済み",
+    stopped: "安全確認で停止",
+    error: "エラー・要確認"
+  };
+  return labels[session.status] || session.status || "待機中";
+}
+
 function productGroupSearchText(item) {
   return [
     item.code, item.customName || item.name, item.name,
@@ -91,5 +125,8 @@ function purchaseProgressState(session, code, testRun) {
     return { label: "検知済み（テスト）", detail: "検知のみモードの記録です。購入処理は行っていません", tone: "neutral" };
   return { label: "未検出", detail: "販売ページでの検知を待っています", tone: "neutral" };
 }
-globalThis.MellojoyPopupStateUtils = Object.freeze({ productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState });
+globalThis.MellojoyPopupStateUtils = Object.freeze({
+  syncPurchaseFlags, canResetPurchase, sessionLabel,
+  productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState
+});
 })();
