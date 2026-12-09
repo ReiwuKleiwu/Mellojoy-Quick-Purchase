@@ -1056,6 +1056,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
       if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
       if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
+      if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
+      for (const field of [
+        "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
+        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
+        "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
+      ]) {
+        const value = message[field];
+        if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
+      }
       if (errorStates.includes(state)) {
         const reason = state === "queue-error"
           ? "順番待ち画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。"
@@ -1158,7 +1167,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         queueIndicator: next.queueIndicator || "",
         queueEstimateText: next.queueEstimateText || "",
         accessChallengeIndicator: next.accessChallengeIndicator || "",
-        checkoutPageTitle: next.checkoutPageTitle || ""
+        checkoutPageTitle: next.checkoutPageTitle || "",
+        checkoutPageRoute: next.checkoutPageRoute || "",
+        navigationRedirectCount: Number(next.navigationRedirectCount) || 0,
+        navigationRedirectDurationMs: Number(next.navigationRedirectDurationMs) || null,
+        navigationRequestStartMs: Number(next.navigationRequestStartMs) || null,
+        navigationResponseStartMs: Number(next.navigationResponseStartMs) || null,
+        navigationTtfbMs: Number(next.navigationTtfbMs) || null,
+        navigationResponseStatus: Number(next.navigationResponseStatus) || null,
+        navigationDomInteractiveMs: Number(next.navigationDomInteractiveMs) || null,
+        navigationDomContentLoadedMs: Number(next.navigationDomContentLoadedMs) || null,
+        navigationLoadEventEndMs: Number(next.navigationLoadEventEndMs) || null
       }).catch(() => {});
       addCommunicationLog({
         direction: "計測",
