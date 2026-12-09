@@ -9,8 +9,7 @@
     "notifications",
     "tabs",
     "activeTab",
-    "webNavigation",
-    "webRequest"
+    "webNavigation"
   ],
   "host_permissions": [
     "https://www.mellojoyjapan.com/*",
