@@ -995,12 +995,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutNavigationRequestedAt,
         cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
       };
-      await chrome.storage.local.set({
-        purchaseSession: checkoutSession,
-        status: "カート照合完了・チェックアウトへ移動中"
-      });
-      // MV3 Service WorkerのsetTimeoutには依存せず、Chrome Alarmsで遷移未確認を監視する。
-      await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
+      // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
+      // webNavigationの追跡リスナーはService Worker起動時から登録済み。
+      await Promise.all([
+        chrome.storage.local.set({
+          purchaseSession: checkoutSession,
+          status: "カート照合完了・チェックアウトへ移動中"
+        }),
+        chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
+      ]);
       try {
         await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
       } catch {
@@ -1098,6 +1101,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           next.checkoutNavigationMethod = String(message.method || "unknown");
           next.checkoutNavigationDispatchMs = next.checkoutNavigationRequestedAt
             ? observedAt - next.checkoutNavigationRequestedAt : null;
+          const preArmedAt = Number(message.checkoutButtonPreArmedAt) || 0;
+          next.checkoutButtonPreArmedAt = preArmedAt || null;
+          next.checkoutButtonPreArmAgeMs = preArmedAt && observedAt >= preArmedAt
+            ? observedAt - preArmedAt : null;
         }
       } else if (state === "checkout-arrived") {
         if (!next.checkoutPageArrivedAt) {
