@@ -1366,6 +1366,15 @@
       pageTitle: String(document.title || "").replace(/\s+/g, " ").trim().slice(0, 120)
     };
   }
+
+  function detectCheckoutError(value) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+    const patterns = [
+      ["explicit-error-ja", /エラーが発生しました|問題が発生しました|処理を完了できませんでした|もう一度お試しください|一時的に利用できません/],
+      ["explicit-error-en", /something went wrong|an error occurred|unable to process your request|temporarily unavailable|please try again later/]
+    ];
+    return patterns.find(([, pattern]) => pattern.test(text))?.[0] || "";
+  }
   function extractCheckoutNavigationTiming() {
     const entry = performance.getEntriesByType("navigation")[0];
     const finite = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : null;
@@ -1383,14 +1392,6 @@
       navigationDomContentLoadedMs: finite(entry?.domContentLoadedEventEnd),
       navigationLoadEventEndMs: finite(entry?.loadEventEnd)
     };
-  }
-  function detectCheckoutError(value) {
-    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
-    const patterns = [
-      ["explicit-error-ja", /エラーが発生しました|問題が発生しました|処理を完了できませんでした|もう一度お試しください|一時的に利用できません/],
-      ["explicit-error-en", /something went wrong|an error occurred|unable to process your request|temporarily unavailable|please try again later/]
-    ];
-    return patterns.find(([, pattern]) => pattern.test(text))?.[0] || "";
   }
   function checkoutUiIsReady() {
     const fields = [...document.querySelectorAll(
