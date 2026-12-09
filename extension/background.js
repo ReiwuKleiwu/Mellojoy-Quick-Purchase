@@ -1,10 +1,11 @@
 importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
 importScripts("checkout-navigation-trace-utils.js");
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
-let checkoutTraceWriteQueue = Promise.resolve();
+// Checkout進捗とwebNavigation計測は同じキューでpurchaseSessionを更新し、古い状態の上書きを防ぐ。
+let purchaseQueue = Promise.resolve();
 
 function recordCheckoutNavigationEvent(tabId, event) {
-  checkoutTraceWriteQueue = checkoutTraceWriteQueue.then(async () => {
+  purchaseQueue = purchaseQueue.then(async () => {
     const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
     if (!purchaseSession || purchaseSession.tabId !== tabId ||
         !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
@@ -45,7 +46,7 @@ function recordCheckoutNavigationEvent(tabId, event) {
       redirectCount: next.checkoutNavigationRedirectCount || 0
     }).catch(() => {});
   }).catch(() => {});
-  return checkoutTraceWriteQueue;
+  return purchaseQueue;
 }
 
 function navigationTraceEvent(type, details, extra = {}) {
@@ -364,7 +365,6 @@ let productJsonSnapshotQueue = Promise.resolve();
 let productPageHtmlSnapshotQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
-let purchaseQueue = Promise.resolve();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");

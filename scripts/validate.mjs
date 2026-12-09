@@ -796,6 +796,10 @@ assert.ok(contentScript.includes("function preArmCheckoutButton()") &&
   background.includes("Promise.all([") &&
   background.includes("checkoutButtonPreArmAgeMs"),
   "カート画面でCheckoutボタンを事前検出し、遷移準備を並行処理して時間を記録すること");
+assert.ok(background.includes("let purchaseQueue = Promise.resolve();") &&
+  background.includes("purchaseQueue = purchaseQueue.then(async () => {") &&
+  !background.includes("checkoutTraceWriteQueue"),
+  "Checkout進捗とwebNavigation計測のpurchaseSession更新を同じ直列キューに統一すること");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&
