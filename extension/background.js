@@ -1609,8 +1609,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const orderNumber = String(message.orderNumber || "").trim().slice(0, 80);
       const reason = String(message.reason || "").trim().slice(0, 500);
       const completed = outcome === "completed";
+      const expectedTabId = Number(message.tabId);
+      const expectedStartedAt = Number(message.sessionStartedAt);
+      const expectedSessionId = String(message.sessionId || "");
+      if (!Number.isInteger(expectedTabId) || expectedTabId < 0 ||
+          !Number.isFinite(expectedStartedAt) || expectedStartedAt <= 0) {
+        return { ok: false, reason: "記録対象の購入セッションを特定できません。画面を更新してから再試行してください。" };
+      }
+      const expectedSessionKey = expectedSessionId
+        ? "id:" + expectedSessionId
+        : "started:" + expectedStartedAt + ":" + expectedTabId;
       const result = await purchaseSessionStore.update(current => {
-        if (current.status !== "checkout-ready") return null;
+        if (current.status !== "checkout-ready" || Number(current.startedAt) !== expectedStartedAt) return null;
         return {
           ...current, status: completed ? "completed" : "failed",
           ...(completed ? { completedAt: at, orderNumber } : { failedAt: at, failureReason: reason || "注文を完了できませんでした。" }),
@@ -1622,7 +1632,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           updatedAt: at
         };
       }, {
-        expectedStatuses: ["checkout-ready"],
+        expectedSessionKey, expectedTabId, expectedStatuses: ["checkout-ready"],
         extraState: { status: completed ? "注文完了を記録済み" : "購入失敗を記録済み" }
       });
       if (!result.ok) return { ok: false, reason: "Checkoutで確認待ちの購入セッションがありません。状態が変わった可能性があります。" };
