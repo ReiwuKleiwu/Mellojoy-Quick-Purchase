@@ -1,0 +1,45 @@
+(() => {
+  "use strict";
+  const PERFORMANCE_COLUMNS = Object.freeze([
+    "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
+    "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
+    "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
+    "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
+    "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
+    "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount",
+    "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
+    "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
+    "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
+    "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
+    "detectionObservedAt", "detectionSourcePages", "sourcePages",
+    "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
+    "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
+    "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
+    "responseBodyTruncated", "errorName", "errorMessage", "elapsedMs"
+  ]);
+  const PRODUCT_JSON_AUDIT_COLUMNS = Object.freeze([
+    "code", "name", "classification", "reason", "availability", "matchMode",
+    "productTitle", "handle", "variantId", "sku", "variantTitle"
+  ]);
+  function quoteCsvCell(value) {
+    return '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  }
+  function buildPerformanceCsv(performanceMetrics) {
+    const rows = (Array.isArray(performanceMetrics) ? performanceMetrics : []).map(entry => {
+      const metrics = entry.metrics || {};
+      return PERFORMANCE_COLUMNS.map(column => quoteCsvCell(column === "at"
+        ? new Date(entry.at).toISOString()
+        : column === "timestamp" ? entry.at : metrics[column])).join(",");
+    });
+    return "\uFEFF" + [PERFORMANCE_COLUMNS.join(","), ...rows].join("\r\n");
+  }
+  function buildProductJsonAuditCsv(results) {
+    const rows = (Array.isArray(results) ? results : []).map(row =>
+      PRODUCT_JSON_AUDIT_COLUMNS.map(column => quoteCsvCell(row?.[column])).join(",")
+    );
+    return "\uFEFF" + [PRODUCT_JSON_AUDIT_COLUMNS.join(","), ...rows].join("\r\n");
+  }
+  globalThis.MellojoyPopupExportUtils = Object.freeze({
+    quoteCsvCell, buildPerformanceCsv, buildProductJsonAuditCsv
+  });
+})();
