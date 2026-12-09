@@ -57,6 +57,7 @@
       navigationResponseStartMs: finite(entry?.responseStart),
       navigationTtfbMs: finite(entry?.responseStart - entry?.requestStart),
       navigationResponseStatus: finite(entry?.responseStatus),
+      navigationFirstContentfulPaintMs: finite(performance.getEntriesByName("first-contentful-paint")[0]?.startTime),
       navigationDomInteractiveMs: finite(entry?.domInteractive),
       navigationDomContentLoadedMs: finite(entry?.domContentLoadedEventEnd),
       navigationLoadEventEndMs: finite(entry?.loadEventEnd)
