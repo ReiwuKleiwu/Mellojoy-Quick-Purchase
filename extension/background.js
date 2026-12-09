@@ -1059,7 +1059,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
       for (const field of [
         "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
-        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
+        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus", "navigationFirstContentfulPaintMs",
         "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
       ]) {
         const value = message[field];
@@ -1175,6 +1175,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         navigationResponseStartMs: Number(next.navigationResponseStartMs) || null,
         navigationTtfbMs: Number(next.navigationTtfbMs) || null,
         navigationResponseStatus: Number(next.navigationResponseStatus) || null,
+        navigationFirstContentfulPaintMs: Number(next.navigationFirstContentfulPaintMs) || null,
         navigationDomInteractiveMs: Number(next.navigationDomInteractiveMs) || null,
         navigationDomContentLoadedMs: Number(next.navigationDomContentLoadedMs) || null,
         navigationLoadEventEndMs: Number(next.navigationLoadEventEndMs) || null
