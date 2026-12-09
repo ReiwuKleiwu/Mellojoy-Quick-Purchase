@@ -396,8 +396,11 @@ assert.equal(validateCartSnapshot(matchingCart, [variantCartCandidate]).ok, true
 const wrongVariantCart = { item_count: 1, items: [{ ...matchingCart.items[0], variant_id: 50438587187440 }] };
 assert.equal(validateCartSnapshot(wrongVariantCart, [variantCartCandidate]).ok, false, "variant IDが異なるカートを拒否すること");
 
-assert.ok(popupScript.includes('purchaseSession.status !== "checkout-ready"'), "注文完了記録がチェックアウト確認後に限定されること");
-assert.ok(popupScript.includes('status: "completed"'), "注文完了を手動記録できること");
+assert.ok(background.includes('purchaseSession.status !== "checkout-ready"'), "購入結果の記録がCheckout確認後に限定されること");
+assert.ok(background.includes('["completed", "failed"].includes(outcome)'), "注文完了・購入失敗の両方を記録できること");
+assert.ok(popupScript.includes('outcome: "completed"'), "注文完了の手動記録をBackgroundへ送信すること");
+assert.ok(popupScript.includes('outcome: "failed"'), "購入失敗の手動記録をBackgroundへ送信すること");
+assert.ok(popupHtml.includes('id="markOrderFailed"'), "購入失敗の手動記録ボタンが存在すること");
 assert.ok(popupScript.includes("buildProductGroups"), "シリーズを明示された親コード単位でグループ化すること");
 const groupBuilderStart = popupScript.indexOf("function buildProductGroups(candidates, productSeries = [])");
 const groupBuilderEnd = popupScript.indexOf("function normalizePrioritySlots", groupBuilderStart);
