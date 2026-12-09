@@ -2,7 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const source = fs.readFileSync("extension/content.js", "utf8");
+const source = fs.readFileSync("extension/checkout-progress.js", "utf8");
 function extractFunction(name, nextMarker) {
   const start = source.indexOf("  function " + name + "(");
   const end = source.indexOf(nextMarker, start);

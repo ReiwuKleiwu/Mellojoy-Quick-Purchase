@@ -7,6 +7,7 @@ const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
@@ -780,12 +781,15 @@ assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像�
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
 assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
-assert.ok(contentScript.includes('type: "CHECKOUT_PROGRESS"') &&
-  contentScript.includes("detectCheckoutQueueIndicator") &&
-  contentScript.includes("checkoutUiIsReady") &&
-  contentScript.includes("queue-waiting") &&
-  contentScript.includes("queue-passed"),
-  "Checkout画面でMutationObserverを使い、待機開始・通過・準備完了を計測すること");
+assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
+  checkoutProgressScript.includes("detectCheckoutQueueIndicator") &&
+  checkoutProgressScript.includes("checkoutUiIsReady") &&
+  checkoutProgressScript.includes("queue-waiting") &&
+  checkoutProgressScript.includes("queue-passed") &&
+  !checkoutProgressScript.includes("setTimeout(inspect, 300)") &&
+  manifest.content_scripts.some(item => item.js?.includes("checkout-progress.js") && item.run_at === "document_start") &&
+  !contentScript.includes("startCheckoutProgressObserver"),
+  "Checkout専用の軽量検知をdocument_startで起動し、固定300ms待機と重複監視をなくすこと");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&

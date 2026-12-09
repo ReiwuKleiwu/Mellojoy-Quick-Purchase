@@ -37,16 +37,19 @@ assert.ok(background.includes("checkoutNavigationRedirectCount"), "webNavigation
 assert.ok(background.includes("navigationTtfbMs"), "Navigation Timingの応答開始時間を保持する");
 assert.ok(!background.includes("checkoutPageUrl"), "Checkoutの完全URLを永続保存しない");
 
-const content = fs.readFileSync("extension/content.js", "utf8");
+const content = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const timingStart = content.indexOf("  function extractCheckoutNavigationTiming(");
 const timingEnd = content.indexOf("\n  function checkoutUiIsReady", timingStart);
 assert.ok(timingStart >= 0 && timingEnd > timingStart, "本番のNavigation Timing抽出関数を取得できる");
 const timing = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).trim() + ")()", {
-  performance: { getEntriesByType: () => [{
-    redirectCount: 2, redirectStart: 1, redirectEnd: 26,
-    requestStart: 30, responseStart: 180, responseStatus: 200,
-    domInteractive: 420, domContentLoadedEventEnd: 510, loadEventEnd: 700
-  }] },
+  performance: {
+    getEntriesByType: () => [{
+      redirectCount: 2, redirectStart: 1, redirectEnd: 26,
+      requestStart: 30, responseStart: 180, responseStatus: 200,
+      domInteractive: 420, domContentLoadedEventEnd: 510, loadEventEnd: 700
+    }],
+    getEntriesByName: () => [{ startTime: 390 }]
+  },
   location: { pathname: "/checkout" },
   Number, Math, String
 });
@@ -57,6 +60,7 @@ assert.equal(timing.navigationRequestStartMs, 30);
 assert.equal(timing.navigationResponseStartMs, 180);
 assert.equal(timing.navigationTtfbMs, 150);
 assert.equal(timing.navigationResponseStatus, 200);
+assert.equal(timing.navigationFirstContentfulPaintMs, 390);
 assert.equal(timing.navigationDomInteractiveMs, 420);
 assert.equal(timing.navigationLoadEventEndMs, 700);
 

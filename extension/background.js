@@ -1045,12 +1045,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const errorStates = ["queue-error", "checkout-error"];
       if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) return;
       const errorCode = String(message.errorCode || "");
+      // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
+      // 実際にメッセージを送信したドキュメントURLを優先して検証する。
+      const senderPageUrl = String(sender.url || sender.tab?.url || "");
       if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
-          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) return;
       if (state === "checkout-error" && errorCode !== "navigation-dispatch-failed" &&
-          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) return;
       if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
-          sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl)) return;
       const next = { ...purchaseSession };
       // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
@@ -1059,7 +1062,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
       for (const field of [
         "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
-        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
+        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus", "navigationFirstContentfulPaintMs",
         "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
       ]) {
         const value = message[field];
@@ -1175,6 +1178,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         navigationResponseStartMs: Number(next.navigationResponseStartMs) || null,
         navigationTtfbMs: Number(next.navigationTtfbMs) || null,
         navigationResponseStatus: Number(next.navigationResponseStatus) || null,
+        navigationFirstContentfulPaintMs: Number(next.navigationFirstContentfulPaintMs) || null,
         navigationDomInteractiveMs: Number(next.navigationDomInteractiveMs) || null,
         navigationDomContentLoadedMs: Number(next.navigationDomContentLoadedMs) || null,
         navigationLoadEventEndMs: Number(next.navigationLoadEventEndMs) || null

@@ -93,6 +93,8 @@ jobs:
         run: node scripts/test-purchase-controls.mjs
       - name: Test Checkout queue and access-challenge diagnostics
         run: node scripts/test-checkout-queue-diagnostics.mjs
+      - name: Test early Checkout progress observer
+        run: node scripts/test-checkout-progress.mjs
       - name: Test Checkout navigation timing trace
         run: node scripts/test-checkout-navigation-trace.mjs
       - name: Test monitoring timing and JSON diagnostic
@@ -121,6 +123,8 @@ jobs:
           node --check scripts/test-checkout-queue-diagnostics.mjs
           node --check scripts/test-checkout-navigation-trace.mjs
           node --check extension/checkout-navigation-trace-utils.js
+          node --check extension/checkout-progress.js
+          node --check scripts/test-checkout-progress.mjs
           node --check extension/page-bridge.js
           node --check extension/page-state-utils.js
           node --check extension/thumbnail-utils.js

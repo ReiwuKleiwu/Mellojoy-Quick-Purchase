@@ -38,6 +38,15 @@
         "https://www.mellojoyjapan.com/*"
       ],
       "js": [
+        "checkout-progress.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
         "purchase-network-utils.js",
         "monitor-network-utils.js",
         "page-state-utils.js",
