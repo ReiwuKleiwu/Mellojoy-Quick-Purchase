@@ -529,7 +529,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       if (!sessionSaved.ok) return;
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
-          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage
+          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage,
+          sessionStartedAt: Number(session.startedAt) || null
         });
       } catch {
         await purchaseSessionStore.update(current => ({ ...current, status: "error", reason: "商品ページとの通信に失敗" }), {
@@ -640,6 +641,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         await chrome.tabs.sendMessage(sender.tab.id, {
           type: "START_BATCH_PURCHASE",
           candidates: batchCandidates,
+          sessionStartedAt: Number(session.startedAt) || null,
           detectionTiming: {
             detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
             sentAt: Number(message.sentAt) || 0,
@@ -926,6 +928,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if (Number(message.sessionStartedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt)) return;
       if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
       const expectedCandidates = Array.isArray(purchaseSession.batchCandidates) && purchaseSession.batchCandidates.length
@@ -1098,6 +1101,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return await recordDiagnostic("rejected", "session-status-" + String(purchaseSession.status || "missing"));
       }
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if (Number(message.sessionStartedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt)) {
+        return await recordDiagnostic("rejected", "stale-session-message");
+      }
       const errorCode = String(message.errorCode || "");
       // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
       // 実際にメッセージを送信したドキュメントURLを優先して検証する。
@@ -1280,6 +1286,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
       if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if (Number(message.sessionStartedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt)) return;
       if (message.status === "cart-added") {
         const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
           .filter(item => item?.status === "cart-added" && item.available === true &&
