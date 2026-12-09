@@ -28,6 +28,7 @@
     buildRejectedCandidateRecord,
     resolvePurchasableProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
+  const { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;
   // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
   // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
   const recentProductJsonByHandle = new Map();
@@ -1040,10 +1041,27 @@
           const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
           const error = new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
           error.variantDiagnostic = buildVariantFailureDiagnostic(candidate, product, resolution, hardExpectedVariantId);
+          error.purchaseGate = {
+            reasonCode: resolution.reasonCode,
+            productAvailability: product?.available,
+            variantAvailability: resolution.variant?.available,
+            inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt
+          };
           throw error;
         }
         const variant = resolution.variant;
         const variantId = resolution.variantId;
+        if (product?.available !== true) {
+          const error = new Error(code + ": 商品全体の在庫状態がavailable=trueではありません");
+          error.variantDiagnostic = buildVariantFailureDiagnostic(candidate, product, resolution, hardExpectedVariantId);
+          error.purchaseGate = {
+            reasonCode: product?.available === false ? "product-availability-conflict" : "product-availability-unknown",
+            productAvailability: product?.available,
+            variantAvailability: variant?.available,
+            inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt
+          };
+          throw error;
+        }
         variantValidationTotalMs += performance.now() - validationStartedAt;
         return {
           candidate: {
@@ -1061,6 +1079,8 @@
             inventorySource
           },
           variantId,
+          productAvailability: product.available,
+          variantAvailability: variant.available,
           inventoryVerified: resolution.inventoryVerified === true,
           available: variant.available === true,
           inventoryCheckedAt: resolution.inventoryCheckedAt,
@@ -1080,11 +1100,16 @@
           ? buildRejectedCandidateRecord(candidates[index], result)
           : null)
         .filter(Boolean);
-      verifiedCandidates = checks
-        .filter(result => result.status === "fulfilled")
-        .map(result => result.value);
+      const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => ({
+        candidate: candidates[index], result
+      })));
+      if (purchaseDecision.status === "hold") {
+        throw new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
+          String(purchaseDecision.blockedCandidate?.code || "") + " " + purchaseDecision.reason);
+      }
+      verifiedCandidates = purchaseDecision.selected;
       if (!verifiedCandidates.length) {
-        throw new Error("在庫ありと確認できたVariantがありません。" + rejectedCandidates.map(item => item.reason).join(" / "));
+        throw new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
       }
       const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
       if (uniqueIds.size !== verifiedCandidates.length) {

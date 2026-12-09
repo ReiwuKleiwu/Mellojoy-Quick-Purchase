@@ -145,6 +145,7 @@ try {
           id: 800001,
           handle: "e2e-initial-product",
           title: "Mellojoy - E2E Cart Product 【Z999-1】",
+          available: true,
           variants: [{ id: 700001, sku: "Z999-1", title: "Blue", available: true }]
         })
       });
@@ -342,36 +343,49 @@ try {
     cartSnapshot = [];
     cartScenario = "valid";
     await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
+    const scenarioStartedAt = Date.now();
     const scenarioTabId = await popup.evaluate(async () => {
       const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
       return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
     });
     assert.equal(scenarioTabId, tabId, "A035 scenarios must reuse the same homepage fixture tab");
-    await popup.evaluate(({ tabId, candidate }) => new Promise(resolve => {
+    await popup.evaluate(({ tabId, candidate, scenarioStartedAt }) => new Promise(resolve => {
       chrome.storage.local.set({
         purchaseSession: {
           status: "adding-to-cart", mode: "batch", code: candidate.code,
-          batchCandidates: [candidate], batchSize: 1, tabId, startedAt: Date.now()
+          batchCandidates: [candidate], batchSize: 1, tabId, startedAt: scenarioStartedAt
         },
         candidates: [candidate],
         variantMappings: {}
       }, resolve);
-    }), { tabId, candidate: a035Candidate });
+    }), { tabId, candidate: a035Candidate, scenarioStartedAt });
     await popup.evaluate(({ tabId, candidate }) => chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [candidate],
       detectionTiming: { detectionObservedAt: Date.now() }
-    }), { tabId, candidate: a035Candidate });
+    }), { tabId, candidate: a035Candidate, scenarioStartedAt });
     if (scenario === "valid") {
-      await page.waitForURL("**/checkout", { timeout: 10000 });
+      await popup.waitForFunction(async startedAt => {
+        const state = await new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve));
+        return Number(state.purchaseSession?.startedAt) >= startedAt &&
+          ["stopped", "checkout-opening", "checkout-ready"].includes(state.purchaseSession?.status);
+      }, scenarioStartedAt, { timeout: 10000 });
+      const earlyState = await popup.evaluate(() =>
+        new Promise(resolve => chrome.storage.local.get("purchaseSession", state => resolve(state.purchaseSession)))
+      );
+      if (earlyState?.status === "stopped") {
+        throw new Error("A035 purchase stopped before Checkout: " + JSON.stringify(earlyState));
+      }
+      await page.waitForURL("**/checkout", { timeout: 10000, waitUntil: "commit" });
     }
     let state = null;
     for (let attempt = 0; attempt < 100; attempt++) {
       state = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
       );
-      if (state.purchaseSession?.status === "stopped" ||
-          (scenario === "valid" && state.purchaseSession?.status === "checkout-ready")) break;
+      if (Number(state.purchaseSession?.startedAt) >= scenarioStartedAt &&
+          (state.purchaseSession?.status === "stopped" ||
+            (scenario === "valid" && state.purchaseSession?.status === "checkout-ready"))) break;
       await page.waitForTimeout(100);
     }
     return state.purchaseSession;
