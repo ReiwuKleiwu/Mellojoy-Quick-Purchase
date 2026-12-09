@@ -33,6 +33,7 @@ const requiredBeforeContent = [
   "purchase-network-utils.js",
   "monitor-network-utils.js",
   "page-state-utils.js",
+  "page-comparison-utils.js",
   "product-json-diagnostics.js",
   "product-json-snapshot-utils.js",
   "product-page-html-utils.js",
