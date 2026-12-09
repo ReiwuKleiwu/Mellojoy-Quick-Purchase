@@ -5,6 +5,7 @@ const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
+const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
@@ -43,7 +44,25 @@ assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")') && background.includes("globalThis.MellojoyCartValidationUtils"), "Service Workerでカート検証ユーティリティを先に読み込むこと");
+assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(background) &&
+  !popupScript.includes("chrome.storage.local.set({ purchaseSession"),
+  "backgroundとPopupからpurchaseSessionを直接Storage保存しないこと");
+assert.ok(background.includes("sessionId: crypto.randomUUID()") &&
+  background.includes("stale-session-message") && contentScript.includes("sessionId: activeSessionId") &&
+  contentScript.includes('sessionStorage.setItem("mellojoyPurchaseSessionIdentity"') &&
+  checkoutProgressScript.includes('sessionStorage.getItem("mellojoyPurchaseSessionIdentity"'),
+  "Checkout遷移前にタブ単位でセッションIDを同期し、古いメッセージを識別すること");
+assert.ok(purchaseSessionQueueUtils.includes("createSerialQueue") &&
+  purchaseSessionQueueUtils.includes("createPurchaseSessionStore") &&
+  background.includes("purchaseSessionStore.update") &&
+  background.includes("purchaseQueue.enqueue"),
+  "purchaseSessionの全更新経路で共通の直列キュー・更新ストアを使うこと");
+assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(background),
+  "background.jsからpurchaseSessionを直接Storage保存しないこと");
+assert.ok(popupScript.includes('type: "RESET_PURCHASE_SESSION"') &&
+  background.includes('message?.type === "RESET_PURCHASE_SESSION"'),
+  "Popupの購入セッション解除をbackgroundの共通キュー経由で実行すること");
+assert.ok(background.startsWith('importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")') && background.includes("globalThis.MellojoyCartValidationUtils"), "Service Workerで購入セッションキューとカート検証ユーティリティを先に読み込むこと");
 assert.ok(background.includes('"product-page-html-utils.js"') &&
   manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
@@ -110,7 +129,11 @@ assert.ok(popupScript.includes("session?.candidateResults") && popupScript.inclu
   popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
 assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
-assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元後に監視と購入セッションを必ず停止すること");
+assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元用データでは監視と購入セッションを待機状態にすること");
+assert.ok(popupScript.includes("const { purchaseSession: ignoredPurchaseSession, ...restoredState } = merged") &&
+  popupScript.includes("chrome.storage.local.set(restoredState)") &&
+  !popupScript.includes("chrome.storage.local.set(merged)"),
+  "バックアップ復元の一括保存からpurchaseSessionを除外し、単一更新経路を維持すること");
 assert.ok(backupUtils.includes("function buildCatalogProposal") && backupUtils.includes("enabledForPurchase: false"), "Gitカタログ候補は既存データを保持し購入OFFで生成すること");
 
  
@@ -227,7 +250,7 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-jso
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
-assert.ok(background.startsWith('importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")'), "Service WorkerでProduct JSON保存ユーティリティを先に読み込むこと");
+assert.ok(background.includes('importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js")'), "Service Workerで購入セッションキューとProduct JSON保存ユーティリティを先に読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
 assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
 assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
@@ -408,7 +431,7 @@ assert.equal(validateCartSnapshot(matchingCart, [variantCartCandidate]).ok, true
 const wrongVariantCart = { item_count: 1, items: [{ ...matchingCart.items[0], variant_id: 50438587187440 }] };
 assert.equal(validateCartSnapshot(wrongVariantCart, [variantCartCandidate]).ok, false, "variant IDが異なるカートを拒否すること");
 
-assert.ok(background.includes('purchaseSession.status !== "checkout-ready"'), "購入結果の記録がCheckout確認後に限定されること");
+assert.ok(background.includes('current.status !== "checkout-ready"') && background.includes('expectedStatuses: ["checkout-ready"]'), "購入結果の記録が共通キュー内でCheckout確認後に限定されること");
 assert.ok(background.includes('["completed", "failed"].includes(outcome)'), "注文完了・購入失敗の両方を記録できること");
 assert.ok(popupScript.includes('outcome: "completed"'), "注文完了の手動記録をBackgroundへ送信すること");
 assert.ok(popupScript.includes('outcome: "failed"'), "購入失敗の手動記録をBackgroundへ送信すること");
@@ -531,7 +554,7 @@ assert.ok(background.includes("if (page.code) return page.code === candidate.cod
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
-assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
+assert.ok(background.includes("createSerialQueue()") && background.includes("purchaseQueue.enqueue"), "カートと購入結果の状態遷移を共通直列キューで処理すること");
 assert.ok(background.includes('message.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
@@ -796,10 +819,10 @@ assert.ok(contentScript.includes("function preArmCheckoutButton()") &&
   background.includes("Promise.all([") &&
   background.includes("checkoutButtonPreArmAgeMs"),
   "カート画面でCheckoutボタンを事前検出し、遷移準備を並行処理して時間を記録すること");
-assert.ok(background.includes("let purchaseQueue = Promise.resolve();") &&
-  background.includes("purchaseQueue = purchaseQueue.then(async () => {") &&
-  !background.includes("checkoutTraceWriteQueue"),
-  "Checkout進捗とwebNavigation計測のpurchaseSession更新を同じ直列キューに統一すること");
+assert.ok(background.includes("createSerialQueue()") &&
+  background.includes("recordCheckoutNavigationEvent") && background.includes("purchaseSessionStore.update") &&
+  background.includes("purchaseQueue.enqueue") && !background.includes("checkoutTraceWriteQueue"),
+  "Checkout進捗とwebNavigation計測を含むpurchaseSession更新を同じ直列キューに統一すること");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&

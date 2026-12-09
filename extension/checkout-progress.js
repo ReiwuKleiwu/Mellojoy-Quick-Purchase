@@ -84,6 +84,12 @@
   let checkoutReadySent = false;
   let lastProgressSignature = "";
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
+  let purchaseSessionSnapshot = null;
+  try {
+    const rawSessionIdentity = sessionStorage.getItem("mellojoyPurchaseSessionIdentity");
+    if (rawSessionIdentity) purchaseSessionSnapshot = JSON.parse(rawSessionIdentity);
+  } catch {}
+  const purchaseSessionSnapshotPromise = Promise.resolve(purchaseSessionSnapshot);
   // MutationObserver may report queue transitions back-to-back. Serialize message
   // delivery and wait for the background's storage acknowledgement so a later
   // checkout-ready result cannot overtake queue-start/queue-pass persistence.
@@ -100,6 +106,9 @@
       ...diagnostics, observedAt: Date.now(), pageUrl: location.href
     };
     progressSendQueue = progressSendQueue.then(async () => {
+      const sessionSnapshot = await purchaseSessionSnapshotPromise;
+      if (sessionSnapshot?.startedAt) message.sessionStartedAt = sessionSnapshot.startedAt;
+      if (sessionSnapshot?.sessionId) message.sessionId = sessionSnapshot.sessionId;
       const acknowledgement = await chrome.runtime.sendMessage(message);
       if (acknowledgement?.ok === false) {
         window.__mellojoyCheckoutProgressDiagnostics ||= [];
@@ -114,7 +123,7 @@
         eventId: message.eventId, state, delivered: true, saved: true
       });
       if (state === "checkout-ready") {
-        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" });
+        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready", sessionStartedAt: sessionSnapshot?.startedAt || null, sessionId: sessionSnapshot?.sessionId || null });
       }
     }).catch(error => {
       window.__mellojoyCheckoutProgressDiagnostics ||= [];

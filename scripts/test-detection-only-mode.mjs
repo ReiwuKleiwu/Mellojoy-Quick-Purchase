@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
+const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const start = source.indexOf("async function handleDetections(");
@@ -43,6 +44,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
   const sent = [], logs = [], metrics = [];
   const context = {
     URL,
+    crypto: { randomUUID: () => "test-purchase-session-id" },
     chrome: {
       storage: { local: {
         get: async () => ({ ...state }),
@@ -59,6 +61,11 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     notify: async () => {},
     Date, String, Number, Map, Set, Array, Object, Promise
   };
+  vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: "purchase-session-queue-utils.js" });
+  context.purchaseQueue = context.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
+  context.purchaseSessionStore = context.MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
+    queue: context.purchaseQueue, storage: context.chrome.storage.local
+  });
   vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
   vm.runInNewContext(handlerSource, context);
   return { state, sent, logs, metrics, run: context.handleDetections };

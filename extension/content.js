@@ -655,8 +655,10 @@
   }
   window.addEventListener("message", receivePageStateSnapshot, false);
 
-  async function startPurchase(candidate, detected) {
+  async function startPurchase(candidate, detected, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
+    const activeSessionStartedAt = Number(sessionStartedAt || stateCache.purchaseSession?.startedAt) || null;
+    const activeSessionId = String(sessionId || stateCache.purchaseSession?.sessionId || "");
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     try {
@@ -763,7 +765,7 @@
       const selectedVariantId = Number(form.querySelector('[name="id"]')?.value) ||
         Number(candidate.variantId || detected?.variantId) || null;
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "cart-added",
+        type: "PURCHASE_RESULT", status: "cart-added", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId,
         batchCandidates: [{
           code: candidate.code,
           name: candidate.name,
@@ -774,7 +776,7 @@
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
   function shopifyAjaxPath(path) {
@@ -784,8 +786,10 @@
       !configuredRoot.startsWith("//") ? configuredRoot : "/";
     return root + String(path || "").replace(/^\/+/, "");
   }
-  async function startBatchPurchase(candidates, detectionTiming = {}) {
+  async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
+    const activeSessionStartedAt = Number(sessionStartedAt || stateCache.purchaseSession?.startedAt) || null;
+    const activeSessionId = String(sessionId || stateCache.purchaseSession?.sessionId || "");
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
@@ -1142,6 +1146,8 @@
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT",
         status: "cart-added",
+        sessionStartedAt: activeSessionStartedAt,
+        sessionId: activeSessionId,
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         candidateResults,
         metrics: {
@@ -1206,7 +1212,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "stopped", reason, candidateResults,
+        type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason, candidateResults,
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
@@ -1231,11 +1237,11 @@
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) {
       invalidateMonitorRequests();
-      startPurchase(message.candidate, message.detected);
+      startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
       invalidateMonitorRequests();
-      startBatchPurchase(message.candidates, message.detectionTiming || {});
+      startBatchPurchase(message.candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode &&
         location.origin === "https://www.mellojoyjapan.com" && /^\/cart(?:\/|$)/.test(location.pathname)) {
@@ -1245,6 +1251,12 @@
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
             Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
+        try {
+          sessionStorage.setItem("mellojoyPurchaseSessionIdentity", JSON.stringify({
+            startedAt: Number(purchaseSession.startedAt) || null,
+            sessionId: String(purchaseSession.sessionId || "")
+          }));
+        } catch {}
         const button = checkoutButtonIsUsable(cachedCheckoutButton)
           ? cachedCheckoutButton : findCheckoutButton();
         if (button) cachedCheckoutButton = button;
@@ -1326,6 +1338,7 @@
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
     (async () => {
       const startedAt = performance.now();
+      const sessionSnapshotPromise = chrome.storage.local.get("purchaseSession").catch(() => ({}));
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
@@ -1348,13 +1361,17 @@
             quantity: Number(item.quantity) || 0
           })) : null
         };
+        const sessionSnapshot = await sessionSnapshotPromise;
         await chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", cartData, cartFetchStatus: response.status,
+          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null,
+          sessionId: sessionSnapshot.purchaseSession?.sessionId || null, cartData, cartFetchStatus: response.status,
           cartFetchMs: performance.now() - startedAt
         });
       } catch (error) {
+        const sessionSnapshot = await sessionSnapshotPromise;
         chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", cartError: String(error?.message || error),
+          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null,
+          sessionId: sessionSnapshot.purchaseSession?.sessionId || null, cartError: String(error?.message || error),
           cartFetchMs: performance.now() - startedAt
         }).catch(() => {});
       } finally { clearTimeout(timeoutId); }
