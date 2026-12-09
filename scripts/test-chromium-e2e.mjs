@@ -383,8 +383,9 @@ try {
       state = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
       );
-      if (state.purchaseSession?.status === "stopped" ||
-          (scenario === "valid" && state.purchaseSession?.status === "checkout-ready")) break;
+      if (Number(state.purchaseSession?.startedAt) >= scenarioStartedAt &&
+          (state.purchaseSession?.status === "stopped" ||
+            (scenario === "valid" && state.purchaseSession?.status === "checkout-ready"))) break;
       await page.waitForTimeout(100);
     }
     return state.purchaseSession;
