@@ -152,7 +152,7 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 登録Variant ID・公式URLのVariant IDがある場合はIDを優先する。SKU・variant title/optionsの欠落や不一致だけでは停止しない。ただし、公式商品コードやVariant子コードなどの強い識別情報が登録情報と矛盾する場合は停止する。
 - Variant IDが未登録の場合は、商品名・Handle・商品コードを確認したうえで、公式Variant title/options内の子商品コードが一意に一致する場合、商品コードと完全一致するSKUが1件の場合、登録済みの完全なオプション組が一意に一致する場合、Product JSONのVariantが1件だけの場合の順に特定を試みる。
 - SKUと完全オプション組が別Variantを示す場合、複数SKU・複数オプションなどで一意に特定できない場合は停止する。Variant title/optionsの単なる類似一致では選択しない。
-- 商品識別結果は matched / failed / ambiguous に分け、購入可否は別に判定する。商品ハンドル・商品名・商品CD・variant IDが確認できない候補、またはvariant IDが一意でない候補はカート追加しない。さらに選択Variant自身のavailable=trueが必須で、available=falseは停止、欠落・null・取得不能は要確認としてカート追加しない。SKU・option欠落だけでは停止しない。
+- 商品識別結果は matched / failed / ambiguous に分け、購入可否は別に判定する。商品ハンドル・商品名・商品CD・variant IDが確認できない候補、またはvariant IDが一意でない候補はカート追加しない。購入時は選択Variant自身の`available === true`、`inventoryVerified === true`、在庫確認時刻が現在から5秒以内であることを必須とする。available=falseは停止、欠落・null・取得不能・古い在庫確認は要確認としてカート追加しない。SKU・option欠落だけでは停止しない。
 - 学習済みマッピングは chrome.storage.local.variantMappings に商品コード、handle、商品名、取得できたSKU、variant ID、取得できたバリエーション名、照合根拠、観測日時とともに保存する。これはパッケージ内 catalog.json を書き換えるものではなく、ユーザー端末上の補助台帳。
 - 保存はProduct JSONの照合だけでは行わず、公式カート全体のvariant ID・商品名・数量が一致した後に限定する。SKU・optionは取得できた場合のみ補助情報として保存する。
 - 注文確定や決済は行わず、既存の公式チェックアウト上の本人確認・注文確定フローは変更しない。
