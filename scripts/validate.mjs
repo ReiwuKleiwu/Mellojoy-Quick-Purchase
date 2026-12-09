@@ -468,7 +468,7 @@ assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
   "シリーズ名・商品名・SKU・手触りを共通検索対象にすること");
 assert.ok(popupScript.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
   "検索結果を件数上限で切り捨てず全一致を表示すること");
-const popupStateBundle = new Function(popupStateUtils + "\\nreturn globalThis.MellojoyPopupStateUtils;")();
+const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
 const visibleVariantCodes = new Set();
