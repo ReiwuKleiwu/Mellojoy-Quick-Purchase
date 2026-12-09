@@ -82,6 +82,7 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
   }
   const context = {
     chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
+    crypto: { randomUUID: () => "test-purchase-session-id" },
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };
   context.importScripts = (...paths) => {
