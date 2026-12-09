@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
+const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
@@ -85,7 +86,9 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
   };
   context.importScripts = (...paths) => {
     for (const path of paths) {
-      if (path === "performance-log-utils.js") {
+      if (path === "purchase-session-queue-utils.js") {
+        vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: path });
+      } else       if (path === "performance-log-utils.js") {
         vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
       } else if (path === "product-json-snapshot-utils.js") {
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
