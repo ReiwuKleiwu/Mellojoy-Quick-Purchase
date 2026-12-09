@@ -1344,6 +1344,28 @@
     const match = patterns.find(([, pattern]) => pattern.test(text));
     return match ? match[0] : "";
   }
+  // 順番待ち・アクセス確認の表示だけを分類し、Checkout本文や個人情報は保存しない。
+  function extractCheckoutQueueDiagnostics(value) {
+    const raw = String(value || "").normalize("NFKC");
+    const lower = raw.toLocaleLowerCase("ja");
+    const estimatePatterns = [
+      /(?:推定|予想|目安|待ち時間|およそ|約|estimated wait|wait time|approximately|about)\s*[:：]?\s*(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))/i,
+      /(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))\s*(?:待ち|程度|remaining|left)/i
+    ];
+    const estimate = estimatePatterns.map(pattern => raw.match(pattern)?.[1] || "").find(Boolean) || "";
+    const challengePatterns = [
+      ["human-verification", /verify (?:that )?you are human|人間であることを確認|人間であることを証明/],
+      ["captcha", /captcha|recaptcha|hcaptcha|ロボットではないことを確認/],
+      ["unusual-traffic", /unusual traffic|suspicious traffic|automated requests|不審なアクセス|通常と異なるトラフィック|自動化されたアクセス/],
+      ["security-check", /security check|セキュリティチェック|checking your browser|ブラウザを確認しています/]
+    ];
+    const challenge = challengePatterns.find(([, pattern]) => pattern.test(lower))?.[0] || "";
+    return {
+      queueEstimateText: estimate.slice(0, 60),
+      accessChallengeIndicator: challenge,
+      pageTitle: String(document.title || "").replace(/\s+/g, " ").trim().slice(0, 120)
+    };
+  }
   function detectCheckoutError(value) {
     const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
@@ -1366,15 +1388,17 @@
     let queueObserved = false;
     let checkoutArrivalSent = false;
     let checkoutReadySent = false;
-    let lastState = "";
+    let lastProgressSignature = "";
     let timer = null;
     const isCheckoutRoute = () => /\/checkouts?(?:\/|$)/.test(location.pathname);
-    const sendProgress = (state, indicator = "", errorCode = "") => {
-      if (lastState === state) return;
-      lastState = state;
+    const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
+      const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
+        diagnostics.accessChallengeIndicator || ""].join("|");
+      if (lastProgressSignature === signature) return;
+      lastProgressSignature = signature;
       chrome.runtime.sendMessage({
         type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
-        observedAt: Date.now(), pageUrl: location.href
+        ...diagnostics, observedAt: Date.now(), pageUrl: location.href
       }).catch(() => {});
       if (state === "checkout-ready") {
         chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" }).catch(() => {});
@@ -1383,27 +1407,28 @@
     const inspect = () => {
       const pageText = document.body?.innerText || "";
       const indicator = detectCheckoutQueueIndicator(pageText);
+      const diagnostics = extractCheckoutQueueDiagnostics(pageText);
       const errorCode = detectCheckoutError(pageText);
       if (errorCode) {
-        sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode);
+        sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, diagnostics);
         return;
       }
       if (isCheckoutRoute() && !checkoutArrivalSent) {
-        sendProgress("checkout-arrived");
+        sendProgress("checkout-arrived", "", "", diagnostics);
         checkoutArrivalSent = true;
       }
       if (indicator) {
         if (checkoutReadySent) checkoutReadySent = false;
         queueObserved = true;
-        sendProgress("queue-waiting", indicator);
+        sendProgress("queue-waiting", indicator, "", diagnostics);
         return;
       }
       if (queueObserved) {
         queueObserved = false;
-        sendProgress("queue-passed");
+        sendProgress("queue-passed", "", "", diagnostics);
       }
       if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
-        sendProgress("checkout-ready");
+        sendProgress("checkout-ready", "", "", diagnostics);
         checkoutReadySent = true;
       }
     };

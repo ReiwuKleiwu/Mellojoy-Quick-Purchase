@@ -959,6 +959,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
           sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
       const next = { ...purchaseSession };
+      // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
+      if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
+      if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
+      if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
       if (errorStates.includes(state)) {
         const reason = state === "queue-error"
           ? "順番待ち画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。"
@@ -1058,7 +1062,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         queueWaitMs: Number(next.queueWaitMs) || null,
         checkoutReadyAfterQueueMs: Number(next.checkoutReadyAfterQueueMs) || null,
         cartVerifiedToCheckoutReadyMs: Number(next.cartVerifiedToCheckoutReadyMs) || null,
-        queueIndicator: next.queueIndicator || ""
+        queueIndicator: next.queueIndicator || "",
+        queueEstimateText: next.queueEstimateText || "",
+        accessChallengeIndicator: next.accessChallengeIndicator || "",
+        checkoutPageTitle: next.checkoutPageTitle || ""
       }).catch(() => {});
       addCommunicationLog({
         direction: "計測",
