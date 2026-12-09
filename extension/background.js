@@ -1,4 +1,113 @@
 importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
+importScripts("checkout-navigation-trace-utils.js");
+const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
+let checkoutTraceWriteQueue = Promise.resolve();
+const checkoutRequestStartedAt = new Map();
+
+function recordCheckoutNavigationEvent(tabId, event) {
+  checkoutTraceWriteQueue = checkoutTraceWriteQueue.then(async () => {
+    const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+    if (!purchaseSession || purchaseSession.tabId !== tabId ||
+        !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
+    const observedAt = Number(event.observedAt) || Date.now();
+    const trace = event.type === "navigation-start" ? [] :
+      (Array.isArray(purchaseSession.checkoutNavigationTrace) ? purchaseSession.checkoutNavigationTrace : []);
+    const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
+      ...event, observedAt,
+      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
+        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null
+    });
+    const next = { ...purchaseSession, checkoutNavigationTrace: nextTrace };
+    if (event.type === "navigation-start") next.checkoutNavigationStartedAt = observedAt;
+    if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
+      next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
+      next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
+    }
+    if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) {
+      next.checkoutNavigationCommittedAt = observedAt;
+    }
+    if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
+    if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
+    next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
+    await chrome.storage.local.set({ purchaseSession: next });
+  }).catch(() => {});
+  return checkoutTraceWriteQueue;
+}
+
+function navigationTraceEvent(type, details, extra = {}) {
+  const location = checkoutTraceUtils.classifyNavigationUrl(details.url || details.redirectUrl || "");
+  return { type, ...location, observedAt: Number(details.timeStamp) || Date.now(), ...extra };
+}
+
+if (chrome.webNavigation?.onBeforeNavigate) {
+  chrome.webNavigation.onBeforeNavigate.addListener(details => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-start", details));
+  });
+  chrome.webNavigation.onBeforeRedirect.addListener(details => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("redirect", details, {
+      destination: checkoutTraceUtils.classifyNavigationUrl(details.redirectUrl).hostClass +
+        ":" + checkoutTraceUtils.classifyNavigationUrl(details.redirectUrl).routeClass,
+      statusCode: Number(details.statusCode) || null
+    }));
+  });
+  chrome.webNavigation.onCommitted.addListener(details => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-committed", details));
+  });
+  chrome.webNavigation.onCompleted.addListener(details => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-completed", details));
+  });
+  chrome.webNavigation.onErrorOccurred.addListener(details => {
+    if (details.frameId !== 0 || details.tabId < 0) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-error", details, {
+      error: String(details.error || "").slice(0, 120)
+    }));
+  });
+}
+
+if (chrome.webRequest?.onBeforeRequest) {
+  chrome.webRequest.onBeforeRequest.addListener(details => {
+    if (details.type !== "main_frame" || details.tabId < 0) return;
+    const location = checkoutTraceUtils.classifyNavigationUrl(details.url);
+    if (location.hostClass !== "official") return;
+    checkoutRequestStartedAt.set(details.requestId, Number(details.timeStamp) || Date.now());
+    if (checkoutRequestStartedAt.size > 100) checkoutRequestStartedAt.delete(checkoutRequestStartedAt.keys().next().value);
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-start", details));
+  }, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
+  chrome.webRequest.onHeadersReceived.addListener(details => {
+    if (details.type !== "main_frame" || details.tabId < 0) return;
+    const startedAt = checkoutRequestStartedAt.get(details.requestId);
+    if (!startedAt) return;
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-response-headers", details, {
+      statusCode: Number(details.statusCode) || null,
+      responseMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
+    }));
+  }, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] }, ["responseHeaders"]);
+  chrome.webRequest.onCompleted.addListener(details => {
+    if (details.type !== "main_frame" || details.tabId < 0) return;
+    const startedAt = checkoutRequestStartedAt.get(details.requestId);
+    if (!startedAt) return;
+    checkoutRequestStartedAt.delete(details.requestId);
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-completed", details, {
+      statusCode: Number(details.statusCode) || null,
+      requestDurationMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
+    }));
+  }, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
+  chrome.webRequest.onErrorOccurred.addListener(details => {
+    if (details.type !== "main_frame" || details.tabId < 0) return;
+    const startedAt = checkoutRequestStartedAt.get(details.requestId);
+    if (!startedAt) return;
+    checkoutRequestStartedAt.delete(details.requestId);
+    recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("http-request-error", details, {
+      error: String(details.error || "").slice(0, 120),
+      requestDurationMs: Math.max(0, (Number(details.timeStamp) || Date.now()) - startedAt)
+    }));
+  }, { urls: ["https://www.mellojoyjapan.com/*"], types: ["main_frame"] });
+}
+
 importScripts("discord-webhook-utils.js");
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
