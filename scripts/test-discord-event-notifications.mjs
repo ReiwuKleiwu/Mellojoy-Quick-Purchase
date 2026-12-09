@@ -5,6 +5,19 @@ const window = {};
 const context = { window, URL, JSON, String, Error, RegExp, Object, Date, globalThis: window };
 vm.runInNewContext(fs.readFileSync("extension/discord-webhook-utils.js", "utf8"), context);
 const api = window.MellojoyDiscordWebhookUtils;
+const defaults = api.normalizeNotificationPreferences();
+assert.deepEqual(JSON.parse(JSON.stringify(defaults)), {
+  productDetection: true, inventoryConfirmed: true, cartAdded: true,
+  cartVerified: true, checkout: true, queue: true, errors: true
+});
+const customized = api.normalizeNotificationPreferences({ productDetection: false, queue: false, unknown: false });
+assert.equal(customized.productDetection, false);
+assert.equal(customized.inventoryConfirmed, true);
+assert.equal(customized.queue, false);
+assert.equal(api.shouldNotifyEvent(customized, "商品検知"), false);
+assert.equal(api.shouldNotifyEvent(customized, "順番待ち通過"), false);
+assert.equal(api.shouldNotifyEvent(customized, "安全停止"), true);
+assert.equal(api.shouldNotifyEvent(customized, "未定義イベント"), true);
 const valid = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const first = api.claimNotificationDedupe({}, "queue-started|session-1", 1000);
 assert.equal(first.claimed, true);
