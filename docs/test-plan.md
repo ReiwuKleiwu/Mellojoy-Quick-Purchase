@@ -59,6 +59,9 @@ GitHub Actionsで次を実行する。
 - 最新スナップショットの優先、同時刻の在庫表示競合をunknown化、TTL超過結果の除外
 - 1商品・2商品・3商品の一括payload（SKUなしでもvariant IDから生成できること）
 - variant IDの重複・不正ID、4商品以上の拒否。SKU欠落は拒否条件にしない
+- 登録Variant IDあり：Product JSON内ID完全一致を優先し、SKU・variant title/optionsの欠落だけでは拒否しない
+- Variant ID未登録：一意なVariant子コード、完全一致SKU、完全オプション組、単一Variantの各解決ルートを検証する
+- SKUと完全オプション組の競合、Variant IDと公式商品コードの矛盾、複数候補の曖昧判定を拒否する
 - SKU・variant titleが欠落した商品でもvariant ID・商品名・数量が一致したカートを許可
 - 商品不足、余分な商品行、variant ID違い、数量違いの拒否。SKU・variant titleの欠落や不一致だけでは拒否しない
 - 並列商品照合・一括POST・在庫状態の診断記録・応答不明時の再送禁止の静的検査
