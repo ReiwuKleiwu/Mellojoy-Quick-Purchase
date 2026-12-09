@@ -904,8 +904,6 @@
               productFetchSourceByHandle.set(handle, "product-json");
               return product;
             } catch (error) {
-              // 404だけは同じ商品ページHTMLを代替確認できる。認証拒否・レート制限・その他4xxは追加通信せず停止する。
-              if (error?.permanentHttpFailure && error.httpStatus !== 404) throw error;
               // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
               if (error?.name !== "AbortError" || timedOut) {
                 try {
@@ -918,6 +916,8 @@
                   console.warn("Mellojoy Product JSON diagnostic failed", diagnosticError);
                 }
               }
+              // 404だけは同じ商品ページHTMLを代替確認できる。認証拒否・レート制限・その他4xxは追加通信せず停止する。
+              if (error?.permanentHttpFailure && error.httpStatus !== 404) throw error;
               if (preflightController.signal.aborted) throw error;
               const htmlStartedAt = performance.now();
               const htmlRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
