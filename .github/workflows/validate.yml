@@ -53,6 +53,8 @@ jobs:
         run: node scripts/test-performance-log-utils.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
+      - name: Test popup pure state utilities
+        run: npm run test:popup-state
       - name: Test thumbnail assignment scenarios
         run: node scripts/test-thumbnails.mjs
       - name: Test official thumbnail collector
