@@ -31,6 +31,7 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 - Variant IDが未登録の場合は、公式商品データで商品名・Handle・商品コードを確認したうえで、Variantタイトル/options内の子商品コード一致、商品コードと完全一致するSKU、登録済みの完全なオプション組の一意一致、Product JSONにVariantが1件だけある場合の順に、一意に特定できる根拠を使う。SKUとオプション組など複数の根拠が別Variantを示す場合や、候補が複数残る場合は停止する。
 - variant title/optionsの単なる類似一致だけでは選択しない。選択Variant自身の在庫確認は商品識別と別に行い、available=trueかつ最新の在庫確認済みの場合だけ購入可能とする。
 - HTML代替取得はProduct JSON取得失敗時だけ行う。HTMLからVariant IDを確認できない場合はカートへ進まない。
+- 商品識別に成功しても購入可否は別判定とする。選択Variantの`available === true`、`inventoryVerified === true`、在庫確認時刻が現在から5秒以内であることを満たさない場合はカートへ進まない。
 
 
 ## 現在の実装状況
