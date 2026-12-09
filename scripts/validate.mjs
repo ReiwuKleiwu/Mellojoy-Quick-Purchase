@@ -881,6 +881,6 @@ assert.ok(popupScript.includes("displayedPurchaseSessionIdentity") &&
   popupScript.includes("tabId: expectedSession.tabId"),
   "Popupの手動結果記録は表示時点のsessionId・startedAt・tabIdを送信すること");
 assert.ok(background.includes("const expectedSessionKey = expectedSessionId") &&
-  background.includes("expectedSessionKey, expectedTabId, expectedStatuses: [\\"checkout-ready\\"]") &&
+  background.includes('expectedSessionKey, expectedTabId, expectedStatuses: ["checkout-ready"]') &&
   background.includes("Number(current.startedAt) !== expectedStartedAt"),
   "手動結果記録は期待したセッション世代・タブ・開始時刻が一致する場合だけ更新すること");
