@@ -15,7 +15,7 @@
 
 ## 自動テスト結果
 
-対象CI: [main CI run 48200722723](https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48200722723)
+対象CI: [main CI run 48201178053](https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48201178053)
 
 | 領域 | テスト | 結果 |
 |---|---|---|
