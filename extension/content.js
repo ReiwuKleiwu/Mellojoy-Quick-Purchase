@@ -379,7 +379,7 @@
             }).catch(() => {});
           }
         } finally {
-          clearTimeout(timeout); request.finish(); snapshotCaptureQueued.delete(task.handle);
+          request.finish(); snapshotCaptureQueued.delete(task.handle);
           snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue();
         }
       })();
