@@ -25,6 +25,7 @@ function createDispatchHarness() {
     DETECTION_SNAPSHOT_TTL_MS: 2600,
     hasFreshDetectionSourcePair: hasPair,
     mergeDetectionSnapshots: merge,
+    globalThis: { MellojoyDetectionAggregationUtils: { hasFreshDetectionSourcePair: hasPair, mergeDetectionSnapshots: merge } },
     Date,
     performance: { now: () => Date.now() },
     lastItemSignatures: new Map(),
