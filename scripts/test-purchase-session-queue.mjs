@@ -22,6 +22,11 @@ function createHarness(initialSession) {
 
 const harness = createHarness({ status: "checkout-opening", tabId: 17, startedAt: 100, checkoutNavigationRequestedAt: 110 });
 const sessionKey = harness.store.getSessionKey(harness.state.purchaseSession);
+assert.notEqual(
+  utils.getSessionKey({ status: "checkout-opening", tabId: 17, startedAt: 100, sessionId: "generation-a" }),
+  utils.getSessionKey({ status: "checkout-opening", tabId: 17, startedAt: 100, sessionId: "generation-b" }),
+  "unique session IDs distinguish generations even when timestamps and tabs match"
+);
 let releaseFirst;
 const firstGate = new Promise(resolve => { releaseFirst = resolve; });
 const first = harness.store.update(async current => {
