@@ -625,7 +625,8 @@ assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の�
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
 assert.ok(popupScript.includes('chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status"'), "ポップアップが本日の起動確定日をstorageから読み込むこと");
-assert.ok(popupScript.includes("function canResetPurchase(status)"), "購入セッションの解除可否を共通判定すること");
+assert.ok(popupStateUtils.includes("function canResetPurchase(status)") &&
+  popupScript.includes("canResetPurchase, sessionLabel"), "購入セッションの解除可否と表示名を共通ユーティリティで判定すること");
 assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
