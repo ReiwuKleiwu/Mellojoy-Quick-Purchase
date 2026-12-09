@@ -18,6 +18,7 @@
   let latestDomMutationMetrics = null;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
+  let activePurchaseSessionId = "";
   const {
     buildBatchCartPayload,
     INVENTORY_FRESHNESS_WINDOW_MS,
@@ -763,7 +764,7 @@
       const selectedVariantId = Number(form.querySelector('[name="id"]')?.value) ||
         Number(candidate.variantId || detected?.variantId) || null;
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "cart-added",
+        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "cart-added",
         batchCandidates: [{
           code: candidate.code,
           name: candidate.name,
@@ -774,7 +775,7 @@
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", reason: error?.message || "安全確認で停止しました" });
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "stopped", reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
   function shopifyAjaxPath(path) {
@@ -1140,7 +1141,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT",
+        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
         status: "cart-added",
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         candidateResults,
@@ -1206,7 +1207,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "stopped", reason, candidateResults,
+        type: "PURCHASE_RESULT", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "", status: "stopped", reason, candidateResults,
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
@@ -1230,10 +1231,12 @@
       invalidateMonitorRequests();
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) {
+      activePurchaseSessionId = String(message.sessionId || "");
       invalidateMonitorRequests();
       startPurchase(message.candidate, message.detected);
     }
     if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
+      activePurchaseSessionId = String(message.sessionId || "");
       invalidateMonitorRequests();
       startBatchPurchase(message.candidates, message.detectionTiming || {});
     }
@@ -1244,6 +1247,7 @@
       checkoutNavigationRequestHandledAt = requestedAt;
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
+            (message.sessionId && purchaseSession.sessionId !== message.sessionId) ||
             Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
         const button = checkoutButtonIsUsable(cachedCheckoutButton)
           ? cachedCheckoutButton : findCheckoutButton();
@@ -1251,6 +1255,7 @@
         const method = button ? "checkout-button" : "direct-navigation";
         chrome.runtime.sendMessage({
           type: "CHECKOUT_PROGRESS", state: "navigation-dispatched",
+          sessionId: purchaseSession.sessionId || message.sessionId || "",
           observedAt: Date.now(), method,
           checkoutButtonPreArmedAt: checkoutButtonPreArmedAt || null
         }).catch(() => {});
@@ -1260,12 +1265,14 @@
         } catch {
           chrome.runtime.sendMessage({
             type: "CHECKOUT_PROGRESS", state: "checkout-error",
+            sessionId: purchaseSession.sessionId || message.sessionId || "",
             errorCode: "navigation-dispatch-failed", observedAt: Date.now()
           }).catch(() => {});
         }
       }).catch(() => {
         chrome.runtime.sendMessage({
           type: "CHECKOUT_PROGRESS", state: "checkout-error",
+          sessionId: message.sessionId || activePurchaseSessionId || "",
           errorCode: "navigation-dispatch-failed", observedAt: Date.now()
         }).catch(() => {});
       });
@@ -1349,12 +1356,14 @@
           })) : null
         };
         await chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", cartData, cartFetchStatus: response.status,
+          type: "CART_PAGE_LOADED", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
+          cartData, cartFetchStatus: response.status,
           cartFetchMs: performance.now() - startedAt
         });
       } catch (error) {
         chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", cartError: String(error?.message || error),
+          type: "CART_PAGE_LOADED", sessionId: activePurchaseSessionId || stateCache.purchaseSession?.sessionId || "",
+          cartError: String(error?.message || error),
           cartFetchMs: performance.now() - startedAt
         }).catch(() => {});
       } finally { clearTimeout(timeoutId); }
