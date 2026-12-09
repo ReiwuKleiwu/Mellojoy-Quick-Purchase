@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 const source = fs.readFileSync("extension/popup-state-utils.js", "utf8");
-const utils = vm.runInNewContext(source + "\\nglobalThis.MellojoyPopupStateUtils");
+const utils = vm.runInNewContext(source + "\nglobalThis.MellojoyPopupStateUtils");
 const { productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState } = utils;
 const searchText = productGroupSearchText({code:"A001",customName:"カスタム名",name:"公式商品名",
   variants:[{code:"A001-1",name:"トースト",texture:"もちもち",variantName:"1個"}]});
@@ -28,4 +28,4 @@ assert.equal(purchaseProgressState({candidateResults:[{code:"A001-1",status:"sto
 assert.equal(purchaseProgressState({status:"checkout-opening",batchCandidates:[{code:"A001-1"}]},"A001-1",null).label,"Checkoutへ移動中");
 assert.equal(purchaseProgressState({},"A001-1",{candidates:[{code:"A001-1"}]}).label,"検知済み（テスト）");
 assert.equal(purchaseProgressState({},"A001-1",null).label,"未検出");
-process.stdout.write("Popup state utility tests passed.\\n");
+process.stdout.write("Popup state utility tests passed.\n");
