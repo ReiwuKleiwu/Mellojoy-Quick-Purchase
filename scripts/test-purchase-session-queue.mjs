@@ -75,6 +75,28 @@ if (alarmRace.state.purchaseSession.status === "checkout-arrived") {
   assert.equal(alarmRace.state.purchaseSession.reason, "timeout");
 }
 
+const manualOutcomeRace = createHarness({
+  status: "checkout-ready", tabId: 41, startedAt: 400, sessionId: "current-session"
+});
+const staleManualOutcome = await manualOutcomeRace.store.update(current => ({
+  ...current, status: "completed"
+}), {
+  expectedSessionKey: "id:previous-session", expectedTabId: 41,
+  expectedStatuses: ["checkout-ready"]
+});
+assert.equal(staleManualOutcome.ok, false, "a delayed manual result from an earlier popup session is rejected");
+assert.equal(staleManualOutcome.reason, "stale-session");
+assert.equal(manualOutcomeRace.state.purchaseSession.status, "checkout-ready");
+
+const currentManualOutcome = await manualOutcomeRace.store.update(current => ({
+  ...current, status: "completed"
+}), {
+  expectedSessionKey: "id:current-session", expectedTabId: 41,
+  expectedStatuses: ["checkout-ready"]
+});
+assert.equal(currentManualOutcome.ok, true, "manual result is accepted for the session shown in the popup");
+assert.equal(manualOutcomeRace.state.purchaseSession.status, "completed");
+
 const inQueue = createHarness({ status: "checkout-ready", tabId: 31, startedAt: 300 });
 await inQueue.queue.enqueue(async () => {
   const result = await inQueue.store.update(current => ({ ...current, status: "completed" }), {
@@ -86,4 +108,4 @@ await inQueue.queue.enqueue(async () => {
 assert.equal(inQueue.state.purchaseSession.status, "completed");
 
 console.log("Purchase session single-writer queue tests: PASS");
-console.log("検証: 直列更新・最新状態保持・古いセッション拒否・状態遷移ガード・Checkout到達/タイムアウト競合・キュー内更新");
+console.log("検証: 直列更新・最新状態保持・古いセッション拒否・状態遷移ガード・Checkout到達/タイムアウト競合・手動結果記録の世代ガード・キュー内更新");
