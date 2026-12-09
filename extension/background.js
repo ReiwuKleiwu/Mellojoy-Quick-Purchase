@@ -1273,6 +1273,13 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SAVE_DISCORD_WEBHOOK" || message?.type === "TEST_DISCORD_WEBHOOK") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
+  }
   if (message?.type === "SAVE_DISCORD_WEBHOOK") {
     (async () => {
       const value = globalThis.MellojoyDiscordWebhookUtils.normalizeWebhookUrl(message.url);
