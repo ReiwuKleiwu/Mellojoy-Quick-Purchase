@@ -79,12 +79,6 @@ function normalizeBatchText(value) {
     if (productCodes.some(foundCode => !acceptedCodes.includes(foundCode))) {
       return result("failed", "product-code-mismatch", "公式タイトル内の商品コードが登録商品コードと一致しません");
     }
-    if (!titleProductCodeMatches && !skuMatches.length && !detectedProductCodeMatches) {
-      return result("failed", "product-code-unconfirmed", "【商品コード】・SKU・公式ページ検知情報から登録商品コードを確認できません");
-    }
-    if (!titleProductCodeMatches && skuMatches.length > 1 && !detectedProductCodeMatches) {
-      return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
-    }
     // 商品名に表記揺れがあっても、親商品の公式コードとVariantタイトル内の完全な子コードが
     // 一意に一致する場合は、後段でVariant IDとの同一性まで照合して判定する。
     const extractVariantCodes = value =>
@@ -103,6 +97,12 @@ function normalizeBatchText(value) {
     // 名前不一致を補えるのは、親コードとVariant子コードが公式JSON上で一意に一致する場合だけ。
     if (!titleMatches && !variantCodeConfirmsIdentity) {
       return result("failed", "product-title-mismatch", "正式商品名が登録名と一致せず、親商品コードとVariant商品コードによる補完照合も成立しません");
+    }
+    if (!titleProductCodeMatches && !skuMatches.length && !detectedProductCodeMatches) {
+      return result("failed", "product-code-unconfirmed", "【商品コード】・SKU・公式ページ検知情報から登録商品コードを確認できません");
+    }
+    if (!titleProductCodeMatches && skuMatches.length > 1 && !detectedProductCodeMatches) {
+      return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
     }
     const wantedVariantRaw = String(candidate.variantName || candidate.texture || "");
     const wantedVariant = normalizeBatchText(wantedVariantRaw);
