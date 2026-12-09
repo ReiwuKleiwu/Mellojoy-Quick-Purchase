@@ -1569,6 +1569,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
   }
   if (message?.type === "RESET_PURCHASE_SESSION") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     (async () => {
       const { enabled } = await chrome.storage.local.get("enabled");
       const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed"];

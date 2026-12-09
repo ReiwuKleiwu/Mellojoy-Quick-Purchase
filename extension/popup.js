@@ -1430,7 +1430,10 @@ $("#importFullBackup").addEventListener("change", async event => {
     const merged = MellojoyBackupUtils.mergeBackupData(current, incoming);
     const estimatedBytes = new Blob([JSON.stringify(merged)]).size;
     if (estimatedBytes > 9 * 1024 * 1024) throw new Error("復元後のデータ量が安全上限（9MB）を超えるため、保存を中止しました。");
-    await chrome.storage.local.set(merged);
+    // Backup merge runs only while idle. Keep purchaseSession out of this bulk write so
+    // every session mutation still goes through the background serial queue.
+    const { purchaseSession: ignoredPurchaseSession, ...restoredState } = merged;
+    await chrome.storage.local.set(restoredState);
     status.textContent = "復元しました。既存データと統合済みです。監視は停止中です。";
     await refreshPopup();
   } catch (error) {

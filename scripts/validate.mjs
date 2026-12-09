@@ -44,6 +44,9 @@ assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes
 assert.ok(popupHtml.includes('id="exportFullBackup"') && popupHtml.includes('id="importFullBackup"'), "全データのバックアップ・復元UIがあること");
 assert.ok(popupHtml.includes('id="exportCatalogJson"') && popupHtml.includes('id="exportCatalogMarkdown"'), "Gitカタログ反映用のJSON・Markdown出力UIがあること");
 assert.ok(popupHtml.includes('src="performance-log-utils.js"') && popupHtml.indexOf('src="performance-log-utils.js"') < popupHtml.indexOf('src="backup-utils.js"'), "ログ保存ユーティリティをバックアップ処理より先に読み込むこと");
+assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(background) &&
+  !popupScript.includes("chrome.storage.local.set({ purchaseSession"),
+  "backgroundとPopupからpurchaseSessionを直接Storage保存しないこと");
 assert.ok(purchaseSessionQueueUtils.includes("createSerialQueue") &&
   purchaseSessionQueueUtils.includes("createPurchaseSessionStore") &&
   background.includes("purchaseSessionStore.update") &&
@@ -121,7 +124,11 @@ assert.ok(popupScript.includes("session?.candidateResults") && popupScript.inclu
   popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
 assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
-assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元後に監視と購入セッションを必ず停止すること");
+assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元用データでは監視と購入セッションを待機状態にすること");
+assert.ok(popupScript.includes("const { purchaseSession: ignoredPurchaseSession, ...restoredState } = merged") &&
+  popupScript.includes("chrome.storage.local.set(restoredState)") &&
+  !popupScript.includes("chrome.storage.local.set(merged)"),
+  "バックアップ復元の一括保存からpurchaseSessionを除外し、単一更新経路を維持すること");
 assert.ok(backupUtils.includes("function buildCatalogProposal") && backupUtils.includes("enabledForPurchase: false"), "Gitカタログ候補は既存データを保持し購入OFFで生成すること");
 
  
