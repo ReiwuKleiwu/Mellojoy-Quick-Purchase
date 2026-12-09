@@ -19,13 +19,15 @@
   }
   const DEFAULT_NOTIFICATION_PREFERENCES = Object.freeze({
     productDetection: true, inventoryConfirmed: true, cartAdded: true,
-    cartVerified: true, checkout: true, queue: true, errors: true
+    cartVerified: true, checkout: true, queue: true, errors: true,
+    purchaseCompleted: true, purchaseFailed: true
   });
   const NOTIFICATION_EVENT_CATEGORY = Object.freeze({
     "商品検知": "productDetection", "在庫ありVariant確定": "inventoryConfirmed",
     "カート追加API成功": "cartAdded", "カート照合成功": "cartVerified",
     "Checkout到達": "checkout", "順番待ち開始": "queue",
-    "順番待ち通過": "queue", "安全停止": "errors"
+    "順番待ち通過": "queue", "安全停止": "errors",
+    "購入完了": "purchaseCompleted", "購入失敗": "purchaseFailed"
   });
   function normalizeNotificationPreferences(value) {
     const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
