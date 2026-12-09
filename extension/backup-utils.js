@@ -8,6 +8,7 @@
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
+    delete data.discordWebhookUrl;
     const thumbnailUtils = globalThis.MellojoyThumbnailUtils;
     if (thumbnailUtils) data.imageLibrary = thumbnailUtils.pruneAssignedImages(data.imageLibrary, data.candidates);
     const logUtils = globalThis.MellojoyPerformanceLogUtils;
@@ -32,7 +33,9 @@
     if (value.schemaVersion !== BACKUP_VERSION) throw new Error("未対応のバックアップ形式です。対応形式: " + BACKUP_VERSION);
     if (!isObject(value.data)) throw new Error("バックアップ内の保存データが不正です。");
     if (JSON.stringify(value).length > 8 * 1024 * 1024) throw new Error("バックアップが大きすぎます（8MB超）。");
-    return clone(value.data);
+    const data = clone(value.data);
+    delete data.discordWebhookUrl;
+    return data;
   }
   function itemKey(key, item) {
     if (!isObject(item)) return JSON.stringify(item);
@@ -83,6 +86,8 @@
   function mergeBackupData(current, incoming) {
     if (!isObject(current) || !isObject(incoming)) throw new Error("復元データの形式が不正です。");
     const merged = { ...clone(incoming), ...clone(current) };
+    if (current.discordWebhookUrl === undefined) delete merged.discordWebhookUrl;
+    else merged.discordWebhookUrl = current.discordWebhookUrl;
     for (const [key, value] of Object.entries(incoming)) {
       if (key === "prioritySlots" && (Array.isArray(value) || Array.isArray(current[key]))) {
         const hasSlots = slots => Array.isArray(slots) && slots.some(slot =>
