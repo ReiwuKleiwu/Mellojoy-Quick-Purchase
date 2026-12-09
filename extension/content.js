@@ -328,13 +328,25 @@
         }
         const requestStartedAt = Date.now();
         const requestStartedPerfAt = performance.now();
-        const timeout = setTimeout(() => request.controller.abort(), 5000);
+        let response = null;
+        let retryCount = 0;
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
-          const response = await fetch(requestPath, { method: "GET", credentials: "same-origin", cache: "no-cache",
-            headers: { Accept: "application/json" }, signal: request.controller.signal });
+          const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
+            method: "GET", credentials: "same-origin", cache: "no-cache",
+            headers: { Accept: "application/json" }
+          }, {
+            signal: request.controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            isCurrent: () => isMonitorRequestCurrent(request)
+          });
+          response = fetched.response;
+          retryCount = fetched.retryCount;
           if (!isMonitorRequestCurrent(request)) return;
-          if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") throw new Error("Product JSON取得失敗（HTTP " + response.status + "）");
+          if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+            const httpError = new Error("Product JSON取得失敗（HTTP " + response.status + "）");
+            httpError.httpStatus = response.status;
+            throw httpError;
+          }
           const product = await response.json();
           if (!isMonitorRequestCurrent(request)) return;
           const fetchedAt = Date.now();
@@ -350,6 +362,10 @@
           });
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
+          if (retryCount > 0) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
+            metrics: { source: "product-json-snapshot", productHandle: task.handle,
+              httpStatus: Number(response?.status) || null, retryCount, recovered: true }
+          }).catch(() => {});
           snapshotCaptureFailedAt.delete(task.handle);
           snapshotCaptureSaved.add(task.handle);
         } catch (error) {
@@ -357,7 +373,9 @@
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
             chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
-              metrics: { source: "product-json-snapshot", productHandle: task.handle, error: String(error?.message || error).slice(0, 180) }
+              metrics: { source: "product-json-snapshot", productHandle: task.handle,
+                httpStatus: Number(response?.status) || null, retryCount,
+                error: String(error?.message || error).slice(0, 180) }
             }).catch(() => {});
           }
         } finally {
