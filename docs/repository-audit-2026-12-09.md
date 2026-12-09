@@ -73,6 +73,13 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 - 競合ユニットテスト、既存ユニットテスト、Chromium E2Eが成功した状態でPR #131をSquash Mergeする予定。
 - CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48257849425
 
+**完了確認（2026-12-09）**
+- PR #131で共通直列キュー・最新Storage再読込・世代／タブ／状態ガードを導入してSquash Merge。
+- PR #134でPopupの手動結果記録に表示中の `sessionId / startedAt / tabId` を引き継ぎ、古い画面からの遅延記録を拒否する追加ガードを実装してSquash Merge。
+- PR #134のValidate・Chromium E2E成功を確認。
+- main CI run 48275015300でvalidate / chromium-e2e / package-extensionの3ジョブ成功を確認。
+- 商品カタログ・画像・Variant mapping・監視間隔・注文／決済処理は変更していない。
+
 ### AUD-002 / P1：review-uploadに大容量のローカルバックアップ・実測ログがGit管理されている
 
 **確認できたこと**
