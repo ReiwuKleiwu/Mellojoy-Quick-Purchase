@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 // Exercise the production page gate without Chrome, network, or store access.
 const source = fs.readFileSync("extension/content.js", "utf8");
 const start = source.indexOf("function isMonitorablePage(");
-const end = source.indexOf("\n  function buildPageComparisonEvents(", start);
+const end = source.indexOf("\n  const { buildPageComparisonEvents }", start);
 assert.ok(start >= 0 && end > start, "本番の監視ページ判定関数を取得できる");
 const isMonitorablePage = vm.runInNewContext(
   "(" + source.slice(start, end).trim() + ")",

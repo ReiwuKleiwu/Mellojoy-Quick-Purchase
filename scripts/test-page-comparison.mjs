@@ -2,14 +2,11 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const source = fs.readFileSync("extension/content.js", "utf8");
-const start = source.indexOf("function buildPageComparisonEvents(");
-const end = source.indexOf("\n  const comparisonSeen", start);
-assert.ok(start >= 0 && end > start, "本番のページ比較イベント生成関数を取得できる");
-const buildEvents = vm.runInNewContext(
-  "(" + source.slice(start, end).trim() + ")",
-  { URL, STOCK_STATE_CONFIRMATION_COUNT: 2, STOCK_STATE_CONFIRMATION_WINDOW_MS: 5000 }
-);
+const source = fs.readFileSync("extension/page-comparison-utils.js", "utf8");
+const comparisonContext = vm.createContext({ URL });
+vm.runInContext(source, comparisonContext);
+const buildEvents = comparisonContext.MellojoyPageComparisonUtils.buildPageComparisonEvents;
+assert.equal(typeof buildEvents, "function", "本番のページ比較イベント生成ユーティリティを読み込める");
 
 const seen = new Map();
 const product = {
