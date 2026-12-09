@@ -70,8 +70,9 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 - Checkout進捗、navigation trace、カート検証、購入結果、タイムアウト、検知開始、手動結果記録、Popupリセットを共通キューに統合。
 - 新しい一括セッションにUUIDを発行し、Checkout遷移前にtab-scoped sessionStorageへ識別子を同期。遅延した古いメッセージはsessionId / startedAt / tabId / statusで拒否。
 - Popupのバックアップ復元ではpurchaseSessionを一括Storage保存から除外し、直接書き換えを防止。
-- 競合ユニットテスト、既存ユニットテスト、Chromium E2Eが成功した状態でPR #131をSquash Mergeする予定。
-- CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48257849425
+- PR #131は2026-12-09にSquash Merge完了。Merge commit: `d816d2d40837e1b76d8599ee9611d77f31eb766b`。
+- PR CIおよびmain push CIでValidate / Chromium E2E / Package Extensionの全ジョブが成功。main CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48258441239。
+- 更新用ZIP artifact: `Mellojoy-Quick-Purchase-0.1.1`（126,665 bytes、SHA-256 `9eec3e3884cc5d9c9db90b0c09c821faf00909053cd18c7ab362777c96bbaa55`）。
 
 ### AUD-002 / P1：review-uploadに大容量のローカルバックアップ・実測ログがGit管理されている
 
