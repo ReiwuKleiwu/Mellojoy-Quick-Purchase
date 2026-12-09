@@ -10,6 +10,8 @@ function recordCheckoutNavigationEvent(tabId, event) {
     if (!purchaseSession || purchaseSession.tabId !== tabId ||
         !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
     const observedAt = Number(event.observedAt) || Date.now();
+    const requestedAt = Number(purchaseSession.checkoutNavigationRequestedAt) || 0;
+    if (!requestedAt || observedAt < requestedAt || observedAt - requestedAt > 120000) return;
     const trace = event.type === "navigation-start" ? [] :
       (Array.isArray(purchaseSession.checkoutNavigationTrace) ? purchaseSession.checkoutNavigationTrace : []);
     const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
