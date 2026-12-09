@@ -300,6 +300,9 @@
   const snapshotCaptureQueued = new Set();
   const snapshotCaptureFailedAt = new Map();
   const snapshotCaptureSaved = new Set();
+  // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
+  // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
+  const recentProductJsonByHandle = new Map();
   const snapshotCaptureQueue = [];
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
@@ -322,6 +325,8 @@
         if (!request || !isMonitorRequestCurrent(request)) {
           request?.finish(); snapshotCaptureQueued.delete(task.handle); snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue(); return;
         }
+        const requestStartedAt = Date.now();
+        const requestStartedPerfAt = performance.now();
         const timeout = setTimeout(() => request.controller.abort(), 5000);
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
@@ -331,6 +336,14 @@
           if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") throw new Error("Product JSON取得失敗（HTTP " + response.status + "）");
           const product = await response.json();
           if (!isMonitorRequestCurrent(request)) return;
+          const fetchedAt = Date.now();
+          recentProductJsonByHandle.set(task.handle, {
+            product, generation: task.generation, startedAt: requestStartedAt, fetchedAt,
+            durationMs: performance.now() - requestStartedPerfAt
+          });
+          while (recentProductJsonByHandle.size > 20) {
+            recentProductJsonByHandle.delete(recentProductJsonByHandle.keys().next().value);
+          }
           const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
             handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
           });
@@ -339,6 +352,7 @@
           snapshotCaptureFailedAt.delete(task.handle);
           snapshotCaptureSaved.add(task.handle);
         } catch (error) {
+          recentProductJsonByHandle.delete(task.handle);
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
             chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
@@ -741,7 +755,7 @@
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
       productJsonMaxMs: null, variantValidationMs: null, cartAddRequestMs: null,
-      preCartAddReadyMs: null
+      preCartAddReadyMs: null, productJsonPrefetchHitCount: 0
     };
     try {
       if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
@@ -795,6 +809,27 @@
       let productJsonWallStartedAt = null;
       let productJsonWallEndedAt = null;
       const loadProductJson = (handle, productCode) => {
+        if (!productRequests.has(handle)) {
+          const prefetched = recentProductJsonByHandle.get(handle);
+          const now = Date.now();
+          const currentGeneration = monitorRequestGate.getGeneration();
+          if (prefetched && prefetched.generation === currentGeneration &&
+              now >= prefetched.fetchedAt && now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS) {
+            const wallNow = performance.now();
+            productRequests.set(handle, Promise.resolve(prefetched.product));
+            productFetchedAtByHandle.set(handle, prefetched.fetchedAt);
+            productFetchSourceByHandle.set(handle, "product-json-prefetch");
+            productRequestDurations.set(handle, prefetched.durationMs);
+            productJsonStartedAt = productJsonStartedAt === null
+              ? prefetched.startedAt : Math.min(productJsonStartedAt, prefetched.startedAt);
+            productJsonWallStartedAt = productJsonWallStartedAt === null
+              ? wallNow - prefetched.durationMs : Math.min(productJsonWallStartedAt, wallNow - prefetched.durationMs);
+            productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, wallNow);
+            phaseMetrics.productJsonPrefetchHitCount += 1;
+          } else if (prefetched) {
+            recentProductJsonByHandle.delete(handle);
+          }
+        }
         if (!productRequests.has(handle)) {
           productRequests.set(handle, (async () => {
             const requestStartedAt = performance.now();
