@@ -39,6 +39,7 @@
       };
       if (signal?.aborted || !isCurrent()) return onAbort();
       signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted || !isCurrent()) return onAbort();
       timer = setTimeout(() => {
         cleanup();
         if (!isCurrent()) reject(abortError("監視世代が変更されたため再試行を中止しました", "monitor-generation-changed"));
@@ -68,6 +69,10 @@
       const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
       let shouldRetry = false;
       try {
+        if (signal?.aborted || !isCurrent()) {
+          throw abortError("監視世代が変更されたため読み取り通信を中止しました",
+            isCurrent() ? "request-aborted" : "monitor-generation-changed");
+        }
         const response = await fetchImpl(input, { ...init, signal: controller.signal });
         if (timedOut) throw timeoutError();
         if (signal?.aborted || !isCurrent()) {
