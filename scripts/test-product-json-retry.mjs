@@ -94,6 +94,10 @@ const cartPostStart = contentSource.indexOf('fetch(shopifyAjaxPath("cart/add.js"
 assert.ok(jsonStart >= 0 && htmlStart > jsonStart, "Product JSONとHTML代替GETに再試行関数を使う");
 assert.ok(contentSource.indexOf("response.status === 404", jsonStart) > jsonStart,
   "HTTP 404をHTTP状態として保持し、再試行対象から分ける");
+assert.ok(contentSource.includes("error?.permanentHttpFailure && error.httpStatus !== 404"),
+  "429・401/403などの恒久HTTP失敗ではHTML代替GETも行わず停止する");
+assert.ok(contentSource.includes("error.httpStatus !== 404"),
+  "404だけは再試行せず、別経路のHTML代替確認を許可する");
 assert.ok(contentSource.includes("assertPurchaseGeneration();") &&
   contentSource.indexOf("assertPurchaseGeneration();", htmlStart) < cartPostStart,
   "監視世代をHTML代替取得後・カートPOST前に再確認する");
