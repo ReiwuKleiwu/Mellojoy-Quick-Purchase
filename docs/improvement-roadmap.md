@@ -105,7 +105,7 @@
 
 ## フェーズ4：Checkout遷移と順番待ちの時間短縮・安定化
 
-状態: 進行中（PR #110で時間計測を実装。Checkout遷移未到達タイムアウト・待機中エラー・二重遷移の安全停止を追加。今回の異常系E2EとCI確認待ち。実サイトの待機画面表記・実測値は未確認）。
+状態: 進行中（PR #110・#112をmainへマージし、PR CI・main CIとも成功。Checkout遷移未到達タイムアウト・待機中エラー・二重遷移の安全停止をローカルChromium E2Eで確認済み。実サイトの待機画面表記・実測値は未確認）。
 
 ### Checkout前処理
 - [ ] カート検証完了からCheckout遷移までの不要な待ち・重複処理を削減する。
@@ -265,13 +265,13 @@
 - [ ] 在庫ありVariantだけがカート追加されることをテストする。
 - [ ] カート内の商品・Variant・数量不一致をテストする。
 - [ ] 余計な商品・重複・数量違いでCheckoutへ進まないことをテストする。
-- [ ] Checkout遷移成功・未到達タイムアウト・待機中エラー・二重遷移をローカルChromium E2Eでテストする（CI確認待ち）。
+- [x] Checkout遷移成功・未到達タイムアウト・待機中エラー・二重遷移をローカルChromium E2Eでテストする（PR #112）。
 - [x] 待機列の状態表示・時間計測を、実サイトを操作しない模擬データでChromium E2Eテストする。
 - [ ] 検知のみモードでカート追加・Checkout遷移が遮断されることをテストする。
 - [x] Chromium E2E・validate・package-extension等のCIを確認する（PR #110・main pushで全件成功）。
 - [ ] 必要な実機検証は実注文・決済を行わず、検知のみモードや安全なテスト条件で行う。
-- [x] CI成功・差分レビュー後にsquash mergeする（PR #110）。
-- [x] マージ後のmainでCIと成果物を確認する（run 48097588184、artifact Mellojoy-Quick-Purchase-0.1.1）。
+- [x] CI成功・差分レビュー後にsquash mergeする（PR #110・#112）。
+- [x] マージ後のmainでCIと成果物を確認する（PR #112後のrun 48194193864：validate・chromium-e2e・package-extension成功、artifact ID 16232274435 / Mellojoy-Quick-Purchase-0.1.1）。
 
 ## フェーズ11：既知の不具合・過去の実測課題の再検証
 
