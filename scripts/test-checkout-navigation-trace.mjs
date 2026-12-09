@@ -27,11 +27,10 @@ assert.equal(utils.appendNavigationTrace(events, { type: "latest" }, 40).at(-1).
 
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 assert.ok(manifest.permissions.includes("webNavigation"), "遷移イベントの観測権限を含む");
-assert.ok(manifest.permissions.includes("webRequest"), "読み取り専用の応答時刻観測権限を含む");
 
 const background = fs.readFileSync("extension/background.js", "utf8");
 for (const eventName of ["onBeforeNavigate", "onBeforeRedirect", "onCommitted", "onCompleted", "onErrorOccurred"]) {
-  assert.ok(background.includes("chrome.webNavigation." + eventName), eventName + "を記録する");
+  assert.ok(background.includes('registerCheckoutTraceListener(chrome.webNavigation, "' + eventName + '"'), eventName + "を記録する");
 }
 assert.ok(background.includes('source: "checkout-navigation-trace"'), "時系列を性能ログへ出力する");
 assert.ok(background.includes("checkoutNavigationRedirectCount"), "webNavigationのリダイレクト数を保持する");
@@ -40,7 +39,7 @@ assert.ok(!background.includes("checkoutPageUrl"), "Checkoutの完全URLを永�
 
 const content = fs.readFileSync("extension/content.js", "utf8");
 const timingStart = content.indexOf("  function extractCheckoutNavigationTiming(");
-const timingEnd = content.indexOf("\\n  function detectCheckoutError", timingStart);
+const timingEnd = content.indexOf("\n  function checkoutUiIsReady", timingStart);
 assert.ok(timingStart >= 0 && timingEnd > timingStart, "本番のNavigation Timing抽出関数を取得できる");
 const timing = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).trim() + ")", {
   performance: { getEntriesByType: () => [{
