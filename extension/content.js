@@ -251,6 +251,10 @@
     }
     return [...found.values()];
   }
+  function isMonitorablePage(pathname, sessionStatus) {
+    return pathname === "/" ||
+      (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
+  }
   const { buildPageComparisonEvents } = globalThis.MellojoyPageComparisonUtils;
   const comparisonSeen = new Map();
   const snapshotCaptureQueued = new Set();
