@@ -190,6 +190,14 @@ async function runScenario(name, options = {}) {
     }
   });
   vm.runInContext(executable, context, { timeout: 2000 });
+  for (const code of options.prefetchedCodes || []) {
+    const candidate = candidates.find(item => item.code === code);
+    if (!candidate) throw new Error("unknown prefetched test candidate: " + code);
+    const product = makeProduct(candidate, candidates.indexOf(candidate));
+    context.recentProductJsonByHandle.set(decodeURIComponent(new URL(candidate.url).pathname.split("/").filter(Boolean).pop()), {
+      product, generation: 1, startedAt: Date.now() - 40, fetchedAt: Date.now() - 10, durationMs: 12
+    });
+  }
 
   const detectionTiming = options.detectionTiming || {
     detectionObservedAt: Date.now() - 120,
@@ -211,6 +219,12 @@ async function runScenario(name, options = {}) {
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
   return { calls, messages, result, postCount, htmlFallbackCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
 }
+
+const prefetchedSuccess = await runScenario("fresh-prefetch-reuse", { prefetchedCodes: ["Z071-6", "A035"] });
+assert.equal(prefetchedSuccess.postCount, 1, "fresh prefetch reuseでも一括追加POSTを1回だけ送る");
+assert.equal(prefetchedSuccess.productsResolved, 0, "fresh prefetch reuse時はProduct JSONを再取得しない");
+assert.equal(prefetchedSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 0, "fresh prefetch reuse時はProduct JSONの重複GETを発生させない");
+assert.equal(prefetchedSuccess.result.metrics.productJsonPrefetchHitCount, 2, "再利用件数を記録する");
 
 const success = await runScenario("success");
 assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送る: " + JSON.stringify(success.result) + " calls=" + JSON.stringify(success.calls));
