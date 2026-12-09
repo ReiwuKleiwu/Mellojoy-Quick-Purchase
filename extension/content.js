@@ -655,9 +655,10 @@
   }
   window.addEventListener("message", receivePageStateSnapshot, false);
 
-  async function startPurchase(candidate, detected, sessionStartedAt = null) {
+  async function startPurchase(candidate, detected, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
     const activeSessionStartedAt = Number(sessionStartedAt || stateCache.purchaseSession?.startedAt) || null;
+    const activeSessionId = String(sessionId || stateCache.purchaseSession?.sessionId || "");
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     try {
@@ -764,7 +765,7 @@
       const selectedVariantId = Number(form.querySelector('[name="id"]')?.value) ||
         Number(candidate.variantId || detected?.variantId) || null;
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "cart-added", sessionStartedAt: activeSessionStartedAt,
+        type: "PURCHASE_RESULT", status: "cart-added", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId,
         batchCandidates: [{
           code: candidate.code,
           name: candidate.name,
@@ -775,7 +776,7 @@
         metrics: { cartProcessMs: performance.now() - purchaseStartedAt }
       });
     } catch (error) {
-      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, reason: error?.message || "安全確認で停止しました" });
+      chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
   function shopifyAjaxPath(path) {
@@ -785,9 +786,10 @@
       !configuredRoot.startsWith("//") ? configuredRoot : "/";
     return root + String(path || "").replace(/^\/+/, "");
   }
-  async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null) {
+  async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
     const activeSessionStartedAt = Number(sessionStartedAt || stateCache.purchaseSession?.startedAt) || null;
+    const activeSessionId = String(sessionId || stateCache.purchaseSession?.sessionId || "");
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
@@ -1145,6 +1147,7 @@
         type: "PURCHASE_RESULT",
         status: "cart-added",
         sessionStartedAt: activeSessionStartedAt,
+        sessionId: activeSessionId,
         batchCandidates: verifiedCandidates.map(item => item.candidate),
         candidateResults,
         metrics: {
@@ -1209,7 +1212,7 @@
         };
       });
       chrome.runtime.sendMessage({
-        type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, reason, candidateResults,
+        type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason, candidateResults,
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
@@ -1234,11 +1237,11 @@
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) {
       invalidateMonitorRequests();
-      startPurchase(message.candidate, message.detected, message.sessionStartedAt);
+      startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode) {
       invalidateMonitorRequests();
-      startBatchPurchase(message.candidates, message.detectionTiming || {}, message.sessionStartedAt);
+      startBatchPurchase(message.candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode &&
         location.origin === "https://www.mellojoyjapan.com" && /^\/cart(?:\/|$)/.test(location.pathname)) {
@@ -1354,13 +1357,15 @@
         };
         const sessionSnapshot = await sessionSnapshotPromise;
         await chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null, cartData, cartFetchStatus: response.status,
+          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null,
+          sessionId: sessionSnapshot.purchaseSession?.sessionId || null, cartData, cartFetchStatus: response.status,
           cartFetchMs: performance.now() - startedAt
         });
       } catch (error) {
         const sessionSnapshot = await sessionSnapshotPromise;
         chrome.runtime.sendMessage({
-          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null, cartError: String(error?.message || error),
+          type: "CART_PAGE_LOADED", sessionStartedAt: Number(sessionSnapshot.purchaseSession?.startedAt) || null,
+          sessionId: sessionSnapshot.purchaseSession?.sessionId || null, cartError: String(error?.message || error),
           cartFetchMs: performance.now() - startedAt
         }).catch(() => {});
       } finally { clearTimeout(timeoutId); }

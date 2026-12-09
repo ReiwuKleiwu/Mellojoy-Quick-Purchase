@@ -33,7 +33,7 @@ const context = {
   location: { origin: "https://www.mellojoyjapan.com", pathname: "/checkout", href: "https://www.mellojoyjapan.com/checkout" },
   document,
   MutationObserver: FakeMutationObserver,
-  chrome: { storage: { local: { get() { return Promise.resolve({ purchaseSession: { startedAt: 123 } }); } } }, runtime: { sendMessage(message) { sent.push(message); return Promise.resolve({ ok: true }); } } },
+  chrome: { storage: { local: { get() { return Promise.resolve({ purchaseSession: { startedAt: 123, sessionId: "e2e-session" } }); } } }, runtime: { sendMessage(message) { sent.push(message); return Promise.resolve({ ok: true }); } } },
   performance: {
     getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; },
     getEntriesByName() { return [{ startTime: 160 }]; }
@@ -79,7 +79,8 @@ observerCallback();
 await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
 assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready"),
   "Checkout入力欄の表示を検知する");
-assert.equal(sent.at(-1).sessionStartedAt, 123, "Checkout準備完了の結果に開始セッションIDを引き継ぐ");
+assert.equal(sent.at(-1).sessionStartedAt, 123, "Checkout準備完了の結果に開始時刻を引き継ぐ");
+assert.equal(sent.at(-1).sessionId, "e2e-session", "Checkout準備完了の結果にセッション識別子を引き継ぐ");
 const sentBeforeNonCheckout = sent.length;
 
 const nonCheckoutContext = {

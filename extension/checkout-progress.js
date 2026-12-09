@@ -85,7 +85,9 @@
   let lastProgressSignature = "";
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   const purchaseSessionSnapshotPromise = chrome.storage?.local?.get
-    ? chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => Number(purchaseSession?.startedAt) || null).catch(() => null)
+    ? chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => ({
+      startedAt: Number(purchaseSession?.startedAt) || null, sessionId: String(purchaseSession?.sessionId || "")
+    })).catch(() => null)
     : Promise.resolve(null);
   // MutationObserver may report queue transitions back-to-back. Serialize message
   // delivery and wait for the background's storage acknowledgement so a later
@@ -103,8 +105,9 @@
       ...diagnostics, observedAt: Date.now(), pageUrl: location.href
     };
     progressSendQueue = progressSendQueue.then(async () => {
-      const sessionStartedAt = await purchaseSessionSnapshotPromise;
-      if (sessionStartedAt) message.sessionStartedAt = sessionStartedAt;
+      const sessionSnapshot = await purchaseSessionSnapshotPromise;
+      if (sessionSnapshot?.startedAt) message.sessionStartedAt = sessionSnapshot.startedAt;
+      if (sessionSnapshot?.sessionId) message.sessionId = sessionSnapshot.sessionId;
       const acknowledgement = await chrome.runtime.sendMessage(message);
       if (acknowledgement?.ok === false) {
         window.__mellojoyCheckoutProgressDiagnostics ||= [];
@@ -119,7 +122,7 @@
         eventId: message.eventId, state, delivered: true, saved: true
       });
       if (state === "checkout-ready") {
-        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready", sessionStartedAt });
+        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready", sessionStartedAt: sessionSnapshot?.startedAt || null, sessionId: sessionSnapshot?.sessionId || null });
       }
     }).catch(error => {
       window.__mellojoyCheckoutProgressDiagnostics ||= [];
