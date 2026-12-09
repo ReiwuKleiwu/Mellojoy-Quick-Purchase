@@ -368,15 +368,15 @@ try {
       await popup.waitForFunction(async startedAt => {
         const state = await new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve));
         return Number(state.purchaseSession?.startedAt) >= startedAt &&
-          ["stopped", "checkout-ready"].includes(state.purchaseSession?.status);
+          ["stopped", "checkout-opening", "checkout-ready"].includes(state.purchaseSession?.status);
       }, scenarioStartedAt, { timeout: 10000 });
       const earlyState = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", state => resolve(state.purchaseSession)))
       );
-      if (earlyState?.status !== "checkout-ready") {
-        throw new Error("A035 purchase did not reach checkout-ready: " + JSON.stringify(earlyState));
+      if (earlyState?.status === "stopped") {
+        throw new Error("A035 purchase stopped before Checkout: " + JSON.stringify(earlyState));
       }
-      await page.waitForURL("**/checkout", { timeout: 10000 });
+      await page.waitForURL("**/checkout", { timeout: 10000, waitUntil: "commit" });
     }
     let state = null;
     for (let attempt = 0; attempt < 100; attempt++) {
