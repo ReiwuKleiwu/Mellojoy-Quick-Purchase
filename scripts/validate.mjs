@@ -850,3 +850,5 @@ assert.ok(popupScript.includes("const textureChoices ="), "種類・手触りを
 assert.ok(popupScript.includes("markDiscoveryRegistered(latest.discoveredProducts || [], item, \"registered\")"), "新規登録後に検出商品を一覧から除外すること");
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
+
+// Keep Checkout progress and navigation-trace persistence on the shared purchase queue.
