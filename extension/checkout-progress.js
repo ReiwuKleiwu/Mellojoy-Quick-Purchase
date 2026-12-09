@@ -174,7 +174,10 @@
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", inspect, { once: true });
   }
-  chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
+  const sessionRead = globalThis.chrome?.storage?.local?.get
+    ? globalThis.chrome.storage.local.get("purchaseSession")
+    : Promise.resolve({});
+  sessionRead.then(({ purchaseSession }) => {
     activeSessionId = String(purchaseSession?.sessionId || "");
     sessionIdentityLoaded = true;
     inspect();
