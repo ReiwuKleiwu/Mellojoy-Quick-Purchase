@@ -467,9 +467,11 @@ assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verified
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
-assert.ok(!contentScript.includes("variant.available !== true") && !contentScript.includes("在庫ありと判断できる表示がありません"), "在庫状態を購入可否の必須条件にしないこと");
-assert.ok(background.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示が売り切れ・不明でも商品候補の照合を継続すること");
-assert.ok(background.includes('if (productPage) {'), "旧単品フローでも商品ページの在庫表示を必須にしないこと");
+assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
+assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
+assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
+assert.ok(background.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
+assert.ok(background.includes('if (productPage) {'), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
 const resolverBundle = productIdentityBundle;
@@ -489,10 +491,10 @@ const noSkuMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...d
 assert.equal(noSkuMatch.reasonCode, "product-code-unconfirmed", "商品名にもSKUにも登録コードがなければVariantが1件でも停止すること");
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, sku: "Z072-15" }] }, null, "mellojoy-souffle").reasonCode, "product-code-unconfirmed", "商品名にコードがなく別SKUだけの場合は停止すること");
 const unavailableMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, available: false }] }, null, "mellojoy-souffle");
-assert.equal(unavailableMatch.status, "matched", "available=falseでも商品識別情報が一致すればカート追加へ進めること");
+assert.equal(unavailableMatch.status, "matched", "available=falseでも商品識別だけは成立し得る（購入許可を意味しない）こと");
 assert.equal(unavailableMatch.observations.availabilityValues[0].available, false, "available=falseを診断情報として保持すること");
 const unknownAvailabilityMatch = resolverBundle.resolveProductVariant(dynamicCandidate, { ...dynamicProduct, variants: [{ ...dynamicVariant, available: undefined }] }, null, "mellojoy-souffle");
-assert.equal(unknownAvailabilityMatch.status, "matched", "在庫情報の欠落だけでは停止しないこと");
+assert.equal(unknownAvailabilityMatch.status, "matched", "在庫情報欠落時も識別結果と在庫可否を分離して保持すること");
 const optionMismatch = resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "抹茶" }, dynamicProduct, null, "mellojoy-souffle");
 assert.equal(optionMismatch.status, "matched", "variantが一意ならoption不一致だけでは停止しないこと");
 assert.equal(optionMismatch.observations.optionMatched, false, "option不一致を診断情報に残すこと");
