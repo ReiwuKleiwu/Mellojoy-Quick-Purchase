@@ -343,7 +343,7 @@
 
 ## 2026-12-09追補：リポジトリ総合監査
 
-- [ ] AUD-001：purchaseSessionの全更新経路を共通直列キューへ統一し、Checkout到達・タイムアウト・手動結果記録の競合テストを追加する。
+- [ ] AUD-001：実装PRでpurchaseSessionの更新経路を共通Coordinatorへ集約し、sessionId / generation / revisionで古いイベントを拒否。Checkout到達・タイムアウト・順番待ち・手動結果・リセットの競合テストを追加。CI・Squash Merge・main成果物確認待ち。詳細：[AUD-001実装記録](aud-001-purchase-session-serialization.md)。
 - [ ] AUD-002：review-uploadの大容量バックアップ・実測ログをGit管理から外す方針を確定し、.gitignoreと安全な共有手順を整備する。既存ファイル削除や履歴変更はデータ保全確認後に行う。
 - [ ] AUD-003：README・仕様書・テスト計画・性能計測ガイドのSKU / Variant ID / 商品名 / 数量の説明を現行実装へ統一する。
 - [ ] AUD-009：Open PR #99 / #63 / #53の最新mainとの競合と実装整合性を確認する。
