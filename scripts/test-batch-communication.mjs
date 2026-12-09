@@ -27,6 +27,7 @@ function makeProduct(candidate, index) {
   return {
     handle: decodeURIComponent(new URL(candidate.url).pathname.split("/").filter(Boolean).pop()),
     title: candidate.name,
+    available: true,
     variants: [{
       id: optionsVariantId(candidate, index),
       sku: candidate.code,
