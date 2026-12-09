@@ -1,52 +1,61 @@
-importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
+importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "purchase-session-utils.js");
 importScripts("checkout-navigation-trace-utils.js");
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
-// Checkout進捗とwebNavigation計測は同じキューでpurchaseSessionを更新し、古い状態の上書きを防ぐ。
-let purchaseQueue = Promise.resolve();
+const purchaseSessionCoordinator = globalThis.MellojoyPurchaseSessionUtils.createPurchaseSessionCoordinator({
+  get: keys => chrome.storage.local.get(keys),
+  set: values => chrome.storage.local.set(values)
+});
+function enqueuePurchaseSessionTask(task) {
+  return purchaseSessionCoordinator.run(task);
+}
+function createPurchaseSessionIdentity(state) {
+  const uuid = globalThis.crypto?.randomUUID?.() || "";
+  return globalThis.MellojoyPurchaseSessionUtils.createSessionIdentity(
+    state?.purchaseSessionGeneration, uuid
+  );
+}
 
 function recordCheckoutNavigationEvent(tabId, event) {
-  purchaseQueue = purchaseQueue.then(async () => {
-    const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-    if (!purchaseSession || purchaseSession.tabId !== tabId ||
-        !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
+  return enqueuePurchaseSessionTask(async mutatePurchaseSession => {
     const observedAt = Number(event.observedAt) || Date.now();
-    const requestedAt = Number(purchaseSession.checkoutNavigationRequestedAt) || 0;
-    if (!requestedAt || observedAt < requestedAt || observedAt - requestedAt > 120000) return;
-    const trace = event.type === "navigation-start" ? [] :
-      (Array.isArray(purchaseSession.checkoutNavigationTrace) ? purchaseSession.checkoutNavigationTrace : []);
-    const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
-      ...event, observedAt,
-      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
-        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null
-    });
-    const next = { ...purchaseSession, checkoutNavigationTrace: nextTrace };
-    if (event.type === "navigation-start") {
-      next.checkoutNavigationStartedAt = observedAt;
-      next.checkoutNavigationFirstResponseMs = null;
-      next.checkoutNavigationFirstResponseStatus = null;
-      next.checkoutNavigationCommittedAt = null;
-      next.checkoutNavigationCompletedAt = null;
-      next.checkoutNavigationError = "";
-    }
-    if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
-      next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
-      next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
-    }
-    if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) {
-      next.checkoutNavigationCommittedAt = observedAt;
-    }
-    if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
-    if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
-    next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
-    await chrome.storage.local.set({ purchaseSession: next });
-    addPerformanceMetric({
-      source: "checkout-navigation-trace", ...event, observedAt,
-      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
-        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null,
-      redirectCount: next.checkoutNavigationRedirectCount || 0
-    }).catch(() => {});
+    let metric = null;
+    const result = await mutatePurchaseSession(current => {
+      if (!current || current.tabId !== tabId ||
+          !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(current.status)) return null;
+      const requestedAt = Number(current.checkoutNavigationRequestedAt) || 0;
+      if (!requestedAt || observedAt < requestedAt || observedAt - requestedAt > 120000) return null;
+      const trace = event.type === "navigation-start" ? [] :
+        (Array.isArray(current.checkoutNavigationTrace) ? current.checkoutNavigationTrace : []);
+      const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
+        ...event, observedAt,
+        elapsedFromRequestMs: Math.max(0, observedAt - requestedAt)
+      });
+      const next = { ...current, checkoutNavigationTrace: nextTrace };
+      if (event.type === "navigation-start") {
+        next.checkoutNavigationStartedAt = observedAt;
+        next.checkoutNavigationFirstResponseMs = null;
+        next.checkoutNavigationFirstResponseStatus = null;
+        next.checkoutNavigationCommittedAt = null;
+        next.checkoutNavigationCompletedAt = null;
+        next.checkoutNavigationError = "";
+      }
+      if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
+        next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
+        next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
+      }
+      if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) next.checkoutNavigationCommittedAt = observedAt;
+      if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
+      if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
+      next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
+      metric = {
+        source: "checkout-navigation-trace", ...event, observedAt,
+        elapsedFromRequestMs: Math.max(0, observedAt - requestedAt),
+        redirectCount: next.checkoutNavigationRedirectCount || 0
+      };
+      return { session: next };
+    }, { statuses: ["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"] });
+    if (result.ok && metric) addPerformanceMetric(metric).catch(() => {});
   }).catch(() => {});
-  return purchaseQueue;
 }
 
 function navigationTraceEvent(type, details, extra = {}) {
@@ -388,24 +397,27 @@ function addPerformanceMetric(metrics) {
   return communicationLogQueue;
 }
 async function stopCheckoutNavigation(reason, failureCode) {
-  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-  if (!purchaseSession || purchaseSession.status !== "checkout-opening" || purchaseSession.checkoutPageArrivedAt) return false;
-  const stoppedAt = Date.now();
+  const result = await enqueuePurchaseSessionTask(mutatePurchaseSession => mutatePurchaseSession(current => {
+    if (!current || current.status !== "checkout-opening" || current.checkoutPageArrivedAt) return null;
+    const stoppedAt = Date.now();
+    return {
+      session: {
+        ...current, status: "stopped", reason,
+        checkoutNavigationFailedAt: stoppedAt, checkoutNavigationFailureCode: failureCode,
+        candidateResults: updatePurchaseCandidateResults(current.candidateResults,
+          item => ["cart-verified", "checkout-opening"].includes(item.status),
+          { status: "checkout-navigation-failed", stage: "checkout", reason }),
+        updatedAt: stoppedAt
+      },
+      storage: { status: "Checkout遷移失敗・安全停止" }
+    };
+  }, { statuses: ["checkout-opening"] }));
+  if (!result.ok) return false;
   await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
-  await chrome.storage.local.set({
-    purchaseSession: {
-      ...purchaseSession, status: "stopped", reason,
-      checkoutNavigationFailedAt: stoppedAt, checkoutNavigationFailureCode: failureCode,
-      candidateResults: updatePurchaseCandidateResults(purchaseSession.candidateResults,
-        item => ["cart-verified", "checkout-opening"].includes(item.status),
-        { status: "checkout-navigation-failed", stage: "checkout", reason }),
-      updatedAt: stoppedAt
-    },
-    status: "Checkout遷移失敗・安全停止"
-  });
+  const session = result.session;
   addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
   notifyDiscordEvent("購入失敗", "Checkoutへの遷移を安全停止", reason,
-    "checkout-navigation-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+    "checkout-navigation-stop|" + String(session.sessionId || session.startedAt || session.tabId || "session")).catch(() => {});
   await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
   return true;
 }
