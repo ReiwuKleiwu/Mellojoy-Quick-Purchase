@@ -353,10 +353,9 @@ for (const item of catalog) {
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
-const syncPurchaseFlags = new Function(popupScript.slice(
-  popupScript.indexOf("function syncPurchaseFlags("),
-  popupScript.indexOf("\nasync function ensureSeedCatalog", popupScript.indexOf("function syncPurchaseFlags("))
-) + "\nreturn syncPurchaseFlags;")();
+const popupStateUtilsScript = fs.readFileSync("extension/popup-state-utils.js", "utf8");
+const popupStateUtils = new Function(popupStateUtilsScript + "\nreturn globalThis.MellojoyPopupStateUtils;")();
+const { syncPurchaseFlags } = popupStateUtils;
 const flagFixture = [
   { code: "A035", status: "未確認" },
   { code: "Z002", status: "未確認" },
