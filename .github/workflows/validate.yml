@@ -109,52 +109,10 @@ jobs:
         run: node scripts/test-page-state-bridge.mjs
       - name: Test page state candidate normalization
         run: node scripts/test-page-state-utils.mjs
-      - name: Check JavaScript syntax
-        run: |
-          node --check extension/background.js
-          node --check extension/purchase-session-queue-utils.js
-          node --check scripts/test-purchase-session-queue.mjs
-          node --check extension/content.js
-          node --check extension/purchase-network-utils.js
-          node --check extension/monitor-network-utils.js
-          node --check extension/product-json-diagnostics.js
-          node --check extension/product-json-snapshot-utils.js
-          node --check extension/product-json-collection-utils.js
-          node --check extension/product-page-html-utils.js
-          node --check extension/product-identity-utils.js
-          node --check extension/purchase-decision-utils.js
-          node --check extension/cart-validation-utils.js
-          node --check scripts/test-product-page-html.mjs
-          node --check scripts/test-product-json-collection.mjs
-          node --check scripts/test-product-json-snapshots.mjs
-          node --check scripts/test-product-json-diagnostics.mjs
-          node --check scripts/test-monitor-network-cancellation.mjs
-          node --check scripts/test-checkout-queue-diagnostics.mjs
-          node --check scripts/test-checkout-navigation-trace.mjs
-          node --check extension/checkout-navigation-trace-utils.js
-          node --check extension/checkout-progress.js
-          node --check scripts/test-checkout-progress.mjs
-          node --check extension/page-bridge.js
-          node --check extension/page-state-utils.js
-          node --check extension/thumbnail-utils.js
-          node --check extension/official-thumbnail-collector.js
-          node --check scripts/test-thumbnail-collector.mjs
-          node --check extension/discovery-utils.js
-          node --check scripts/test-discovery-utils.mjs
-          node --check extension/backup-utils.js
-          node --check extension/discord-webhook-utils.js
-          node --check scripts/test-discord-webhook-utils.mjs
-          node --check scripts/test-discord-event-notifications.mjs
-          node --check extension/performance-log-utils.js
-          node --check scripts/test-performance-log-utils.mjs
-          node --check extension/catalog-migration-utils.js
-          node --check extension/catalog-sync-utils.js
-          node --check scripts/test-catalog-sync.mjs
-          node --check scripts/test-catalog-snapshot-checkout.mjs
-          node --check scripts/test-catalog-migration.mjs
-          node --check extension/popup.js
-          node --check scripts/test-detection-only-mode.mjs
-          node --check scripts/test-chromium-e2e.mjs
+      - name: Check all tracked JavaScript syntax
+        run: npm run check:syntax
+      - name: Validate Manifest and dependency references
+        run: npm run test:manifest
 
   chromium-e2e:
     runs-on: ubuntu-24.04
