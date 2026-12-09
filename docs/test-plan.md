@@ -63,6 +63,7 @@ GitHub Actionsで次を実行する。
 - Variant ID未登録：一意なVariant子コード、完全一致SKU、完全オプション組、単一Variantの各解決ルートを検証する
 - SKUと完全オプション組の競合、Variant IDと公式商品コードの矛盾、複数候補の曖昧判定を拒否する
 - SKU・variant titleが欠落した商品でもvariant ID・商品名・数量が一致したカートを許可
+- 購入可能判定では`available === true`と`inventoryVerified === true`を要求し、在庫確認時刻が5秒を超えて古い場合はカートpayload生成を拒否
 - 商品不足、余分な商品行、variant ID違い、数量違いの拒否。SKU・variant titleの欠落や不一致だけでは拒否しない
 - 並列商品照合・一括POST・在庫状態の診断記録・応答不明時の再送禁止の静的検査
 
