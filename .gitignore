@@ -1,0 +1,3 @@
+# Local review uploads: do not add raw logs, screenshots, backups, or personal environment data.
+/review-upload/*
+!/review-upload/README.md
