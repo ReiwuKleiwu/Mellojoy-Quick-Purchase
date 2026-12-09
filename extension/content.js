@@ -873,8 +873,6 @@
             if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
             const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
             const controller = linkedRequest.controller;
-            let timedOut = false;
-            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 5000);
             const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js");
             const requestUrl = new URL(requestPath, location.origin).href;
             let response = null;
@@ -905,7 +903,7 @@
               return product;
             } catch (error) {
               // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
-              if (error?.name !== "AbortError" || timedOut) {
+              if (error?.name !== "AbortError" || error?.timedOut) {
                 try {
                   const metrics = await MellojoyProductJsonDiagnostics.createFailureMetric({
                     productCode, handle, requestUrl, response, error,
@@ -982,7 +980,6 @@
                 htmlRequest.cleanup();
               }
             } finally {
-              clearTimeout(timeout);
               linkedRequest.cleanup();
               const requestFinishedAt = performance.now();
               productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
