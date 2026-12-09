@@ -1,4 +1,5 @@
 importScripts("performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js");
+importScripts("discord-webhook-utils.js");
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
 const DEFAULTS = {
@@ -1270,4 +1271,34 @@ chrome.alarms.onAlarm.addListener(async alarm => {
     return;
   }
   await runProductJsonCollection();
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SAVE_DISCORD_WEBHOOK" || message?.type === "TEST_DISCORD_WEBHOOK") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
+  }
+  if (message?.type === "SAVE_DISCORD_WEBHOOK") {
+    (async () => {
+      const value = globalThis.MellojoyDiscordWebhookUtils.normalizeWebhookUrl(message.url);
+      if (value) await chrome.storage.local.set({ discordWebhookUrl: value });
+      else await chrome.storage.local.remove("discordWebhookUrl");
+      return { ok: true, configured: Boolean(value) };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "Webhook URLを保存できませんでした。").slice(0, 120)
+    }));
+    return true;
+  }
+  if (message?.type === "TEST_DISCORD_WEBHOOK") {
+    (async () => {
+      const { discordWebhookUrl = "" } = await chrome.storage.local.get("discordWebhookUrl");
+      return await globalThis.MellojoyDiscordWebhookUtils.sendTestWebhook(discordWebhookUrl, fetch);
+    })().then(sendResponse).catch(() => sendResponse({
+      ok: false, reason: "Discordへの接続テストに失敗しました。"
+    }));
+    return true;
+  }
 });

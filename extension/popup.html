@@ -93,6 +93,17 @@
       <div id="communicationSummary" class="communication-summary">通信待機中</div>
       <div id="communicationLog" class="communication-log" aria-live="polite"><p>監視開始後、送受信ログがここに表示されます。</p></div>
     </section>
+    <section class="backup-section discord-settings">
+      <div class="section-head"><h2>Discord通知</h2></div>
+      <label for="discordWebhookUrl">Discord Webhook URL</label>
+      <input id="discordWebhookUrl" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." />
+      <div class="backup-actions">
+        <button id="saveDiscordWebhook" type="button" class="small-button">Webhook URLを保存</button>
+        <button id="testDiscordWebhook" type="button" class="small-button">接続テストを送信</button>
+      </div>
+      <p id="discordWebhookStatus" class="hint" aria-live="polite">未設定。接続テストを送るまではDiscordへ通信しません。</p>
+      <p class="hint">URLはこのPCの拡張機能内に保存し、Git・ログ・バックアップには含めません。ただしローカル保存のため、PC上の開発者ツール等から確認できる可能性があります。Webhook URLを知る人は通知を送信できるため、共有しないでください。</p>
+    </section>
     <section>
       <div class="section-head"><h2>商品カタログ</h2><span id="candidateCount" class="count">0件</span></div>
       <button id="fetchThumbnails" type="button" class="small-button thumbnail-fetch">公式画像を取得・更新</button>
@@ -128,6 +139,7 @@
   <script src="performance-log-utils.js"></script>
   <script src="product-json-snapshot-utils.js"></script>
   <script src="backup-utils.js"></script>
+  <script src="discord-webhook-utils.js"></script>
   <script src="catalog-sync-utils.js"></script>
   <script src="catalog-migration-utils.js"></script>
   <script src="product-json-collection-utils.js"></script>
