@@ -11,9 +11,10 @@ const flagFixture = [
   { code: "A001-2", parentCode: "A001", status: "コード不一致" },
   { code: "B001", status: "未確認" }
 ];
-assert.deepEqual(JSON.parse(JSON.stringify(syncPurchaseFlags(flagFixture, [
+const flagResults = JSON.parse(JSON.stringify(syncPurchaseFlags(flagFixture, [
   { groupCode: "A001", variantCode: "A001-1" }
-]).map(item => [item.code, item.enabledForPurchase])), [
+]).map(item => [item.code, item.enabledForPurchase])));
+assert.deepEqual(flagResults, [
   ["A001", false], ["A001-1", true], ["A001-2", false], ["B001", false]
 ], "希望した子Variantだけを購入ONにし、親シリーズ・不一致・未希望商品をOFFにする");
 assert.equal(syncPurchaseFlags(flagFixture, ["A001-1"])[1].enabledForPurchase, true,
