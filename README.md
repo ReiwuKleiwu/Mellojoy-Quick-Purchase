@@ -119,6 +119,7 @@ EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実�
 - [開発仕様](docs/specification.md)
 - [テスト計画](docs/test-plan.md)
 - [HTML / Ajax性能計測ガイド](docs/performance-measurement.md)
+- [AUD-001：購入セッション更新の直列化](docs/aud-001-purchase-session-serialization.md)
 
 
 ## リポジトリ総合監査
