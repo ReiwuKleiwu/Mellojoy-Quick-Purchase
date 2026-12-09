@@ -298,6 +298,9 @@ const d002 = catalog.find(item => item.code === "D002");
 assert.equal(d002?.name, "スターウィッシュツリー ぬいぐるみブリスターパック", "D002の登録名を保持すること");
 assert.equal(d002?.variantId, 51281641570544, "D002の共有variant IDを保持すること");
 assert.equal(d002?.enabledForPurchase, false, "D002は初期状態で購入OFFにすること");
+assert.equal(d002?.imageUrl, "https://www.mellojoyjapan.com/cdn/shop/files/img_v3_02182_ebcb3c95-a4a5-4441-80b5-a7bbe4f4fdfg.png?v=1796433115&width=900", "D002の公式サムネイルURLを保持すること");
+assert.equal(d002?.manualImageUrl, d002?.imageUrl, "D002の手動サムネイル割り当てを自動取得から保護すること");
+assert.equal(d002?.thumbnailSource, "manual-library", "D002のサムネイル取得元を記録すること");
 
 const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
