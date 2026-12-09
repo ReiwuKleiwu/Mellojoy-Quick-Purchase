@@ -48,15 +48,15 @@ assert.ok(payload.content.length <= 1900);
 const completedPayload = api.createEventPayload({
   label: "購入完了", title: "注文完了を確認", message: "公式サイトで注文完了を手動確認しました。"
 });
-assert.ok(completedPayload.content.endsWith("\\n# 購入完了"), "購入完了通知の末尾にDiscord見出しを付けること");
+assert.ok(completedPayload.content.endsWith("\n# 購入完了"), "購入完了通知の末尾にDiscord見出しを付けること");
 const failedPayload = api.createEventPayload({
   label: "購入失敗", title: "購入失敗を記録", message: "注文を完了できませんでした。"
 });
-assert.ok(failedPayload.content.endsWith("\\n# 購入失敗"), "購入失敗通知の末尾にDiscord見出しを付けること");
+assert.ok(failedPayload.content.endsWith("\n# 購入失敗"), "購入失敗通知の末尾にDiscord見出しを付けること");
 const ordinaryPayload = api.createEventPayload({
   label: "Checkout到達", title: "Checkout画面に到達", message: "注文確定は行っていません。"
 });
-assert.ok(!ordinaryPayload.content.includes("\\n# "), "通常通知には結果見出しを付けないこと");
+assert.ok(!ordinaryPayload.content.includes("\n# "), "通常通知には結果見出しを付けないこと");
 assert.ok(!payload.content.includes(valid));
 let request;
 const sent = await api.sendEventWebhook(valid, { label: "在庫ありVariant確定", title: "在庫ありVariantを確認", message: "Z072-2 / Variant ID 49841091936496" }, async (url, options) => {
