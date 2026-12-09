@@ -70,8 +70,9 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 - Checkout進捗、navigation trace、カート検証、購入結果、タイムアウト、検知開始、手動結果記録、Popupリセットを共通キューに統合。
 - 新しい一括セッションにUUIDを発行し、Checkout遷移前にtab-scoped sessionStorageへ識別子を同期。遅延した古いメッセージはsessionId / startedAt / tabId / statusで拒否。
 - Popupのバックアップ復元ではpurchaseSessionを一括Storage保存から除外し、直接書き換えを防止。
-- 競合ユニットテスト、既存ユニットテスト、Chromium E2Eが成功した状態でPR #131をSquash Mergeする予定。
-- CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48257849425
+- PR #131は2026-12-09にSquash Merge完了。共通直列キュー・最新Storage再読込・世代／タブ／状態ガードをmainへ反映。
+- PR #134でPopupの手動結果記録に表示中のセッション識別子を引き継ぐ追加ガードをSquash Merge。
+- main CIでValidate / Chromium E2E / Package Extensionの全ジョブ成功を確認。詳細は下記「完了確認」を参照。
 
 **完了確認（2026-12-09）**
 - PR #131で共通直列キュー・最新Storage再読込・世代／タブ／状態ガードを導入してSquash Merge。
@@ -239,28 +240,23 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 
 ### AUD-009 / P2：未マージPRの重複・競合を管理する
 
-**確認できたこと**
-- mainに対してPR #99（在庫判定・優先順位）、PR #63（公式サムネイル手動取得）、PR #53（D002サムネイル）がOpen。
-- PR #99はcontent.js / manifest.json / validate workflowを変更し、今回の監査対象の購入判断・Manifest・CIに重なる。
-- PR #63はpopup.html / popup.js、PR #53はcatalog.json / product-catalog.md / validate.mjsを変更する。
+**当初の確認事項**
+- PR #99：在庫判定・優先順位切り替え。content.js / manifest.json / validate workflowを変更。
+- PR #63：公式サムネイル手動取得の時間制限解除。popup.html / popup.jsを変更。
+- PR #53：D002公式サムネイル登録。catalog.json / product-catalog.md / validate.mjsを変更。
+- いずれも古いmainを基点としていたため、そのまま同時マージせず、現行mainの実装と重複・差分を確認する必要があった。
 
-**改善**
-- AUD-001やファイル分割に着手する前に、各PRの差分・CI・最新mainとの競合を確認する。
-- PR #99は購入ゲートの変更内容を仕様・テストと照合し、優先順位フォールバックが誤購入を起こさないか確認する。
-- PR #63 / #53は古いmainを基点にしていないか確認し、必要なら最新mainへ更新してからマージ判断する。
-- 同じファイルを複数PRで同時に変更しない。PRの順序を決める。
+**2026-12-09 整理結果**
+- PR #99は未マージでクローズ。現行mainには後続の購入判定実装が存在し、`purchase-decision-utils.js` がProduct JSONと選択Variant双方の在庫true、在庫確認済みフラグ、5秒以内の鮮度を確認する。確認済み売り切れだけを次順位へ進め、在庫不明・通信失敗は保留する。関連ユニットテストとChromium E2Eを現行mainのCIで継続検証しているため、古いPRの差分は再適用しない。
+- PR #63は未マージでクローズ。現行mainの `official-thumbnail-collector.js` では11:55〜12:10の時間制限を設けず、当日の監視中だけ画像取得を停止する。手動取得の時間制限解除は後続実装に取り込まれているため、古いpopup差分は再適用しない。
+- PR #53はPR #141と同じD002画像登録内容だったため、重複PRとしてクローズ。PR #141を最新main基点で再構成し、公式画像URL・`manualImageUrl`・`thumbnailSource: manual-library` と検証を含めてSquash Mergeした（commit `716335be2e95ddc8b850b3fbc102aee6a7e9e592`）。D002の `enabledForPurchase: false` は維持。
+- PR #141のPR CIとmain push CIでValidate / Chromium E2E / Package Extensionがすべて成功。mainのZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
+- PR #133はAUD-001の古い完了記録を追加する内容で、現行mainに既に完了確認が存在するため、今回の監査記録更新で置き換える。重複更新として別途クローズする。
 
-**実装状況（2026-12-09追記）**
-- PR #99の在庫優先判定は古いmainからの直接マージを避け、現行のVariant ID優先照合・5秒鮮度ゲートに合わせてPR #140として再設計。
-- PR #63の手動公式画像取得は最新mainを基点にPR #139として再実装。時間帯制限を撤去しつつ監視確定中の取得停止・公式URL制限を維持。
-- PR #53のD002画像は公式商品ページの画像とCDNファイル名／バージョンを照合し、PR #141で手動割当として復元。D002は購入OFFを維持。
-- PR #139 / #140 / #141のPR CIはすべて成功。各旧PR #63 / #99 / #53は新PRで置き換え、古い差分をマージせずクローズ。AUD-009完了。
-
-**受け入れテスト**
-- 各PRの差分が最新mainに適用できる。
-- すべてのCIが成功する。
-- 同一責務の二重実装・重複設定・古いカタログ値が残らない。
-
+**完了判定**
+- #99 / #63の古い差分を現行mainへ無条件に再適用しないことを確認。
+- D002の画像登録は最新main基点のPR #141だけをマージし、#53の重複を解消。
+- 同一ファイルを変更する未マージPRの重複状態を解消。
 ## 3. 実施順序（改善ロードマップ）
 
 | 順番 | 作業 | 優先度 | 主な成果物 |
