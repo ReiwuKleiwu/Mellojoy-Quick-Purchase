@@ -361,6 +361,11 @@ try {
         variantMappings: {}
       }, resolve);
     }), { tabId, candidate: a035Candidate, scenarioStartedAt });
+    // Register the navigation waiter before starting the purchase. The state may reach
+    // checkout-ready before the next storage poll, so attaching waitForURL afterward can miss it.
+    const checkoutNavigation = scenario === "valid"
+      ? page.waitForURL("**/checkout", { timeout: 10000, waitUntil: "commit" })
+      : null;
     await popup.evaluate(({ tabId, candidate }) => chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [candidate],
@@ -378,7 +383,7 @@ try {
       if (earlyState?.status === "stopped") {
         throw new Error("A035 purchase stopped before Checkout: " + JSON.stringify(earlyState));
       }
-      await page.waitForURL("**/checkout", { timeout: 10000, waitUntil: "commit" });
+      await checkoutNavigation;
     }
     let state = null;
     for (let attempt = 0; attempt < 100; attempt++) {
