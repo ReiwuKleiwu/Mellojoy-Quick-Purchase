@@ -8,10 +8,6 @@
       return false;
     }
   }
-  function isWithinOfficialWindow(hour, minute) {
-    const totalMinutes = Number(hour) * 60 + Number(minute);
-    return Number.isFinite(totalMinutes) && totalMinutes >= 715 && totalMinutes < 730;
-  }
   function extractProductCodes(...values) {
     const codes = new Set();
     const pattern = /(?:^|[^A-Z0-9])((?:A|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
@@ -85,7 +81,7 @@
     });
   }
   root.MellojoyThumbnailUtils = Object.freeze({
-    isOfficialImageUrl, isWithinOfficialWindow, extractProductCodes, extractOfficialProductImage, applyAuto, applyManual, clearManual,
+    isOfficialImageUrl, extractProductCodes, extractOfficialProductImage, applyAuto, applyManual, clearManual,
     assignedImageUrls, pruneAssignedImages
   });
 })(globalThis);

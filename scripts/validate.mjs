@@ -585,7 +585,6 @@ assert.ok(background.includes("detectionToCartMs"), "商品検知からカート
 assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
 assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10:00未満に限定すること");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
-assert.ok(thumbnailUtils.includes("totalMinutes < 730"), "画像取得も12:10ちょうどで終了すること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
 assert.ok(contentScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
@@ -796,9 +795,8 @@ assert.ok(popupHtml.includes('id="imageLibraryList"'), "画像ライブラリ表
 assert.ok(popupHtml.includes('src="thumbnail-utils.js"'), "サムネイル共通処理をポップアップから読み込むこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動割り当て元を記録すること");
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
-assert.ok(thumbnailUtils.includes("totalMinutes >= 715 && totalMinutes < 730"), "公式画像取得を日本時間11:55〜12:10に制限すること");
 assert.ok(thumbnailCollector.includes("if (enabled && dailyConfirmedDate === today)") && thumbnailCollector.includes("productUrl.hostname !== \"www.mellojoyjapan.com\""), "公式画像収集は監視中を避け、日本公式URLだけを取得すること");
-assert.ok(thumbnailCollector.includes("isWithinOfficialWindow"), "ポップアップからの画像取得に時間制限を適用すること");
+assert.ok(!thumbnailCollector.includes("isWithinOfficialWindow"), "手動の公式画像取得に時間帯制限を設けないこと");
 assert.ok(thumbnailCollector.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
 assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
