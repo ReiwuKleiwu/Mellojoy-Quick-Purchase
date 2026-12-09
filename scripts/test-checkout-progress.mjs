@@ -33,7 +33,7 @@ const context = {
   location: { origin: "https://www.mellojoyjapan.com", pathname: "/checkout", href: "https://www.mellojoyjapan.com/checkout" },
   document,
   MutationObserver: FakeMutationObserver,
-  chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve(); } } },
+  chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve({ ok: true }); } } },
   performance: {
     getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; },
     getEntriesByName() { return [{ startTime: 160 }]; }
@@ -44,30 +44,39 @@ const context = {
 };
 vm.runInNewContext(source, context);
 assert.equal(sent.length, 0, "body生成前は誤った到着イベントを送らない");
+async function waitForSent(predicate, message) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (predicate()) return;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.ok(predicate(), message);
+}
 
 document.body = {
   innerText: "現在の待ち時間：約26分です。順番待ちをしています。",
   fields: []
 };
 listeners.DOMContentLoaded();
+// Progress messages are intentionally serialized and acknowledged asynchronously.
+await waitForSent(() => sent.length >= 2, "到着・順番待ちイベントの非同期送信が完了する");
 assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
   "DOMContentLoaded直後に到着・順番待ちを検知する");
 assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
 observerCallback();
-await new Promise(resolve => queueMicrotask(resolve));
+await waitForSent(() => sent.some(item => item.queueEstimateText === "14分"), "待ち時間更新イベントの送信が完了する");
 assert.equal(sent.at(-1).queueEstimateText, "14分", "待ち時間表示の更新を追跡する");
 
 document.body.innerText = "Checkout";
 observerCallback();
-await new Promise(resolve => queueMicrotask(resolve));
+await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
 assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
 
 document.body.innerText = "連絡先";
 document.body.fields = [];
 observerCallback();
-await new Promise(resolve => queueMicrotask(resolve));
+await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
 assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready"),
   "Checkout入力欄の表示を検知する");
 const sentBeforeNonCheckout = sent.length;

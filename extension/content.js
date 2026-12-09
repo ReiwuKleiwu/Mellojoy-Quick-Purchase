@@ -9,6 +9,8 @@
   let scanQueued = false, purchaseBusy = false;
   let isMonitorOwner = false;
   let checkoutNavigationRequestHandledAt = 0;
+  let cachedCheckoutButton = null;
+  let checkoutButtonPreArmedAt = 0;
   const lastItemSignatures = new Map();
   let forceNextDispatch = true;
   let pendingMutationObservedAt = 0;
@@ -60,6 +62,25 @@
     return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
   }
   function buttonText(element) { return (element.innerText || element.value || element.getAttribute("aria-label") || "").trim(); }
+  function checkoutButtonIsUsable(button) {
+    return Boolean(button && button.isConnected && visible(button) &&
+      CHECKOUT_LABEL.test(buttonText(button)) && !button.disabled &&
+      button.getAttribute("aria-disabled") !== "true");
+  }
+  function findCheckoutButton() {
+    return [...document.querySelectorAll('button, a, input[type="submit"]')]
+      .find(checkoutButtonIsUsable) || null;
+  }
+  function preArmCheckoutButton() {
+    if (location.origin !== "https://www.mellojoyjapan.com" ||
+        !/^\/cart(?:\/|$)/.test(location.pathname)) return;
+    const button = findCheckoutButton();
+    if (button) {
+      cachedCheckoutButton = button;
+      if (!checkoutButtonPreArmedAt) checkoutButtonPreArmedAt = Date.now();
+    }
+  }
+  preArmCheckoutButton();
   function officialImageUrl(image, baseUrl = location.href) {
     const raw = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
     if (!raw) return "";
@@ -1224,12 +1245,14 @@
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
             Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
-        const button = [...document.querySelectorAll('button, a, input[type="submit"]')]
-          .find(el => visible(el) && CHECKOUT_LABEL.test(buttonText(el)) && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+        const button = checkoutButtonIsUsable(cachedCheckoutButton)
+          ? cachedCheckoutButton : findCheckoutButton();
+        if (button) cachedCheckoutButton = button;
         const method = button ? "checkout-button" : "direct-navigation";
         chrome.runtime.sendMessage({
           type: "CHECKOUT_PROGRESS", state: "navigation-dispatched",
-          observedAt: Date.now(), method
+          observedAt: Date.now(), method,
+          checkoutButtonPreArmedAt: checkoutButtonPreArmedAt || null
         }).catch(() => {});
         try {
           if (button) button.click();
@@ -1289,8 +1312,10 @@
     for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
       if (changes[key]) {
         stateCache[key] = changes[key].newValue;
-        if (key === "purchaseSession") purchaseSessionChanged = true;
-        else monitorConfigurationChanged = true;
+        if (key === "purchaseSession") {
+          purchaseSessionChanged = true;
+          if (changes[key].newValue?.status === "checking-cart") preArmCheckoutButton();
+        } else monitorConfigurationChanged = true;
       }
     }
     // 購入中のセッション進行更新は監視世代の変更ではない。

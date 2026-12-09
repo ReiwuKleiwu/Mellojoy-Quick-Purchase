@@ -790,6 +790,16 @@ assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
   manifest.content_scripts.some(item => item.js?.includes("checkout-progress.js") && item.run_at === "document_start") &&
   !contentScript.includes("startCheckoutProgressObserver"),
   "Checkout専用の軽量検知をdocument_startで起動し、固定300ms待機と重複監視をなくすこと");
+assert.ok(contentScript.includes("function preArmCheckoutButton()") &&
+  contentScript.includes("checkoutButtonPreArmedAt") &&
+  contentScript.includes("checkoutButtonIsUsable(cachedCheckoutButton)") &&
+  background.includes("Promise.all([") &&
+  background.includes("checkoutButtonPreArmAgeMs"),
+  "カート画面でCheckoutボタンを事前検出し、遷移準備を並行処理して時間を記録すること");
+assert.ok(background.includes("let purchaseQueue = Promise.resolve();") &&
+  background.includes("purchaseQueue = purchaseQueue.then(async () => {") &&
+  !background.includes("checkoutTraceWriteQueue"),
+  "Checkout進捗とwebNavigation計測のpurchaseSession更新を同じ直列キューに統一すること");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&
@@ -840,3 +850,5 @@ assert.ok(popupScript.includes("const textureChoices ="), "種類・手触りを
 assert.ok(popupScript.includes("markDiscoveryRegistered(latest.discoveredProducts || [], item, \"registered\")"), "新規登録後に検出商品を一覧から除外すること");
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
+
+// Keep Checkout progress and navigation-trace persistence on the shared purchase queue.
