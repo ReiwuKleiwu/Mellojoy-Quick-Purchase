@@ -827,6 +827,7 @@
       let productJsonWallStartedAt = null;
       let productJsonWallEndedAt = null;
       const loadProductJson = (handle, productCode) => {
+        assertPurchaseGeneration();
         if (!productRequests.has(handle)) {
           const prefetched = recentProductJsonByHandle.get(handle);
           const now = Date.now();
@@ -1266,14 +1267,18 @@
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
-    let monitorStateChanged = false;
+    let monitorConfigurationChanged = false;
+    let purchaseSessionChanged = false;
     for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
       if (changes[key]) {
         stateCache[key] = changes[key].newValue;
-        monitorStateChanged = true;
+        if (key === "purchaseSession") purchaseSessionChanged = true;
+        else monitorConfigurationChanged = true;
       }
     }
-    if (monitorStateChanged) invalidateMonitorRequests();
+    // 購入中のセッション進行更新は監視世代の変更ではない。
+    // 監視設定の変更・監視所有権喪失は引き続き読み取り通信を無効化する。
+    if (monitorConfigurationChanged || (purchaseSessionChanged && !purchaseBusy)) invalidateMonitorRequests();
     scheduleScan(true);
   });
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
