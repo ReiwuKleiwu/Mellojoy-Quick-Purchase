@@ -102,6 +102,10 @@ assert.ok(contentSource.includes("assertPurchaseGeneration();") &&
   contentSource.indexOf("assertPurchaseGeneration();", htmlStart) < cartPostStart,
   "監視世代をHTML代替取得後・カートPOST前に再確認する");
 assert.ok(contentSource.includes("productJsonRetryCount"), "再試行回数を購入診断メトリクスに記録する");
+assert.ok(!contentSource.slice(jsonStart, htmlStart).includes("const timeout = setTimeout"),
+  "Product JSONの各試行タイムアウトは共通ヘルパーで管理し、1回目のタイムアウトで再試行全体を中断しない");
+assert.ok(contentSource.slice(jsonStart, htmlStart).includes("error?.timedOut"),
+  "最終タイムアウトを通信失敗診断に残す");
 assert.ok(contentSource.includes("(purchaseSessionChanged && !purchaseBusy)"),
   "購入中のセッション進行更新を監視世代変更として扱わない");
 assert.ok(cartPostStart > 0 && contentSource.slice(cartPostStart, cartPostStart + 500).includes("method: \"POST\"") &&
