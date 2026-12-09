@@ -479,7 +479,9 @@ assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入�
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
-assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') && contentScript.includes("response = await fetch(requestPath"), "商品JSONを候補ごとに取得すること");
+assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
+  contentScript.includes("fetchReadWithRetry(fetch, requestPath") &&
+  contentScript.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
 assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
