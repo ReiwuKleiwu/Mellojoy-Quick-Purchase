@@ -46,10 +46,6 @@ function createHarness({ now, enabled = false, dailyConfirmedDate = null, candid
     }
   }
   const thumbnailUtils = {
-    isWithinOfficialWindow(hour, minute) {
-      const value = Number(hour) * 60 + Number(minute);
-      return value >= 11 * 60 + 55 && value < 12 * 60 + 10;
-    },
     assignedImageUrls: () => new Set(),
     pruneAssignedImages: images => images,
     extractProductCodes: () => [],
@@ -92,14 +88,17 @@ assert.equal(monitoring.calls.length, 0, "監視確定中は公式画像通信�
 assert.match(monitoring.status.textContent, /監視中は通信負荷を抑えるため/);
 assert.equal(monitoring.button.disabled, false);
 
+const candidate = { code: "Z999-1", name: "E2E Thumbnail", productUrl: "https://www.mellojoyjapan.com/products/test-product" };
 const outsideWindow = createHarness({
-  now: new Date("2026-12-08T11:54:59+09:00").getTime()
+  now: new Date("2026-12-08T11:54:59+09:00").getTime(),
+  candidates: [candidate],
+  seed: [{ code: "Z999-1", name: "E2E Thumbnail", productUrl: "https://www.mellojoyjapan.com/products/test-product" }]
 });
 await outsideWindow.run();
-assert.equal(outsideWindow.calls.length, 0, "公式画像補充時間外は通信しない");
-assert.match(outsideWindow.status.textContent, /11:55:00/);
+assert.equal(outsideWindow.calls.length, 4, "11:55より前でも手動取得を許可し、商品台帳・一覧・登録URLを確認する");
+assert.ok(outsideWindow.calls.some(url => url.includes("/products/test-product")), "時間帯外でも公式商品ページの画像を確認する");
+assert.equal(outsideWindow.stored.candidates[0].autoImageUrl, "https://cdn.shopify.com/s/files/1/1/1/products/test-product.jpg");
 
-const candidate = { code: "Z999-1", name: "E2E Thumbnail", productUrl: "https://www.mellojoyjapan.com/products/test-product" };
 const collection = createHarness({
   now: new Date("2026-12-08T12:00:00+09:00").getTime(),
   candidates: [candidate],
