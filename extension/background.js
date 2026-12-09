@@ -1040,23 +1040,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "CHECKOUT_PROGRESS") {
     const task = purchaseQueue.then(async () => {
-      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id ||
-          !["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) return;
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
+      const senderPageUrl = String(sender.url || sender.tab?.url || "");
+      const senderRoute = (() => {
+        try { const url = new URL(senderPageUrl); return url.origin + url.pathname; }
+        catch { return ""; }
+      })();
+      const recordDiagnostic = async (result, reason = "") => {
+        const { checkoutProgressDiagnostics = [] } = await chrome.storage.local.get("checkoutProgressDiagnostics");
+        const entry = {
+          eventId: Number(message.eventId) || null, state, result, reason: String(reason).slice(0, 120),
+          receivedAt: Date.now(), observedAt, senderTabId: Number.isInteger(sender.tab?.id) ? sender.tab.id : null,
+          senderRoute
+        };
+        await chrome.storage.local.set({
+          checkoutProgressDiagnostics: [...(Array.isArray(checkoutProgressDiagnostics) ? checkoutProgressDiagnostics : []), entry].slice(-40)
+        });
+        return { ok: result === "saved", reason: reason || undefined };
+      };
       const errorStates = ["queue-error", "checkout-error"];
-      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) return;
+      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) {
+        return await recordDiagnostic("rejected", "invalid-state");
+      }
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      if (!purchaseSession) return await recordDiagnostic("rejected", "purchase-session-missing");
+      if (purchaseSession.tabId !== sender.tab?.id) return await recordDiagnostic("rejected", "sender-tab-mismatch");
+      if (!["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) {
+        return await recordDiagnostic("rejected", "session-status-" + String(purchaseSession.status || "missing"));
+      }
       const errorCode = String(message.errorCode || "");
       // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
       // 実際にメッセージを送信したドキュメントURLを優先して検証する。
-      const senderPageUrl = String(sender.url || sender.tab?.url || "");
       if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
-          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-checkout");
+      }
       if (state === "checkout-error" && errorCode !== "navigation-dispatch-failed" &&
-          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-checkout");
+      }
       if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
-          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl)) return;
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-cart");
+      }
       const next = { ...purchaseSession };
       // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
@@ -1166,6 +1193,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "checkout-ready": "Checkout画面で最終確認待ち"
       };
       await chrome.storage.local.set({ purchaseSession: next, status: statusLabels[state] || "Checkout進行状況を記録中" });
+      await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
         checkoutPreparationMs: Number(next.checkoutPreparationMs) || null,
@@ -1198,9 +1226,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }).catch(() => {});
     });
     purchaseQueue = task.catch(() => {});
-    task.then(() => sendResponse({ ok: true })).catch(error => {
+    task.then(result => sendResponse(result || { ok: true })).catch(error => {
       console.error("Mellojoy checkout progress error", error);
-      sendResponse({ ok: false });
+      sendResponse({ ok: false, reason: "background-exception" });
     });
     return true;
   }

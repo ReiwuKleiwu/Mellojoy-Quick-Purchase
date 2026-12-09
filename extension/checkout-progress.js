@@ -88,6 +88,7 @@
   // delivery and wait for the background's storage acknowledgement so a later
   // checkout-ready result cannot overtake queue-start/queue-pass persistence.
   let progressSendQueue = Promise.resolve();
+  let progressEventSequence = 0;
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
       diagnostics.accessChallengeIndicator || ""].join("|");
@@ -95,15 +96,33 @@
     lastProgressSignature = signature;
     const message = {
       type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
+      eventId: ++progressEventSequence,
       ...diagnostics, observedAt: Date.now(), pageUrl: location.href
     };
     progressSendQueue = progressSendQueue.then(async () => {
       const acknowledgement = await chrome.runtime.sendMessage(message);
-      if (acknowledgement?.ok === false) throw new Error("Checkout progress was not saved");
+      if (acknowledgement?.ok === false) {
+        window.__mellojoyCheckoutProgressDiagnostics ||= [];
+        window.__mellojoyCheckoutProgressDiagnostics.push({
+          eventId: message.eventId, state, delivered: true, saved: false,
+          reason: String(acknowledgement.reason || "background-rejected").slice(0, 100)
+        });
+        throw new Error("Checkout progress was not saved");
+      }
+      window.__mellojoyCheckoutProgressDiagnostics ||= [];
+      window.__mellojoyCheckoutProgressDiagnostics.push({
+        eventId: message.eventId, state, delivered: true, saved: true
+      });
       if (state === "checkout-ready") {
         await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" });
       }
-    }).catch(() => {});
+    }).catch(error => {
+      window.__mellojoyCheckoutProgressDiagnostics ||= [];
+      window.__mellojoyCheckoutProgressDiagnostics.push({
+        eventId: message.eventId, state, delivered: false, saved: false,
+        reason: String(error?.message || error).slice(0, 100)
+      });
+    });
     return progressSendQueue;
   };
   const inspect = () => {
