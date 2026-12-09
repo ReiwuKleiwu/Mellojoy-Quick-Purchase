@@ -349,7 +349,7 @@ try {
       return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
     });
     assert.equal(scenarioTabId, tabId, "A035 scenarios must reuse the same homepage fixture tab");
-    await popup.evaluate(({ tabId, candidate }) => new Promise(resolve => {
+    await popup.evaluate(({ tabId, candidate, scenarioStartedAt }) => new Promise(resolve => {
       chrome.storage.local.set({
         purchaseSession: {
           status: "adding-to-cart", mode: "batch", code: candidate.code,
