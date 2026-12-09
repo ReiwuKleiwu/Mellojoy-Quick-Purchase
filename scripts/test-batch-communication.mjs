@@ -252,9 +252,9 @@ assert.equal(success.result.status, "cart-added", "追加後はカート照合�
 assert.equal(success.result.candidateResults.length, 2, "商品ごとの処理結果を個別に返す");
 assert.ok(success.result.candidateResults.every(item => item.status === "cart-added" && item.variantId && item.inventoryCheckedAt),
   "成功商品ごとにVariant ID・在庫確認時刻・取得元を保持する");
-assert.deepEqual(success.result.batchCandidates.map(item => item.variantId), [9000, 49705257763056], "商品JSONで確定したvariant IDを背景側のカート照合へ渡す");
+assert.deepEqual(JSON.parse(JSON.stringify(success.result.batchCandidates.map(item => item.variantId))), [9000, 49705257763056], "商品JSONで確定したvariant IDを背景側のカート照合へ渡す");
 assert.equal(success.result.metrics.cartAddStatus, 200, "成功HTTPステータスを記録する");
-assert.deepEqual(success.result.metrics.batchVariantIds, [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
+assert.deepEqual(JSON.parse(JSON.stringify(success.result.metrics.batchVariantIds)), [9000, 49705257763056], "variant IDをSKUと照合したうえで計測に記録する");
 assert.ok(Number.isFinite(success.result.metrics.detectionToJsonStartMs) &&
   success.result.metrics.detectionToJsonStartMs >= 0,
   "検知観測から最初のProduct JSON fetchまでの遅延を記録する");
