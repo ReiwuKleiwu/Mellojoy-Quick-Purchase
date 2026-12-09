@@ -145,6 +145,7 @@ try {
           id: 800001,
           handle: "e2e-initial-product",
           title: "Mellojoy - E2E Cart Product 【Z999-1】",
+          available: true,
           variants: [{ id: 700001, sku: "Z999-1", title: "Blue", available: true }]
         })
       });
