@@ -1339,11 +1339,17 @@ $("#toggleMonitor").addEventListener("click", async () => {
 });
 
 $("#markOrderComplete").addEventListener("click", async () => {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (purchaseSession?.status !== "checkout-ready") {
+    alert("Checkoutで確認待ちの最新セッションがありません。画面を更新してください。");
+    await refreshPopup();
+    return;
+  }
+  const sessionId = purchaseSession.sessionId || "";
   if (!confirm("公式サイトの注文完了画面を確認しましたか？ 注文完了として記録し、Discordへ通知します。")) return;
   const orderNumber = prompt("注文番号を入力してください（不明・未表示なら空欄でOK）", "") || "";
-  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
   const result = await chrome.runtime.sendMessage({
-    type: "RECORD_PURCHASE_OUTCOME", sessionId: purchaseSession?.sessionId || "",
+    type: "RECORD_PURCHASE_OUTCOME", sessionId,
     outcome: "completed", orderNumber: orderNumber.trim()
   });
   if (!result?.ok) alert(result?.reason || "注文完了を記録できませんでした。");
@@ -1351,11 +1357,17 @@ $("#markOrderComplete").addEventListener("click", async () => {
 });
 
 $("#markOrderFailed").addEventListener("click", async () => {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (purchaseSession?.status !== "checkout-ready") {
+    alert("Checkoutで確認待ちの最新セッションがありません。画面を更新してください。");
+    await refreshPopup();
+    return;
+  }
+  const sessionId = purchaseSession.sessionId || "";
   if (!confirm("公式サイトで注文が完了しなかったことを確認しましたか？ 購入失敗として記録し、Discordへ通知します。")) return;
   const reason = prompt("失敗理由（任意）", "") || "";
-  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
   const result = await chrome.runtime.sendMessage({
-    type: "RECORD_PURCHASE_OUTCOME", sessionId: purchaseSession?.sessionId || "",
+    type: "RECORD_PURCHASE_OUTCOME", sessionId,
     outcome: "failed", reason: reason.trim()
   });
   if (!result?.ok) alert(result?.reason || "購入失敗を記録できませんでした。");
