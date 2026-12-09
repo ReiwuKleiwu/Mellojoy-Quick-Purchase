@@ -65,6 +65,14 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 5. 古いtabId・sessionId・generationのメッセージは新しいセッションを変更しない。
 6. 既存Chromium E2Eに加え、競合を意図的に発生させる決定的なユニットテストを追加する。
 
+**実装状況（2026-12-09追記）**
+- PR #131で共通Serial Queue / Purchase Session Storeを導入し、Storageの最新状態を読み直してから更新する構成に変更。
+- Checkout進捗、navigation trace、カート検証、購入結果、タイムアウト、検知開始、手動結果記録、Popupリセットを共通キューに統合。
+- 新しい一括セッションにUUIDを発行し、Checkout遷移前にtab-scoped sessionStorageへ識別子を同期。遅延した古いメッセージはsessionId / startedAt / tabId / statusで拒否。
+- Popupのバックアップ復元ではpurchaseSessionを一括Storage保存から除外し、直接書き換えを防止。
+- 競合ユニットテスト、既存ユニットテスト、Chromium E2Eが成功した状態でPR #131をSquash Mergeする予定。
+- CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48257849425
+
 ### AUD-002 / P1：review-uploadに大容量のローカルバックアップ・実測ログがGit管理されている
 
 **確認できたこと**
