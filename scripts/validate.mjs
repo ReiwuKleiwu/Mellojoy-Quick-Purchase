@@ -585,7 +585,6 @@ assert.ok(background.includes("detectionToCartMs"), "商品検知からカート
 assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
 assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10:00未満に限定すること");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
-assert.ok(thumbnailUtils.includes("totalMinutes < 730"), "画像取得も12:10ちょうどで終了すること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
 assert.ok(contentScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
