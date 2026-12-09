@@ -1,6 +1,16 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
+const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+const packageLock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+assert.equal(packageManifest.type, "module", "Node.jsのテストスクリプトはES Modulesとして実行すること");
+assert.equal(packageManifest.engines?.node, ">=24 <25", "Node.js 24を開発・CIの基準にすること");
+assert.equal(packageManifest.devDependencies?.playwright, "1.57.0", "Playwrightのバージョンを固定すること");
+assert.equal(packageLock.lockfileVersion, 3, "npm lockfile v3を使用すること");
+assert.equal(packageLock.packages?.["node_modules/playwright"]?.version, packageManifest.devDependencies.playwright,
+  "package-lockのPlaywright版がpackage.jsonと一致すること");
+assert.equal(packageLock.packages?.["node_modules/playwright-core"]?.version, packageManifest.devDependencies.playwright,
+  "package-lockのPlaywright Core版がPlaywrightと一致すること");
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
