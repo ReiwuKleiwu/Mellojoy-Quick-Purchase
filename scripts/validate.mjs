@@ -51,6 +51,7 @@ assert.ok(contentScript.includes("(purchaseSessionChanged && !purchaseBusy)"),
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
+const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -147,7 +148,7 @@ assert.ok(contentScript.includes("const candidateResults = candidates.map") && c
   "一括購入の各商品について成功・停止理由を個別に通知すること");
 assert.ok(background.includes("function mergePurchaseCandidateResults") && background.includes("candidateResults"),
   "商品別の処理結果を購入セッションに保存し、段階ごとに更新すること");
-assert.ok(popupScript.includes("session?.candidateResults") && popupScript.includes("inventoryCheckedAt") &&
+assert.ok(popupStateUtils.includes("session?.candidateResults") && popupScript.includes("inventoryCheckedAt") &&
   popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
 assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
