@@ -1,0 +1,262 @@
+# リポジトリ総合監査・改善バックログ（2026-12-09）
+
+## 監査の目的・範囲
+
+Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621ba92e6cf0be2e5edd93ad6）を対象に、構成・README・仕様書・商品カタログ・Manifest V3・Service Worker・Content Script・Popup・ユーティリティ・テスト・GitHub Actions・配布構成を静的に確認した。
+
+この文書は、コード変更を安全に段階実施するための監査結果と受け入れ条件をまとめたもの。指摘を一度に直すのではなく、優先度と依存関係に沿って小さなPRに分ける。
+
+### 監査方法と制約
+
+- Git tree（recursive）でファイル構成・追跡ファイル数・サイズを集計。
+- README、仕様書、テスト計画、性能計測ガイド、既存保守性監査、改善ロードマップを確認。
+- Manifest、CI workflow、主要な実行ファイルとユーティリティを確認。
+- main の直近CI run 48249792214（再実行 attempt 2）の validate / chromium-e2e / package-extension がすべて成功したことを確認。
+- 実店舗・実カート・注文・決済へのアクセスは行っていない。Chromeの利用者プロファイルや実機の性能も直接計測していない。
+- したがって、コード上の競合可能性・性能候補は「実測で発生を確認した不具合」と区別して記録する。
+
+## 1. 現状スナップショット
+
+| 項目 | mainの状態 |
+|---|---:|
+| Git管理ファイル | 125 |
+| Git管理ファイル合計 | 11,225,888 bytes（約10.7 MiB） |
+| extension/ | 28ファイル・479,338 bytes |
+| scripts/ | 45ファイル・411,468 bytes |
+| docs/ | 8ファイル・167,095 bytes |
+| products/ | 37ファイル・44,754 bytes |
+| review-upload/ | 5ファイル・10,099,197 bytes |
+| 直近CI | 全3ジョブ成功（validate / chromium-e2e / package-extension） |
+
+主要ファイルは background.js 約95KB、content.js 約92KB、popup.js 約95KB、scripts/validate.mjs 約96KB。これらは直ちに分割すべきという意味ではなく、責務と依存関係を可視化してから段階的に扱う対象である。
+
+## 2. 監査指摘一覧
+
+優先度：
+- **P1：先に安全性・データ保全を確認する**
+- **P2：機能改善に入る前に整備する**
+- **P3：計測結果を見ながら継続改善する**
+
+### AUD-001 / P1：purchaseSession更新キューが全更新経路に統一されていない
+
+**確認できたこと**
+- background.js 冒頭で purchaseQueue を導入し、webNavigation計測とCHECKOUT_PROGRESSを同じキューへ通している。
+- CART_PAGE_LOADED / PURCHASE_RESULTの一部もpurchaseQueueを使う。
+- 一方、stopCheckoutNavigation() はキュー外でpurchaseSessionを読み取り・更新する。
+- RECORD_PURCHASE_OUTCOMEも独立した非同期処理でpurchaseSessionを更新する。
+- 商品検知ハンドラーは別のdetectionQueueを使い、購入セッション開始時にStorageを書き込む。
+- Popupのセッションリセットも独立したStorage更新経路を持つ。
+
+**リスク**
+別々の経路が同じpurchaseSessionを読み取り、各自の古いスナップショットを基に保存すると、後から保存した側が先の更新を上書きする可能性がある。特にCheckout到達イベントとタイムアウトAlarmの競合は、到達記録が保存された直後に古い状態を基にstoppedへ戻す危険がある。過去に到達時刻保存の不整合を修正した経緯があるため、ここを最優先にする。
+
+**改善**
+- purchaseSessionを更新する単一のmutatePurchaseSession関数を用意する。
+- 関数内でキューへ入り、必ず最新Storageを読み直してから純粋な更新関数を適用し、保存する。
+- Checkout進捗、webNavigation、タイムアウトAlarm、Cart検証、購入結果の手動記録、セッションリセット、検知開始の全経路を棚卸しして同じ入口へ集約する。
+- キュー内で外部通信・通知・長時間処理を待たない。状態更新だけを直列化し、Checkout遷移速度を落とさない。
+- セッションID / generationを使い、古いタブ・古いセッションからの更新を拒否する。
+
+**受け入れテスト**
+1. checkout-arrivedとtimeout Alarmを同時に発生させ、到達済みセッションが古い値でstoppedに上書きされない。
+2. queue-waiting / queue-passed / checkout-readyを連続送信し、時刻と順番が保持される。
+3. webNavigationイベントとCHECKOUT_PROGRESSを交互に発生させ、trace・到達時刻・待ち時間がすべて残る。
+4. RECORD_PURCHASE_OUTCOMEと遅延イベントを競合させ、completed / failedを古いstatusへ戻さない。
+5. 古いtabId・sessionId・generationのメッセージは新しいセッションを変更しない。
+6. 既存Chromium E2Eに加え、競合を意図的に発生させる決定的なユニットテストを追加する。
+
+### AUD-002 / P1：review-uploadに大容量のローカルバックアップ・実測ログがGit管理されている
+
+**確認できたこと**
+- review-upload/ は合計約10.1MBで、リポジトリ全体の約90%を占める。
+- 内訳に約4.0MBのfull-backup JSON、約3.7MBのperformance JSON、約2.3MBのCSV、Product JSON snapshotsが含まれる。
+- review-upload/README.mdはCookie・Webhook・個人情報等を除去するよう注意している。
+- リポジトリはPrivateであることを確認した。
+
+**リスク**
+ローカル全体バックアップには、商品候補・画像URL・ログ・希望枠など利用者固有データが含まれる可能性がある。現在のファイル内容をこの監査で機密情報なしと保証していない。Private repoでもGit履歴・clone・権限を持つメンバーへの複製は残る。大容量JSON/CSVはclone・diff・レビュー・CI用チェックアウトを重くする。
+
+**改善**
+- review-uploadは一時受け渡し専用とし、通常のGit管理から外す。
+- 必要なログは対象時間帯・失敗周辺だけに絞り、Webhook URL・Cookie・注文情報・個人情報をマスキングした小さなサンプルを残す。
+- 生バックアップはユーザーのローカル保管を原則とし、GitHubへアップロードしない。
+- .gitignoreを追加し、review-upload内の生データ、OS一時ファイル、ローカル生成物を除外する。
+- 既存の追跡済み大容量ファイルは.gitignoreだけでは外れないため、履歴上の取り扱いを含めて別PRで検討する。削除・履歴書き換えはユーザーのデータ保全確認後に実施する。
+- もしWebhook URL等の秘密情報が過去ファイルに含まれていたと判明した場合は、ファイル削除だけで済ませず当該Webhookを再発行する。
+
+**受け入れテスト**
+- 通常のgit statusに生ログ・バックアップ・ローカル生成物が出ない。
+- ログ共有手順にマスキング・最小化・ローカル保管を明記する。
+- 必要なサンプルのみがGitに残り、拡張機能の実行に必要なcatalog.jsonや画像資産を誤って除外しない。
+
+### AUD-003 / P2：仕様書・性能計測ガイドに現在のカート照合仕様と異なる記述が残っている
+
+**確認できたこと**
+- README・specification・cart-validation-utils.jsは、Variant ID・商品名・数量を中心にカート全体を照合し、SKUやvariant title/optionsは取得状況の診断情報として扱う。
+- 一方、docs/performance-measurement.mdのカート検証説明には「すべてのSKU完全一致」「SKU欠落なら停止」「希望バリエーション一致」を必須とする古い記述が残っている。
+- 現在のvalidateCartSnapshotはvariant_idを必須照合し、商品タイトルと数量を確認する。SKUは記録するが必須条件にしていない。
+
+**リスク**
+運用時の手順・実装・テストの判断基準が異なり、将来の修正でSKU欠落を誤って拒否したり、逆に本当に必要なVariant ID照合を弱めたりする可能性がある。
+
+**改善**
+- 実装を正として仕様書・性能計測ガイド・テスト計画の記述を同期する。
+- 「商品識別の購入前ゲート」と「カート全体の照合」を別項目にする。
+- 旧仕様を削除するだけでなく、SKU欠落時に何を確認し、何を停止条件とするかを明記する。
+- READMEから仕様・テスト・性能計測の正しい参照先を整理する。
+
+**受け入れテスト**
+- README / specification / test-plan / performance-measurement / cart-validation-utils / testsの条件が一致する。
+- SKU欠落・SKU不一致・Variant ID不一致・商品名不一致・数量違いのテストを維持する。
+- ドキュメントに「実店舗で検証済み」と誤解される表現を残さない。
+
+### AUD-004 / P2：依存パッケージの管理ファイルがない
+
+**確認できたこと**
+- Git treeにpackage.json、package-lock.json、pnpm-lock.yaml、yarn.lockがない。
+- CIはPlaywright 1.57.0をnpm install --no-save --package-lock=falseで導入している。
+
+**リスク**
+Playwrightの直接バージョンは固定されているが、開発依存関係・実行コマンド・依存解決をnpm ciで再現する標準的な入口がない。将来のテスト追加・ローカル再現・依存更新の管理が分散する。
+
+**改善**
+- package.jsonにCIで使用する開発スクリプトとPlaywrightの固定devDependencyを定義する。
+- package-lock.jsonを作り、CIをnpm ciへ移行する。
+- Node 24・Playwright・Chromiumのバージョンを一か所で管理する。
+- 拡張機能本体にnpm runtime dependencyを持ち込まない。
+
+**受け入れテスト**
+- 新しいcloneでnpm ci後に全ユニットテスト・Chromium E2Eが実行できる。
+- lockfile差分がない場合、CIの依存解決結果が変化しない。
+- ZIPにnode_modules・開発用ファイルが混入しない。
+
+### AUD-005 / P2：大きな実行ファイルと検証スクリプトの責務が集中している
+
+**確認できたこと**
+- background.js、content.js、popup.jsはいずれも約90KB、scripts/validate.mjsも約96KB。
+- 商品識別・カート検証・画像収集・ログ・通信など一部の責務はすでに独立ユーティリティへ分離済み。
+- Content Script / Service Worker / Popupは実行コンテキストと読み込み順が異なる。
+
+**リスク**
+責務が混在したまま変更すると、依存関係・初期化順・Storageの副作用が見えにくく、回帰影響範囲が大きくなる。一方、安易なファイル分割はグローバル関数や読み込み順を壊す。
+
+**改善**
+- まず各ファイルの関数一覧・呼び出し関係・Storage read/write・メッセージ種別を可視化する。
+- popup.jsは画面単位・データ管理・エクスポートを分ける候補を調査する。
+- content.jsはDOM収集・監視制御・購入オーケストレーションの境界を明確化する。
+- background.jsは状態更新・検知調停・通知・スケジューラの責務を分ける。
+- validate.mjsは静的検証・個別テスト実行・統合検証の入口を分ける。
+- 状態を持つ購入経路はAUD-001完了後に扱う。最初は純粋関数と非購入UIから小さく抽出する。
+
+**受け入れテスト**
+- ファイル分割前後で既存テスト・Chromium E2Eが同じ結果になる。
+- Manifestの読み込み順と実行worldを自動検証する。
+- 既存のStorage schema・バックアップ形式・ユーザーデータを変えない。
+
+### AUD-006 / P2：未追跡の構文・依存・Manifest整合性検査を補強する
+
+**確認できたこと**
+- CIは多くのユニットテストと明示されたファイルのnode --checkを実行する。
+- node --check対象はworkflowに列挙されており、Git tree内のすべてのJavaScriptファイルを自動列挙しているわけではない。
+- Manifestのcontent_scriptsとimportScriptsの依存順は重要である。
+
+**改善**
+- Git管理下の全.js/.mjsについて、対象外を明示したうえで構文検査を自動列挙する。
+- Manifestが参照するファイルの存在・重複・読み込み順を検証する。
+- Service WorkerのimportScripts依存とContent Scriptの依存順を検証する。
+- 不要なhost_permissions / permissionsがないか実使用を調べる。根拠なく権限を削らない。
+
+**受け入れテスト**
+- Manifest参照先の欠落をCIで検知する。
+- 新規JSファイル追加時に構文検査漏れが起きない。
+- MAIN world / ISOLATED world / Service Worker / Popupの実行コンテキストが仕様と一致する。
+
+### AUD-007 / P3：Checkoutページ監視のDOM負荷を実測していない
+
+**確認できたこと**
+- checkout-progress.jsはdocument全体のchildList / subtree / characterDataをMutationObserverで監視する。
+- inspectごとにdocument.body.innerTextを読み、順番待ち表示・エラー・Checkout準備状態を確認する。
+- queueMicrotaskで同一タスク内の複数Mutationをまとめるが、連続したタスク・フレームを時間単位で間引く処理ではない。
+
+**リスク**
+Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト取得・正規表現判定が繰り返される可能性がある。現状、実利用時のCPU時間・Mutation回数は未計測であり、性能問題と断定しない。
+
+**改善**
+- Observer callback回数、inspect回数、テキスト取得時間、処理時間を個人情報を含まない限定メトリクスで計測する。
+- 必要なら監視対象をqueue/status領域に限定するか、同一フレーム内の集約を検討する。
+- checkout-arrived / queue-waiting / queue-passedの検知遅延を悪化させないことを必須条件にする。
+
+**受け入れテスト**
+- 高頻度DOM mutation fixtureでinspect回数・CPU時間が抑制される。
+- 順番待ち開始・通過・エラー・Checkout readyの検知遅延が回帰しない。
+- Checkout本文や個人情報をログに保存しない。
+
+### AUD-008 / P3：監視ポーリングの通信量・CPU・検知遅延を同時評価する
+
+**確認できたこと**
+- README / specification / performance guideは11:55〜12:10の監視窓と、トップページ・商品一覧ページの約1秒間隔取得を説明している。
+- content.jsは同時リクエストを抑止し、タイムアウト・429・5xx時のバックオフ・監視世代のキャンセルを実装している。
+- 監視所有者でないタブにも1秒タイマーが設定され、callback内で所有権を確認してreturnする構造がある。
+
+**改善**
+- 監視所有者以外のタブで不要な周期処理が残るかを測定する。
+- 1回のpollでDOMParser・collect・JSON stringify・Storage logへ進む回数を計測する。
+- 監視中の通信回数、レスポンスサイズ、CPU時間、検知からProduct JSON開始までのp50/p95をセットで比較する。
+- リクエスト頻度を上げる高速化は行わず、重複処理・不要な解析・ログ書き込みを減らす。
+
+**受け入れテスト**
+- 監視所有者タブは1つだけ。
+- トップ/一覧の既存検知・差分・キャンセル・バックオフ条件を維持する。
+- 監視頻度を増やさず、検知遅延とCPU負荷が改善する。
+
+### AUD-009 / P2：未マージPRの重複・競合を管理する
+
+**確認できたこと**
+- mainに対してPR #99（在庫判定・優先順位）、PR #63（公式サムネイル手動取得）、PR #53（D002サムネイル）がOpen。
+- PR #99はcontent.js / manifest.json / validate workflowを変更し、今回の監査対象の購入判断・Manifest・CIに重なる。
+- PR #63はpopup.html / popup.js、PR #53はcatalog.json / product-catalog.md / validate.mjsを変更する。
+
+**改善**
+- AUD-001やファイル分割に着手する前に、各PRの差分・CI・最新mainとの競合を確認する。
+- PR #99は購入ゲートの変更内容を仕様・テストと照合し、優先順位フォールバックが誤購入を起こさないか確認する。
+- PR #63 / #53は古いmainを基点にしていないか確認し、必要なら最新mainへ更新してからマージ判断する。
+- 同じファイルを複数PRで同時に変更しない。PRの順序を決める。
+
+**受け入れテスト**
+- 各PRの差分が最新mainに適用できる。
+- すべてのCIが成功する。
+- 同一責務の二重実装・重複設定・古いカタログ値が残らない。
+
+## 3. 実施順序（改善ロードマップ）
+
+| 順番 | 作業 | 優先度 | 主な成果物 |
+|---:|---|---|---|
+| 1 | AUD-001 purchaseSession全更新経路の直列化 | P1 | 共通更新API・競合テスト |
+| 2 | AUD-002 review-uploadのデータ保全・Git除外方針 | P1 | .gitignore・安全なログ共有手順 |
+| 3 | AUD-003 README / 仕様 / テスト / 性能ガイドの整合 | P2 | 文書更新・仕様一致チェック |
+| 4 | AUD-009 未マージPRの順序・競合整理 | P2 | PRごとのマージ判断 |
+| 5 | AUD-004 package.json / lockfile整備 | P2 | npm ciで再現可能なCI |
+| 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | CIの自動検出 |
+| 7 | AUD-005 大型ファイルの責務分割 | P2 | 小さな純粋関数・UIモジュール |
+| 8 | AUD-007 Checkout Observerの負荷測定 | P3 | CPU / Mutation計測・最適化 |
+| 9 | AUD-008 監視ポーリングの総合性能計測 | P3 | p50/p95・通信量・CPU比較 |
+
+## 4. 全PR共通の保護条件
+
+- 商品カタログ・ローカル候補・画像ライブラリ・Variant mapping・バックアップ復元データを失わない。
+- 希望商品1〜3の優先順位と選択バリエーションを維持する。
+- Product JSON / HTML代替データで商品名・商品コード・Handle・Variant IDを厳密に確認し、選択Variant自身のavailable=trueが確認できない候補をカートへ進めない。
+- 既存カートが空であることを確認し、1回の一括POST後にカート全体を再取得してVariant ID・商品名・数量を照合する。
+- POST応答不明時に再送しない。
+- Checkoutの順番待ち・CAPTCHA・アクセス制限を回避しない。エラー時は安全停止する。
+- 注文確定・決済は自動化しない。
+- 監視頻度を増やすことを高速化手段にしない。
+- 購入経路に触れるPRは必ずユニットテスト・Chromium E2E・全CIを通す。
+- 実測値と固定遅延の模擬ベンチマークを混同しない。
+- ZIPにはextension/のみを含め、ローカルデータ・レビュー用ログ・開発ファイルを混入させない。
+
+## 5. 監査結論
+
+現時点でmainのCIは成功しており、商品識別・カート照合・Checkout進捗・Chromium E2Eの基礎は整っている。一方で、購入セッション更新の全経路統一、Git管理下の大容量バックアップ/ログ、仕様書間の照合条件の不一致は、次の改善に入る前に整理する価値が高い。
+
+今回の監査では購入ロジックを変更していない。まずAUD-001を独立PRで直し、競合テストとChromium E2Eを通してから、データ管理・ドキュメント・依存関係・責務分割・実行時軽量化へ進む。

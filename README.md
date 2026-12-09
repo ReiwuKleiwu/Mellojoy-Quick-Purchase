@@ -119,3 +119,8 @@ EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実�
 - [開発仕様](docs/specification.md)
 - [テスト計画](docs/test-plan.md)
 - [HTML / Ajax性能計測ガイド](docs/performance-measurement.md)
+
+
+## リポジトリ総合監査
+
+2026-12-09時点の構成・状態管理・競合・性能・データ保全・ドキュメント・CIを横断した監査結果と、優先順位付き改善バックログは[リポジトリ総合監査・改善バックログ](docs/repository-audit-2026-12-09.md)を参照してください。実装変更は監査項目ごとに独立PRで進め、既存の商品データと購入時の安全条件を維持します。
