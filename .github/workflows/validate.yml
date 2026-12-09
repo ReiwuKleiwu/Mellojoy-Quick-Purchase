@@ -106,6 +106,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check extension/background.js
+          node --check extension/purchase-session-utils.js
           node --check extension/content.js
           node --check extension/purchase-network-utils.js
           node --check extension/monitor-network-utils.js
