@@ -36,6 +36,34 @@ const {
   INVENTORY_FRESHNESS_WINDOW_MS
 } = identityUtils;
 
+const z078Candidate = {
+  code: "Z078-2",
+  parentCode: "Z078",
+  name: "ふわふわ肉球ミルクパフ",
+  variantName: "Z078-2 ムースクリーム"
+};
+const z078Product = {
+  handle: "mellojoy-z078-paws",
+  title: "Mellojoy -ねっとりヨーグルト&ムースクリーム&もちもちもち- わふわ肉球ミルクパフ【Z078】【 開封後のキャンセルができません】",
+  variants: [
+    { id: 49968294854896, sku: "", title: "【Z078-1】ねっとりヨーグルト- わふわ肉球ミルクパフ", options: [], available: false },
+    { id: 50368876839152, sku: "", title: "【Z078-2】ムースクリーム - わふわ肉球ミルクパフ", options: [], available: false },
+    { id: 50647964614896, sku: "", title: "【Z078-3】もちもちもち - わふわ肉球ミルクパフ", options: [], available: true }
+  ]
+};
+const z078WrongId = resolveProductVariant(z078Candidate, z078Product, 50647964614896, z078Product.handle);
+assert.equal(z078WrongId.reasonCode, "variant-id-code-conflict",
+  "Z078-2にZ078-3のVariant IDが登録されている場合は、商品名の表記揺れより先にIDと子コードの矛盾を検出して停止する");
+const z078CorrectId = resolveProductVariant(z078Candidate, z078Product, 50368876839152, z078Product.handle);
+assert.equal(z078CorrectId.status, "matched", "親コード・一意なVariant子コード・正しいVariant IDが一致すれば商品名の表記揺れを補完できる");
+assert.equal(z078CorrectId.variantId, 50368876839152, "Z078-2のVariant IDを選び、在庫ありのZ078-3を誤選択しない");
+assert.ok(z078CorrectId.matchedFields.includes("variantCodeObservedMatch"), "Variant子コードによる照合根拠を記録する");
+const z078Purchasable = resolvePurchasableProductVariantWithLearnedId(
+  z078Candidate, z078Product, 50368876839152, null, z078Product.handle, Date.now()
+);
+assert.equal(z078Purchasable.reasonCode, "variant-sold-out",
+  "正しいZ078-2 Variantが在庫切れなら、商品同定に成功しても購入処理は停止する");
+
 const z072Candidate = {
   code: "Z072-2",
   name: "メロジョイ贅沢スフレ ノーマル",
