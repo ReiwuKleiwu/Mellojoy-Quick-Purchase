@@ -1,0 +1,83 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const source = fs.readFileSync("extension/checkout-progress.js", "utf8");
+const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+const progressEntry = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js"));
+assert.ok(progressEntry, "Checkout専用スクリプトをmanifestへ登録する");
+assert.equal(progressEntry.run_at, "document_start", "Checkout専用スクリプトをdocument_startで起動する");
+assert.ok(!source.includes("setTimeout(inspect, 300)"), "固定300msの到着検知待機を設けない");
+
+const sent = [];
+const listeners = {};
+let observerCallback = null;
+const document = {
+  readyState: "loading",
+  title: "Checkout — Mellojoy",
+  body: null,
+  addEventListener(name, callback) { listeners[name] = callback; },
+  querySelectorAll() { return this.body?.fields || []; }
+};
+class FakeMutationObserver {
+  constructor(callback) { observerCallback = callback; }
+  observe(target, options) {
+    assert.equal(target, document, "document_startからdocument全体を監視する");
+    assert.deepEqual(options, { childList: true, subtree: true, characterData: true });
+  }
+}
+const context = {
+  window: {},
+  location: { origin: "https://www.mellojoyjapan.com", pathname: "/checkout", href: "https://www.mellojoyjapan.com/checkout" },
+  document,
+  MutationObserver: FakeMutationObserver,
+  chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve(); } } },
+  performance: { getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; } },
+  getComputedStyle() { return { display: "block", visibility: "visible" }; },
+  queueMicrotask,
+  Date, Number, Math, String, RegExp, URL
+};
+vm.runInNewContext(source, context);
+assert.equal(sent.length, 0, "body生成前は誤った到着イベントを送らない");
+
+document.body = {
+  innerText: "現在の待ち時間：約26分です。順番待ちをしています。",
+  fields: []
+};
+listeners.DOMContentLoaded();
+assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
+  "DOMContentLoaded直後に到着・順番待ちを検知する");
+assert.equal(sent[1].queueEstimateText, "26分");
+
+document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
+observerCallback();
+await new Promise(resolve => queueMicrotask(resolve));
+assert.equal(sent.at(-1).queueEstimateText, "14分", "待ち時間表示の更新を追跡する");
+
+document.body.innerText = "Checkout";
+observerCallback();
+await new Promise(resolve => queueMicrotask(resolve));
+assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
+
+document.body.innerText = "Checkout";
+document.body.fields = [{
+  hidden: false,
+  getAttribute() { return null; },
+  getBoundingClientRect() { return { width: 100, height: 20 }; }
+}];
+observerCallback();
+await new Promise(resolve => queueMicrotask(resolve));
+assert.equal(sent.at(-1).state, "checkout-ready", "Checkout入力欄の表示を検知する");
+
+const nonCheckoutContext = {
+  ...context,
+  window: {},
+  location: { origin: "https://www.mellojoyjapan.com", pathname: "/cart", href: "https://www.mellojoyjapan.com/cart" },
+  chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve(); } } }
+};
+vm.runInNewContext(source, nonCheckoutContext);
+assert.equal(sent.length, 5, "Checkout以外のページでは監視イベントを送信しない");
+
+console.log("Early Checkout progress observer tests: PASS");
+console.log("検証: document_start起動・300ms待機なし・待機表示更新・通過・Checkout準備完了");
+console.log("実ショップ通信・カート操作・注文確定・決済は行いません。");
