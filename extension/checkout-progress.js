@@ -83,6 +83,8 @@
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
+  let activeSessionId = "";
+  let sessionIdentityLoaded = false;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   // MutationObserver may report queue transitions back-to-back. Serialize message
   // delivery and wait for the background's storage acknowledgement so a later
@@ -96,6 +98,7 @@
     lastProgressSignature = signature;
     const message = {
       type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
+      sessionId: activeSessionId,
       eventId: ++progressEventSequence,
       ...diagnostics, observedAt: Date.now(), pageUrl: location.href
     };
@@ -114,7 +117,7 @@
         eventId: message.eventId, state, delivered: true, saved: true
       });
       if (state === "checkout-ready") {
-        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready" });
+        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready", sessionId: activeSessionId });
       }
     }).catch(error => {
       window.__mellojoyCheckoutProgressDiagnostics ||= [];
@@ -126,7 +129,7 @@
     return progressSendQueue;
   };
   const inspect = () => {
-    if (!document.body) return;
+    if (!sessionIdentityLoaded || !document.body) return;
     const pageText = document.body.innerText || "";
     const indicator = detectCheckoutQueueIndicator(pageText);
     const diagnostics = {
@@ -170,7 +173,13 @@
   observer.observe(document, { childList: true, subtree: true, characterData: true });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", inspect, { once: true });
-  } else {
-    inspect();
   }
+  chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
+    activeSessionId = String(purchaseSession?.sessionId || "");
+    sessionIdentityLoaded = true;
+    inspect();
+  }).catch(() => {
+    sessionIdentityLoaded = true;
+    inspect();
+  });
 })();
