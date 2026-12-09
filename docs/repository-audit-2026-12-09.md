@@ -70,8 +70,8 @@ Mellojoy Quick Purchase の main（監査基準コミット：093ae978bfecb73621
 - Checkout進捗、navigation trace、カート検証、購入結果、タイムアウト、検知開始、手動結果記録、Popupリセットを共通キューに統合。
 - 新しい一括セッションにUUIDを発行し、Checkout遷移前にtab-scoped sessionStorageへ識別子を同期。遅延した古いメッセージはsessionId / startedAt / tabId / statusで拒否。
 - Popupのバックアップ復元ではpurchaseSessionを一括Storage保存から除外し、直接書き換えを防止。
-- 競合ユニットテスト、既存ユニットテスト、Chromium E2Eが成功した状態でPR #131をSquash Mergeする予定。
-- CI run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48257849425
+- PR #131のSquash Mergeは完了。競合ユニットテスト・既存ユニットテスト・Chromium E2Eが成功。
+- 完了後のmain CI run 48275015300でValidate / Chromium E2E / Package Extensionの3ジョブ成功を確認。
 
 **完了確認（2026-12-09）**
 - PR #131で共通直列キュー・最新Storage再読込・世代／タブ／状態ガードを導入してSquash Merge。
@@ -158,6 +158,13 @@ Playwrightの直接バージョンは固定されているが、開発依存関�
 - lockfile差分がない場合、CIの依存解決結果が変化しない。
 - ZIPにnode_modules・開発用ファイルが混入しない。
 
+
+**実装完了（2026-12-09）**
+- main commit `5e018bfeb702bdda5ddf11bf9da6e685b8512fbb` で `package.json` と `package-lock.json` を追加。Node.js 24（`>=24 <25`）とPlaywright 1.57.0を固定。
+- `validate` / `test:batch` / `test:e2e` のnpm scriptsを定義し、CIの依存導入を `npm ci` に変更。Validate jobでは `npm ci --ignore-scripts`、Chromium E2E jobでは `npm ci` 後にChromiumを導入。
+- 拡張機能本体にnpm runtime dependencyは追加せず、Package Extension jobは従来どおり `extension/` のみをartifact化。
+- main CI run 48300509148でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
+- 以上によりAUD-004の受け入れ条件を満たした。
 ### AUD-005 / P2：大きな実行ファイルと検証スクリプトの責務が集中している
 
 **確認できたこと**
@@ -269,8 +276,8 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 | 2 | AUD-002 review-uploadのデータ保全・Git除外方針 | P1 | .gitignore・安全なログ共有手順 |
 | 3 | AUD-003 README / 仕様 / テスト / 性能ガイドの整合 | P2 | **完了：PR #137 / #138** |
 | 4 | AUD-009 未マージPRの順序・競合整理 | P2 | **完了：PR #139 / #140 / #141、旧PR #63 / #99 / #53をクローズ** |
-| 5 | AUD-004 package.json / lockfile整備 | P2 | **次に着手：npm ciで再現可能なCI** |
-| 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | CIの自動検出 |
+| 5 | AUD-004 package.json / lockfile整備 | P2 | **完了：main commit 5e018bf** |
+| 6 | AUD-006 構文・Manifest依存関係の自動検証 | P2 | **次に着手：CIの自動検出** |
 | 7 | AUD-005 大型ファイルの責務分割 | P2 | 小さな純粋関数・UIモジュール |
 | 8 | AUD-007 Checkout Observerの負荷測定 | P3 | CPU / Mutation計測・最適化 |
 | 9 | AUD-008 監視ポーリングの総合性能計測 | P3 | p50/p95・通信量・CPU比較 |
@@ -306,3 +313,10 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 - PR #141後のmain CI run 48299042716：validate / chromium-e2e / package-extensionすべて成功。artifact 16281107530、128,295 bytes。
 - AUD-002は既存追跡データを維持したまま。ユーザーPC上の別バックアップが確認できていないため、追跡解除・削除・履歴変更は行わない。
 - 次の監査作業はAUD-004。package.json / package-lock.jsonを追加し、Playwright 1.57.0を固定してCIをnpm ciへ移行する。拡張機能本体へnpm runtime dependencyは追加しない。
+
+
+## 2026-12-09追補：AUD-004実施結果
+
+- AUD-004完了：main commit `5e018bfeb702bdda5ddf11bf9da6e685b8512fbb` でNode 24 / Playwright 1.57.0の開発依存関係とlockfileを固定し、CIを `npm ci` に移行。
+- main CI run 48300509148でValidate / Chromium E2E / Package Extensionの全ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（128,295 bytes）を確認。
+- 次の作業はAUD-006：Git管理下のJavaScript構文検査の自動列挙、Manifest参照先・実行world・importScripts / content_scriptsの依存順検証を追加する。
