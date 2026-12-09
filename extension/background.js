@@ -307,6 +307,8 @@ async function stopCheckoutNavigation(reason, failureCode) {
     status: "Checkout遷移失敗・安全停止"
   });
   addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+  notifyDiscordEvent("安全停止", "Checkoutへの遷移を安全停止", reason,
+    "checkout-navigation-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
   await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
   return true;
 }
@@ -577,7 +579,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       discoveries.unshift(nextDiscovery);
       discoveriesChanged = true;
       notifyDiscordEvent("商品検知", "新しい商品候補を検知",
-        [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\\n"),
+        [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\n"),
         discoveryKey).catch(() => {});
     } else if (previous.state !== item.state ||
       JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
@@ -818,6 +820,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           status: "購入処理を要確認"
         });
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
+        notifyDiscordEvent("安全停止", "カート確認を安全停止", reason,
+          "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
       const result = validateCartSnapshot(message.cartData, expectedCandidates);
@@ -1162,6 +1166,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             status: "カート確認で停止"
           });
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
+          notifyDiscordEvent("安全停止", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
+            "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
