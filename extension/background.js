@@ -1560,34 +1560,56 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
   }
+  if (message?.type === "RESET_PURCHASE_SESSION") {
+    enqueuePurchaseSessionTask(async mutatePurchaseSession => {
+      const result = await mutatePurchaseSession(current => {
+        if (!["checkout-ready", "stopped", "error", "completed", "failed"].includes(current.status)) return null;
+        if (current.sessionId && current.sessionId !== String(message.sessionId || "")) return null;
+        return {
+          session: { status: "idle" },
+          storage: { status: message.enabled ? "監視中" : "停止中" }
+        };
+      }, { statuses: ["checkout-ready", "stopped", "error", "completed", "failed"], rejectTerminal: false });
+      sendResponse(result.ok ? { ok: true } : {
+        ok: false, reason: "購入セッションが更新済み、または処理中のため解除できません。画面を更新して確認してください。"
+      });
+    }).catch(error => sendResponse({ ok: false, reason: String(error?.message || error).slice(0, 160) }));
+    return true;
+  }
   if (message?.type === "RECORD_PURCHASE_OUTCOME") {
-    (async () => {
-      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+    enqueuePurchaseSessionTask(async mutatePurchaseSession => {
       const outcome = String(message.outcome || "");
-      if (!purchaseSession || purchaseSession.status !== "checkout-ready" ||
-          !["completed", "failed"].includes(outcome)) {
-        return { ok: false, reason: "Checkoutで確認待ちの購入セッションがありません。" };
+      const completed = outcome === "completed";
+      const reason = String(message.reason || "").trim().slice(0, 500);
+      const orderNumber = String(message.orderNumber || "").trim().slice(0, 80);
+      if (!["completed", "failed"].includes(outcome)) {
+        sendResponse({ ok: false, reason: "購入結果の指定が正しくありません。" });
+        return;
       }
       const at = Date.now();
-      const orderNumber = String(message.orderNumber || "").trim().slice(0, 80);
-      const reason = String(message.reason || "").trim().slice(0, 500);
-      const completed = outcome === "completed";
-      const next = {
-        ...purchaseSession,
-        status: completed ? "completed" : "failed",
-        ...(completed ? { completedAt: at, orderNumber } : { failedAt: at, failureReason: reason || "注文を完了できませんでした。" }),
-        candidateResults: (purchaseSession.candidateResults || []).map(item =>
-          ["checkout-ready", "cart-verified"].includes(item.status)
-            ? { ...item, status: completed ? "completed" : "failed", stage: completed ? "completed" : "failed", updatedAt: at }
-            : item
-        ),
-        updatedAt: at
-      };
-      await chrome.storage.local.set({
-        purchaseSession: next,
-        status: completed ? "注文完了を記録済み" : "購入失敗を記録済み"
-      });
-      const sessionId = String(purchaseSession.startedAt || purchaseSession.tabId || at);
+      const result = await mutatePurchaseSession(current => {
+        if (current.status !== "checkout-ready" ||
+            (current.sessionId && current.sessionId !== String(message.sessionId || ""))) return null;
+        return {
+          session: {
+            ...current,
+            status: completed ? "completed" : "failed",
+            ...(completed ? { completedAt: at, orderNumber } : { failedAt: at, failureReason: reason || "注文を完了できませんでした。" }),
+            candidateResults: (current.candidateResults || []).map(item =>
+              ["checkout-ready", "cart-verified"].includes(item.status)
+                ? { ...item, status: completed ? "completed" : "failed", stage: completed ? "completed" : "failed", updatedAt: at }
+                : item
+            ),
+            updatedAt: at
+          },
+          storage: { status: completed ? "注文完了を記録済み" : "購入失敗を記録済み" }
+        };
+      }, { statuses: ["checkout-ready"] });
+      if (!result.ok) {
+        sendResponse({ ok: false, reason: "Checkoutで確認待ちの最新セッションがありません。画面を更新してください。" });
+        return;
+      }
+      const sessionId = String(result.session.sessionId || result.session.startedAt || result.session.tabId || at);
       if (completed) {
         notifyDiscordEvent("購入完了", "注文完了を確認",
           "公式サイトで注文完了を手動確認しました。",
@@ -1597,8 +1619,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           reason || "公式サイトで注文を完了できませんでした。注文状況を手動で確認してください。",
           "purchase-failed-manual|" + sessionId).catch(() => {});
       }
-      return { ok: true, status: next.status };
-    })().then(sendResponse).catch(error => sendResponse({
+      sendResponse({ ok: true, status: result.session.status });
+    }).catch(error => sendResponse({
       ok: false, reason: String(error?.message || "購入結果を記録できませんでした。").slice(0, 160)
     }));
     return true;
