@@ -531,6 +531,9 @@ try {
     "A mismatched Variant ID must never receive a cart-verified timestamp");
   assert.equal(cartPostCount, 3, "Only the initial, A035 verified, and queue-error fixtures may issue one cart-add POST each");
 
+  // Re-enter the cart route on the original tab; the isolated mismatch fixture must not
+  // leave this tab's route state implicit for the duplicate-navigation scenario.
+  await page.goto("https://www.mellojoyjapan.com/cart?case=duplicate-navigation", { waitUntil: "domcontentloaded" });
   // A repeated GO_TO_CHECKOUT command for the same request must dispatch only once.
   const duplicateRequestAt = Date.now();
   const checkoutGetsBeforeDuplicate = checkoutGetCount;
