@@ -1393,7 +1393,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const sessionId = String(purchaseSession.startedAt || purchaseSession.tabId || at);
       if (completed) {
         notifyDiscordEvent("購入完了", "注文完了を確認",
-          "公式サイトで注文完了を手動確認しました。" + (orderNumber ? "\\n注文番号: " + orderNumber : ""),
+          "公式サイトで注文完了を手動確認しました。",
           "purchase-completed|" + sessionId).catch(() => {});
       } else {
         notifyDiscordEvent("購入失敗", "購入失敗を記録",
