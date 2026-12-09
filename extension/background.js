@@ -945,14 +945,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
       if (!expectedCandidates.length) {
         const reason = "希望商品情報を読み込めません";
-        await chrome.storage.local.set({
-          purchaseSession: {
-            ...purchaseSession, status: "stopped", reason,
-            candidateResults: updatePurchaseCandidateResults(purchaseSession.candidateResults,
-              () => true, { status: "cart-verification-failed", stage: "cart-validation", reason })
+        await mutatePurchaseSession(current => ({
+          session: {
+            ...current, status: "stopped", reason,
+            candidateResults: updatePurchaseCandidateResults(current.candidateResults,
+              () => true, { status: "cart-verification-failed", stage: "cart-validation", reason }),
+            updatedAt: Date.now()
           },
-          status: "購入処理を要確認"
-        });
+          storage: { status: "購入処理を要確認" }
+        }), { sessionId: purchaseSession.sessionId, statuses: ["adding-to-cart", "checking-cart"] });
         await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
         notifyDiscordEvent("購入失敗", "カート確認を安全停止", reason,
           "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
@@ -986,10 +987,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             inventorySource: candidate.inventorySource || "",
             status: "cart-verification-failed", stage: "cart-validation", reason
           })));
-        await chrome.storage.local.set({
-          purchaseSession: { ...purchaseSession, status: "stopped", reason, candidateResults, updatedAt: Date.now() },
-          status: "カート内容の照合で停止"
-        });
+        await mutatePurchaseSession(current => ({
+          session: { ...current, status: "stopped", reason, candidateResults, updatedAt: Date.now() },
+          storage: { status: "カート内容の照合で停止" }
+        }), { sessionId: purchaseSession.sessionId, statuses: ["adding-to-cart", "checking-cart"] });
         await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
         notifyDiscordEvent("購入失敗", "カート照合に失敗・安全停止", reason,
           "cart-validation|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
@@ -1022,34 +1023,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }));
       const cartVerifiedAt = Date.now();
       const checkoutNavigationRequestedAt = Date.now();
-      const checkoutSession = {
-        ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
-        checkoutPreparationStartedAt, checkoutPreparationMs: checkoutNavigationRequestedAt - checkoutPreparationStartedAt,
-        checkoutNavigationRequestedAt,
-        cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
-      };
-      // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
-      // webNavigationの追跡リスナーはService Worker起動時から登録済み。
-      await Promise.all([
-        chrome.storage.local.set({
-          purchaseSession: checkoutSession,
-          status: "カート照合完了・チェックアウトへ移動中"
-        }),
-        chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
-      ]);
+      const savedCheckout = await mutatePurchaseSession(current => ({
+        session: {
+          ...current, status: "checkout-opening", candidateResults, cartVerifiedAt,
+          checkoutPreparationStartedAt, checkoutPreparationMs: checkoutNavigationRequestedAt - checkoutPreparationStartedAt,
+          checkoutNavigationRequestedAt,
+          cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
+        },
+        storage: { status: "カート照合完了・チェックアウトへ移動中" }
+      }), { sessionId: purchaseSession.sessionId, statuses: ["adding-to-cart", "checking-cart"] });
+      if (!savedCheckout.ok) return;
+      const checkoutSession = savedCheckout.session;
+      await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
       try {
-        await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
+        await chrome.tabs.sendMessage(sender.tab.id, {
+          type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt,
+          sessionId: checkoutSession.sessionId
+        });
       } catch {
         try {
           const dispatchedAt = Date.now();
           await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
-          await chrome.storage.local.set({
-            purchaseSession: {
-              ...checkoutSession, checkoutNavigationDispatchedAt: dispatchedAt,
+          await mutatePurchaseSession(current => ({
+            session: {
+              ...current, checkoutNavigationDispatchedAt: dispatchedAt,
               checkoutNavigationMethod: "tabs-update-fallback",
               checkoutNavigationDispatchMs: dispatchedAt - checkoutNavigationRequestedAt
             }
-          });
+          }), { sessionId: checkoutSession.sessionId, statuses: ["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"] });
         } catch {
           await stopCheckoutNavigation(
             "Checkoutへの遷移要求を送信できず、公式Checkoutページも開けませんでした。",
@@ -1147,7 +1148,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             stage: state === "queue-error" ? "queue" : "checkout", reason });
         next.updatedAt = failedAt;
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
-        await chrome.storage.local.set({ purchaseSession: next, status: "Checkout進行中のエラー・安全停止" });
+        await mutatePurchaseSession(() => ({
+          session: next, storage: { status: "Checkout進行中のエラー・安全停止" }
+        }), { sessionId: purchaseSession.sessionId, statuses: ["checkout-opening", "checkout-arrived", "queue-waiting"] });
         notifyDiscordEvent("購入失敗", "Checkout・順番待ちでエラー・安全停止", reason,
           "checkout-error|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
@@ -1224,7 +1227,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "queue-passed": "順番待ち通過・Checkout準備中",
         "checkout-ready": "Checkout画面で最終確認待ち"
       };
-      await chrome.storage.local.set({ purchaseSession: next, status: statusLabels[state] || "Checkout進行状況を記録中" });
+      const savedProgress = await mutatePurchaseSession(() => ({
+        session: next, storage: { status: statusLabels[state] || "Checkout進行状況を記録中" }
+      }), { sessionId: purchaseSession.sessionId, statuses: ["checkout-opening", "checkout-arrived", "queue-waiting"] });
+      if (!savedProgress.ok) return await recordDiagnostic("rejected", savedProgress.reason || "stale-session");
       await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
@@ -1352,18 +1358,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         status: message.status, updatedAt: Date.now(), reason: message.reason || ""
       };
       const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
-      await chrome.storage.local.set({
-        purchaseSession: { ...next, status: nextStatus },
-        status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
-          message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認"
-      });
+      const savedResult = await mutatePurchaseSession(() => ({
+        session: { ...next, status: nextStatus },
+        storage: { status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
+          message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認" }
+      }), { sessionId: purchaseSession.sessionId, statuses: ["adding-to-cart", "checking-cart", "checkout-opening", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"] });
+      if (!savedResult.ok) return;
       if (message.status === "cart-added") {
         try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
-          await chrome.storage.local.set({
-            purchaseSession: { ...next, status: "stopped", reason: "カートページを開けませんでした" },
-            status: "カート確認で停止"
-          });
+          await mutatePurchaseSession(current => ({
+            session: { ...current, status: "stopped", reason: "カートページを開けませんでした", updatedAt: Date.now() },
+            storage: { status: "カート確認で停止" }
+          }), { sessionId: purchaseSession.sessionId, statuses: ["checking-cart"] });
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
           notifyDiscordEvent("購入失敗", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
             "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
