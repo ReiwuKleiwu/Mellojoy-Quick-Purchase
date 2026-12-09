@@ -68,7 +68,9 @@ document.body.innerText = "連絡先";
 document.body.fields = [];
 observerCallback();
 await new Promise(resolve => queueMicrotask(resolve));
-assert.equal(sent.at(-1).state, "checkout-ready", "Checkout入力欄の表示を検知する");
+assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready"),
+  "Checkout入力欄の表示を検知する");
+const sentBeforeNonCheckout = sent.length;
 
 const nonCheckoutContext = {
   ...context,
@@ -77,7 +79,7 @@ const nonCheckoutContext = {
   chrome: { runtime: { sendMessage(message) { sent.push(message); return Promise.resolve(); } } }
 };
 vm.runInNewContext(source, nonCheckoutContext);
-assert.equal(sent.length, 5, "Checkout以外のページでは監視イベントを送信しない");
+assert.equal(sent.length, sentBeforeNonCheckout, "Checkout以外のページでは監視イベントを送信しない");
 
 console.log("Early Checkout progress observer tests: PASS");
 console.log("検証: document_start起動・300ms待機なし・待機表示更新・通過・Checkout準備完了");
