@@ -454,14 +454,38 @@ try {
   assert.equal(skuMismatchState.purchaseSession.status, "checkout-ready",
     "An SKU-only mismatch must be recorded but must not block a matching variant ID");
 
-  // A mismatched variant ID must stop on the cart page and must never reach checkout.
+  // Isolate the Variant mismatch fixture in a fresh tab so delayed messages from the
+  // preceding SKU-only mismatch / Checkout scenario cannot mutate this session.
   cartScenario = "variant-mismatch";
-  await page.goto("https://www.mellojoyjapan.com/pre-cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
-  const mismatchTabId = await popup.evaluate(async () => {
-    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
-    return tabs.find(tab => tab.url?.endsWith("/pre-cart?case=variant-mismatch"))?.id ?? null;
+  const mismatchPage = diagnosticPage = await context.newPage();
+  await mismatchPage.route("**/*", async route => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.origin !== "https://www.mellojoyjapan.com") return route.abort();
+    if (requestUrl.pathname === "/cart.js") {
+      cartReadCount += 1;
+      variantMismatchCartReadCount += 1;
+      const items = [{
+        sku: "Z999-1",
+        product_title: "Mellojoy - E2E Cart Product 【Z999-1】",
+        title: "Blue",
+        variant_title: "Blue",
+        variant_id: 700002,
+        quantity: 1
+      }];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ item_count: 1, items })
+      });
+    }
+    return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
   });
-  assert.equal(mismatchTabId, tabId, "The same fixture tab must be reused for the mismatch case");
+  await mismatchPage.goto("https://www.mellojoyjapan.com/pre-cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
+  const mismatchTabId = await popup.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/pre-cart?case=variant-mismatch" });
+    return tabs[0]?.id ?? null;
+  });
+  assert.ok(Number.isInteger(mismatchTabId), "The isolated Variant mismatch fixture must have its own tab");
   const mismatchStartedAt = Date.now();
   const mismatchSessionId = "e2e-variant-mismatch-" + mismatchStartedAt;
   const mismatchReadsBefore = variantMismatchCartReadCount;
@@ -478,8 +502,8 @@ try {
         startedAt
       }
     }, resolve);
-  }), { tabId, expectedCandidate: cartVerifiedCandidate, startedAt: mismatchStartedAt, sessionId: mismatchSessionId });
-  await page.goto("https://www.mellojoyjapan.com/cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
+  }), { tabId: mismatchTabId, expectedCandidate: cartVerifiedCandidate, startedAt: mismatchStartedAt, sessionId: mismatchSessionId });
+  await mismatchPage.goto("https://www.mellojoyjapan.com/cart?case=variant-mismatch", { waitUntil: "domcontentloaded" });
   let mismatchState = null;
   for (let attempt = 0; attempt < 50; attempt++) {
     mismatchState = await popup.evaluate(() =>
@@ -495,7 +519,7 @@ try {
     "The variant-mismatch fixture must be read from cart.js before asserting its result");
   assert.equal(mismatchState.purchaseSession?.sessionId, mismatchSessionId,
     "The assertion must observe the new mismatch session, not the previous SKU-mismatch session");
-  assert.equal(new URL(page.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
+  assert.equal(new URL(mismatchPage.url()).pathname, "/cart", "A mismatched variant ID must remain on the cart page");
   assert.equal(mismatchState.purchaseSession.status, "stopped",
     "A mismatched variant ID must stop the purchase flow");
   assert.equal(mismatchState.purchaseSession.cartVerifiedAt, undefined,
