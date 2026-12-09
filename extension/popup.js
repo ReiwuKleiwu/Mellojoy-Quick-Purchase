@@ -1247,7 +1247,7 @@ function downloadPerformanceData(format) {
         "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
         "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
         "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
-        "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount",
+        "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount",
         "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
         "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
         "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
