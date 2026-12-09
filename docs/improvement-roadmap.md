@@ -24,9 +24,9 @@
 4. **商品別の在庫・購入状況表示** — 完了（PR #109）。優先枠ごとに処理状態・段階・Variant ID・在庫確認時刻／取得元・照合方式・停止理由を保存し、ポップアップに表示。複数商品の一部だけが売り切れ・不一致の場合も個別結果を保持。validate・Chromium E2E成功。
 5. **Checkout前処理と順番待ちの時間計測・安定化** — 実装・ローカルテスト完了（PR #110・#112）。Checkout前処理の短縮、待機開始・通過・到達計測、タイムアウト・エラー・二重遷移の安全停止を実装。実サイトの待機列実測は総合テストで確認する。
 6. **Discord・スマホ通知** — 実装完了（PR #114・#115・#116）。Webhook設定・接続テスト、購入イベント通知、重複抑止、イベント別ON/OFF、設定バックアップ移行を実装。Webhook URL設定とスマートフォンへの実通知確認はユーザー操作待ち。
-7. **総合テストと実測** — 次の実装・検証項目。オフライン試験、Chromium E2E、CI、安全な検知のみモードでの実測をまとめ、区間別性能と失敗条件を確認する。実注文・決済は行わない。
+7. **総合テストと実測** — 自動オフライン試験・Chromium E2E・main CIは完了（run 48200722723）。実店舗の検知のみモードによる安全な実測、Discord実通知の受信確認、区間別ログのレビューが残っている。実注文・決済は行わない。
 
-**現在着手する項目:** 7. 総合テストと実測
+**現在着手する項目:** 7. 総合テストと実測（ユーザーによる検知のみモードの実機確認待ち）
 **実装上の安全条件:** キーワードや部分一致だけではカート追加・Checkoutへ進めない。既存のコード／Handle／URL／Variant照合、在庫 `available === true` のゲート、カート検証、ユーザーが明示的に選んだ最大3枠の制約を維持する。
 
 ## フェーズ0：現状把握・基盤の保護
@@ -198,6 +198,25 @@
 - [x] 「在庫あり」「カート追加API成功」「カート照合成功」「Checkout到達」を別イベントとして通知する（PR #115）。
 - [x] Webhook URLをログ・Git・バックアップへ出さない（PR #114・#115）。
 
+## 優先項目7：総合テストと実測
+
+状態: 自動テスト完了・実機検知のみテスト待ち。詳細は [総合テスト・受け入れレポート](phase7-integrated-test-report.md)。
+
+- [x] 商品識別・Variant照合・在庫あり／売り切れ／在庫不明のオフラインシナリオを確認する。
+- [x] Product JSON 404、通信失敗、HTML代替取得の成功・失敗をモックで確認する。
+- [x] 在庫ありVariantのみカート追加し、在庫なし・不明・Variant不一致を除外する。
+- [x] カート内の商品数・Variant ID・商品名・数量の不一致でCheckoutへ進まないことを確認する。
+- [x] 検知のみモードで購入開始・Product JSON照合・カート追加・Checkout遷移を遮断する。
+- [x] Chromium E2EでCheckout到達、待機列、待機エラー、二重遷移、遷移タイムアウトを確認する。
+- [x] E2Eで注文・決済POSTが0件であることを確認する。
+- [x] Discord通知のpayload・重複抑止・イベント別設定・バックアップ移行をモックで確認する。
+- [x] main CIのvalidate / chromium-e2e / package-extension成功を確認する（run 48200722723）。
+- [ ] 最新版Chromeで検知のみモードをONにし、11:55〜12:10の実店舗監視でトップ・一覧の検知統合と安全停止を確認する。
+- [ ] 実機の計測ログJSON/CSVをレビューし、検知時刻・通信エラー・処理時間を確認する。
+- [ ] Discord接続テストと商品検知イベントが実際のチャンネルへ届くことを確認する。
+
+実機検証では「検知のみモード」を維持し、注文・決済・カート操作を行わない。Webhook URLや認証情報を含む画面・ログは共有しない。
+
 ## フェーズ8：ログ・性能測定・診断
 
 状態: 一部実装あり。20,000件ログ等の確認が必要。
@@ -258,23 +277,23 @@
 状態: 継続。PR #108でVariantオプション組・在庫情報鮮度のオフラインテストとChromium E2Eを追加・確認。
 
 - [ ] Product JSONの12商品・20 Variantをテストフィクスチャとして読み込む。
-- [ ] 全Variantを在庫ありにした条件で、正しいVariantが選択されることを確認する。
-- [ ] 一部Variantのみ在庫ありの条件をテストする。
-- [ ] 全Variant売り切れをテストする。
+- [x] 全Variantを在庫ありにした条件で、正しいVariantが選択されることを確認する（PR #109系のカタログスナップショットfixture。12商品・20記録バージョンを再構成し、在庫ありを模擬。生JSONの再取得ではない）。
+- [x] 一部Variantのみ在庫ありの条件をテストする（test-batch-communication.mjs）。
+- [x] 全Variant売り切れをテストする（test-product-json-collection.mjs / test-batch-communication.mjs）。
 - [ ] `available`欠落・null・不正値をテストする。
-- [ ] Product JSON 404・通信失敗・解析失敗をテストする。
+- [x] Product JSON 404・通信失敗・HTML代替取得失敗をテストする（test-a035-product-json-404.mjs / test-batch-communication.mjs）。解析失敗の独立fixtureは継続確認。
 - [ ] カタログ未登録の部分一致新商品をテストする。
 - [ ] 似た商品名の別商品を誤選択しないテストを追加する。
-- [ ] 商品コード・Handle・Variant ID矛盾時に停止するテストを追加する。
-- [ ] Variant一意特定不能時に停止するテストを追加する。
-- [ ] 在庫ありVariantだけがカート追加されることをテストする。
-- [ ] カート内の商品・Variant・数量不一致をテストする。
-- [ ] 余計な商品・重複・数量違いでCheckoutへ進まないことをテストする。
+- [x] 商品コード・Handle・Variant ID矛盾時に停止するテストを追加する（test-product-json-collection.mjs / test-catalog-snapshot-checkout.mjs / Chromium E2E）。
+- [x] Variant一意特定不能時に停止するテストを追加する（test-product-json-collection.mjs）。
+- [x] 在庫ありVariantだけがカート追加されることをテストする（test-batch-communication.mjs）。
+- [x] カート内の商品・Variant・数量不一致をテストする（test-cart-validation.mjs）。
+- [x] 余計な商品・重複・数量違いでCheckoutへ進まないことをテストする（test-cart-validation.mjs / test-batch-purchase.mjs）。
 - [x] Checkout遷移成功・未到達タイムアウト・待機中エラー・二重遷移をローカルChromium E2Eでテストする（PR #112）。
 - [x] 待機列の状態表示・時間計測を、実サイトを操作しない模擬データでChromium E2Eテストする。
-- [ ] 検知のみモードでカート追加・Checkout遷移が遮断されることをテストする。
+- [x] 検知のみモードでカート追加・Checkout遷移が遮断されることをテストする（test-detection-only-mode.mjs）。
 - [x] Chromium E2E・validate・package-extension等のCIを確認する（PR #110・main pushで全件成功）。
-- [ ] 必要な実機検証は実注文・決済を行わず、検知のみモードや安全なテスト条件で行う。
+- [ ] 必要な実機検証は実注文・決済を行わず、検知のみモードや安全なテスト条件で行う（実機テスト待ち）。
 - [x] CI成功・差分レビュー後にsquash mergeする（PR #110・#112）。
 - [x] マージ後のmainでCIと成果物を確認する（PR #116後のrun 48200722723：validate・chromium-e2e・package-extension成功、artifact ID 16236365992 / Mellojoy-Quick-Purchase-0.1.1）。
 
