@@ -88,7 +88,7 @@ function normalizeBatchText(value) {
     // 商品名に表記揺れがあっても、親商品の公式コードとVariantタイトル内の完全な子コードが
     // 一意に一致する場合は、後段でVariant IDとの同一性まで照合して判定する。
     const extractVariantCodes = value =>
-      String(value || "").toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\\d{3}-\\d{1,2}(?![A-Z0-9])/g) || [];
+      String(value || "").toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\d{3}-\d{1,2}(?![A-Z0-9])/g) || [];
     const variantCodeMatches = product.variants.filter(variant =>
       [variant?.title, ...(Array.isArray(variant?.options) ? variant.options : [])]
         .some(value => extractVariantCodes(value).includes(code)));
