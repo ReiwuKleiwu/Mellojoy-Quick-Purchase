@@ -84,11 +84,12 @@
   let checkoutReadySent = false;
   let lastProgressSignature = "";
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
-  const purchaseSessionSnapshotPromise = chrome.storage?.local?.get
-    ? chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => ({
-      startedAt: Number(purchaseSession?.startedAt) || null, sessionId: String(purchaseSession?.sessionId || "")
-    })).catch(() => null)
-    : Promise.resolve(null);
+  let purchaseSessionSnapshot = null;
+  try {
+    const rawSessionIdentity = sessionStorage.getItem("mellojoyPurchaseSessionIdentity");
+    if (rawSessionIdentity) purchaseSessionSnapshot = JSON.parse(rawSessionIdentity);
+  } catch {}
+  const purchaseSessionSnapshotPromise = Promise.resolve(purchaseSessionSnapshot);
   // MutationObserver may report queue transitions back-to-back. Serialize message
   // delivery and wait for the background's storage acknowledgement so a later
   // checkout-ready result cannot overtake queue-start/queue-pass persistence.

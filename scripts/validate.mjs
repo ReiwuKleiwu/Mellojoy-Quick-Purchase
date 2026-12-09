@@ -49,8 +49,9 @@ assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(backgroun
   "backgroundとPopupからpurchaseSessionを直接Storage保存しないこと");
 assert.ok(background.includes("sessionId: crypto.randomUUID()") &&
   background.includes("stale-session-message") && contentScript.includes("sessionId: activeSessionId") &&
-  checkoutProgressScript.includes("sessionSnapshot?.sessionId"),
-  "新しい購入セッションIDを発行し、古いタブメッセージを識別すること");
+  contentScript.includes('sessionStorage.setItem("mellojoyPurchaseSessionIdentity"') &&
+  checkoutProgressScript.includes('sessionStorage.getItem("mellojoyPurchaseSessionIdentity"'),
+  "Checkout遷移前にタブ単位でセッションIDを同期し、古いメッセージを識別すること");
 assert.ok(purchaseSessionQueueUtils.includes("createSerialQueue") &&
   purchaseSessionQueueUtils.includes("createPurchaseSessionStore") &&
   background.includes("purchaseSessionStore.update") &&

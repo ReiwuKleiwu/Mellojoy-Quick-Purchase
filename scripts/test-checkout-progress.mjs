@@ -32,6 +32,7 @@ const context = {
   window: {},
   location: { origin: "https://www.mellojoyjapan.com", pathname: "/checkout", href: "https://www.mellojoyjapan.com/checkout" },
   document,
+  sessionStorage: { getItem(key) { return key === "mellojoyPurchaseSessionIdentity" ? JSON.stringify({ startedAt: 123, sessionId: "e2e-session" }) : null; } },
   MutationObserver: FakeMutationObserver,
   chrome: { storage: { local: { get() { return Promise.resolve({ purchaseSession: { startedAt: 123, sessionId: "e2e-session" } }); } } }, runtime: { sendMessage(message) { sent.push(message); return Promise.resolve({ ok: true }); } } },
   performance: {

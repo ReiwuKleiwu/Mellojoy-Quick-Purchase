@@ -1251,6 +1251,12 @@
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
             Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
+        try {
+          sessionStorage.setItem("mellojoyPurchaseSessionIdentity", JSON.stringify({
+            startedAt: Number(purchaseSession.startedAt) || null,
+            sessionId: String(purchaseSession.sessionId || "")
+          }));
+        } catch {}
         const button = checkoutButtonIsUsable(cachedCheckoutButton)
           ? cachedCheckoutButton : findCheckoutButton();
         if (button) cachedCheckoutButton = button;
