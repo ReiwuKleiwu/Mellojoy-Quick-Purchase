@@ -199,6 +199,7 @@ GitHub Actionsで次を実行する。
 - Node.js 24 / Playwright 1.57.0はpackage.jsonとpackage-lock.jsonで固定し、CIはnpm ciで依存関係を復元する。
 - `npm run check:syntax` はGit管理下の全.js/.mjsを列挙して構文検査し、新規ファイルの検査漏れを防ぐ。
 - `npm run test:manifest` はManifest参照先、重複、MAIN / ISOLATED world、document_start / document_idle、Content ScriptとService Workerの依存読み込み順を検査する。
+- `npm run test:popup-state` はPopupの商品グループ構成・希望枠正規化・商品別進捗表示状態をDOMに依存しない単体テストで確認する。
 
 開発用依存関係は `package.json` / `package-lock.json` で固定し、Node.js 24で `npm ci` を実行する。拡張機能本体にはnpm runtime dependencyを含めない。
 
