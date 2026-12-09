@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
@@ -852,3 +853,110 @@ assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コー�
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
 
 // Keep Checkout progress and navigation-trace persistence on the shared purchase queue.
+
+
+// AUD-001: purchaseSession must be committed through one serialized coordinator.
+const purchaseSessionUtilsSource = fs.readFileSync("extension/purchase-session-utils.js", "utf8");
+const purchaseSessionSandbox = { console, Date, Promise, TypeError, Math, Number, Set };
+purchaseSessionSandbox.globalThis = purchaseSessionSandbox;
+vm.runInNewContext(purchaseSessionUtilsSource, purchaseSessionSandbox, { filename: "purchase-session-utils.js" });
+const purchaseSessionUtils = purchaseSessionSandbox.MellojoyPurchaseSessionUtils;
+assert.ok(purchaseSessionUtils?.createPurchaseSessionCoordinator, "purchaseSession coordinator utility is loaded");
+assert.ok(background.startsWith('importScripts("performance-log-utils.js"') &&
+  background.includes('"purchase-session-utils.js"') &&
+  background.includes("createPurchaseSessionCoordinator"), "Service Worker loads the shared session coordinator");
+assert.ok(!background.includes("purchaseQueue"), "legacy independent purchase queue is removed");
+assert.ok(!background.includes("chrome.storage.local.set({ purchaseSession:"), "session writes do not bypass the coordinator");
+assert.ok(popupScript.includes('"RESET_PURCHASE_SESSION"') &&
+  !popupScript.includes('chrome.storage.local.set({ purchaseSession: { status: "idle" }'), "popup reset delegates to guarded background mutation");
+assert.ok(contentScript.includes("sessionId: activePurchaseSessionId") &&
+  checkoutProgressScript.includes("sessionId: activeSessionId"), "content and checkout events carry session identity");
+
+function makePurchaseSessionStorage(initial) {
+  const state = JSON.parse(JSON.stringify(initial));
+  return {
+    state,
+    async get() {
+      await Promise.resolve();
+      return JSON.parse(JSON.stringify(state));
+    },
+    async set(patch) {
+      await Promise.resolve();
+      Object.assign(state, JSON.parse(JSON.stringify(patch)));
+    }
+  };
+}
+
+const raceStorage = makePurchaseSessionStorage({
+  purchaseSession: { status: "checkout-opening", sessionId: "race-1", generation: 1, revision: 0 },
+  purchaseSessionGeneration: 1
+});
+const raceCoordinator = purchaseSessionUtils.createPurchaseSessionCoordinator(raceStorage);
+const arrivalFirst = await Promise.all([
+  raceCoordinator.mutate(current => ({ session: { ...current, status: "checkout-arrived" } }), {
+    sessionId: "race-1", statuses: ["checkout-opening"]
+  }),
+  raceCoordinator.mutate(current => ({ session: { ...current, status: "stopped", reason: "timeout" } }), {
+    sessionId: "race-1", statuses: ["checkout-opening"]
+  })
+]);
+assert.equal(raceStorage.state.purchaseSession.status, "checkout-arrived", "Checkout arrival wins over a later stale timeout");
+assert.equal(arrivalFirst.filter(result => result.ok).length, 1, "only one competing arrival/timeout transition commits");
+
+raceStorage.state.purchaseSession = { status: "checkout-opening", sessionId: "race-2", generation: 2, revision: 0 };
+const timeoutFirst = await Promise.all([
+  raceCoordinator.mutate(current => ({ session: { ...current, status: "stopped", reason: "timeout" } }), {
+    sessionId: "race-2", statuses: ["checkout-opening"]
+  }),
+  raceCoordinator.mutate(current => ({ session: { ...current, status: "checkout-arrived" } }), {
+    sessionId: "race-2", statuses: ["checkout-opening"]
+  })
+]);
+assert.equal(raceStorage.state.purchaseSession.status, "stopped", "a committed timeout cannot be overwritten by late arrival");
+assert.equal(timeoutFirst.filter(result => result.ok).length, 1, "only one competing timeout/arrival transition commits");
+
+raceStorage.state.purchaseSession = { status: "queue-waiting", sessionId: "race-3", generation: 3, revision: 0 };
+await raceCoordinator.mutate(current => ({ session: { ...current, status: "checkout-ready" } }), {
+  sessionId: "race-3", statuses: ["queue-waiting"]
+});
+const lateQueue = await raceCoordinator.mutate(current => ({ session: { ...current, status: "queue-waiting" } }), {
+  sessionId: "race-3", statuses: ["checkout-opening", "queue-waiting"]
+});
+assert.equal(lateQueue.ok, false, "late queue waiting cannot regress Checkout-ready");
+assert.equal(raceStorage.state.purchaseSession.status, "checkout-ready", "Checkout-ready state is preserved");
+
+raceStorage.state.purchaseSession = { status: "checkout-ready", sessionId: "race-4", generation: 4, revision: 0 };
+const manualOutcome = await raceCoordinator.mutate(current => ({
+  session: { ...current, status: "completed", completedAt: 123 }
+}), { sessionId: "race-4", statuses: ["checkout-ready"] });
+const lateManualQueue = await raceCoordinator.mutate(current => ({
+  session: { ...current, status: "queue-waiting" }
+}), { sessionId: "race-4", statuses: ["checkout-opening", "checkout-arrived", "queue-waiting"] });
+assert.equal(manualOutcome.ok, true, "manual result is committed");
+assert.equal(lateManualQueue.ok, false, "late automatic event cannot overwrite manual terminal result");
+assert.equal(raceStorage.state.purchaseSession.status, "completed", "manual result remains terminal");
+
+raceStorage.state.purchaseSession = { status: "checkout-opening", sessionId: "new-session", generation: 8, revision: 0 };
+const staleSessionEvent = await raceCoordinator.mutate(current => ({
+  session: { ...current, status: "checkout-arrived" }
+}), { sessionId: "old-session", generation: 7 });
+assert.equal(staleSessionEvent.ok, false, "events from a previous session are rejected");
+assert.equal(raceStorage.state.purchaseSession.sessionId, "new-session", "old session cannot overwrite the current session");
+
+raceStorage.state.purchaseSession = { status: "idle", sessionId: "serial-test", generation: 9, revision: 0, counter: 0 };
+const serialUpdates = await Promise.all(Array.from({ length: 50 }, () =>
+  raceCoordinator.mutate(current => ({
+    session: { ...current, counter: current.counter + 1 }
+  }), { sessionId: "serial-test", statuses: ["idle"] })
+));
+assert.equal(raceStorage.state.purchaseSession.counter, 50, "concurrent session mutations do not lose updates");
+assert.equal(raceStorage.state.purchaseSession.revision, 50, "session revision increments once per committed mutation");
+
+await assert.rejects(
+  raceCoordinator.mutate(async current => ({ session: { ...current, status: "bad-async-mutation" } }), {
+    sessionId: "serial-test", statuses: ["idle"]
+  }),
+  /must be synchronous/,
+  "async mutation callbacks are rejected so queue locks never include external work"
+);
+console.log("AUD-001 purchaseSession concurrency tests: PASS (arrival/timeout, queue regression, manual result, stale session, 50 concurrent writes, sync-only mutation)");
