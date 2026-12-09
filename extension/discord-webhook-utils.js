@@ -53,7 +53,8 @@
     const label = String(event?.label || "Mellojoy通知").replace(/[\r\n]+/g, " ").slice(0, 80);
     const title = String(event?.title || "").replace(/[\r\n]+/g, " ").slice(0, 120);
     const message = String(event?.message || "").replace(/\r/g, "").slice(0, 1500);
-    const content = ["【" + label + "】", title, message].filter(Boolean).join("\n").slice(0, 1900);
+    const resultHeading = ["購入完了", "購入失敗"].includes(label) ? "# " + label : "";
+    const content = ["【" + label + "】", title, message, resultHeading].filter(Boolean).join("\n").slice(0, 1900);
     return { content, allowed_mentions: { parse: [] } };
   }
   async function sendEventWebhook(value, event, fetchImpl) {
