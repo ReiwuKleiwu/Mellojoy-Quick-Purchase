@@ -105,6 +105,9 @@ registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details =
 
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
+function checkoutNavigationTimeoutAlarmName(sessionId) {
+  return CHECKOUT_NAVIGATION_TIMEOUT_ALARM + ":" + String(sessionId || "legacy");
+}
 const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
@@ -396,7 +399,7 @@ function addPerformanceMetric(metrics) {
   });
   return communicationLogQueue;
 }
-async function stopCheckoutNavigation(reason, failureCode) {
+async function stopCheckoutNavigation(reason, failureCode, expectedSessionId = "") {
   const result = await enqueuePurchaseSessionTask(mutatePurchaseSession => mutatePurchaseSession(current => {
     if (!current || current.status !== "checkout-opening" || current.checkoutPageArrivedAt) return null;
     const stoppedAt = Date.now();
@@ -411,9 +414,9 @@ async function stopCheckoutNavigation(reason, failureCode) {
       },
       storage: { status: "Checkout遷移失敗・安全停止" }
     };
-  }, { statuses: ["checkout-opening"] }));
+  }, { sessionId: expectedSessionId || undefined, statuses: ["checkout-opening"] }));
   if (!result.ok) return false;
-  await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+  await chrome.alarms.clear(checkoutNavigationTimeoutAlarmName(result.session.sessionId));
   const session = result.session;
   addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
   notifyDiscordEvent("購入失敗", "Checkoutへの遷移を安全停止", reason,
@@ -422,11 +425,17 @@ async function stopCheckoutNavigation(reason, failureCode) {
   return true;
 }
 chrome.alarms.onAlarm.addListener(async alarm => {
-  if (alarm.name === CHECKOUT_NAVIGATION_TIMEOUT_ALARM) {
+  if (alarm.name.startsWith(CHECKOUT_NAVIGATION_TIMEOUT_ALARM + ":")) {
+    const expectedSessionId = alarm.name.slice(CHECKOUT_NAVIGATION_TIMEOUT_ALARM.length + 1);
     await stopCheckoutNavigation(
       "Checkout遷移要求後、30秒以内にCheckout画面への到達を確認できませんでした。",
-      "arrival-timeout"
+      "arrival-timeout",
+      expectedSessionId === "legacy" ? "" : expectedSessionId
     );
+    return;
+  }
+  if (alarm.name === CHECKOUT_NAVIGATION_TIMEOUT_ALARM) {
+    await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
     return;
   }
   if (alarm.name !== "mellojoy-daily-start") return;
@@ -1036,7 +1045,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }), { sessionId: purchaseSession.sessionId, statuses: ["adding-to-cart", "checking-cart"] });
       if (!savedCheckout.ok) return;
       const checkoutSession = savedCheckout.session;
-      await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
+      await chrome.alarms.create(checkoutNavigationTimeoutAlarmName(checkoutSession.sessionId), { delayInMinutes: 0.5 });
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
           type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt,
@@ -1056,7 +1065,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch {
           await stopCheckoutNavigation(
             "Checkoutへの遷移要求を送信できず、公式Checkoutページも開けませんでした。",
-            "navigation-dispatch-failed"
+            "navigation-dispatch-failed",
+            checkoutSession.sessionId
           );
           return;
         }
@@ -1152,7 +1162,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           { status: state === "queue-error" ? "queue-failed" : "checkout-failed",
             stage: state === "queue-error" ? "queue" : "checkout", reason });
         next.updatedAt = failedAt;
-        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+        await chrome.alarms.clear(checkoutNavigationTimeoutAlarmName(purchaseSession.sessionId));
         await mutatePurchaseSession(() => ({
           session: next, storage: { status: "Checkout進行中のエラー・安全停止" }
         }), { sessionId: purchaseSession.sessionId, statuses: ["checkout-opening", "checkout-arrived", "queue-waiting"] });
@@ -1180,7 +1190,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "注文確定・決済は行っていません。内容を手動で確認してください。",
             "checkout-arrived|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+        await chrome.alarms.clear(checkoutNavigationTimeoutAlarmName(purchaseSession.sessionId));
         next.checkoutRequestToArrivalMs = next.checkoutNavigationRequestedAt
           ? observedAt - next.checkoutNavigationRequestedAt : null;
         next.status = "checkout-arrived";
