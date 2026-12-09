@@ -553,7 +553,7 @@ assert.ok(background.includes("if (page.code) return page.code === candidate.cod
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
-assert.ok(background.includes("let purchaseQueue = Promise.resolve();"), "カートと購入結果の状態遷移を直列化すること");
+assert.ok(background.includes("createSerialQueue()") && background.includes("purchaseQueue.enqueue"), "カートと購入結果の状態遷移を共通直列キューで処理すること");
 assert.ok(background.includes('message.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
@@ -818,10 +818,10 @@ assert.ok(contentScript.includes("function preArmCheckoutButton()") &&
   background.includes("Promise.all([") &&
   background.includes("checkoutButtonPreArmAgeMs"),
   "カート画面でCheckoutボタンを事前検出し、遷移準備を並行処理して時間を記録すること");
-assert.ok(background.includes("let purchaseQueue = Promise.resolve();") &&
-  background.includes("purchaseQueue = purchaseQueue.then(async () => {") &&
-  !background.includes("checkoutTraceWriteQueue"),
-  "Checkout進捗とwebNavigation計測のpurchaseSession更新を同じ直列キューに統一すること");
+assert.ok(background.includes("createSerialQueue()") &&
+  background.includes("recordCheckoutNavigationEvent") && background.includes("purchaseSessionStore.update") &&
+  background.includes("purchaseQueue.enqueue") && !background.includes("checkoutTraceWriteQueue"),
+  "Checkout進捗とwebNavigation計測を含むpurchaseSession更新を同じ直列キューに統一すること");
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&
