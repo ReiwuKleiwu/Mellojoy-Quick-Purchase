@@ -65,6 +65,17 @@ async function runScenario(name, options = {}) {
   let productsResolved = 0;
   let postStartedAt = null;
   const clockStart = Date.now();
+  const baseCandidates = options.includeA041 ? [...candidates, {
+    code: "A041",
+    name: "Mellojoy - ムースクリーム - オー！ドーナツー【A041】",
+    variantName: "ムースクリーム",
+    url: "https://www.mellojoyjapan.com/products/mellojoy-a041"
+  }] : candidates;
+  const scenarioCandidates = baseCandidates.map(candidate =>
+    options.learnedVariantMismatchFor === candidate.code
+      ? { ...candidate, learnedVariantId: Number(options.learnedVariantId) || 999 }
+      : candidate
+  );
 
   const monitorState = { detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   const context = vm.createContext({
@@ -115,13 +126,13 @@ async function runScenario(name, options = {}) {
       }
       if (url.includes("/products/") && !url.endsWith(".js")) {
         htmlFallbackCount++;
-        const candidate = candidates.find(item => new URL(item.url).pathname === new URL(url, "https://www.mellojoyjapan.com").pathname);
+        const candidate = scenarioCandidates.find(item => new URL(item.url).pathname === new URL(url, "https://www.mellojoyjapan.com").pathname);
         if (!candidate) throw new Error("unexpected HTML fallback URL: " + url);
         const htmlUrl = new URL(url, "https://www.mellojoyjapan.com").href;
         if (options.htmlFailureFor === candidate.code) {
           return { ok: false, status: 404, url: htmlUrl, text: async () => "not found" };
         }
-        const index = candidates.indexOf(candidate);
+        const index = scenarioCandidates.indexOf(candidate);
         const product = makeProduct(candidate, index);
         const html = '<html><script type="application/json" id="ProductJson">' + JSON.stringify(product) + '</script></html>';
         return { ok: true, status: 200, url: htmlUrl, text: async () => html };
@@ -140,8 +151,8 @@ async function runScenario(name, options = {}) {
         await new Promise(resolve => setTimeout(resolve, 12));
         activeProducts--;
         productsResolved++;
-        const candidate = candidates.find(item => url.includes(new URL(item.url).pathname.split("/").pop()));
-        const index = candidates.indexOf(candidate);
+        const candidate = scenarioCandidates.find(item => url.includes(new URL(item.url).pathname.split("/").pop()));
+        const index = scenarioCandidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
         if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
         const product = makeProduct(candidate, index);
@@ -203,9 +214,9 @@ async function runScenario(name, options = {}) {
   });
   vm.runInContext(executable, context, { timeout: 2000 });
   for (const code of options.prefetchedCodes || []) {
-    const candidate = candidates.find(item => item.code === code);
+    const candidate = scenarioCandidates.find(item => item.code === code);
     if (!candidate) throw new Error("unknown prefetched test candidate: " + code);
-    const product = makeProduct(candidate, candidates.indexOf(candidate));
+    const product = makeProduct(candidate, scenarioCandidates.indexOf(candidate));
     context.recentProductJsonByHandle.set(decodeURIComponent(new URL(candidate.url).pathname.split("/").filter(Boolean).pop()), {
       product, generation: 1, startedAt: Date.now() - 40, fetchedAt: Date.now() - 10, durationMs: 12
     });
@@ -220,7 +231,7 @@ async function runScenario(name, options = {}) {
   };
   if (options.concurrentStart) {
     await Promise.all([
-      context.__runBatch(candidates, detectionTiming),
+      context.__runBatch(scenarioCandidates, detectionTiming),
       context.__runBatch(candidates, detectionTiming)
     ]);
   } else {
@@ -287,6 +298,23 @@ assert.equal(variantMismatch.postCount, 0, "Variant ID不一致時は他候補�
 assert.equal(variantMismatch.result.candidateResults.every(item => item.status === "stopped"), true,
   "一括停止時はすべての商品を停止状態にする");
 assert.match(variantMismatch.result.reason, /登録情報または公式URLのvariant IDが商品JSONにありません/, "Variant ID不一致を停止理由に含める");
+
+// A041: learned Variant ID is stale while Product JSON has one available Variant and an exact SKU.
+// The mismatch must stop the real batch path before any cart-add POST.
+const a041LearnedMismatch = await runScenario("A041 learned Variant ID mismatch", {
+  includeA041: true,
+  learnedVariantMismatchFor: "A041",
+  learnedVariantId: 999
+});
+assert.equal(a041LearnedMismatch.result.status, "stopped", "A041の学習済みVariant ID不一致は単一Variant・SKU一致でも一括処理を停止する");
+assert.equal(a041LearnedMismatch.postCount, 0, "A041の学習済みVariant ID不一致時はカート追加POSTを一切発生させない");
+assert.equal(a041LearnedMismatch.calls.some(call => call.url.endsWith("/cart/add.js") && call.method === "POST"), false,
+  "A041の停止前にcart/add.jsへのPOST通信が存在しない");
+const a041StoppedCandidate = a041LearnedMismatch.result.candidateResults.find(item => item.code === "A041");
+assert.equal(a041StoppedCandidate?.status, "stopped", "A041の商品別結果も停止として記録する");
+assert.match(a041StoppedCandidate?.reason || a041LearnedMismatch.result.reason,
+  /登録情報または公式URLのvariant IDが商品JSONにありません/,
+  "A041の停止理由に学習済みVariant ID不一致を含める");
 
 const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
 assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");
