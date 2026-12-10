@@ -1108,7 +1108,6 @@
   const observer = new MutationObserver(records => {
     if (!records.some(relevantMutation)) return;
     const clock = japanClock();
-    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(stateCache, clock);
     if (!monitorControl.isOwner() || !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(stateCache, clock)) return;
     if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
     pendingMutationRecordCount += records.length;
