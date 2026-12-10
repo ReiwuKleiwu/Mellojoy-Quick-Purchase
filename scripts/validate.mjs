@@ -47,7 +47,7 @@ assert.ok(purchaseContentScript &&
   contentScript.includes("globalThis.MellojoyBatchPurchasePreflight.prepare") &&
   preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
   "購入前読み取り処理を独立モジュールとしてcontent.jsより先に読み込むこと");
-assert.ok(preflightScript.includes("^(?:A|D|Z)\\\\d{3}") &&
+assert.ok(preflightScript.includes("^(?:A|D|Z)\\d{3}") &&
   !preflightScript.includes("A|B|D|Z") &&
   !preflightScript.includes("cart/add.js") &&
   !preflightScript.includes('method: "POST"') &&
