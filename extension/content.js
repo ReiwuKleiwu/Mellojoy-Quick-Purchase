@@ -1085,39 +1085,18 @@
       });
     }
   });
-  function hasProductLink(node) {
-    return node?.nodeType === 1 && (
-      node.matches?.('a[href*="/products/"]') ||
-      node.querySelector?.('a[href*="/products/"]')
-    );
-  }
-  function relevantMutation(record) {
-    const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
-    const productAncestor = target?.closest?.('a[href*="/products/"], [class*="card"], [class*="product"], li, article');
-    if (productAncestor && (
-      productAncestor.matches?.('a[href*="/products/"], [class*="card"], [class*="product"]') ||
-      hasProductLink(productAncestor)
-    )) return true;
-    if (location.pathname.includes("/products/") &&
-        target?.closest?.('form[action*="/cart/add"], [data-product-form], .product__info-container, media-gallery')) return true;
-    if (record.type === "childList") {
-      for (const node of record.addedNodes) if (hasProductLink(node)) return true;
+  const mutationObserver = globalThis.MellojoyDomMutationObserver.observe({
+    target: document.documentElement,
+    locationRef: location,
+    onRelevantMutations(records) {
+      const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
+      const withinWindow = stateCache.enabled && clock >= (stateCache.monitorStart || "11:55") && clock < "12:10:00";
+      const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+      if (!isMonitorOwner || (!withinWindow && !purchaseInProgress)) return;
+      if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
+      pendingMutationRecordCount += records.length;
+      scheduleScan();
     }
-    return false;
-  }
-  const observer = new MutationObserver(records => {
-    if (!records.some(relevantMutation)) return;
-    const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
-    const withinWindow = stateCache.enabled && clock >= (stateCache.monitorStart || "11:55") && clock < "12:10:00";
-    const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
-    if (!isMonitorOwner || (!withinWindow && !purchaseInProgress)) return;
-    if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
-    pendingMutationRecordCount += records.length;
-    scheduleScan();
-  });
-  observer.observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
