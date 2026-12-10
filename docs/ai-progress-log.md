@@ -1,0 +1,216 @@
+# AI collaboration progress log
+
+このファイルは追記専用の作業履歴。既存エントリーを書き換えず、新しい作業のたびに日付・担当・根拠を追記する。現在状態は `docs/ai-handoff.md` を参照。
+
+## 2026-12-10 — 共有ハンドオフ運用の初期化
+
+担当: ChatGPT  
+状態: 初期記録（このPRで共有ルールを導入）
+
+### 確認済み情報
+- PR #180「AUD-005 A5-1 発見候補UIの現状調査」はドラフトで未マージ。
+- ユーザー提示の差分確認レポートでは、PR #180の変更は調査レポート1ファイル・164行追加のみ。実行時コード、購入ロジック、Storage schema、商品台帳、画像、ログの変更はない。
+- 同レポートではPR #180のGitHub ActionsにおけるNode 24 ValidateとChromium E2Eは成功、Package Extensionはworkflow条件でスキップ。
+- 同レポートではローカルNode 26.13.1を使用。リポジトリ指定のNode `>=24 <25` でのローカル再実行は未実施。
+- main SHAのValidateにfailure記録があるが、main側ログを取得できず原因未確定。
+- 手動キャンセルをバッチ途中で行う専用統合テストは見つかっていない。既存テストが確認している事前確認失敗時の中断とは別のケース。
+
+### 次の作業候補
+1. Node 24で関連する既存ローカルテストを再実行。
+2. モックを用いた手動キャンセル統合回帰テストを追加。
+3. main Validateのfailure記録について、run/job/log取得可否を調査。
+
+### 制約
+- この初期化コミットではアプリケーションコード、商品データ、画像、Storage schema、ログ、既存テストを変更しない。
+- 共有ルールと引き継ぎ文書のみを追加する。
+- PRはドラフトで作成し、マージしない。
+
+
+## 2026-12-10 — Codex・ChatGPT共同作業プロトコル追加
+
+担当: ChatGPT  
+状態: 文書追加・共有PR更新（ドラフト、未マージ）
+
+### 実施済み
+- `docs/ai-collaboration-protocol.md` を新設し、Codex・ChatGPT・ユーザーの役割、標準作業サイクル、独立監査の範囲、証拠の区分、ロードマップに基づくタスク選定、PR運用、安全境界、報告形式を定義。
+- `AGENTS.md` にプロトコルの必読指定と、Codexの次タスク案は提案扱いであること、ChatGPTは独立監査することを反映。
+- `docs/ai-handoff.md` にプロトコルへの参照を追加。
+
+### 変更していないもの
+- アプリケーションコード、購入ロジック、Storage schema、商品台帳、画像、既存テスト、ログデータは変更していない。
+- PRはマージしていない。
+
+### 検証・未検証
+- GitHub上で既存PR #181のheadブランチに文書を追加・更新したことを確認。
+- この記録時点では、更新後のCI結果は未確認。テストは実行していない（文書のみの変更）。
+- PR #181はドラフト・オープン・未マージ。mainには未反映のため、Codexがmainを使う場合はPR #181のマージ後に共有ルールが有効になる。マージ前に使う場合はheadブランチを明示的に参照すること。
+
+### 次の確認
+- PR #181の更新後差分とCIを確認し、ユーザーがレビュー・マージ可否を判断する。
+
+
+## 2026-12-10 — PR #181 ドキュメント監査不整合の修正
+
+担当: Codex  
+状態: 文書更新をPR #181へ反映。PRはDraft / Open / 未マージ。
+
+### 作業前の基準・確認済み状態
+- 最新main SHA: `a7cafca06a00032f7123de87cf833031a353a0de`。
+- PR #181開始時head: `b081df0e3f4eb8bff97f0f4aef328d8043bcc430`。Draft / Open / 未マージ。変更対象は共有文書4ファイル。
+- PR #181開始時CI run 48527262327: Validate success、Chromium E2E success、Package Extension skipped。
+- 関連Open PRの確認結果:
+  - #182 Draft/Open、Validate・Chromium E2E success、Package Extension skipped（run 48527924618）。
+  - #180 Draft/Open、Validate・Chromium E2E success、Package Extension skipped（run 48522129526）。
+  - #179 Open/非Draft、Validate・Chromium E2E success、Package Extension skipped（run 48502683616）。未マージのためmainのロードマップを置き換えない。
+  - #156 Open/非Draft、Validate success、Chromium E2E failure、Package Extension skipped（run 48315605153）。base SHAは現mainと異なり、P0-1完了とは確認できない。
+  - #174 Open/非Draft、Validate・Chromium E2E・Package Extension queued（run 48486753517）。base SHAは現mainと異なり、P0-4は未検証。
+  - #178 Draft/Open、Validate・Chromium E2E failure、Package Extension skipped（run 48490614304）。base SHAは現mainと異なる。
+- main SHAのrun 48494280077ではValidate、Chromium E2E、Package Extensionがfailure。今回、失敗ログ原因は再調査しておらず原因未確定のまま。
+- mainの正式ロードマップではP0順にA041 Variant照合、Checkout計測null/0、Checkout URL等のログ保管、PR #174検証。優先順位は変更していない。
+
+### 実施済み
+- `AGENTS.md`: 「次の承認済みタスク」を読む表現を、次タスク候補を読み、ChatGPTの独立監査後にユーザーから明示されたタスクだけを開始する表現へ変更。
+- `docs/ai-handoff.md`: 非標準の `<badge>` タグを除去。mainの正式ロードマップ順に未完了P0を記載し、PR #156/#174/#178等の状態・CI・base差を反映。Codexの次作業は未承認の提案として記録。
+- ロードマップは変更していない。PR #179は未マージの提案として区別。
+- `docs/ai-progress-log.md`: この作業記録を末尾へ追記。既存履歴は削除・上書きしていない。
+
+### 検証済み / 未検証
+- GitHubのPR/APIからmain SHA、PR状態、base/head SHA、CI check結果を確認。
+- 共有5文書を確認し、不要なHTML風特殊タグはai-handoff.mdの `<badge>` のみと確認。今回除去。
+- PR #181の差分対象は `AGENTS.md` と共有文書のみ。ロードマップの優先順位は変更していない。
+- Markdown見出し・リスト・コード表記はソース上で確認。専用Markdown rendererによる表示確認は未実施。
+- アプリケーションテストは文書のみの変更のため実行していない。アプリケーションコード、購入ロジック、Storage schema、商品台帳、画像、既存テスト、ログデータも変更していない。
+- この記録時点では、今回の更新後headに対するCIは未確認。既存headの成功結果を今回の更新後成功として扱わない。
+
+### 次の作業候補（提案・未承認）
+- ChatGPTが正式ロードマップ最上位のP0-1について、現行mainのVariant照合経路とPR #156の差分・Chromium E2E失敗を独立監査し、未解決範囲と次に安全に着手できる作業を選定する。
+- PR #156のE2E失敗原因と古いbaseを未確認のまま、P0-1を完了扱いにしない。カタログIDは公式情報確認前に変更しない。
+- ChatGPT監査とユーザーの具体的な次指示があるまで、新しい実装には着手しない。
+
+
+## 2026-12-10 — PR #181 修正後CIの確認追記
+
+担当: Codex  
+対象: PR #181 ドキュメント監査不整合修正  
+確認対象head: `4312d1a96e3c1f7bb9567150ce97951abbd0206e`
+
+- GitHub Actions run 48530232820でValidate success、Chromium E2E successを確認。
+- Package Extensionはworkflowによりskipped。成功として数えない。
+- 今回はMarkdown rendererによる描画テストを行っていない。Markdown構造・見出し・listと不要タグはソース確認のみ。
+- 追記のみ。上記head以後にhandoff/progress logへ記録更新を追加している場合、その新headのCI結果は別途確認すること。
+
+
+## 2026-12-10 — PR #181 最新確認済みCIの追記
+
+担当: Codex  
+確認対象head: `1d3a87affadca344e116c980b93a08fd3e11f9a7`
+
+- Actions run 48530609657: Validate success、Chromium E2E success、Package Extension skipped。
+- Markdown source checks: 5共有文書の見出し形式・コードフェンスの対・不要なraw HTML tag（inline codeを除く）を確認。handoffの `<badge>` は除去済み。progress logの履歴内に残るタグ表記はinline codeであり、HTMLとして解釈される記述ではない。
+- 専用Markdown rendererによる表示確認は未実施。
+- この追記とhandoffのCIスナップショット更新によりPR headが進むため、更新後headのCIは改めて確認する。
+
+
+## 2026-12-10 — PR #181 Actions Run #1251の確認
+
+担当: Codex  
+PR: #181（Draft / Open / 未Merged、確認時点）  
+対象head: `306f7bb2da88980f252cc7bbba6da8c7f7bfbb83`  
+GitHub Actions: Run #1251 / run ID `48530982708`
+
+### 結果
+- Validate: **success**
+- Chromium E2E: **success**
+- Package Extension: **skipped**（成功ではない）
+- Run全体: **success**。ジョブ上のfailureはなし。
+
+### 未実施
+- この記録更新ではローカルのアプリケーションテスト・ビルド・Markdown rendererは実行していない。
+- Run #1251より後のheadに対するCI結果は、このエントリーの対象外。PR状態・最新head・checkを作業開始時に再確認する。
+
+### 変更範囲
+- handoffのCI確認欄をRun #1251の実結果に更新。
+- 本エントリーを追記専用で追加。過去のログは削除・上書きしていない。
+- アプリケーションコード、購入処理、Storage schema、ロードマップ優先順位、商品台帳、画像、ログデータは変更していない。
+
+
+## 2026-12-10 — PR #181 Actions Run #1252の確認
+
+担当: Codex  
+PR: #181（Draft / Open / 未Merged、確認時点）  
+対象head: `c2483f78062fa173d10202de49adb7c075470b84`  
+GitHub Actions: Run #1252 / run ID `48532070776`
+
+### 結果
+- Validate: **success**
+- Chromium E2E: **success**
+- Package Extension: **skipped**（成功ではない）
+- Run全体: **success**。CI jobのfailureはなし。
+
+### 更新・未実施
+- `docs/ai-handoff.md` のCI欄を、対象headとRun #1252の実結果へ更新。
+- この記録をprogress logの末尾に追記。過去記録は変更・削除していない。
+- ローカルテストとPackage Extensionは実行していない（Package ExtensionはGitHub Actionsでもskipped）。
+- 文書更新後に生成されたheadのCIは別途確認する。
+
+### 変更範囲
+- 共有記録2ファイルのみを変更。
+- アプリケーションコード、購入処理、Storage schema、ロードマップ、商品台帳、画像、ログデータは変更していない。
+- 新規PR作成、マージ、force push、履歴書き換えは行っていない。
+
+
+## 2026-12-10 — PR #181 連携ワークフローとRun #1253記録の更新
+
+担当: Codex  
+作業対象ブランチ: `docs/ai-collaboration-handoff`  
+作業前head: `66b4f00cef621d1b3935b043fe818d397f2bf941`  
+PR: [#181](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/181)（Draft / Open / 未マージ）
+
+### 作業内容・変更ファイル
+- `AGENTS.md`: 作業ログを完了・引き継ぎ時の一括追記にまとめ、作業報告にブランチ、SHA、PR状態、変更ファイル、CI区分、影響、未解決事項、ユーザー判断を含めるよう統一。
+- `docs/ai-collaboration-protocol.md`: handoffを現在状態、progress logを追記専用履歴、最新mainのroadmapを優先順位の正本と定義。Codex完了報告からChatGPT独立監査までの記録項目を明確化。指摘範囲に限定した修正、終了時のPR本文・共有記録整合確認、提案の未承認扱いを明記。
+- `docs/ai-handoff.md`: Run #1253の確認結果へ更新し、各共有情報の正本を明確化。
+- PR本文: 概要、Draft/Open/未マージ状態、共有記録への案内だけに簡素化。詳細ログは共有文書へ集約。
+
+### 作業前CI（確認済み）
+- 対象head: `66b4f00cef621d1b3935b043fe818d397f2bf941`
+- GitHub Actions Run #1253 / run ID `48532894907`: Validate **success**、Chromium E2E **success**、Package Extension **skipped**（成功ではない）。
+
+### テスト・検証
+- 文書更新後のMarkdown構造を差分・ソース上で確認予定。専用Markdown renderer、アプリケーションテスト、ビルドは未実行（文書のみの範囲）。
+- この変更後のheadには別のCI実行が必要。結果は確認後にこのエントリーを改変せず、必要なら別エントリーで追記する。
+- Codex自己確認とChatGPTの独立監査は別扱い。ChatGPTの監査は未実施。
+
+### 影響・未解決事項
+- 作業範囲は連携文書4ファイルおよびPR本文。アプリケーションコード、購入処理、Storage schema、ロードマップ、商品台帳、画像、ログデータ、既存テストは変更していない。
+- ロードマップの優先順位は変更していない。次の開発タスクには着手していない。
+- 更新後headのCIは未確認。PR #181はDraft / Open / 未マージ。
+- force push、履歴書き換え、新規PR作成、マージは行っていない。
+
+
+
+## 2026-12-10 — PR #181 Run #1254の独立確認
+
+担当: ChatGPT  
+対象PR: #181（Draft / Open / 未マージ）  
+対象head: `175b100cd6655465f365ba03b2bec75ddfac0d2b`  
+GitHub Actions: Run #1254 / run ID `48535259097`
+
+### 確認結果
+- Validate: **success**（job ID `149112800688`）
+- Chromium E2E: **success**（job ID `149112801179`）
+- Package Extension: **skipped**（job ID `149112803734`。成功ではない）
+- Validateの全ステップとChromium extension E2Eステップはsuccess。
+- Run #1254のhead SHAはPR #181の現head SHAと一致。base main SHAは `a7cafca06a00032f7123de87cf833031a353a0de`。
+
+### 監査範囲
+- PR差分4ファイル（`AGENTS.md`、`docs/ai-collaboration-protocol.md`、`docs/ai-handoff.md`、`docs/ai-progress-log.md`）を確認。
+- 変更はAI連携・引き継ぎ文書のみ。アプリケーションコード、購入ロジック、Storage schema、商品台帳、画像、既存テスト、ログデータ、ロードマップは変更なし。
+- PR本文は概要と共有記録への案内に限定されている。
+- 共有ファイル間の整合性について、Run #1254の記録をhandoffにも反映。
+
+### 未実施・未確認
+- 専用Markdown rendererによる描画確認は未実施。
+- 文書変更のみのため、アプリケーションテスト・実機テストは未実施。
+- Package Extensionはskipped。
+- ChatGPTはリポジトリのローカル作業ツリーを使った検証を行っていない。GitHub上の差分・ファイル・Actions結果を直接確認した。
