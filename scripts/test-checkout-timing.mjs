@@ -28,6 +28,20 @@ assert.equal(utils.formatDuration(0), "0ms");
 assert.equal(utils.formatDuration(12.4), "12ms");
 assert.equal(utils.formatDuration(1250), "1.3秒");
 
+const performanceLogSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const logSandbox = { globalThis: {} };
+vm.runInNewContext(performanceLogSource, logSandbox);
+const logUtils = logSandbox.globalThis.MellojoyPerformanceLogUtils;
+const stored = logUtils.appendMetric({}, {
+  at: 1,
+  metrics: { source: "checkout-progress", checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null }
+});
+assert.equal(stored.performanceMetrics[0].metrics.checkoutNavigationDispatchMs, 0, "JSON保存で実測0msを保持する");
+assert.equal(stored.performanceMetrics[0].metrics.checkoutRequestToArrivalMs, null, "JSON保存で未計測nullを保持する");
+assert.deepEqual(JSON.parse(JSON.stringify(stored.performanceMetrics[0].metrics)), {
+  source: "checkout-progress", checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null
+}, "JSON exportでnullと0を区別する");
+
 const background = fs.readFileSync("extension/background.js", "utf8");
 const popup = fs.readFileSync("extension/popup.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
