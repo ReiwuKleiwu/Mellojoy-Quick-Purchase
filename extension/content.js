@@ -370,14 +370,13 @@
   const scanScheduler = globalThis.MellojoyDomScanScheduler.createFrameScheduler({
     requestFrameFn: callback => requestAnimationFrame(callback),
     onFrame() {
-      try {
-        const state = monitorControl.getState();
+      const state = monitorControl.getState();
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
         const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
         if (!globalThis.MellojoyMonitorControlUtils.isMonitoringActive(state, clock)) return;
         const allowedPage = location.pathname === "/" ||
-          (/^\\/products\\//.test(location.pathname) && session.status === "opening-product");
+          (/^\/products\//.test(location.pathname) && session.status === "opening-product");
         if (!monitorControl.isOwner() || !allowedPage) return;
         const mutationObservedAt = pendingMutationObservedAt;
         const mutationRecordCount = pendingMutationRecordCount;
@@ -397,9 +396,6 @@
         } : null;
         if (domMutationMetrics) latestDomMutationMetrics = domMutationMetrics;
         dispatchDetections(items, { collectMs, ...collectMetrics, source: "dom", ...(domMutationMetrics || {}) }, force);
-      } finally {
-        // createFrameScheduler側で予約フラグを解除する。
-      }
     }
   });
   function scheduleScan(force = false) {
