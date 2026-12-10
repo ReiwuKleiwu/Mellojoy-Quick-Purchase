@@ -340,6 +340,7 @@ try {
     });
   });
   await page.route("**/*", storeRouteHandler);
+  await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
   tabId = await popup.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
     return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
