@@ -59,6 +59,8 @@ jobs:
         run: npm run test:popup-export
       - name: Test popup communication log UI
         run: npm run test:popup-communication
+      - name: Test popup series UI
+        run: npm run test:popup-series-ui
       - name: Test thumbnail assignment scenarios
         run: node scripts/test-thumbnails.mjs
       - name: Test official thumbnail collector
