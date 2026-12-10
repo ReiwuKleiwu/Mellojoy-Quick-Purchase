@@ -6,6 +6,7 @@ const source = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
+const detectionDecisionSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
@@ -67,6 +68,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     queue: context.purchaseQueue, storage: context.chrome.storage.local
   });
   vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
+  vm.runInNewContext(detectionDecisionSource, context, { filename: "background-detection-decision-utils.js" });
   vm.runInNewContext(handlerSource, context);
   return { state, sent, logs, metrics, run: context.handleDetections };
 }
