@@ -378,8 +378,7 @@
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
         const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
-        const purchaseInProgress = globalThis.MellojoyMonitorControlUtils.isPurchaseInProgress(session);
-        if (!withinWindow && !purchaseInProgress) return;
+        if (!globalThis.MellojoyMonitorControlUtils.isMonitoringActive(state, clock)) return;
         const allowedPage = location.pathname === "/" ||
           (/^\/products\//.test(location.pathname) && session.status === "opening-product");
         if (!monitorControl.isOwner() || !allowedPage) return;
@@ -1110,8 +1109,7 @@
     if (!records.some(relevantMutation)) return;
     const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
     const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(stateCache, clock);
-    const purchaseInProgress = globalThis.MellojoyMonitorControlUtils.isPurchaseInProgress(session);
-    if (!monitorControl.isOwner() || (!withinWindow && !purchaseInProgress)) return;
+    if (!monitorControl.isOwner() || !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(stateCache, clock)) return;
     if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
     pendingMutationRecordCount += records.length;
     scheduleScan();
