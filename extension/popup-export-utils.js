@@ -8,7 +8,7 @@
     "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
     "checkoutPreparationMs", "checkoutNavigationDispatchMs", "checkoutRequestToArrivalMs",
     "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
-    "checkoutNavigationFirstResponseMs", "checkoutNavigationFirstResponseStatus",
+    "checkoutNavigationFirstResponseMs", "checkoutNavigationFirstResponseStatus", "elapsedFromRequestMs", "responseMs", "statusCode", "redirectCount",
     "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
     "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
     "navigationFirstContentfulPaintMs", "navigationDomInteractiveMs",
