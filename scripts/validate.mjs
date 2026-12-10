@@ -42,6 +42,7 @@ assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
   purchaseContentScript.js.indexOf("monitor-control-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
   monitorControlUtils.includes("function createMonitorControl") &&
   contentScript.includes("monitorControl.startPolling") &&
+  contentScript.includes("monitorControl.replaceState") &&
   contentScript.includes("monitorControl.updateState") &&
   contentScript.includes("MellojoyMonitorControlUtils.isMonitoringActive") &&
   !contentScript.includes("setInterval(() =>"),
