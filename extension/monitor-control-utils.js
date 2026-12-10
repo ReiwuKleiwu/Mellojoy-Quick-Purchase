@@ -29,8 +29,12 @@
 
     return Object.freeze({
       getState() { return state; },
-      updateState(patch) {
+      replaceState(patch) {
         if (patch && typeof patch === "object") state = { ...state, ...patch };
+        return state;
+      },
+      updateState(patch) {
+        if (patch && typeof patch === "object") Object.assign(state, patch);
         return state;
       },
       setOwner(value) { owner = value === true; return owner; },
