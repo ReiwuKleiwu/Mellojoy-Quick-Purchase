@@ -989,70 +989,34 @@ async function updateDiscoveryResolution(item, resolution) {
 }
 
 function renderImageLibrary(images, candidates) {
-  const host = $("#imageLibraryList");
-  host.replaceChildren();
   const unassignedImages = MellojoyThumbnailUtils.pruneAssignedImages(images, candidates);
   if (JSON.stringify(unassignedImages) !== JSON.stringify(images)) {
     chrome.storage.local.set({ imageLibrary: unassignedImages }).catch(() => {});
   }
-  images = unassignedImages;
-  $("#imageLibraryCount").textContent = images.length + "件";
-  if (!images.length) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "まだ画像がありません。「公式画像を取得・更新」を実行すると、取得した画像がここに保存されます。";
-    host.append(empty);
-    return;
-  }
-  for (const image of images) {
-    const card = document.createElement("article");
-    card.className = "image-library-item";
-    const preview = document.createElement("img");
-    preview.src = image.url;
-    preview.alt = "";
-    const info = document.createElement("div");
-    info.className = "image-library-info";
-    const title = document.createElement("strong");
-    title.textContent = image.title || image.alt || "商品名未確認";
-    const meta = document.createElement("small");
-    meta.textContent = (image.sourceCode || "SKU未判定") + " · " + (image.source || "公式画像");
-    info.append(title, meta);
-    const select = document.createElement("select");
-    select.className = "image-assignment-target";
-    const blank = document.createElement("option");
-    blank.value = "";
-    blank.textContent = "割り当てる商品を選択";
-    select.append(blank);
-    for (const candidate of candidates) {
-      const option = document.createElement("option");
-      option.value = candidate.code;
-      option.textContent = candidate.code + " · " + candidate.name;
-      if (candidate.manualImageUrl === image.url) option.selected = true;
-      select.append(option);
-    }
-    const assign = document.createElement("button");
-    assign.type = "button";
-    assign.textContent = "この画像を割り当て";
-    assign.disabled = !image.url || !MellojoyThumbnailUtils.isOfficialImageUrl(image.url);
-    assign.addEventListener("click", async () => {
-      if (!select.value) { alert("割り当て先の商品を選択してください。"); return; }
+  MellojoyPopupImageLibraryUI.renderImageLibrary({
+    document,
+    dialogs: { alert: message => window.alert(message) },
+    images: unassignedImages,
+    candidates,
+    isOfficialImageUrl: MellojoyThumbnailUtils.isOfficialImageUrl,
+    onAssign: async (image, code) => {
       const latest = await chrome.storage.local.get(["candidates", "imageLibrary"]);
-      const target = (latest.candidates || []).find(candidate => candidate.code === select.value);
-      if (!target) { alert("割り当て先の商品が見つかりません。"); return; }
+      const target = (latest.candidates || []).find(candidate => candidate.code === code);
+      if (!target) {
+        window.alert("割り当て先の商品が見つかりません。");
+        return;
+      }
       const updated = latest.candidates.map(candidate =>
-        candidate.code === select.value ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
+        candidate.code === code ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
       );
       await chrome.storage.local.set({
         candidates: updated,
         imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
       });
       await refreshPopup();
-    });
-    card.append(preview, info, select, assign);
-    host.append(card);
-  }
+    }
+  });
 }
-
 function renderCommunication(logs) {
   MellojoyPopupCommunicationUI.renderCommunication({ document, logs });
 }

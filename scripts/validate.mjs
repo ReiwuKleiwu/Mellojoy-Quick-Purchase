@@ -55,6 +55,7 @@ const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8"
 const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
 const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
 const popupSeriesUI = fs.readFileSync("extension/popup-series-ui.js", "utf8");
+const popupImageLibraryUI = fs.readFileSync("extension/popup-image-library-ui.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -67,6 +68,10 @@ const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js"
 assert.ok(popupStateUtils.includes("function buildProductSeriesEntries") &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
   "シリーズ一覧のViewModel生成をPopup状態ユーティリティへ分離すること");
+assert.ok(popupScript.includes("MellojoyPopupImageLibraryUI.renderImageLibrary") &&
+  popupHtml.includes('<script src="popup-image-library-ui.js"></script>') &&
+  popupImageLibraryUI.includes("function renderImageLibrary"),
+  "画像ライブラリのDOM描画を独立Popup UIモジュールへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupSeriesUI.renderProductSeries") &&
   popupHtml.includes('<script src="popup-series-ui.js"></script>') &&
   popupSeriesUI.includes("function renderProductSeries"),
