@@ -23,8 +23,8 @@
 | 優先 | 項目 | 状態 | 次のアクション |
 |---|---|---|---|
 | P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | コード・回帰テスト反映済み／公式JSON照合待ち | 売り切れのため公式JSON確認は保留。A041を未確認・購入対象外のまま維持し、再販時に全Variant IDを照合 |
-| P0 | Checkout計測のnull / 0分離 | PR #186で実装・CI検証済み／main反映待ち | null/0の区別をJSON・CSV・Popupへ反映。PR #186の最終CI後にSquash Mergeしmain成果物を確認 |
-| P0 | Checkout URL・セッション識別情報のログ保管見直し | 要調査 | 生URL・トークンを通常ログ／Gitへ残さない。既存ログと出力経路を監査 |
+| P0 | Checkout計測のnull / 0分離 | 完了（PR #186 main反映済み） | main Run #1278でValidate・Chromium E2E・Package Extension成功。0.1.6 artifact確認済み |
+| P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正・PR CI成功／公開バックアップ対応待ち | PR #187で新規ログ・バックアップをredact。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | PR #174の購入事前確認分離をローカル検証 | 検証待ち | 差分・関連ユニットテスト・Chromium E2E。Actions復旧後CI |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
@@ -77,17 +77,19 @@
 
 ### P0-3. Checkout URL等のログ保管
 
-**問題:** Checkout URLやセッション識別子には、アクセス権・セッションに関わる情報が含まれる可能性がある。
+**問題:** Checkout URLのpathnameにもセッション識別情報が含まれる可能性がある。旧実装は `checkoutProgressDiagnostics.senderRoute` に `origin + pathname` を保存し、Full Backupは診断記録をそのまま含めていた。content scriptからbackgroundへの進捗メッセージにも不要な `location.href` が含まれていた。
 
 **対応:**
-- [ ] performance log、navigation trace、diagnostic log、エラー出力、CSV／JSON exportの保存項目を確認する。
-- [ ] 生のCheckout URL・token・session identifierを通常ログへ保存しない。
-- [ ] 必要な診断情報はorigin・pathnameの安全な範囲、状態名、時刻、匿名化された相関ID等に限定する。
-- [ ] URL query・fragment・パス中の識別子をマスキングする。
-- [ ] 過去ログとreview-upload内の既存データを調査する。既存ファイルはユーザーの保全確認前に削除・書換えしない。
-- [ ] ログ・バックアップ・Gitに秘密情報を出さない回帰テストを追加する。
+- [x] performance log、navigation trace、diagnostic log、CSV／JSON exportの保存項目を監査する。Checkoutのnavigation traceはhost/route classのみ、通常performance logにCheckout URLは含まれないことを確認。
+- [x] 新規Checkout診断ログはhost/route class・状態・時刻等のみ保存し、生URL・pathnameを保存しない（PR #187）。
+- [x] content scriptからbackgroundへのCheckout progress messageからfull `location.href` を削除（PR #187）。
+- [x] Extension update / startup時に既存 `checkoutProgressDiagnostics` を非破壊でredactし、状態・時刻・理由・tab ID等を保持（PR #187）。
+- [x] Full Backup export・validation・mergeでも旧診断データのURL／session fieldsをredact（PR #187）。
+- [x] URL query・fragment・パス中識別子を削除し、host/route classへ変換するテストを追加（PR #187）。
+- [x] review-uploadの追跡済みデータを監査。2026-12-10付Full Backupに `senderRoute` の `/checkouts/` パスが2件あることを確認。sessionId/tokenフィールドは確認されなかった。他の追跡済みPerformance JSON/CSV・Product JSON snapshotsではCheckoutパスは確認されなかった。
+- [ ] **既存公開バックアップの対応はユーザー作業待ち。** 公開リポジトリの `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` は変更・削除していない。独立PCバックアップとSHA-256確認後、ファイルの現行mainからの削除、およびGit履歴からの除去要否をユーザーが判断する。force push／履歴書換えは明示承認なしに行わない。
 
-**完了条件:** 通常ログ・export・診断出力にCheckout秘密情報やセッション識別子が残らず、必要な障害調査が可能。
+**完了条件:** 新規ログ・ローカル診断・backup export/import/mergeからCheckout秘密情報を除去し、必要な障害調査が可能。公開済みの既存バックアップはPC別保全とユーザー承認後に別作業で対処する。
 
 ### P0-4. PR #174のローカル検証
 
@@ -354,9 +356,9 @@ npm run test:e2e
 1. **PR #175の統合ロードマップをSquash Mergeする。** 完了（merge commit: 8cd2eabadcb63259078fe8d61ff93c3a8c5ad9e1）。
 2. **PR #174のローカル検証を完了する。** 未完了。GitHub Actionsはrunner未起動のため成功扱いにせず、最新mainとの差分・読み込み順・重点テスト・Chromium E2Eを確認する。ブランチが古くmergeable=falseのため、ローカルで最新mainへ安全にrebaseしてから検証する。
 3. **P0-1 A041の不一致時停止コード・回帰テストをmainへ反映する。** PR #183/#184で完了。公式ページ売り切れのため全Variant IDの照合は再販時まで保留し、A041は未確認・購入対象外を維持する。
-4. **P0-2 Checkout計測のnull / 0分離をmainへ反映する。** PR #186で実装・PR CI検証済み。最終head CI後にSquash Mergeし、mainの3ジョブとZIPを確認する。
-5. **P0-3 Checkout URL等のログ保管監査・修正を行う。** 生URL・query・fragment・セッション識別子を通常ログへ保存しない。既存ログはAUD-002の保全条件を守って調査する。
-6. **P0-4 PR #174の購入事前確認分離を最新main基準で検証する。** 古いbaseを解消し、ローカル重点テスト・Chromium E2E・Actionsを確認する。
+4. **P0-2 Checkout計測のnull / 0分離はmain反映済み。** PR #186とmain Run #1278でValidate・Chromium E2E・Package Extensionを確認済み。
+5. **P0-3 Checkout URL等のログ保管コード修正を反映する。** PR #187のCI後にSquash Merge。公開済みFull Backupの保全・削除・履歴対応はユーザー確認後に別作業とする。
+6. **P0-4 PR #174の購入事前確認分離を最新main基準で検証する。** P0-3の既存公開データ対応をユーザーと合意した後、古いbaseを解消しローカル重点テスト・Chromium E2E・Actionsを確認する。
 7. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
 8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
