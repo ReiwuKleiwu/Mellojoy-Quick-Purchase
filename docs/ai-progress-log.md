@@ -86,3 +86,15 @@
 - ChatGPTが正式ロードマップ最上位のP0-1について、現行mainのVariant照合経路とPR #156の差分・Chromium E2E失敗を独立監査し、未解決範囲と次に安全に着手できる作業を選定する。
 - PR #156のE2E失敗原因と古いbaseを未確認のまま、P0-1を完了扱いにしない。カタログIDは公式情報確認前に変更しない。
 - ChatGPT監査とユーザーの具体的な次指示があるまで、新しい実装には着手しない。
+
+
+## 2026-12-10 — PR #181 修正後CIの確認追記
+
+担当: Codex  
+対象: PR #181 ドキュメント監査不整合修正  
+確認対象head: `4312d1a96e3c1f7bb9567150ce97951abbd0206e`
+
+- GitHub Actions run 48530232820でValidate success、Chromium E2E successを確認。
+- Package Extensionはworkflowによりskipped。成功として数えない。
+- 今回はMarkdown rendererによる描画テストを行っていない。Markdown構造・見出し・listと不要タグはソース確認のみ。
+- 追記のみ。上記head以後にhandoff/progress logへ記録更新を追加している場合、その新headのCI結果は別途確認すること。
