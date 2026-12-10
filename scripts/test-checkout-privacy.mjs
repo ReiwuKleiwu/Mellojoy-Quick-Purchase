@@ -59,6 +59,21 @@ assert.ok(!background.includes("return url.origin + url.pathname"), "diagnostics
 assert.ok(background.includes("await sanitizeStoredCheckoutProgressDiagnostics();"), "legacy local diagnostics are redacted on install/update and startup");
 assert.ok(background.includes('chrome.runtime.onInstalled.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
 assert.ok(background.includes('chrome.runtime.onStartup.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
+const migrationStart = background.indexOf("async function sanitizeStoredCheckoutProgressDiagnostics()");
+const migrationEnd = background.indexOf("\\n}\\n\\nregisterCheckoutTraceListener", migrationStart) + 2;
+assert.ok(migrationStart >= 0 && migrationEnd > migrationStart, "local diagnostic migration function is extractable");
+const migrationSource = background.slice(migrationStart, migrationEnd);
+const migrationContext = {
+  chrome: { storage: { local: {
+    get: async () => ({ checkoutProgressDiagnostics: [legacyEntry] }),
+    set: async value => { migrationContext.saved = value; }
+  } } },
+  checkoutTraceUtils: traceUtils, JSON, Array, Object, String, Number
+};
+await vm.runInNewContext(migrationSource + "\\nsanitizeStoredCheckoutProgressDiagnostics()", migrationContext);
+assert.equal(migrationContext.saved.checkoutProgressDiagnostics[0].senderRouteClass, "checkout");
+assert.equal(migrationContext.saved.checkoutProgressDiagnostics[0].senderRoute, undefined);
+assert.ok(!JSON.stringify(migrationContext.saved).includes("secret"), "startup migration redacts legacy local storage while retaining the diagnostic");
 assert.ok(!progress.includes("pageUrl: location.href"), "Checkout content script no longer sends its full URL");
 assert.ok(popupHtml.indexOf("checkout-navigation-trace-utils.js") < popupHtml.indexOf("backup-utils.js"), "backup loads the sanitizer before use");
 
