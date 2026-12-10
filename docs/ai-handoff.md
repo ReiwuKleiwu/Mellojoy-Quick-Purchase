@@ -31,11 +31,11 @@ P1以下の順序・完了条件は正式ロードマップを参照する。PR 
 
 ## 現在進行中の作業
 
-- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：PR #183（Draft / Open / 未マージ）で実装・回帰テストを進行中。
+- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：PR #183（Draft / Open / 未マージ）で実装・回帰テストを進行中。CI Run #1257（run ID `48536558563`、head `b1d93dc31725a36d7d7a8b728f0da2fa4c12ca4c`）はValidate success、Chromium E2E success、Package Extension skipped。
 - 対象ブランチ: `fix/strict-learned-variant-id`
 - 対象: `extension/product-identity-utils.js`、`extension/product-json-collection-utils.js`、関連テスト。
 - 登録済み／学習済みVariant IDが公式Product JSONに存在しない場合は、SKU・option・単一Variantへ再照合せず `variant-id-mismatch` で停止する。
-- 公式情報を確認するまでA041を含む商品カタログのVariant IDは変更しない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
+- 公式商品ページは確認でき、URLのvariant queryに `50556280537328` が含まれる。ただしProduct JSONのVariant配列は独立取得・照合できていないため、登録Variant IDの確定根拠にはしない。商品カタログのVariant IDは変更しない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
 - 次の段階はPR #183のCI・差分監査。失敗・未検証が残る場合は修正して再検証する。
 
 ## 作業・変更のガードレール
