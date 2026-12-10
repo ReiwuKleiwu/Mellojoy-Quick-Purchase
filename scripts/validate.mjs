@@ -352,7 +352,7 @@ assert.equal(d002?.imageUrl, "https://www.mellojoyjapan.com/cdn/shop/files/img_v
 assert.equal(d002?.manualImageUrl, d002?.imageUrl, "D002の手動サムネイル割り当てを自動取得から保護すること");
 assert.equal(d002?.thumbnailSource, "manual-library", "D002のサムネイル取得元を記録すること");
 
-const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
+const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
 const productMemoIndex = fs.readFileSync("products/README.md", "utf8");
 const documentedUnregisteredParentCodes = new Set(
@@ -360,7 +360,7 @@ const documentedUnregisteredParentCodes = new Set(
 );
 for (const directory of ["products/items", "products/series"]) {
   for (const filename of fs.readdirSync(directory)) {
-    const match = filename.match(/^((?:A|D|Z)\d{3}(?:-\d{1,2})?)/i);
+    const match = filename.match(/^((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)/i);
     if (!match) continue;
     const code = match[1].toUpperCase();
     const memo = fs.readFileSync(directory + "/" + filename, "utf8");
@@ -380,7 +380,7 @@ for (const directory of ["products/items", "products/series"]) {
 
 const seen = new Set();
 for (const item of catalog) {
-  assert.match(item.code, /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/, `不正な商品コード: ${item.code}`);
+  assert.match(item.code, /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/, `不正な商品コード: ${item.code}`);
   assert.ok(item.name, `商品名が空: ${item.code}`);
   assert.ok(item.status, `確認ステータスが空: ${item.code}`);
   assert.equal(item.enabledForPurchase, false, `初期状態で自動購入対象になっている: ${item.code}`);
@@ -713,7 +713,7 @@ assert.ok(!contentScript.includes("location.reload()"), "監視のための定�
 
 assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
 assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
-assert.ok(thumbnailUtils.includes("(?:A|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
+assert.ok(thumbnailUtils.includes("(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(domProductCollectorScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
@@ -914,7 +914,7 @@ assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), 
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
-assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
+assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
 assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
 assert.ok(popupScript.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");

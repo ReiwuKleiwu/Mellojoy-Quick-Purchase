@@ -1,11 +1,11 @@
 (() => {
   "use strict";
-  const CODE_RE = /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g;
+  const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
   const normalize = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   function resolveVariant(candidate, product, expectedVariantId = null) {
     const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     const actualTitle = normalize(product.title);
     const expectedTitles = [candidate.name, candidate.parentName, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
@@ -55,7 +55,7 @@
     const byCode = new Map(all.map(item => [String(item.code || "").toUpperCase(), item]));
     const candidates = all.filter(item => {
       const code = String(item.code || "").toUpperCase();
-      return /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) && !parentCodes.has(code);
+      return /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) && !parentCodes.has(code);
     });
     const results = candidates.map(candidate => {
       const code = String(candidate.code).toUpperCase();

@@ -182,6 +182,22 @@ const a042WrongName = resolveProductVariant(a042Candidate, {
 }, 51203252846832, a042Product.handle);
 assert.equal(a042WrongName.reasonCode, "product-title-mismatch", "ショップ名・注意書きを除いた正式商品名が違えば停止する");
 
+const b002OfficialTitle = "Mellojoy - Melloya 誕生石ぬいぐるみマスコットシリーズ【B002】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】";
+const b002Identity = extractOfficialProductIdentity(b002OfficialTitle);
+assert.equal(b002Identity.productName, "Melloya 誕生石ぬいぐるみマスコットシリーズ", "B002の商品名から注意書きを除いて抽出する");
+assert.deepEqual([...b002Identity.productCodes], ["B002"], "B系コードを公式タイトルから抽出する");
+const b002Candidate = {
+  code: "B002", name: "Melloya 誕生石ぬいぐるみマスコットシリーズ",
+  registeredProductUrl: "https://www.mellojoyjapan.com/products/mellojoy-melloya-birthstone-mascot-b002",
+  variantId: 51331910271216
+};
+const b002Product = {
+  handle: "mellojoy-melloya-birthstone-mascot-b002", title: b002OfficialTitle,
+  variants: [{ id: 51331910271216, sku: "B002", title: "Default Title", options: [], available: true }]
+};
+const b002Resolution = resolveProductVariant(b002Candidate, b002Product, 51331910271216, b002Product.handle);
+assert.equal(b002Resolution.status, "matched", "B002は商品名・商品コード・URL・Variant IDが一致すれば照合できる");
+
 const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", texture: "ムースクリーム" };
 const a040Product = {
   handle: "mellojoy-a040",

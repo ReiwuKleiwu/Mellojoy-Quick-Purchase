@@ -33,11 +33,11 @@ function normalizeBatchText(value) {
   }
   function extractOfficialProductIdentity(value) {
     const rawTitle = String(value || "").normalize("NFKC").trim();
-    const productCodes = [...new Set(rawTitle.toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/g) || [])];
+    const productCodes = [...new Set(rawTitle.toUpperCase().match(/(?<![A-Z0-9])(?:A|B|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/g) || [])];
     const productName = rawTitle
       .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
       .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
-      .replace(/(?<![A-Z0-9])(?:A|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/gi, " ")
+      .replace(/(?<![A-Z0-9])(?:A|B|D|Z)\d{3}(?:-\d{1,2})?(?![A-Z0-9])/gi, " ")
       .replace(/[|｜]/g, " ")
       .replace(/\s*[-–—:：]\s*/g, " ")
       .replace(/[\s　]+/g, " ")
@@ -47,7 +47,7 @@ function normalizeBatchText(value) {
   function resolveProductVariant(candidate, product, expectedVariantId = null, expectedHandle = "") {
     const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     if (!expectedHandle || String(product.handle || "") !== expectedHandle) return result("failed", "product-handle-mismatch", "商品JSONのハンドルが検知URLと一致しません");
     const registeredProductUrl = String(candidate.registeredProductUrl || candidate.productUrl || "").trim();
@@ -82,7 +82,7 @@ function normalizeBatchText(value) {
     // 商品名に表記揺れがあっても、親商品の公式コードとVariantタイトル内の完全な子コードが
     // 一意に一致する場合は、後段でVariant IDとの同一性まで照合して判定する。
     const extractVariantCodes = value =>
-      String(value || "").toUpperCase().match(/(?<![A-Z0-9])(?:A|D|Z)\d{3}-\d{1,2}(?![A-Z0-9])/g) || [];
+      String(value || "").toUpperCase().match(/(?<![A-Z0-9])(?:A|B|D|Z)\d{3}-\d{1,2}(?![A-Z0-9])/g) || [];
     const variantCodeMatches = product.variants.filter(variant =>
       [variant?.title, ...(Array.isArray(variant?.options) ? variant.options : [])]
         .some(value => extractVariantCodes(value).includes(code)));

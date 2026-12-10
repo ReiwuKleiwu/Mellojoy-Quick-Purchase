@@ -198,7 +198,7 @@ const loadProductJson = (handle, productCode) => {
 let variantValidationTotalMs = 0;
 const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
   const code = String(candidate?.code || "").trim().toUpperCase();
-  if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
+  if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
     throw new Error(code + ": 商品コードが不正です");
   }
   const handle = parseOfficialProductHandle(candidate.url, location.origin);

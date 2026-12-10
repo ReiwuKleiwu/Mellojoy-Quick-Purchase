@@ -152,6 +152,16 @@
     "variantName": "1 * ボックス"
   },
   {
+    "code": "B002",
+    "name": "Melloya 誕生石ぬいぐるみマスコットシリーズ",
+    "texture": "未分類",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantId": 51331910271216,
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-melloya-%E8%AA%95%E7%94%9F%E7%9F%B3%E3%81%AC%E3%81%84%E3%81%90%E3%82%8B%E3%81%BF%E3%83%9E%E3%82%B9%E3%82%B3%E3%83%83%E3%83%88%E3%82%B7%E3%83%AA%E3%83%BC%E3%82%BA-b002-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1",
+    "officialTitle": "Mellojoy - Melloya 誕生石ぬいぐるみマスコットシリーズ【B002】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】"
+  },
+  {
     "code": "D002",
     "name": "スターウィッシュツリー ぬいぐるみブリスターパック",
     "texture": "対象外",
