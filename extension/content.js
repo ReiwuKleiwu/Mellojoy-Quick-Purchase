@@ -41,8 +41,7 @@
     const state = stateCache;
     const session = state.purchaseSession || { status: "idle" };
     const clock = japanClock();
-    const withinWindow = state.enabled &&
-      clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
+    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
     return withinWindow && isMonitorablePage(location.pathname, session.status) &&
       !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
   }
@@ -378,8 +377,8 @@
         const state = stateCache;
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
-        const withinWindow = state.enabled && clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
-        const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+        const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
+        const purchaseInProgress = globalThis.MellojoyMonitorControlUtils.isPurchaseInProgress(session);
         if (!withinWindow && !purchaseInProgress) return;
         const allowedPage = location.pathname === "/" ||
           (/^\/products\//.test(location.pathname) && session.status === "opening-product");
@@ -1110,8 +1109,8 @@
   const observer = new MutationObserver(records => {
     if (!records.some(relevantMutation)) return;
     const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
-    const withinWindow = stateCache.enabled && clock >= (stateCache.monitorStart || "11:55") && clock < "12:10:00";
-    const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(stateCache, clock);
+    const purchaseInProgress = globalThis.MellojoyMonitorControlUtils.isPurchaseInProgress(session);
     if (!monitorControl.isOwner() || (!withinWindow && !purchaseInProgress)) return;
     if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
     pendingMutationRecordCount += records.length;
@@ -1254,8 +1253,7 @@
       const state = stateCache;
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
-      const withinWindow = state.enabled &&
-        clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
+      const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
       if (!monitorControl.isOwner() || !withinWindow || !isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           pollInFlight || Date.now() < nextPollAt) return;
@@ -1353,8 +1351,7 @@
       const state = stateCache;
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
-      const withinWindow = state.enabled &&
-        clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
+      const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
       if (!monitorControl.isOwner() || location.pathname !== "/" || !withinWindow ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
