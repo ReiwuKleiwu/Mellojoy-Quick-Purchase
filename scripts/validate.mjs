@@ -63,6 +63,9 @@ const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+assert.ok(popupStateUtils.includes("function buildProductSeriesEntries") &&
+  popupScript.includes("buildProductSeriesEntries(series, candidates)"),
+  "シリーズ一覧のViewModel生成をPopup状態ユーティリティへ分離すること");
 assert.ok(popupScript.includes("MellojoyPopupCommunicationUI.renderCommunication") &&
   popupHtml.includes('<script src="popup-communication-ui.js"></script>'),
   "通信ログUIをpopup.jsから独立モジュールとして読み込むこと");
@@ -501,7 +504,8 @@ assert.ok(!seedCatalogBlock.includes('item.code.includes("-")'), "初期カタ�
 assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[field] = canonical[field]') &&
   popupScript.includes("MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed)"),
   "商品台帳の明示的な親コードを共通マージ処理でローカル候補へ反映すること");
-assert.ok(popupScript.includes('const parentCode = candidate.parentCode || "";'), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
+assert.ok(popupStateUtils.includes('const parentCode = candidate.parentCode || "";') &&
+  popupScript.includes("buildProductSeriesEntries(series, candidates)"), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");

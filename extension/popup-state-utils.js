@@ -69,6 +69,22 @@ function buildProductGroups(candidates, productSeries = []) {
     String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" })
   );
 }
+function buildProductSeriesEntries(series, candidates) {
+  const combined = new Map((Array.isArray(series) ? series : [])
+    .filter(entry => entry?.code)
+    .map(entry => [entry.code, entry]));
+  for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    const parentCode = candidate.parentCode || "";
+    if (!parentCode || combined.has(parentCode)) continue;
+    combined.set(parentCode, {
+      code: parentCode,
+      name: String(candidate.name || parentCode).replace(/\s+[A-Z]?\d{3}-\d+$/, ""),
+      inferred: true
+    });
+  }
+  return [...combined.values()].sort((a, b) =>
+    String(a.code).localeCompare(String(b.code), "en", { numeric: true }));
+}
 function normalizePrioritySlots(slots, candidates) {
   return Array.from({length:3}, (_, index) => {
     const value = slots?.[index];
@@ -127,6 +143,6 @@ function purchaseProgressState(session, code, testRun) {
 }
 globalThis.MellojoyPopupStateUtils = Object.freeze({
   syncPurchaseFlags, canResetPurchase, sessionLabel,
-  productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState
+  productGroupSearchText, buildProductGroups, buildProductSeriesEntries, normalizePrioritySlots, purchaseProgressState
 });
 })();

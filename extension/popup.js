@@ -953,17 +953,7 @@ function renderProductSeries(series, candidates) {
   const host = $("#seriesList");
   if (!host) return;
   host.replaceChildren();
-  const combined = new Map((series || []).map(entry => [entry.code, entry]));
-  for (const candidate of candidates) {
-    const parentCode = candidate.parentCode || "";
-    if (!parentCode) continue;
-    if (!combined.has(parentCode)) combined.set(parentCode, {
-      code: parentCode,
-      name: candidate.name.replace(/\s+[A-Z]?\d{3}-\d+$/, ""),
-      inferred: true
-    });
-  }
-  const entries = [...combined.values()].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+  const entries = buildProductSeriesEntries(series, candidates);
   if (!entries.length) {
     const empty = document.createElement("p");
     empty.className = "hint";
