@@ -1,6 +1,22 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-10  
+## 0. 2026-12-10 Codexレビュー枝の監査記録
+
+対象: `codex-review-upload` / commit `9788c1b5195fc4fcd52e28c8bfba6366d50dbddc`。GitHub compareで `main` より1コミット先行・17ファイル変更・削除0件を確認。すべて既存ファイルの更新。
+
+- 変更範囲: BackgroundのCheckout診断保存、Checkout navigation trace utility、Checkout timingのnull/0、Popup export/UI、Variant照合、Product JSON collection、関連回帰テスト、Validate、.gitignore、ロードマップ／棚卸し文書。
+- Variant照合: 登録／学習Variant IDが公式JSONに存在しない場合の失敗経路と単一Variant fallback禁止を追加。コード差分は確認したが、この監査ではNodeテスト未実行。テスト合格とは扱わない。
+- Checkout計測: null/undefined/空文字・不正値を未計測、0を実測0msとして扱う正規化・区間計算・Popup表示・CSV/JSON exportのテスト追加を確認。実行結果は未確認。
+- Checkout秘匿化: navigation traceを許可リスト方式で再構成し、URL/path/query/fragment/sessionIdを保存対象から除外。Backgroundのprogress diagnosticsはsender host/route分類を保存する差分を確認。
+- 既存データ: review-upload現行9ファイルの読み取り専用スキャン記録では、Full Backup JSONの `data.checkoutProgressDiagnostics[1..2].senderRoute` に旧Checkout pathnameが2件ある。別PCバックアップ・Chrome稼働Storage・Git全履歴は未確認。旧データは変更しない。
+- 注意点: checkout-progressからBackgroundへ送る一時メッセージには `pageUrl: location.href` が残る。確認できたBackground保存処理ではsender URLを分類し、生pageUrlを永続化しない設計。ただし将来の再保存を防ぐ回帰テストを維持する。
+- CI: このコミットについてValidate／Chromium E2E／Package Extensionの成功は未確認。Self-hosted runnerの既存Validate成功は別実行であり、このブランチ全体のCI成功を意味しない。
+- 安全境界: 自動処理はCheckout画面到達まで。注文確定・決済・正規の待機列やアクセス制御の回避は対象外。
+
+この監査記録はコード読解とGitHub差分確認に基づく。テスト未実行項目は「実装確認／テスト待ち」とし、実機・CI確認まで完了扱いにしない。
+
+
+更新日: 2026-12-10（Codex監査統合版）  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -22,10 +38,10 @@
 
 | 優先 | 項目 | 状態 | 次のアクション |
 |---|---|---|---|
-| P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | 実装修正済み・公式JSON確認待ち | 学習／登録ID不一致では単一Variantでも停止。A041の全公式Variant情報はProduct JSON確認後に記録 |
-| P0 | Checkout計測のnull / 0分離 | コード・ローカルテスト完了 | nullと0を保存・Popup・JSON/CSVで区別。CI待ち |
-| P0 | Checkout URL・セッション識別情報のログ保管見直し | 新規記録修正済み・既存バックアップ判断待ち | URLを保持しない分類ログへ変更。追跡済みバックアップ内の旧URLはユーザーの保全確認まで変更しない |
-| P0 | PR #174の購入事前確認分離をローカル検証 | ローカル検証済み・レビュー/CI/実機待ち | 差分・関連ユニットテスト・Chromium E2E成功。self-hosted Actions未着手 |
+| P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | Codex枝に修正・回帰テスト追加／実行結果未確認 | 差分レビューと関連テストを実行。公式JSON全Variant確認までA041は購入OFF |
+| P0 | Checkout計測のnull / 0分離 | Codex枝に実装・テスト追加／実行結果未確認 | 保存・Popup・JSON/CSVのテストと既存ログ互換性を確認 |
+| P0 | Checkout URL・セッション識別情報のログ保管見直し | 新規保存経路は秘匿化実装／旧バックアップ保全待ち | message→Background→Storage→export全経路を検証。旧バックアップは保全確認まで変更しない |
+| P0 | PR #174の購入事前確認分離 | ローカル重点テスト済み／Chromium E2E・PR CI待ち | 最新main整合・読み込み順・E2E・Actionsを確認。成功前にマージしない |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
 | P1 | HTML取得・重複取得の原因分析 | 未着手 | DOM処理とネットワーク待ちを分け、同一URL要求を追跡 |
@@ -221,7 +237,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 登録Variant ID優先照合と一意SKU／完全オプション組の補完（PR #108）。
 - [x] Product / Variant双方のavailable状態と5秒以内の鮮度ゲート（PR #108・#140）。
 - [x] 不明・矛盾・通信失敗・鮮度切れを停止（PR #140）。
-- [ ] P0-1 A041の不一致時フォールバックを修正する。
+- [x] A041のVariant ID不一致時fallback禁止をCodexレビュー枝へ反映（テスト実行待ち）。
 - [ ] 公式Product JSONから全Variantと画像情報を収集・監査できるようにする。
 - [ ] 売り切れVariantだけの場合にカートへ進まないことを維持する。
 
@@ -230,8 +246,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 余計な商品・重複・数量違いでCheckoutを遮断。
 - [x] Checkout遷移要求・到達・待機開始・通過を記録。
 - [x] 遷移タイムアウト・待機エラー・二重遷移を安全停止。
-- [ ] P0-2のnull / 0計測を修正する。
-- [ ] P0-3のCheckout URL等のログ保管を見直す。
+- [x] null / 0計測の正規化・表示・export修正をCodexレビュー枝へ反映（テスト実行待ち）。
+- [x] 新規Checkout診断ログのURL秘匿化をCodexレビュー枝へ反映（既存バックアップの保全判断は未完了）。
 - [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。
 
 ### 監視・実行制御
@@ -271,7 +287,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 | AUD-002 | 既存追跡データの保全 | 一部完了 | PR #135で新規ログのGit混入防止。既存4ファイルのPC別バックアップ・SHA-256・復元確認待ち |
 | AUD-003 | 仕様・テスト計画と実装の整合 | 完了 | PR #137・#138 |
 | AUD-004 | package.json / package-lock.json整備 | 完了 | Node.js 24 / Playwright固定、npm ci |
-| AUD-005 | 大型ファイル責務分離 | 進行中 | PR #150〜#174。PR #174未マージ・ローカル検証待ち。PR #165のMutationObserver案を再評価 |
+| AUD-005 | 大型ファイル責務分離 | 進行中 | PR #150〜#174で段階分割。PR #174はローカル重点テスト済み、E2E/CI待ち。PR #165のObserver案を現行main基準で再評価 |
 | AUD-006 | JS構文・Manifest自動検証 | 完了 | 構文検査・依存関係検査 |
 | AUD-007 | Checkout Observer負荷改善 | 未着手 | 計測後に最小限の最適化 |
 | AUD-008 | 監視通信量・CPU・検知速度改善 | 未着手 | ベースライン計測後に最適化 |
@@ -352,16 +368,16 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。
 - PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
 
-## 12. 直近の実行順（2026-12-10更新）
+## 12. 直近の実行順（2026-12-10・監査統合更新）
 
-1. **PR #175の統合ロードマップをSquash Mergeする。** 完了（merge commit: 8cd2eabadcb63259078fe8d61ff93c3a8c5ad9e1）。
-2. **PR #174のローカル検証を完了する。** 未完了。GitHub Actionsはrunner未起動のため成功扱いにせず、最新mainとの差分・読み込み順・重点テスト・Chromium E2Eを確認する。ブランチが古くmergeable=falseのため、ローカルで最新mainへ安全にrebaseしてから検証する。
-3. **P0-1 A041 Variant照合の不一致時停止を独立PRで修正する。** 登録済み／学習済みVariant IDが公式JSONに存在しない場合、単一Variantへの再解決を禁止し、カートPOSTが発生しない回帰テストを追加する。
-4. **P0-2 Checkout計測のnull / 0分離を独立PRで修正する。** JSON・CSV・UIの全経路で未計測と実測0msを区別する。
-5. **P0-3 Checkout URL等のログ保管監査・修正を行う。** 生URL・query・fragment・セッション識別子を通常ログへ保存しない。既存ログはAUD-002の保全条件を守って調査する。
-6. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
-8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
-9. Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
-10. P2のObserver・監視通信・CPU改善を計測ベースで進める。
-11. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
+1. **codex-review-uploadの17ファイル差分を監査・検証する。** mainへ直接反映せず、コード差分・依存関係・回帰テストを確認する。
+2. **A041 Variant ID照合の回帰テストを実行する。** ID不一致・単一Variant・SKU/option欠落・カートPOST未到達を確認し、公式Product JSON全Variant確認まではA041を購入OFFにする。
+3. **Checkout計測のnull / 0を全経路で検証する。** 保存・Popup・JSON/CSV・古いデータ読み込みで未計測と実測0msを区別する。
+4. **Checkout診断の秘匿化を全経路で検証する。** message→Background→Storage→performance log→JSON/CSV exportを追い、生URL・pathname・query・fragment・session IDが残らないことを確認する。
+5. **旧バックアップの保全判断を行う。** 旧Checkout pathname 2件は値を再掲せず、PC別バックアップ・SHA-256・復元確認後に差し替え／追跡解除の要否を判断する。現時点で削除・書換え・履歴変更は禁止。
+6. **PR #174を完了させる。** 最新main整合、読み込み順、重点テスト、Chromium E2E、PR CIを確認。self-hosted runnerの成功済みValidateはPR CI全体の成功とは扱わない。
+7. **AUD-005の残作業を再評価する。** PR #165のMutationObserver案を最新mainと比較し、状態所有権と副作用境界を維持できる部分だけ小PR化する。
+8. **P1のデータ取得課題を調査する。** HTML fallback/重複fetch、cache hitが全て0の原因、Product JSON 23商品の画像情報欠落をraw→normalize→snapshotで切り分ける。
+9. **GitHub Actionsとリリース成果物を確認する。** PRのValidate・Chromium E2E・Package Extension、mainの3ジョブ、ZIP artifact、manifest/package version一致を確認する。
+10. **P2性能計測を行う。** first-seen/MutationObserver/走査開始、Checkout Observer負荷、通信量・CPU・p50/p95をベースライン化してから最小変更する。
+11. **実機検知のみ確認を行う。** 11:55監視・通知・ログ・Checkout画面到達を確認する。注文確定・決済は常に手動。
