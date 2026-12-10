@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const content = fs.readFileSync("extension/content.js", "utf8");
+const dispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const communicationTest = fs.readFileSync("scripts/test-batch-communication.mjs", "utf8");
 
@@ -16,7 +17,7 @@ assert.ok(!batchSource.includes('tabs.update') && !batchSource.includes('locatio
 assert.ok(communicationTest.includes("商品ページ本体へのGETを行わない"), "通信モック回帰テストで商品ページHTMLを除外する");
 
 // 回帰条件: 観測時刻→マージ送信→バックグラウンド→JSON開始の計測情報が連結される。
-assert.ok(content.includes("detectionObservedAt: newestSnapshotAt || null"), "検知元ページの観測時刻を保持する");
+assert.ok(dispatchUtils.includes("detectionObservedAt: newestSnapshotAt || null"), "検知元ページの観測時刻を保持する");
 assert.ok(content.includes("if (productJsonStartedAt === null) productJsonStartedAt = Date.now()"), "最初のProduct JSON fetch直前の時刻を記録する");
 assert.ok(content.includes("detectionToJsonStartMs:"), "検知からJSON開始までの所要時間を算出する");
 assert.ok(background.includes("detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt)"), "一致した商品ごとの観測時刻を背景処理から渡す");
