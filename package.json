@@ -19,7 +19,8 @@
     "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
-    "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs"
+    "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
+    "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"

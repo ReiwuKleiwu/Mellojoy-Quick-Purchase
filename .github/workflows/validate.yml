@@ -93,6 +93,8 @@ jobs:
         run: node scripts/test-product-card-boundaries.mjs
       - name: Test DOM MutationObserver and frame scan scheduling
         run: npm run test:dom-mutation-scheduler
+      - name: Test DOM scan execution conditions and metrics
+        run: npm run test:dom-scan-executor
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
       - name: Test single monitor ownership and detection sender gate

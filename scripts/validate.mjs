@@ -22,6 +22,7 @@ const domProductCollectorScript = fs.readFileSync("extension/dom-product-collect
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
 const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
+const domScanExecutorScript = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -682,6 +683,11 @@ assert.ok(contentScript.includes("MellojoyDomScanScheduler.createFrameScheduler"
   domScanSchedulerScript.includes("if (queued) return false") &&
   domScanSchedulerScript.includes("finally"),
   "requestAnimationFrameによるスキャン予約の重複抑制を独立モジュールへ分離すること");
+assert.ok(contentScript.includes("MellojoyDomScanExecutor.createScanExecutor") &&
+  domScanExecutorScript.includes("function createScanExecutor") &&
+  domScanExecutorScript.includes("domMutationToScanMs") &&
+  purchaseContentScript.js.indexOf("dom-scan-executor.js") < purchaseContentScript.js.indexOf("content.js"),
+  "DOMスキャン実行条件・収集・計測を独立モジュールへ委譲すること");
 assert.ok(purchaseContentScript.js.indexOf("dom-mutation-observer.js") < purchaseContentScript.js.indexOf("content.js") &&
   purchaseContentScript.js.indexOf("dom-scan-scheduler.js") < purchaseContentScript.js.indexOf("content.js"),
   "DOM監視・スキャン予約モジュールをContent Scriptより先に読み込むこと");
