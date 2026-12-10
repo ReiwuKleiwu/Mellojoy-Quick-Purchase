@@ -59,6 +59,8 @@
         "detection-aggregation-utils.js",
         "dom-product-collector.js",
         "monitor-control-utils.js",
+        "dom-mutation-observer.js",
+        "dom-scan-scheduler.js",
         "content.js"
       ],
       "run_at": "document_idle"
