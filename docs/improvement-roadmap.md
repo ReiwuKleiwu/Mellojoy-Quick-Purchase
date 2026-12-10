@@ -28,7 +28,7 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | Abort後の再GETを通信mockで再現済み（PR #193） | Abort済み先読みGETも通信済みとして数え、購入前照合GETと同一URLが2回dispatchされる条件を確認。安全な共有方式は別途評価 |
+| P1 | HTML取得・重複取得の原因分析 | Abort後の再GETを再現する通信mock追加・CI待ち | Abort済み先読みGETも通信済みとして数え、購入前照合GETと同一URLが2回dispatchされる条件を確認。安全な共有方式は別途評価 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
 | P1 | Product JSON画像情報欠落の調査 | 23商品で画像空を再確認、raw応答未保存で原因未確定 | fetch直後からimages / featured_image有無を追跡 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191・#192 main反映済み | PR #193のCIと、次回mainの3ジョブ・ZIP artifactを確認 |
@@ -145,7 +145,7 @@
 
 - [x] batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、同じhandleの候補が同一バッチ内で重複GETしない構造を確認。
 - [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
-- [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使う通信mockで、先読みGET dispatch後に `START_BATCH_PURCHASE` 相当のgeneration invalidationが入り、Abort済み先読みGETと購入前照合GETが同一URLへ合計2回dispatchされることを再現（PR #193）。
+- [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使い、先読みGET dispatch後のgeneration invalidationと購入前照合GETを再現するmock testを追加。CI実行待ち。
 - [ ] 実コード上のsnapshot queueとpreflight間でin-flight共有する場合のAbort所有権・在庫鮮度・generation guardを設計し、既存キャンセル安全性を落とさずに重複GETを減らせるか判断する。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
@@ -351,7 +351,7 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。
 - PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。
 - PR #192：DOMキャッシュ計測値の性能CSV出力追加（Squash Merge済み、merge commit `92d48ac635b485b04f117418213c1da319f6f758`）。
-- PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現するテスト追加（作業中）。
+- `test/p1-3-product-json-request-overlap`：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現するテスト追加（CI実行待ち）。
 - PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
