@@ -7,7 +7,7 @@ This change extracts only monitor state, owner state, monitor-window predicates,
 - `monitor-control-utils.js` owns the mutable state snapshot, owner flag, and one periodic timer.
 - The periodic timer remains 1,000 ms and invokes its callback only while this tab is the monitor owner.
 - Monitor-window and purchase-in-progress predicates are shared by DOM scan and MutationObserver gating.
-- The state object keeps a stable reference so existing Content Script readers see storage updates immediately.
+- Initial storage hydration replaces the state snapshot; subsequent `storage.onChanged` events mutate the current snapshot in place, matching the former `stateCache` semantics.
 
 ## Intentionally unchanged
 
