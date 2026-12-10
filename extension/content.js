@@ -592,17 +592,6 @@
         metrics: {
           cartProcessMs: performance.now() - purchaseStartedAt,
           ...phaseMetrics,
-          productJsonRequestCount: productRequestDurations.size,
-          detectionToJsonStartMs: detectionObservedAt && productJsonStartedAt ? productJsonStartedAt - detectionObservedAt : null,
-          pageStateToJsonStartMs: Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
-            ? productJsonStartedAt - Number(detectionTiming.pageStateObservedAt) : null,
-          detectionSourcePages: Array.isArray(detectionTiming.detectionSourcePages) ? detectionTiming.detectionSourcePages : [],
-          mergeDispatchToJsonStartMs: detectionSentAt && productJsonStartedAt ? productJsonStartedAt - detectionSentAt : null,
-          backgroundQueueMs: backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt) ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null,
-          backgroundHandlingMs: Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
-            ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null,
-          candidateMatchingMs: Number.isFinite(Number(detectionTiming.candidateMatchingMs))
-            ? Number(detectionTiming.candidateMatchingMs) : null,
           batchCount: verifiedCandidates.length,
           batchSkus: verifiedCandidates.map(item => item.sku),
           batchVariantIds: verifiedCandidates.map(item => item.variantId),
