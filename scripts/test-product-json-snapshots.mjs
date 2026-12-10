@@ -16,6 +16,37 @@ assert.equal(first.variants[0].sku, "");
 assert.equal(first.variants[0].id, 51245492535536);
 assert.equal(first.available, false);
 assert.equal(first.images.length, 1);
+const stringImageAudit = api.inspectImageFields(product, first);
+assert.equal(stringImageAudit.productJsonRawImagesFieldType, "array");
+assert.equal(stringImageAudit.productJsonRawImagesCount, 1);
+assert.equal(stringImageAudit.productJsonRawImageValueTypes, "string");
+assert.equal(stringImageAudit.productJsonRawImageHosts, "cdn.shopify.com");
+assert.equal(stringImageAudit.productJsonRawFeaturedImageType, "string");
+assert.equal(stringImageAudit.productJsonRawFeaturedImagePresent, true);
+assert.equal(stringImageAudit.productJsonNormalizedImagesCount, 1);
+assert.equal(stringImageAudit.productJsonNormalizedFeaturedImagePresent, true);
+assert.ok(!JSON.stringify(stringImageAudit).includes("/s/files/1/test.jpg"), "画像URL本体を診断値へ含めない");
+const objectImageProduct = { ...product, images: [{ src: "https://cdn.shopify.com/s/files/1/object.jpg" }],
+  featured_image: { src: "https://cdn.shopify.com/s/files/1/object-featured.jpg" } };
+const objectImageSnapshot = api.buildSnapshot(objectImageProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1001
+});
+const objectImageAudit = api.inspectImageFields(objectImageProduct, objectImageSnapshot);
+assert.equal(objectImageAudit.productJsonRawImageValueTypes, "object");
+assert.equal(objectImageAudit.productJsonRawImageHosts, "cdn.shopify.com");
+assert.equal(objectImageAudit.productJsonRawFeaturedImageType, "object");
+assert.equal(objectImageAudit.productJsonNormalizedImagesCount, 0,
+  "raw imagesがobject形式なら現行snapshot normalizerが除外することを診断で識別する");
+assert.equal(objectImageAudit.productJsonNormalizedFeaturedImagePresent, false);
+const missingImageProduct = { ...product, images: undefined, featured_image: undefined };
+const missingImageSnapshot = api.buildSnapshot(missingImageProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1002
+});
+const missingImageAudit = api.inspectImageFields(missingImageProduct, missingImageSnapshot);
+assert.equal(missingImageAudit.productJsonRawImagesFieldType, "undefined");
+assert.equal(missingImageAudit.productJsonRawImagesCount, null);
+assert.equal(missingImageAudit.productJsonRawFeaturedImageType, "undefined");
+assert.equal(missingImageAudit.productJsonNormalizedImagesCount, 0);
 assert.throws(() => api.buildSnapshot(product, { handle: "wrong-handle", sourceUrl: "https://www.mellojoyjapan.com/products/wrong-handle" }), /ハンドルが検知URLと一致/);
 assert.throws(() => api.buildSnapshot(product, { handle: product.handle, sourceUrl: "https://evil.example/products/x" }), /識別情報が不足/);
 const firstMerge = api.mergeSnapshotRecords([], first);
@@ -37,4 +68,4 @@ const oversizedVariants = Array.from({ length: 50 }, (_, index) => ({
   sku: "S".repeat(64), available: true, price: 299900
 }));
 assert.throws(() => api.sanitizeSnapshotRecord({ ...first, variants: oversizedVariants }), /保存上限/);
-console.log("Product JSON snapshot tests passed: 14 assertions.");
+console.log("Product JSON snapshot tests passed: image source / normalization audit and snapshot retention assertions.");
