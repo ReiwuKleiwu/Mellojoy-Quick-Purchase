@@ -66,8 +66,9 @@ async function runScenario(name, options = {}) {
   let postStartedAt = null;
   const clockStart = Date.now();
 
+  const monitorState = { detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   const context = vm.createContext({
-    stateCache: { detectionOnlyMode: false },
+    monitorControl: { getState: () => monitorState },
     recentProductJsonByHandle: new Map(),
     monitorRequestGate: {
       getGeneration: () => 1,

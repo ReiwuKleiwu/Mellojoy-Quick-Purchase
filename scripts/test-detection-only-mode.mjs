@@ -10,17 +10,17 @@ const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
 const handlerSource = source.slice(start, end);
-assert.ok(contentSource.includes("if (!stateCache.detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
+assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
   "検知のみモードでは診断用Product JSON取得も抑止する");
 assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"])'),
   "content scriptが検知のみモード設定を読み込む");
-assert.ok(contentSource.includes('if (stateCache.detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");'),
+assert.ok(contentSource.includes('if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");'),
   "単品・一括購入関数の内部でも検知のみモードを遮断する");
-assert.ok(contentSource.includes('message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode'),
+assert.ok(contentSource.includes('message?.type === "START_PURCHASE" && !monitorControl.getState().detectionOnlyMode'),
   "検知のみモード中は単品購入開始メッセージを受け付けない");
-assert.ok(contentSource.includes('message?.type === "START_BATCH_PURCHASE" && !stateCache.detectionOnlyMode'),
+assert.ok(contentSource.includes('message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode'),
   "検知のみモード中は一括購入開始メッセージを受け付けない");
-assert.ok(contentSource.includes('message?.type === "GO_TO_CHECKOUT" && !stateCache.detectionOnlyMode'),
+assert.ok(contentSource.includes('message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode'),
   "検知のみモード中はチェックアウト遷移メッセージを受け付けない");
 
 function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {

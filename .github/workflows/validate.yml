@@ -115,6 +115,8 @@ jobs:
         run: node scripts/test-checkout-navigation-trace.mjs
       - name: Test monitoring timing and JSON diagnostic
         run: node scripts/test-monitor-timing.mjs
+      - name: Test monitor state and timer control
+        run: npm run test:monitor-control
       - name: Test MAIN world page state bridge
         run: node scripts/test-page-state-bridge.mjs
       - name: Test page state candidate normalization

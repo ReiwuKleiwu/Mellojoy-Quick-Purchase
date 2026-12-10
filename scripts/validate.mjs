@@ -19,6 +19,7 @@ const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-qu
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -37,6 +38,15 @@ assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") < purchaseContentScript.js.indexOf("content.js"),
   "購入判定ユーティリティをcontent.jsより先に読み込むこと");
+assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("monitor-control-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
+  monitorControlUtils.includes("function createMonitorControl") &&
+  contentScript.includes("monitorControl.startPolling") &&
+  contentScript.includes("monitorControl.replaceState") &&
+  contentScript.includes("monitorControl.updateState") &&
+  contentScript.includes("MellojoyMonitorControlUtils.isMonitoringActive") &&
+  !contentScript.includes("setInterval(() =>"),
+  "監視状態・所有権・1秒タイマーを先行ロードする制御モジュールへ委譲すること");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
@@ -424,7 +434,9 @@ assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
 assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
 assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
-assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "トップページHTMLの定期確認を毎秒行うこと");
+assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
+  monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
+  "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
 assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います"), "ポップアップの監視・検知説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(contentScript.includes("function isMonitorablePage(pathname, sessionStatus)"), "トップページ・商品一覧・購入対象の商品ページを監視対象として判定すること");
@@ -610,7 +622,8 @@ assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サ
 assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseStartedAt"), "商品ページからカート確認までの処理時間を計測すること");
 assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
 assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
-assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10:00未満に限定すること");
+assert.ok(monitorControlUtils.includes('clock < "12:10:00"') && contentScript.includes("MellojoyMonitorControlUtils.isWithinMonitoringWindow"),
+  "ページ監視を12:10:00未満に限定すること");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
@@ -639,8 +652,10 @@ assert.ok(contentScript.includes("variantCount:"), "Ajax APIの商品バリエ�
 assert.ok(background.includes('"バリエーション " + Number(metrics.variantCount'), "Ajax APIの応答項目をログ表示すること");
 assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
-assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "毎秒監視間隔を維持すること");
-assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("isMonitorOwner && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
+assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
+  monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
+  "毎秒監視間隔を維持すること");
+assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
 assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
