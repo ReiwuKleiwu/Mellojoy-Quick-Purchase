@@ -1,0 +1,1575 @@
+importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
+importScripts("checkout-navigation-trace-utils.js");
+const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
+// すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
+const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
+const purchaseSessionStore = globalThis.MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
+  queue: purchaseQueue,
+  storage: { get: key => chrome.storage.local.get(key), set: value => chrome.storage.local.set(value) }
+});
+
+function recordCheckoutNavigationEvent(tabId, event) {
+  return purchaseQueue.enqueue(async () => {
+    const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+    if (!purchaseSession || purchaseSession.tabId !== tabId ||
+        !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
+    const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+    const observedAt = Number(event.observedAt) || Date.now();
+    const requestedAt = Number(purchaseSession.checkoutNavigationRequestedAt) || 0;
+    if (!requestedAt || observedAt < requestedAt || observedAt - requestedAt > 120000) return;
+    const result = await purchaseSessionStore.update(current => {
+      const trace = event.type === "navigation-start" ? [] :
+        (Array.isArray(current.checkoutNavigationTrace) ? current.checkoutNavigationTrace : []);
+      const safeEvent = checkoutTraceUtils.sanitizeNavigationTraceEvent({
+        ...event, observedAt,
+        elapsedFromRequestMs: checkoutTraceUtils.elapsedBetween(current.checkoutNavigationRequestedAt, observedAt)
+      });
+      const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, safeEvent);
+      const next = { ...current, checkoutNavigationTrace: nextTrace };
+      if (event.type === "navigation-start") {
+        next.checkoutNavigationStartedAt = observedAt;
+        next.checkoutNavigationFirstResponseMs = null;
+        next.checkoutNavigationFirstResponseStatus = null;
+        next.checkoutNavigationCommittedAt = null;
+        next.checkoutNavigationCompletedAt = null;
+        next.checkoutNavigationError = "";
+      }
+      if (event.type === "http-response-headers" && next.checkoutNavigationFirstResponseMs == null) {
+        next.checkoutNavigationFirstResponseMs = checkoutTraceUtils.nullableFiniteNumber(event.responseMs);
+        next.checkoutNavigationFirstResponseStatus = checkoutTraceUtils.nullableFiniteNumber(event.statusCode);
+      }
+      if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) next.checkoutNavigationCommittedAt = observedAt;
+      if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
+      if (event.type === "navigation-error") next.checkoutNavigationError = safeEvent.error || "navigation-error";
+      next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
+      return next;
+    }, {
+      inQueue: true, expectedSessionKey: sessionKey, expectedTabId: tabId,
+      expectedStatuses: ["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"]
+    });
+    if (!result.ok) return;
+    const next = result.session;
+    addPerformanceMetric({
+      source: "checkout-navigation-trace", ...safeEvent,
+      elapsedFromRequestMs: checkoutTraceUtils.elapsedBetween(purchaseSession.checkoutNavigationRequestedAt, observedAt),
+      redirectCount: next.checkoutNavigationRedirectCount || 0
+    }).catch(() => {});
+  });
+}
+
+function navigationTraceEvent(type, details, extra = {}) {
+  const location = checkoutTraceUtils.classifyNavigationUrl(details.url || details.redirectUrl || "");
+  return { type, ...location, observedAt: Number(details.timeStamp) || Date.now(), ...extra };
+}
+
+function registerCheckoutTraceListener(api, eventName, listener, filter, extraInfoSpec) {
+  try {
+    const event = api?.[eventName];
+    if (!event?.addListener) return;
+    if (filter && extraInfoSpec) event.addListener(listener, filter, extraInfoSpec);
+    else if (filter) event.addListener(listener, filter);
+    else event.addListener(listener);
+  } catch (error) {
+    console.warn("Mellojoy Checkout trace listener unavailable:", eventName, String(error?.message || error));
+  }
+}
+
+registerCheckoutTraceListener(chrome.webNavigation, "onBeforeNavigate", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-start", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onBeforeRedirect", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  const destination = checkoutTraceUtils.classifyNavigationUrl(details.redirectUrl);
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("redirect", details, {
+    destination: destination.hostClass + ":" + destination.routeClass,
+    statusCode: Number(details.statusCode) || null
+  }));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onCommitted", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-committed", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onCompleted", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-completed", details));
+});
+registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details => {
+  if (details.frameId !== 0 || details.tabId < 0) return;
+  recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-error", details, {
+    error: String(details.error || "").slice(0, 120)
+  }));
+});
+
+
+const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
+const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
+const DEFAULTS = {
+  enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
+  lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
+};
+function mergePurchaseCandidateResults(existing, updates) {
+  const results = new Map((Array.isArray(existing) ? existing : [])
+    .filter(item => item?.code).map(item => [String(item.code), item]));
+  for (const update of Array.isArray(updates) ? updates : []) {
+    const code = String(update?.code || "").trim().toUpperCase();
+    if (!code) continue;
+    results.set(code, { ...(results.get(code) || {}), ...update, code, updatedAt: Number(update.updatedAt) || Date.now() });
+  }
+  return [...results.values()].slice(0, 3);
+}
+function updatePurchaseCandidateResults(existing, predicate, patch) {
+  return (Array.isArray(existing) ? existing : []).map(item =>
+    predicate(item) ? { ...item, ...patch, updatedAt: Date.now() } : item
+  );
+}
+function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
+  if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
+  let url;
+  try { url = new URL(senderUrl); } catch { return false; }
+  if (url.origin !== "https://www.mellojoyjapan.com") return false;
+  if (url.pathname === "/") return true;
+  return /^\/products\//.test(url.pathname) &&
+    purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
+}
+function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+async function shouldRecordPageComparisonMetric(metrics) {
+  if (metrics?.source !== "page-comparison" || metrics?.event !== "first-seen") return true;
+  const pageType = String(metrics.pageType || "");
+  if (!["homepage", "collection"].includes(pageType)) return true;
+  let identity = String(metrics.productCode || "").trim().toUpperCase();
+  if (!identity) {
+    try { identity = new URL(String(metrics.productUrl || "")).pathname; } catch { return true; }
+  }
+  const today = japanDate();
+  const key = today + "|" + pageType + "|" + identity;
+  const stored = await chrome.storage.session.get("pageComparisonMetricKeys");
+  const keys = { ...(stored.pageComparisonMetricKeys || {}) };
+  if (keys[key]) return false;
+  for (const existingKey of Object.keys(keys)) {
+    if (!existingKey.startsWith(today + "|")) delete keys[existingKey];
+  }
+  keys[key] = Date.now();
+  const entries = Object.entries(keys).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonMetricKeys: Object.fromEntries(entries) });
+  return true;
+}
+async function buildPageComparisonDeltaMetric(metrics) {
+  if (metrics?.source !== "page-comparison" || metrics?.event !== "first-seen") return null;
+  const pageType = String(metrics.pageType || "");
+  if (!["homepage", "collection"].includes(pageType)) return null;
+  let identity = String(metrics.productCode || "").trim().toUpperCase();
+  if (!identity) {
+    try { identity = new URL(String(metrics.productUrl || "")).pathname; } catch { return null; }
+  }
+  const firstSeenAt = Number(metrics.firstSeenAt ?? metrics.observedAt);
+  if (!Number.isFinite(firstSeenAt) || firstSeenAt <= 0) return null;
+  const today = japanDate();
+  const stored = await chrome.storage.session.get(["pageComparisonFirstSeenAt", "pageComparisonDeltaKeys"]);
+  const firstSeen = { ...(stored.pageComparisonFirstSeenAt || {}) };
+  const deltaKeys = { ...(stored.pageComparisonDeltaKeys || {}) };
+  for (const key of Object.keys(firstSeen)) {
+    if (!key.startsWith(today + "|")) delete firstSeen[key];
+  }
+  for (const key of Object.keys(deltaKeys)) {
+    if (!key.startsWith(today + "|")) delete deltaKeys[key];
+  }
+  firstSeen[today + "|" + pageType + "|" + identity] = firstSeenAt;
+  const firstSeenEntries = Object.entries(firstSeen).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonFirstSeenAt: Object.fromEntries(firstSeenEntries) });
+  const homepageFirstSeenAt = Number(firstSeen[today + "|homepage|" + identity]);
+  const collectionFirstSeenAt = Number(firstSeen[today + "|collection|" + identity]);
+  if (!Number.isFinite(homepageFirstSeenAt) || homepageFirstSeenAt <= 0 ||
+      !Number.isFinite(collectionFirstSeenAt) || collectionFirstSeenAt <= 0) return null;
+  const deltaKey = today + "|" + identity;
+  if (deltaKeys[deltaKey]) return null;
+  deltaKeys[deltaKey] = Date.now();
+  const deltaEntries = Object.entries(deltaKeys).sort((a, b) => a[1] - b[1]).slice(-1000);
+  await chrome.storage.session.set({ pageComparisonDeltaKeys: Object.fromEntries(deltaEntries) });
+  const collectionMinusHomepageMs = collectionFirstSeenAt - homepageFirstSeenAt;
+  return {
+    source: "page-comparison",
+    event: "first-seen-delta",
+    productCode: String(metrics.productCode || "").trim().toUpperCase(),
+    productUrl: String(metrics.productUrl || ""),
+    homepageFirstSeenAt,
+    collectionFirstSeenAt,
+    collectionMinusHomepageMs,
+    deltaMs: collectionMinusHomepageMs,
+    absoluteDeltaMs: Math.abs(collectionMinusHomepageMs),
+    firstSeenEarlierOn: collectionMinusHomepageMs >= 0 ? "homepage" : "collection",
+    comparedAt: Date.now()
+  };
+}
+
+function japanClock() {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
+}
+function nextJapanStartEpoch() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const todayTarget = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 2, 55);
+  return todayTarget > Date.now() ? todayTarget : todayTarget + 24 * 60 * 60 * 1000;
+}
+async function scheduleDailyStart(immediateIfInWindow = false) {
+  const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
+  const today = japanDate();
+  const clock = japanClock();
+  if (!enabled || dailyConfirmedDate !== today || clock >= "12:10:00") {
+    await chrome.alarms.clear("mellojoy-daily-start");
+    if (enabled && dailyConfirmedDate !== today) {
+      await chrome.storage.local.set({ enabled: false, status: "本日の起動未確定" });
+    }
+    return;
+  }
+  if (immediateIfInWindow && clock >= "11:55" && clock < "12:10:00") {
+    await startMonitoringForToday();
+    return;
+  }
+  if (clock < "11:55") chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
+  else await chrome.alarms.clear("mellojoy-daily-start");
+}
+function createSerialExecutor() {
+  let tail = Promise.resolve();
+  return task => {
+    const next = tail.then(task, task);
+    tail = next.catch(() => {});
+    return next;
+  };
+}
+const runMonitorOwnerTransition = createSerialExecutor();
+
+function selectMonitorOwnerTab(tabs, excludedTabId = null) {
+  return (Array.isArray(tabs) ? [...tabs] : [])
+    .filter(tab => Number.isInteger(tab?.id) && tab.id >= 0 && tab.id !== excludedTabId)
+    .sort((a, b) => (Number.isInteger(a.index) ? a.index : Number.MAX_SAFE_INTEGER) -
+      (Number.isInteger(b.index) ? b.index : Number.MAX_SAFE_INTEGER) || a.id - b.id)[0] || null;
+}
+function canTransferMonitorOwner({ enabled, dailyConfirmedDate, today, purchaseStatus, ownerTabId, excludedTabId }) {
+  if (!enabled || dailyConfirmedDate !== today || ownerTabId !== excludedTabId) return false;
+  return !["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseStatus);
+}
+async function applyMonitorOwner(tabId, { reload = false } = {}) {
+  const ownerId = Number.isInteger(tabId) ? tabId : null;
+  await chrome.storage.local.set({ monitorOwnerTabId: ownerId });
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+  await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab =>
+    chrome.tabs.sendMessage(tab.id, { type: "MONITOR_OWNER_CHANGED", isOwner: tab.id === ownerId }).catch(() => {})
+  ));
+  if (reload && ownerId !== null) await chrome.tabs.reload(ownerId);
+}
+async function setMonitorOwner(tabId, options = {}) {
+  return runMonitorOwnerTransition(() => applyMonitorOwner(tabId, options));
+}
+async function transferMonitorOwner(excludedTabId = null, expectedOwnerTabId = excludedTabId) {
+  return runMonitorOwnerTransition(async () => {
+    const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession", "monitorOwnerTabId"]);
+    const purchaseSession = state.purchaseSession || { status: "idle" };
+    if (!canTransferMonitorOwner({
+      enabled: state.enabled,
+      dailyConfirmedDate: state.dailyConfirmedDate,
+      today: japanDate(),
+      purchaseStatus: purchaseSession.status,
+      ownerTabId: state.monitorOwnerTabId,
+      excludedTabId: expectedOwnerTabId
+    })) return false;
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+    const next = selectMonitorOwnerTab(tabs, excludedTabId);
+    await applyMonitorOwner(next?.id ?? null, { reload: Boolean(next?.id) });
+    return true;
+  });
+}
+chrome.tabs.onRemoved.addListener(tabId => {
+  transferMonitorOwner(tabId, tabId).catch(() => {});
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (!changeInfo.url) return;
+  chrome.storage.local.get(["monitorOwnerTabId", "purchaseSession"]).then(async ({ monitorOwnerTabId, purchaseSession = { status: "idle" } }) => {
+    if (monitorOwnerTabId !== tabId || ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseSession.status)) return;
+    let url;
+    try { url = new URL(changeInfo.url); } catch { return; }
+    if (url.origin !== "https://www.mellojoyjapan.com" || url.pathname !== "/") {
+      await transferMonitorOwner(tabId, tabId);
+    }
+  }).catch(() => {});
+});
+async function startMonitoringForToday() {
+  const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
+  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() >= "12:10:00") return;
+  await chrome.alarms.clear("mellojoy-daily-start");
+  await chrome.storage.local.set({ status: "監視中", lastAutoStartDate: japanDate() });
+  // 新商品を最初に探す起点は公式トップページ。商品ページでの最終確認は従来どおり維持する。
+  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+  if (!tabs.length) {
+    const created = await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
+    await setMonitorOwner(created.id);
+  } else {
+    const owner = tabs.find(tab => Number.isInteger(tab.id));
+    await setMonitorOwner(owner?.id ?? null, { reload: Boolean(owner?.id) });
+  }
+  await notify("Mellojoy監視を開始", "本日確定された設定で、日本公式ショップの商品確認を開始しました。");
+}
+let discordNotificationQueue = Promise.resolve();
+async function notifyDiscordEvent(event, title, message, identity = "session") {
+  discordNotificationQueue = discordNotificationQueue.catch(() => {}).then(async () => {
+    const { discordWebhookUrl = "", discordNotificationPreferences = null } =
+      await chrome.storage.local.get(["discordWebhookUrl", "discordNotificationPreferences"]);
+    if (!MellojoyDiscordWebhookUtils.shouldNotifyEvent(discordNotificationPreferences, event)) {
+      return { ok: false, skipped: "disabled" };
+    }
+    if (!discordWebhookUrl) return { ok: false, skipped: "not-configured" };
+    const dedupeKey = [String(event || "event"), String(identity || "session")].join("|").slice(0, 300);
+    const stored = await chrome.storage.session.get("discordNotificationDedupe");
+    const now = Date.now();
+    const claim = MellojoyDiscordWebhookUtils.claimNotificationDedupe(stored.discordNotificationDedupe, dedupeKey, now);
+    if (!claim.claimed) return { ok: false, skipped: "duplicate" };
+    await chrome.storage.session.set({ discordNotificationDedupe: claim.entries });
+    const result = await MellojoyDiscordWebhookUtils.sendEventWebhook(discordWebhookUrl, { label: event, title, message }, fetch);
+    if (!result.ok) {
+      const retryEntries = { ...claim.entries, [dedupeKey]: now - (12 * 60 * 60 * 1000 - 60 * 1000) };
+      await chrome.storage.session.set({ discordNotificationDedupe: retryEntries });
+    }
+    return result;
+  });
+  return discordNotificationQueue;
+}
+async function notify(title, message) {
+  try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
+}
+chrome.runtime.onInstalled.addListener(async () => {
+  const current = await chrome.storage.local.get([...Object.keys(DEFAULTS), "candidates", "candidatesSeeded"]);
+  const missing = {};
+  for (const [key, value] of Object.entries(DEFAULTS)) if (current[key] === undefined) missing[key] = value;
+  if (Object.keys(missing).length) await chrome.storage.local.set(missing);
+  const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
+  const catalogSeed = await catalogResponse.json();
+  const catalogByCode = new Map(catalogSeed.map(item => [item.code, item]));
+  // 既存ユーザーの購入設定・優先順位・手入力項目を保ったまま、コード側で追加されたvariant IDだけを移行する。
+  const sourceCandidates = Array.isArray(current.candidates) && current.candidates.length
+    ? current.candidates : catalogSeed;
+  let candidatesChanged = !current.candidatesSeeded || !Array.isArray(current.candidates) ||
+    current.candidates.length !== sourceCandidates.length;
+  const migratedCandidates = sourceCandidates.map(candidate => {
+    const catalogItem = catalogByCode.get(candidate.code);
+    if (!catalogItem?.variantId || Number(candidate.variantId) === Number(catalogItem.variantId)) return candidate;
+    candidatesChanged = true;
+    return { ...candidate, variantId: catalogItem.variantId };
+  });
+  if (candidatesChanged) {
+    await chrome.storage.local.set({ candidates: migratedCandidates, candidatesSeeded: true });
+  }
+  await chrome.alarms.clear("mellojoy-minute-check");
+  if (current.enabled) await scheduleDailyStart(true);
+});
+chrome.runtime.onStartup.addListener(async () => {
+  await chrome.alarms.clear("mellojoy-minute-check");
+  await scheduleDailyStart(true);
+});
+let communicationLogQueue = Promise.resolve();
+let pageComparisonMetricQueue = Promise.resolve();
+let productJsonSnapshotQueue = Promise.resolve();
+let productPageHtmlSnapshotQueue = Promise.resolve();
+// 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
+let detectionQueue = Promise.resolve();
+function addCommunicationLog(entry) {
+  communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
+    const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
+    communicationLogs.push({ ...entry, at: Date.now() });
+    await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
+  });
+  return communicationLogQueue;
+}
+function addPerformanceMetric(metrics) {
+  communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
+    const storage = await chrome.storage.local.get([
+      "performanceMetrics", "criticalPerformanceMetrics",
+      "performanceMetricsBytes", "criticalPerformanceMetricsBytes",
+      "performanceMetricsSchemaVersion"
+    ]);
+    const next = MellojoyPerformanceLogUtils.appendMetric(storage, {
+      at: Date.now(), metrics: { ...metrics }
+    });
+    await chrome.storage.local.set(next);
+  });
+  return communicationLogQueue;
+}
+async function stopCheckoutNavigation(reason, failureCode, options = {}) {
+  const result = await purchaseSessionStore.update(current => {
+    if (current.checkoutPageArrivedAt) return null;
+    const stoppedAt = Date.now();
+    return {
+      ...current, status: "stopped", reason,
+      checkoutNavigationFailedAt: stoppedAt, checkoutNavigationFailureCode: failureCode,
+      candidateResults: updatePurchaseCandidateResults(current.candidateResults,
+        item => ["cart-verified", "checkout-opening"].includes(item.status),
+        { status: "checkout-navigation-failed", stage: "checkout", reason }),
+      updatedAt: stoppedAt
+    };
+  }, {
+    inQueue: options.inQueue === true, expectedSessionKey: options.expectedSessionKey,
+    expectedStatuses: ["checkout-opening"], extraState: { status: "Checkout遷移失敗・安全停止" }
+  });
+  if (!result.ok) return false;
+  const purchaseSession = result.previousSession;
+  await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+  addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+  notifyDiscordEvent("購入失敗", "Checkoutへの遷移を安全停止", reason,
+    "checkout-navigation-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+  await notify("Checkoutへの遷移を停止しました", reason + " 自動再試行は行っていません。カートと現在の画面を手動で確認してください。");
+  return true;
+}
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name === CHECKOUT_NAVIGATION_TIMEOUT_ALARM) {
+    await stopCheckoutNavigation(
+      "Checkout遷移要求後、30秒以内にCheckout画面への到達を確認できませんでした。",
+      "arrival-timeout"
+    );
+    return;
+  }
+  if (alarm.name !== "mellojoy-daily-start") return;
+  const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
+  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() >= "12:10:00") {
+    await chrome.alarms.clear("mellojoy-daily-start");
+    await chrome.storage.local.set({ enabled: false, status: "本日の起動未確定" });
+    return;
+  }
+  await startMonitoringForToday();
+});
+
+async function handleDetections(message, sender, backgroundReceivedAt = Date.now()) {
+  const backgroundHandlingStartedAt = Date.now();
+  const state = await chrome.storage.local.get([
+    "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
+    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
+  ]);
+  const {
+    enabled, monitorStart, candidates = [], lastDetections = {},
+    discoveredProducts = [], deletedDiscoveries = [], discoveryKeywords = [], variantMappings = {},
+    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
+  } = state;
+  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
+      !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
+
+  if (detectionOnlyMode && purchaseSession.status !== "idle") return;
+
+  const items = Array.isArray(message.items) ? message.items : [];
+  const decision = globalThis.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
+    items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
+    senderTabId: sender.tab.id
+  });
+
+  if (decision.kind === "legacy-start") {
+    const productPage = decision.productPage;
+    const readyCandidate = decision.readyCandidate;
+    const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
+    const sessionSaved = await purchaseSessionStore.update(() => session, {
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedTabId: sender.tab.id,
+      expectedStatuses: ["opening-product"], extraState: { status: "購入処理中" }
+    });
+    if (!sessionSaved.ok) return;
+    try {
+      await chrome.tabs.sendMessage(sender.tab.id, {
+        type: "START_PURCHASE", candidate: readyCandidate, detected: productPage,
+        sessionStartedAt: Number(session.startedAt) || null,
+        sessionId: session.sessionId || null
+      });
+    } catch {
+      await purchaseSessionStore.update(current => ({ ...current, status: "error", reason: "商品ページとの通信に失敗" }), {
+        expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedTabId: sender.tab.id,
+        expectedStatuses: ["adding-to-cart"], extraState: { status: "要確認" }
+      });
+      await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
+    }
+  } else if (decision.kind === "detection-only") {
+    const batchCandidates = decision.batchCandidates;
+    const testRun = {
+      at: Date.now(),
+      source: message.metrics?.source || "unknown",
+      sourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+      sourceSnapshotCount: Number(message.metrics?.sourceSnapshotCount) || 0,
+      sourceSnapshotAgeMs: Number.isFinite(message.metrics?.sourceSnapshotAgeMs) ? message.metrics.sourceSnapshotAgeMs : null,
+      mergeWindowMs: Number(message.metrics?.mergeWindowMs) || 0,
+      initialMergeFallback: message.metrics?.initialMergeFallback === true,
+      candidates: batchCandidates.map(item => ({
+        code: item.code, name: item.name, variantName: item.variantName || "",
+        url: item.url, variantId: item.variantId || null, detectedState: item.detectedState
+      }))
+    };
+    const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
+    await chrome.storage.local.set({
+      detectionTestRuns: [...detectionTestRuns, testRun].slice(-100),
+      status: "検知統合テスト：候補を記録（購入処理なし）"
+    });
+    addCommunicationLog({
+      direction: "検知テスト",
+      message: "統合候補 " + batchCandidates.length + "件：" +
+        (batchCandidates.map(item => item.code).join(" / ") || "希望商品との一致なし") +
+        " ／ source " + testRun.sourcePages.join("+")
+    }).catch(() => {});
+    addPerformanceMetric({
+      source: "detection-only-test",
+      candidateCount: batchCandidates.length,
+      candidateCodes: batchCandidates.map(item => item.code),
+      candidateVariantIds: batchCandidates.map(item => item.variantId || null),
+      sourcePages: testRun.sourcePages,
+      sourceSnapshotCount: testRun.sourceSnapshotCount,
+      sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
+      mergeWindowMs: testRun.mergeWindowMs,
+      initialMergeFallback: testRun.initialMergeFallback
+    }).catch(() => {});
+  } else if (decision.kind === "batch-start") {
+    const batchCandidates = decision.batchCandidates;
+    const uniqueMatches = decision.matches;
+    const candidateMatchingMs = decision.candidateMatchingMs;
+    const startedAt = Date.now();
+    const session = {
+      sessionId: crypto.randomUUID(),
+      status: "adding-to-cart",
+      mode: "batch",
+      code: batchCandidates[0].code,
+      name: "一括購入（" + batchCandidates.length + "商品）",
+      batchCandidates,
+      batchSize: batchCandidates.length,
+      candidateResults: batchCandidates.map(item => ({
+        code: item.code, name: item.name, variantName: item.variantName || "",
+        variantId: Number(item.variantId) || null,
+        status: "verifying", stage: "variant-check", updatedAt: startedAt
+      })),
+      sourceUrl: sender.tab.url || "",
+      tabId: sender.tab.id,
+      startedAt
+    };
+    const sessionSaved = await purchaseSessionStore.update(() => session, {
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
+      extraState: { status: "複数商品を一括確認中" }
+    });
+    if (!sessionSaved.ok) return;
+    try {
+      await chrome.tabs.sendMessage(sender.tab.id, {
+        type: "START_BATCH_PURCHASE",
+        candidates: batchCandidates,
+        sessionStartedAt: Number(session.startedAt) || null,
+        sessionId: session.sessionId || null,
+        detectionTiming: {
+          detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
+          sentAt: Number(message.sentAt) || 0,
+          backgroundReceivedAt,
+          backgroundHandlingStartedAt,
+          candidateMatchingMs,
+          candidateMatchedAt: Date.now(),
+          detectionSourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+          pageStateObservedAt: Number(message.metrics?.pageStateObservedAt) || 0
+        }
+      });
+    } catch {
+      await purchaseSessionStore.update(current => ({
+        ...current, status: "error", reason: "一括購入処理を開始できませんでした",
+        candidateResults: mergePurchaseCandidateResults(current.candidateResults,
+          batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" })))
+      }), {
+        expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedStatuses: ["adding-to-cart"],
+        extraState: { status: "要確認" }
+      });
+      await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
+    }
+  }
+
+  // 以下は購入ルートを開始した後の補助処理。購入操作を待たせない。
+  const registered = new Set(candidates.map(item => item.code));
+  const discoveries = MellojoyDiscoveryUtils.removeCatalogDuplicates(discoveredProducts, candidates);
+  let discoveriesChanged = discoveries.length !== discoveredProducts.length;
+  const deletedDiscoveryKeys = new Set(deletedDiscoveries);
+  for (const item of items) {
+    const matchedKeywords = MellojoyDiscoveryUtils.matchKeywords(item, discoveryKeywords);
+    const officialProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url || item.productUrl);
+    // Code-less products are captured only when a user keyword matches an official product URL.
+    if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;
+    if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
+    const discoveryUrl = String(item.url || item.productUrl || officialProductUrl);
+    const discoveryKey = String(item.code || "") + "|" + discoveryUrl;
+    if (deletedDiscoveryKeys.has(discoveryKey)) continue;
+    const index = discoveries.findIndex(old =>
+      String(old.code || "") + "|" + String(old.url || "") === discoveryKey
+    );
+    const previous = index >= 0 ? discoveries[index] : null;
+    const nextDiscovery = {
+      ...item,
+      name: String(item.name || item.productTitle || item.title || "").trim(),
+      url: discoveryUrl,
+      matchedKeywords,
+      catalogMatchCode: registered.has(item.code) ? item.code : "",
+      firstSeenAt: previous?.firstSeenAt || Date.now(),
+      lastSeenAt: Date.now()
+    };
+    if (index < 0) {
+      discoveries.unshift(nextDiscovery);
+      discoveriesChanged = true;
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", "新しい商品候補を検知",
+          [nextDiscovery.code || "コード未確認", nextDiscovery.name || "商品名未確認", nextDiscovery.url].filter(Boolean).join("\n"),
+          discoveryKey).catch(() => {});
+      }
+    } else if (previous.state !== item.state ||
+      JSON.stringify(previous.matchedKeywords || []) !== JSON.stringify(matchedKeywords) ||
+      previous.name !== nextDiscovery.name) {
+      discoveries[index] = nextDiscovery;
+      discoveriesChanged = true;
+    }
+  }
+  if (discoveriesChanged) {
+    chrome.storage.local.set({ discoveredProducts: discoveries.slice(0, 200) }).catch(() => {});
+  }
+
+  const imageByCode = new Map(items.filter(item => item.imageUrl && item.code).map(item => [item.code, item.imageUrl]));
+  const variantNameByCode = new Map(items.filter(item => item.variantName && item.code).map(item => [item.code, item.variantName]));
+  const enrichedCandidates = candidates.map(item => {
+    const parentCode = item.parentCode || "";
+    const imageUrl = imageByCode.get(item.code) || imageByCode.get(parentCode) || item.imageUrl;
+    const variantName = item.variantName || variantNameByCode.get(item.code) || "";
+    return (imageUrl && imageUrl !== item.imageUrl) || (variantName && variantName !== item.variantName)
+      ? { ...item, imageUrl, variantName } : item;
+  });
+  if (enrichedCandidates.some((item, index) => item !== candidates[index])) {
+    chrome.storage.local.set({ candidates: enrichedCandidates }).catch(() => {});
+  }
+
+  const relevant = items.filter(item => registered.has(item.code));
+  const fresh = relevant.filter(item =>
+    !lastDetections[item.code] ||
+    lastDetections[item.code].url !== item.url ||
+    lastDetections[item.code].state !== item.state
+  );
+  if (fresh.length) {
+    const next = { ...lastDetections };
+    for (const item of fresh) {
+      next[item.code] = { url: item.url, seenAt: Date.now(), available: item.available, state: item.state };
+    }
+    chrome.storage.local.set({ lastDetections: next }).catch(() => {});
+    const freshTitle = fresh.some(item => item.state === "available")
+      ? "Mellojoy 希望商品を検知" : "Mellojoy 希望商品ページを検知";
+    const freshMessage = fresh.slice(0, 3).map(item => item.code + " " + item.name).join("\n");
+    notify(freshTitle, freshMessage).catch(() => {});
+    for (const item of fresh.slice(0, 3)) {
+      if (typeof notifyDiscordEvent === "function") {
+        notifyDiscordEvent("商品検知", freshTitle, item.code + " " + item.name,
+          item.code + "|" + String(item.url || "")).catch(() => {});
+      }
+    }
+  }
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "PRODUCT_JSON_SNAPSHOT") {
+    const task = productJsonSnapshotQueue.then(async () => {
+      const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "monitorOwnerTabId", "productJsonSnapshots"]);
+      let senderUrl;
+      try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
+      if (!state.enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+          sender.tab?.id !== state.monitorOwnerTabId || senderUrl.origin !== "https://www.mellojoyjapan.com" || senderUrl.pathname !== "/") return { ok: false };
+      const snapshot = MellojoyProductJsonSnapshotUtils.sanitizeSnapshotRecord(message.snapshot);
+      const merged = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(state.productJsonSnapshots || [], snapshot);
+      await chrome.storage.local.set({ productJsonSnapshots: merged.records });
+      if (merged.changed) addCommunicationLog({ direction: "保存", message: "Product JSON保存 " + snapshot.title.slice(0, 64) + " / Variant " + snapshot.variants.length + "件" }).catch(() => {});
+      return { ok: true, changed: merged.changed, productCount: merged.productCount, versionCount: merged.versionCount };
+    });
+    productJsonSnapshotQueue = task.catch(() => {});
+    task.then(sendResponse).catch(error => { console.warn("Mellojoy Product JSON snapshot save failed", error); sendResponse({ ok: false }); });
+    return true;
+  }
+
+  if (message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT") {
+    const task = productPageHtmlSnapshotQueue.then(async () => {
+      const state = await chrome.storage.local.get([
+        "monitorOwnerTabId", "productJsonSnapshots", "productPageHtmlSnapshots"
+      ]);
+      let senderUrl;
+      try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
+      // このメッセージは.js失敗時のContent Scriptだけが送る。監視所有タブ・公式商品ページを必須にし、
+      // 購入セッションが保存完了前に次状態へ進んでも診断データを取りこぼさない。
+      if (!Number.isInteger(sender.tab?.id) || sender.tab.id !== state.monitorOwnerTabId ||
+          senderUrl.origin !== "https://www.mellojoyjapan.com" || !/^\/products\/[^/]+\/?$/.test(senderUrl.pathname)) return { ok: false };
+      const snapshot = MellojoyProductPageHtmlUtils.sanitizeSnapshot(message.snapshot);
+      const senderHandle = MellojoyProductPageHtmlUtils.getOfficialHandle(senderUrl.href);
+      if (!senderHandle || senderHandle !== snapshot.handle) return { ok: false };
+      const records = Array.isArray(state.productPageHtmlSnapshots) ? [...state.productPageHtmlSnapshots] : [];
+      const index = records.findIndex(item => item?.handle === snapshot.handle);
+      if (index >= 0 && Number(records[index].fetchedAt) > snapshot.fetchedAt) return { ok: true, changed: false };
+      if (index >= 0) records[index] = snapshot; else records.unshift(snapshot);
+      records.sort((a, b) => Number(b.fetchedAt || 0) - Number(a.fetchedAt || 0));
+      let bounded = records.slice(0, 100);
+      while (bounded.length && JSON.stringify(bounded).length * 2 > 1024 * 1024) bounded.pop();
+      const comparison = MellojoyProductPageHtmlUtils.compareProductSources(state.productJsonSnapshots || [], bounded);
+      await chrome.storage.local.set({
+        productPageHtmlSnapshots: bounded,
+        productPageHtmlComparison: comparison
+      });
+      addCommunicationLog({ direction: "保存", message: "HTML代替商品情報を保存 " + snapshot.title.slice(0, 56) +
+        " / Variant ID " + snapshot.identityEvidence.variantsWithId + "件" }).catch(() => {});
+      return { ok: true, changed: true, productCount: bounded.length, comparison: comparison.summary };
+    });
+    productPageHtmlSnapshotQueue = task.catch(() => {});
+    task.then(sendResponse).catch(error => {
+      console.warn("Mellojoy HTML product snapshot save failed", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+
+  if (message?.type === "MONITOR_ACCESS_BLOCKED") {
+    (async () => {
+      const { monitorOwnerTabId, enabled } = await chrome.storage.local.get(["monitorOwnerTabId", "enabled"]);
+      if (!enabled || sender.tab?.id !== monitorOwnerTabId ||
+          !/^https:\/\/www\.mellojoyjapan\.com\//.test(sender.tab?.url || "")) return { ok: false };
+      await chrome.alarms.clear("mellojoy-daily-start");
+      const reason = String(message.reason || "公式サイトの応答条件により停止").slice(0, 180);
+      await chrome.storage.local.set({ enabled: false, status: "通信条件により監視停止", monitorStopReason: reason });
+      await notify("Mellojoy監視を安全停止", reason.slice(0, 120));
+      return { ok: true };
+    })().then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === "CHECK_MONITOR_OWNER") {
+    chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
+      sendResponse({ isOwner: Number.isInteger(sender.tab?.id) && sender.tab.id === monitorOwnerTabId });
+    }).catch(() => sendResponse({ isOwner: false }));
+    return true;
+  }
+  if (message?.type === "CONFIRM_DAILY_RUN") {
+    (async () => {
+      const today = japanDate();
+      if (japanClock() >= "12:10:00") {
+        await chrome.storage.local.set({ enabled: false, dailyConfirmedDate: "", status: "本日の監視時間外です" });
+        await chrome.alarms.clear("mellojoy-daily-start");
+        return { ok: false, reason: "本日の監視時間は終了しています" };
+      }
+      await chrome.storage.local.set({ enabled: true, dailyConfirmedDate: today, status: "本日の監視を確定済み" });
+      await scheduleDailyStart(true);
+      return { ok: true, date: today };
+    })().then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === "CANCEL_DAILY_RUN") {
+    (async () => {
+      await chrome.alarms.clear("mellojoy-daily-start");
+      await chrome.storage.local.set({ enabled: false, dailyConfirmedDate: "", status: "本日の起動未確定" });
+      return { ok: true };
+    })().then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === "SCHEDULE_DAILY_START") {
+    scheduleDailyStart(true).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === "PERFORMANCE_METRICS") {
+    const metrics = message.metrics || {};
+    if (metrics.source === "page-comparison" && metrics.event === "first-seen") {
+      const task = pageComparisonMetricQueue.then(async () => {
+        const shouldRecord = await shouldRecordPageComparisonMetric(metrics);
+        if (shouldRecord) {
+          const parts = [
+            metrics.source, metrics.pageType || "",
+            metrics.productCode || metrics.productUrl || "",
+            metrics.documentStartedAt ? "document " + metrics.documentStartedAt : ""
+          ].filter(Boolean);
+          addCommunicationLog({ direction: "計測", message: parts.join(" / ") }).catch(() => {});
+          await addPerformanceMetric(metrics);
+          const deltaMetric = await buildPageComparisonDeltaMetric(metrics);
+          if (deltaMetric) {
+            await addPerformanceMetric(deltaMetric);
+            addCommunicationLog({
+              direction: "計測",
+              message: [
+                "page-comparison",
+                deltaMetric.productCode || deltaMetric.productUrl,
+                "homepage " + deltaMetric.homepageFirstSeenAt,
+                "collection " + deltaMetric.collectionFirstSeenAt,
+                "差 " + deltaMetric.collectionMinusHomepageMs + "ms"
+              ].join(" / ")
+            }).catch(() => {});
+          }
+        }
+        sendResponse({ ok: true, duplicate: !shouldRecord });
+      });
+      pageComparisonMetricQueue = task.catch(error => {
+        console.error("Mellojoy page comparison metric save failed", error);
+        sendResponse({ ok: false });
+      });
+      return true;
+    }
+    const parts = [
+      metrics.source || "scan",
+      metrics.status !== undefined ? "HTTP " + metrics.status : "",
+      metrics.fetchMs !== undefined ? "取得 " + Number(metrics.fetchMs).toFixed(1) + "ms" : "",
+      "収集 " + Number(metrics.collectMs || 0).toFixed(1) + "ms",
+      metrics.parseMs !== undefined ? "解析 " + Number(metrics.parseMs).toFixed(1) + "ms" : "",
+      "変更 " + Number(metrics.changedCount || 0) + "/" + Number(metrics.totalCount || 0) + "件",
+      "BG " + Number(metrics.backgroundMs || 0).toFixed(1) + "ms",
+      metrics.responseBytes !== undefined ? "応答 " + Number(metrics.responseBytes) + "B" : "",
+      metrics.variantCount !== undefined ? "バリエーション " + Number(metrics.variantCount) + "件" : "",
+      metrics.hasSku !== undefined ? "SKU " + (metrics.hasSku ? "あり" : "なし") : "",
+      metrics.hasAvailability !== undefined ? "在庫状態 " + (metrics.hasAvailability ? "あり" : "なし") : "",
+      metrics.error ? "エラー " + String(metrics.error).slice(0, 100) : "",
+      "往復 " + Number(metrics.roundTripMs || 0).toFixed(1) + "ms"
+    ].filter(Boolean);
+    addCommunicationLog({ direction: "計測", message: parts.join(" / "), ms: Number(metrics.roundTripMs || 0) }).catch(() => {});
+    addPerformanceMetric(metrics).catch(error => console.error("Mellojoy performance metric save failed", error));
+    return false;
+  }
+  if (message?.type === "PRODUCT_DETECTIONS") {
+    const started = Number(message.sentAt) || Date.now();
+    addCommunicationLog({ direction: "受信", message: "商品検知データ " + (message.items?.length || 0) + "件" }).catch(() => {});
+    const backgroundReceivedAt = Date.now();
+    const task = detectionQueue.then(() => handleDetections(message, sender, backgroundReceivedAt));
+    detectionQueue = task.catch(() => {});
+    task.then(() => {
+      const ms = Date.now() - started;
+      addCommunicationLog({ direction: "応答", message: "バックグラウンド処理完了", ms }).catch(() => {});
+      sendResponse({ ok: true, receivedAt: Date.now(), ms });
+    }).catch(error => {
+      console.error("Mellojoy detection error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+  if (message?.type === "CART_PAGE_LOADED") {
+    const task = purchaseQueue.enqueue(async () => {
+      const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
+      if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
+      const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
+          (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) return;
+      if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
+      const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
+      const expectedCandidates = Array.isArray(purchaseSession.batchCandidates) && purchaseSession.batchCandidates.length
+        ? purchaseSession.batchCandidates
+        : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
+      if (!expectedCandidates.length) {
+        const reason = "希望商品情報を読み込めません";
+        const saved = await purchaseSessionStore.update(current => ({
+          ...current, status: "stopped", reason,
+          candidateResults: updatePurchaseCandidateResults(current.candidateResults,
+            () => true, { status: "cart-verification-failed", stage: "cart-validation", reason })
+        }), {
+          inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
+          expectedStatuses: ["adding-to-cart", "checking-cart"], extraState: { status: "購入処理を要確認" }
+        });
+        if (!saved.ok) return;
+        await notify("カート確認を停止しました", "希望商品情報を確認できませんでした。");
+        notifyDiscordEvent("購入失敗", "カート確認を安全停止", reason,
+          "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        return;
+      }
+      const result = validateCartSnapshot(message.cartData, expectedCandidates);
+      const metric = {
+        source: "cart-validation",
+        status: Number(message.cartFetchStatus) || 0,
+        fetchMs: Number(message.cartFetchMs) || 0,
+        cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
+        cartSku: result.sku || "",
+        cartQuantity: result.quantity || 0,
+        cartItemObservations: Array.isArray(result.items) ? result.items.map(item => ({
+          code: item.code, sku: item.sku, skuMatched: item.skuMatched,
+          variantId: item.variantId, variantTitle: item.variantTitle,
+          variantTitleObserved: item.variantTitleObserved
+        })) : [],
+        expectedBatchCount: expectedCandidates.length,
+        cartVerified: result.ok,
+        error: result.ok ? "" : (message.cartError || result.reason)
+      };
+      addPerformanceMetric(metric).catch(() => {});
+      if (!result.ok || message.cartError) {
+        const reason = message.cartError || result.reason;
+        const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
+          expectedCandidates.map(candidate => ({
+            code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
+            variantId: Number(candidate.variantId) || null,
+            inventoryCheckedAt: Number(candidate.inventoryCheckedAt) || null,
+            inventorySource: candidate.inventorySource || "",
+            status: "cart-verification-failed", stage: "cart-validation", reason
+          })));
+        const saved = await purchaseSessionStore.update(current => ({
+          ...current, status: "stopped", reason, candidateResults, updatedAt: Date.now()
+        }), {
+          inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
+          expectedStatuses: ["adding-to-cart", "checking-cart"], extraState: { status: "カート内容の照合で停止" }
+        });
+        if (!saved.ok) return;
+        await notify("カート内容を確認できません", reason + "。チェックアウトへ進まず停止しました。");
+        notifyDiscordEvent("購入失敗", "カート照合に失敗・安全停止", reason,
+          "cart-validation|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        return;
+      }
+      notifyDiscordEvent("カート照合成功", "カート内の商品・Variant・数量を確認",
+        expectedCandidates.map(item => item.code + " " + (item.name || "")).join("\n") +
+        "\n数量 " + result.quantity,
+        "cart-verified|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+      addCommunicationLog({
+        direction: "計測",
+        message: "カート照合成功 / SKU " + result.sku + " / SKU取得 " +
+          result.items.filter(item => item.sku).length + "/" + result.items.length +
+          " / variant title取得 " + result.items.filter(item => item.variantTitleObserved).length + "/" + result.items.length +
+          " / 数量 " + result.quantity + " / 取得 " + Number(message.cartFetchMs || 0).toFixed(1) + "ms"
+      }).catch(() => {});
+      // 学習済みVariantマッピングはチェックアウト遷移に必須ではないため、遷移要求後に保存する。
+      const checkoutPreparationStartedAt = Date.now();
+      const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
+        expectedCandidates.map(candidate => {
+          const cartItem = result.items.find(item => item.code === candidate.code);
+          return {
+            code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
+            variantId: Number(candidate.variantId) || Number(cartItem?.variantId) || null,
+            inventoryCheckedAt: Number(candidate.inventoryCheckedAt) || null,
+            inventorySource: candidate.inventorySource || "",
+            cartSku: cartItem?.sku || "",
+            status: "cart-verified", stage: "cart-validation", reason: ""
+          };
+        }));
+      const cartVerifiedAt = Date.now();
+      const checkoutNavigationRequestedAt = Date.now();
+      const checkoutSession = {
+        ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
+        checkoutPreparationStartedAt,
+        checkoutPreparationMs: checkoutTraceUtils.elapsedBetween(checkoutPreparationStartedAt, checkoutNavigationRequestedAt),
+        checkoutNavigationRequestedAt,
+        cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
+      };
+      // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
+      // webNavigationの追跡リスナーはService Worker起動時から登録済み。
+      const [checkoutSessionSaved] = await Promise.all([
+        purchaseSessionStore.update(() => checkoutSession, {
+          inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
+          expectedStatuses: ["adding-to-cart", "checking-cart"],
+          extraState: { status: "カート照合完了・チェックアウトへ移動中" }
+        }),
+        chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
+      ]);
+      if (!checkoutSessionSaved.ok) return;
+      try {
+        await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
+      } catch {
+        try {
+          const dispatchedAt = Date.now();
+          await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
+          await purchaseSessionStore.update(current => ({
+            ...current, checkoutNavigationDispatchedAt: dispatchedAt,
+            checkoutNavigationMethod: "tabs-update-fallback",
+            checkoutNavigationDispatchMs: checkoutTraceUtils.elapsedBetween(checkoutNavigationRequestedAt, dispatchedAt)
+          }), {
+            inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
+            expectedStatuses: ["checkout-opening"]
+          });
+        } catch {
+          await stopCheckoutNavigation(
+            "Checkoutへの遷移要求を送信できず、公式Checkoutページも開けませんでした。",
+            "navigation-dispatch-failed", { inQueue: true, expectedSessionKey: sessionKey }
+          );
+          return;
+        }
+      }
+      // Variant学習データの構築・保存はCheckout遷移要求の後に行い、画面遷移を待たせない。
+      const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
+      if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
+        await chrome.storage.local.set({ variantMappings: verifiedVariantMappings });
+      }
+    });
+    // Shared serial queue preserves order and recovers after an individual task failure.
+    task.then(() => sendResponse({ ok: true })).catch(error => {
+      console.error("Mellojoy cart verification error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+  if (message?.type === "CHECKOUT_PROGRESS") {
+    const task = purchaseQueue.enqueue(async () => {
+      const state = String(message.state || "");
+      const observedAt = Number(message.observedAt) || Date.now();
+      const senderPageUrl = String(sender.url || sender.tab?.url || "");
+      const senderRoute = checkoutTraceUtils.classifyNavigationUrl(senderPageUrl);
+      const recordDiagnostic = async (result, reason = "") => {
+        const { checkoutProgressDiagnostics = [] } = await chrome.storage.local.get("checkoutProgressDiagnostics");
+        const entry = {
+          eventId: Number(message.eventId) || null, state, result, reason: String(reason).slice(0, 120),
+          receivedAt: Date.now(), observedAt, senderTabId: Number.isInteger(sender.tab?.id) ? sender.tab.id : null,
+          senderHostClass: senderRoute.hostClass,
+          senderRouteClass: senderRoute.routeClass
+        };
+        await chrome.storage.local.set({
+          checkoutProgressDiagnostics: [...(Array.isArray(checkoutProgressDiagnostics) ? checkoutProgressDiagnostics : []), entry].slice(-40)
+        });
+        return { ok: result === "saved", reason: reason || undefined };
+      };
+      const errorStates = ["queue-error", "checkout-error"];
+      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) {
+        return await recordDiagnostic("rejected", "invalid-state");
+      }
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      if (!purchaseSession) return await recordDiagnostic("rejected", "purchase-session-missing");
+      if (purchaseSession.tabId !== sender.tab?.id) return await recordDiagnostic("rejected", "sender-tab-mismatch");
+      if (!["checkout-opening", "checkout-arrived", "queue-waiting"].includes(purchaseSession.status)) {
+        return await recordDiagnostic("rejected", "session-status-" + String(purchaseSession.status || "missing"));
+      }
+      const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
+          (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) {
+        return await recordDiagnostic("rejected", "stale-session-message");
+      }
+      const errorCode = String(message.errorCode || "");
+      // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
+      // 実際にメッセージを送信したドキュメントURLを優先して検証する。
+      if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-checkout");
+      }
+      if (state === "checkout-error" && errorCode !== "navigation-dispatch-failed" &&
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-checkout");
+      }
+      if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
+          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl)) {
+        return await recordDiagnostic("rejected", "sender-route-not-cart");
+      }
+      const next = { ...purchaseSession };
+      // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
+      if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
+      if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
+      if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
+      if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
+      for (const field of [
+        "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
+        "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus", "navigationFirstContentfulPaintMs",
+        "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
+      ]) {
+        const value = message[field];
+        const normalized = checkoutTraceUtils.nullableFiniteNumber(value);
+        if (normalized !== null) next[field] = normalized;
+      }
+      if (errorStates.includes(state)) {
+        const reason = state === "queue-error"
+          ? "順番待ち画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。"
+          : errorCode === "navigation-dispatch-failed"
+            ? "Checkoutへの遷移操作を実行できませんでした。自動再試行せず停止しました。"
+            : "Checkout画面で公式サイトのエラー表示を検知しました。自動再試行せず停止しました。";
+        const failedAt = Date.now();
+        next.status = "stopped";
+        next.reason = reason;
+        next.checkoutErrorCode = errorCode || state;
+        next.checkoutErrorAt = failedAt;
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "checkout-opening", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          { status: state === "queue-error" ? "queue-failed" : "checkout-failed",
+            stage: state === "queue-error" ? "queue" : "checkout", reason });
+        next.updatedAt = failedAt;
+        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+        const saved = await purchaseSessionStore.update(() => next, {
+          inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
+          expectedStatuses: ["checkout-opening", "checkout-arrived", "queue-waiting"],
+          extraState: { status: "Checkout進行中のエラー・安全停止" }
+        });
+        if (!saved.ok) return await recordDiagnostic("rejected", saved.reason);
+        notifyDiscordEvent("購入失敗", "Checkout・順番待ちでエラー・安全停止", reason,
+          "checkout-error|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        addCommunicationLog({ direction: "停止", message: reason }).catch(() => {});
+        await notify("Checkout処理を停止しました", reason + " 注文確定・決済は行っていません。画面を手動で確認してください。");
+        return;
+      }
+      if (state === "navigation-dispatched") {
+        if (!next.checkoutNavigationDispatchedAt) {
+          next.checkoutNavigationDispatchedAt = observedAt;
+          next.checkoutNavigationMethod = String(message.method || "unknown");
+          next.checkoutNavigationDispatchMs = checkoutTraceUtils.elapsedBetween(next.checkoutNavigationRequestedAt, observedAt);
+          const preArmedAt = Number(message.checkoutButtonPreArmedAt) || 0;
+          next.checkoutButtonPreArmedAt = preArmedAt || null;
+          next.checkoutButtonPreArmAgeMs = preArmedAt && observedAt >= preArmedAt
+            ? observedAt - preArmedAt : null;
+        }
+      } else if (state === "checkout-arrived") {
+        if (!next.checkoutPageArrivedAt) {
+          next.checkoutPageArrivedAt = observedAt;
+          notifyDiscordEvent("Checkout到達", "Checkout画面に到達",
+            "注文確定・決済は行っていません。内容を手動で確認してください。",
+            "checkout-arrived|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
+        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+        next.checkoutRequestToArrivalMs = checkoutTraceUtils.elapsedBetween(next.checkoutNavigationRequestedAt, observedAt);
+        next.status = "checkout-arrived";
+      } else if (state === "queue-waiting") {
+        if (!next.queueStartedAt) {
+          next.queueStartedAt = observedAt;
+          notifyDiscordEvent("順番待ち開始", "公式サイトの順番待ちを検知",
+            String(message.indicator || "順番待ち状態を確認しました"),
+            "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
+        next.queueLastObservedAt = observedAt;
+        next.queueIndicator = String(message.indicator || "");
+        next.status = "queue-waiting";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "checkout-arrived", "checkout-opening"].includes(item.status),
+          { status: "queue-waiting", stage: "queue", reason: "公式サイトの順番待ち画面を検知しました" });
+      } else if (state === "queue-passed") {
+        if (next.queueStartedAt && !next.queuePassedAt) {
+          next.queuePassedAt = observedAt;
+          notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
+            "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
+        next.queueWaitMs = checkoutTraceUtils.elapsedBetween(next.queueStartedAt, next.queuePassedAt);
+        next.status = "checkout-opening";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => item.status === "queue-waiting",
+          { status: "queue-passed", stage: "queue", reason: "" });
+      } else if (state === "checkout-ready") {
+        if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
+        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
+        next.queueWaitMs = checkoutTraceUtils.elapsedBetween(next.queueStartedAt, next.queuePassedAt);
+        next.checkoutReadyAfterQueueMs = checkoutTraceUtils.elapsedBetween(next.queuePassedAt, observedAt);
+        next.cartVerifiedToCheckoutReadyMs = checkoutTraceUtils.elapsedBetween(next.cartVerifiedAt, observedAt);
+        next.status = "checkout-ready";
+        next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
+          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          { status: "checkout-ready", stage: "checkout", reason: "" });
+      }
+      next.checkoutLastObservedAt = observedAt;
+      next.updatedAt = Date.now();
+      const statusLabels = {
+        "navigation-dispatched": "Checkout遷移要求済み",
+        "checkout-arrived": "Checkout画面に到達・待機状態確認中",
+        "queue-waiting": "順番待ち中",
+        "queue-passed": "順番待ち通過・Checkout準備中",
+        "checkout-ready": "Checkout画面で最終確認待ち"
+      };
+      const saved = await purchaseSessionStore.update(() => next, {
+        inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
+        expectedStatuses: ["checkout-opening", "checkout-arrived", "queue-waiting"],
+        extraState: { status: statusLabels[state] || "Checkout進行状況を記録中" }
+      });
+      if (!saved.ok) return await recordDiagnostic("rejected", saved.reason);
+      await recordDiagnostic("saved");
+      addPerformanceMetric({
+        source: "checkout-progress", stage: state, observedAt,
+        checkoutPreparationMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutPreparationMs),
+        checkoutNavigationDispatchMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutNavigationDispatchMs),
+        checkoutRequestToArrivalMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs),
+        queueWaitMs: checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs),
+        checkoutReadyAfterQueueMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutReadyAfterQueueMs),
+        cartVerifiedToCheckoutReadyMs: checkoutTraceUtils.nullableFiniteNumber(next.cartVerifiedToCheckoutReadyMs),
+        queueIndicator: next.queueIndicator || "",
+        queueEstimateText: next.queueEstimateText || "",
+        accessChallengeIndicator: next.accessChallengeIndicator || "",
+        checkoutPageTitle: next.checkoutPageTitle || "",
+        checkoutPageRoute: next.checkoutPageRoute || "",
+        navigationRedirectCount: Number(next.navigationRedirectCount) || 0,
+        navigationRedirectDurationMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationRedirectDurationMs),
+        navigationRequestStartMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationRequestStartMs),
+        navigationResponseStartMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationResponseStartMs),
+        navigationTtfbMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationTtfbMs),
+        navigationResponseStatus: checkoutTraceUtils.nullableFiniteNumber(next.navigationResponseStatus),
+        navigationFirstContentfulPaintMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationFirstContentfulPaintMs),
+        navigationDomInteractiveMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationDomInteractiveMs),
+        navigationDomContentLoadedMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationDomContentLoadedMs),
+        navigationLoadEventEndMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationLoadEventEndMs)
+      }).catch(() => {});
+      addCommunicationLog({
+        direction: "計測",
+        message: "Checkout進行 " + state +
+          (checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs) !== null ? " / 遷移要求→画面到達 " + checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs).toFixed(0) + "ms" : "") +
+          (checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs) !== null ? " / 順番待ち " + checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs).toFixed(0) + "ms" : "")
+      }).catch(() => {});
+    });
+    // Shared serial queue preserves order and recovers after an individual task failure.
+    task.then(result => sendResponse(result || { ok: true })).catch(error => {
+      console.error("Mellojoy checkout progress error", error);
+      sendResponse({ ok: false, reason: "background-exception" });
+    });
+    return true;
+  }
+  if (message?.type === "PURCHASE_RESULT") {
+    const task = purchaseQueue.enqueue(async () => {
+      const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
+      if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
+      if (message.status === "checkout-ready" &&
+          !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
+      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+      const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
+          (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) return;
+      if (message.status === "cart-added") {
+        const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
+          .filter(item => item?.status === "cart-added" && item.available === true &&
+            Number(item.variantId) > 0 && Number(item.inventoryCheckedAt) > 0);
+        for (const item of verifiedInventory) {
+          notifyDiscordEvent("在庫ありVariant確定", "在庫ありVariantを確認",
+            [item.code, item.name, item.variantName, "Variant ID " + item.variantId].filter(Boolean).join(" / "),
+            "inventory|" + item.code + "|" + item.variantId).catch(() => {});
+        }
+        const addStatus = Number(message.metrics?.cartAddStatus) || 0;
+        const addItems = Number(message.metrics?.cartAddResponseItems) || 0;
+        if (addStatus >= 200 && addStatus < 300 && addItems > 0 && !message.metrics?.cartAddError) {
+          notifyDiscordEvent("カート追加API成功", "カート追加APIの成功応答を確認",
+            "追加応答 " + addItems + "件。カート全体の照合を続けています。",
+            "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
+        const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
+        const cartProcessMs = Number(message.metrics?.cartProcessMs);
+        addCommunicationLog({
+          direction: "計測",
+          message: "検知からJSON開始 " +
+            (Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
+            " / 送信からJSON開始 " +
+            (Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs).toFixed(1) + "ms" : "計測不可") +
+            " / 候補照合 " + (Number.isFinite(Number(message.metrics?.candidateMatchingMs)) ? Number(message.metrics.candidateMatchingMs).toFixed(1) + "ms" : "計測不可") +
+            " / 商品JSON並列 " + (Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs).toFixed(1) + "ms" : "計測不可") +
+            " / JSON再試行 " + (Number(message.metrics?.productJsonRetryCount) || 0) + "回" +
+            " / カート事前確認 " + (Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs).toFixed(1) + "ms" : "計測不可") +
+            " / SKU等検証 " + (Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs).toFixed(1) + "ms" : "計測不可") +
+            " / カート追加POST " + (Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs).toFixed(1) + "ms" : "計測不可") +
+            " / 検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
+            " / API照合・カート追加処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
+        }).catch(() => {});
+        addPerformanceMetric({
+          source: "purchase-flow",
+          detectionToCartMs,
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          detectionToJsonStartMs: Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs) : null,
+          mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
+          backgroundQueueMs: Number.isFinite(Number(message.metrics?.backgroundQueueMs)) ? Number(message.metrics.backgroundQueueMs) : null,
+          backgroundHandlingMs: Number.isFinite(Number(message.metrics?.backgroundHandlingMs)) ? Number(message.metrics.backgroundHandlingMs) : null,
+          candidateMatchingMs: Number.isFinite(Number(message.metrics?.candidateMatchingMs)) ? Number(message.metrics.candidateMatchingMs) : null,
+          cartBaselineMs: Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs) : null,
+          productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
+          productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
+          productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
+          productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
+          productJsonRetryCount: Number(message.metrics?.productJsonRetryCount) || 0,
+          variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
+          inventorySnapshotMaxAgeMs: Number.isFinite(Number(message.metrics?.inventorySnapshotMaxAgeMs)) ? Number(message.metrics.inventorySnapshotMaxAgeMs) : null,
+          inventoryFreshnessWindowMs: Number.isFinite(Number(message.metrics?.inventoryFreshnessWindowMs)) ? Number(message.metrics.inventoryFreshnessWindowMs) : null,
+          preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
+          cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
+          batchCount: Number(message.metrics?.batchCount) || 1,
+          batchSkus: Array.isArray(message.metrics?.batchSkus) ? message.metrics.batchSkus : [],
+          skippedCandidates: Array.isArray(message.metrics?.skippedCandidates) ? message.metrics.skippedCandidates : [],
+          variantMatches: Array.isArray(message.metrics?.variantMatches) ? message.metrics.variantMatches : [],
+          cartAddStatus: Number(message.metrics?.cartAddStatus) || 0,
+          cartAddResponseItems: Number(message.metrics?.cartAddResponseItems) || 0,
+          cartAddError: String(message.metrics?.cartAddError || "")
+        }).catch(() => {});
+      }
+      let candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults, message.candidateResults);
+      if (message.status === "checkout-ready") {
+        candidateResults = updatePurchaseCandidateResults(candidateResults,
+          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          { status: "checkout-ready", stage: "checkout", reason: "" });
+      } else if (message.status === "stopped" && purchaseSession.mode === "batch" &&
+          !Array.isArray(message.candidateResults)) {
+        candidateResults = updatePurchaseCandidateResults(candidateResults,
+          item => !["stopped", "cart-verification-failed"].includes(item.status),
+          { status: "stopped", stage: "purchase", reason: message.reason || "購入処理が停止しました" });
+      }
+      const next = {
+        ...purchaseSession,
+        ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
+          ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
+        candidateResults,
+        status: message.status, updatedAt: Date.now(), reason: message.reason || ""
+      };
+      const nextStatus = message.status === "cart-added" ? "checking-cart" : message.status;
+      const saved = await purchaseSessionStore.update(() => ({ ...next, status: nextStatus }), {
+        inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
+        expectedStatuses: [purchaseSession.status],
+        extraState: { status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
+          message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認" }
+      });
+      if (!saved.ok) return;
+      if (message.status === "cart-added") {
+        try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
+        catch {
+          const stopped = await purchaseSessionStore.update(current => ({
+            ...current, status: "stopped", reason: "カートページを開けませんでした"
+          }), {
+            inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
+            expectedStatuses: ["checking-cart"], extraState: { status: "カート確認で停止" }
+          });
+          if (!stopped.ok) return;
+          await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
+          notifyDiscordEvent("購入失敗", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
+            "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        }
+      } else if (message.status === "checkout-ready") {
+        await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
+      } else {
+        await notify("購入処理を停止しました", message.reason || "商品状態を確認できませんでした。");
+        notifyDiscordEvent("購入失敗", "購入処理を安全停止", message.reason || "商品状態を確認できませんでした。",
+          "purchase-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+      }
+    });
+    // Shared serial queue preserves order and recovers after an individual task failure.
+    task.then(() => sendResponse({ ok: true })).catch(error => {
+      console.error("Mellojoy purchase result error", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
+  if (message?.type === "GET_STATE") {
+    chrome.storage.local.get(null).then(sendResponse);
+    return true;
+  }
+});
+
+// 全商品Product JSON収集は購入処理・監視処理から独立した読み取り専用タスク。
+let productJsonCollectionRunning = false;
+const PRODUCT_JSON_COLLECTION_ALARM = "mellojoy-product-json-collection";
+const PRODUCT_JSON_COLLECTION_MAX_PAGES = 10;
+const PRODUCT_JSON_COLLECTION_PAGE_SIZE = 250;
+const waitForCollectionPage = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function setProductJsonCollectionStatus(patch) {
+  const current = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
+  await chrome.storage.local.set({ productJsonCollectionStatus: { ...current, ...patch, updatedAt: Date.now() } });
+}
+async function runProductJsonCollection() {
+  if (productJsonCollectionRunning) return { ok: false, reason: "全商品JSON収集はすでに実行中です" };
+  const clock = japanClock();
+  if (clock < "11:55:00" || clock >= "12:10:00") {
+    return { ok: false, reason: "全商品JSON収集は日本時間11:55〜12:10の間だけ実行できます" };
+  }
+  productJsonCollectionRunning = true;
+  const startedAt = Date.now();
+  const seenHandles = new Set();
+  let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
+  let catalogExhausted = false;
+  await chrome.storage.local.set({ productJsonCatalogAudit: null });
+  await setProductJsonCollectionStatus({
+    state: "running", startedAt, completedAt: null, productsFetched: 0,
+    snapshotsSaved: 0, pagesFetched: 0, failedProducts: 0, collectedHandles: [], complete: false, error: ""
+  });
+  addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集を開始（購入処理とは独立・読み取り専用）" }).catch(() => {});
+  try {
+    const catalogResponse = await fetch(chrome.runtime.getURL("catalog.json"));
+    if (!catalogResponse.ok) throw new Error("正式カタログを読み込めませんでした");
+    const auditCatalog = await catalogResponse.json();
+    const { variantMappings = {} } = await chrome.storage.local.get("variantMappings");
+    for (let page = 1; page <= PRODUCT_JSON_COLLECTION_MAX_PAGES; page += 1) {
+      if (japanClock() >= "12:10:00") break;
+      const requestUrl = "https://www.mellojoyjapan.com/products.json?limit=" +
+        PRODUCT_JSON_COLLECTION_PAGE_SIZE + "&page=" + page;
+      const response = await fetch(requestUrl, {
+        method: "GET", credentials: "omit", cache: "no-store",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) {
+        const reason = "Product JSON一覧の取得に失敗（HTTP " + response.status + "）。自動再試行は行いません。";
+        await setProductJsonCollectionStatus({
+          state: "partial", error: reason, lastHttpStatus: response.status,
+          productsFetched, snapshotsSaved, pagesFetched, failedProducts
+        });
+        break;
+      }
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error("Product JSON一覧の応答をJSONとして解析できませんでした"); }
+      if (new URL(response.url || requestUrl).origin !== "https://www.mellojoyjapan.com" ||
+          !Array.isArray(payload?.products)) throw new Error("公式Product JSON一覧の形式または取得元が不正です");
+      const products = payload.products;
+      pagesFetched += 1;
+      productsFetched += products.length;
+      const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products, null, variantMappings);
+      const relevantHandles = new Set(pageAudit.results.flatMap(item => item.handles || (item.handle ? [item.handle] : [])));
+      const pageSnapshots = [];
+      for (const product of products) {
+        const handle = String(product?.handle || "").trim();
+        if (!handle || seenHandles.has(handle) || !relevantHandles.has(handle)) continue;
+        seenHandles.add(handle);
+        try {
+          const sourceUrl = "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle);
+          pageSnapshots.push(MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle, sourceUrl, fetchedAt: Date.now()
+          }));
+        } catch (error) {
+          failedProducts += 1;
+          addCommunicationLog({ direction: "収集", message: "商品JSON保存をスキップ: " + handle + " / " + String(error?.message || error).slice(0, 100) }).catch(() => {});
+        }
+      }
+      if (pageSnapshots.length) {
+        const saveTask = productJsonSnapshotQueue.then(async () => {
+          let records = (await chrome.storage.local.get("productJsonSnapshots")).productJsonSnapshots || [];
+          for (const snapshot of pageSnapshots) {
+            records = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(records, snapshot).records;
+          }
+          await chrome.storage.local.set({ productJsonSnapshots: records });
+          return records;
+        });
+        productJsonSnapshotQueue = saveTask.catch(() => {});
+        await saveTask;
+        snapshotsSaved += pageSnapshots.length;
+      }
+      await setProductJsonCollectionStatus({
+        state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
+        currentPage: page, lastPageProductCount: products.length
+      });
+      if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) { catalogExhausted = true; break; }
+      if (page < PRODUCT_JSON_COLLECTION_MAX_PAGES) await waitForCollectionPage(350);
+    }
+    const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
+    const completedAt = Date.now();
+    const reachedWindowEnd = japanClock() >= "12:10:00";
+    const complete = latestStatus.state !== "partial" && catalogExhausted && !reachedWindowEnd;
+    const state = complete ? "completed" : "partial";
+    await setProductJsonCollectionStatus({
+      state, startedAt, completedAt, durationMs: completedAt - startedAt,
+      productsFetched, snapshotsSaved, pagesFetched, failedProducts,
+      collectedHandles: [...seenHandles], complete,
+      error: latestStatus.error || (!complete ? (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : "全ページの取得完了を確認できませんでした") : ""),
+      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted
+    });
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: 一覧 " + productsFetched +
+      "件 / 保存 " + snapshotsSaved + "件 / 保存失敗 " + failedProducts + "件 / " + pagesFetched + "ページ" }).catch(() => {});
+    return { ok: state === "completed", productsFetched, snapshotsSaved, pagesFetched, failedProducts };
+  } catch (error) {
+    const reason = String(error?.message || error).slice(0, 220);
+    await setProductJsonCollectionStatus({
+      state: "error", completedAt: Date.now(), productsFetched, snapshotsSaved,
+      pagesFetched, failedProducts, collectedHandles: [...seenHandles], complete: false, error: reason
+    });
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集エラー: " + reason }).catch(() => {});
+    return { ok: false, reason };
+  } finally {
+    productJsonCollectionRunning = false;
+  }
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SCHEDULE_PRODUCT_JSON_COLLECTION") {
+    (async () => {
+      const clock = japanClock(), today = japanDate();
+      if (clock >= "12:10:00") return { ok: false, reason: "本日の収集時間は終了しています" };
+      if (clock < "11:55:00") {
+        const when = nextJapanStartEpoch();
+        await chrome.alarms.create(PRODUCT_JSON_COLLECTION_ALARM, { when });
+        await chrome.storage.local.set({
+          productJsonCollectionScheduledDate: today,
+          productJsonCollectionStatus: { state: "scheduled", scheduledAt: Date.now(), scheduledFor: when, updatedAt: Date.now() }
+        });
+        return { ok: true, scheduled: true };
+      }
+      await chrome.storage.local.set({ productJsonCollectionScheduledDate: today });
+      return await runProductJsonCollection();
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, reason: String(error?.message || error) }));
+    return true;
+  }
+  if (message?.type === "CANCEL_PRODUCT_JSON_COLLECTION") {
+    chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM).then(async () => {
+      await chrome.storage.local.set({ productJsonCollectionScheduledDate: "", productJsonCollectionStatus: { state: "cancelled", updatedAt: Date.now() } });
+      sendResponse({ ok: true });
+    }).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+});
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name !== PRODUCT_JSON_COLLECTION_ALARM) return;
+  const state = await chrome.storage.local.get("productJsonCollectionScheduledDate");
+  if (state.productJsonCollectionScheduledDate !== japanDate() || japanClock() >= "12:10:00") {
+    await setProductJsonCollectionStatus({ state: "expired", error: "本日の収集時間外のため開始しませんでした" });
+    return;
+  }
+  await runProductJsonCollection();
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SAVE_DISCORD_WEBHOOK" || message?.type === "TEST_DISCORD_WEBHOOK") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
+  }
+  if (message?.type === "RESET_PURCHASE_SESSION") {
+    const extensionPrefix = chrome.runtime.getURL("");
+    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
+    (async () => {
+      const { enabled } = await chrome.storage.local.get("enabled");
+      const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed"];
+      const result = await purchaseSessionStore.update(current =>
+        resettableStatuses.includes(current.status) ? { status: "idle" } : null, {
+          expectedStatuses: resettableStatuses, extraState: { status: enabled ? "監視中" : "停止中" }
+        });
+      return result.ok ? { ok: true, status: "idle" } :
+        { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "購入セッションを解除できませんでした。").slice(0, 160)
+    }));
+    return true;
+  }
+  if (message?.type === "RECORD_PURCHASE_OUTCOME") {
+    (async () => {
+      const outcome = String(message.outcome || "");
+      if (!["completed", "failed"].includes(outcome)) return { ok: false, reason: "購入結果の指定が正しくありません。" };
+      const at = Date.now();
+      const orderNumber = String(message.orderNumber || "").trim().slice(0, 80);
+      const reason = String(message.reason || "").trim().slice(0, 500);
+      const completed = outcome === "completed";
+      const expectedTabId = Number(message.tabId);
+      const expectedStartedAt = Number(message.sessionStartedAt);
+      const expectedSessionId = String(message.sessionId || "");
+      if (!Number.isInteger(expectedTabId) || expectedTabId < 0 ||
+          !Number.isFinite(expectedStartedAt) || expectedStartedAt <= 0) {
+        return { ok: false, reason: "記録対象の購入セッションを特定できません。画面を更新してから再試行してください。" };
+      }
+      const expectedSessionKey = expectedSessionId
+        ? "id:" + expectedSessionId
+        : "started:" + expectedStartedAt + ":" + expectedTabId;
+      const result = await purchaseSessionStore.update(current => {
+        if (current.status !== "checkout-ready" || Number(current.startedAt) !== expectedStartedAt) return null;
+        return {
+          ...current, status: completed ? "completed" : "failed",
+          ...(completed ? { completedAt: at, orderNumber } : { failedAt: at, failureReason: reason || "注文を完了できませんでした。" }),
+          candidateResults: (current.candidateResults || []).map(item =>
+            ["checkout-ready", "cart-verified"].includes(item.status)
+              ? { ...item, status: completed ? "completed" : "failed", stage: completed ? "completed" : "failed", updatedAt: at }
+              : item
+          ),
+          updatedAt: at
+        };
+      }, {
+        expectedSessionKey, expectedTabId, expectedStatuses: ["checkout-ready"],
+        extraState: { status: completed ? "注文完了を記録済み" : "購入失敗を記録済み" }
+      });
+      if (!result.ok) return { ok: false, reason: "Checkoutで確認待ちの購入セッションがありません。状態が変わった可能性があります。" };
+      const previous = result.previousSession, next = result.session;
+      const sessionId = String(previous.startedAt || previous.tabId || at);
+      if (completed) {
+        notifyDiscordEvent("購入完了", "注文完了を確認", "公式サイトで注文完了を手動確認しました。",
+          "purchase-completed|" + sessionId).catch(() => {});
+      } else {
+        notifyDiscordEvent("購入失敗", "購入失敗を記録",
+          reason || "公式サイトで注文を完了できませんでした。注文状況を手動で確認してください。",
+          "purchase-failed-manual|" + sessionId).catch(() => {});
+      }
+      return { ok: true, status: next.status };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "購入結果を記録できませんでした。").slice(0, 160)
+    }));
+    return true;
+  }
+  if (message?.type === "SAVE_DISCORD_WEBHOOK") {
+    (async () => {
+      const value = globalThis.MellojoyDiscordWebhookUtils.normalizeWebhookUrl(message.url);
+      if (value) await chrome.storage.local.set({ discordWebhookUrl: value });
+      else await chrome.storage.local.remove("discordWebhookUrl");
+      return { ok: true, configured: Boolean(value) };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "Webhook URLを保存できませんでした。").slice(0, 120)
+    }));
+    return true;
+  }
+  if (message?.type === "TEST_DISCORD_WEBHOOK") {
+    (async () => {
+      const { discordWebhookUrl = "" } = await chrome.storage.local.get("discordWebhookUrl");
+      return await globalThis.MellojoyDiscordWebhookUtils.sendTestWebhook(discordWebhookUrl, fetch);
+    })().then(sendResponse).catch(() => sendResponse({
+      ok: false, reason: "Discordへの接続テストに失敗しました。"
+    }));
+    return true;
+  }
+});
