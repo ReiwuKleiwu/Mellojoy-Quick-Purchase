@@ -172,6 +172,7 @@
 
 ### P1-6. GitHub Actions復旧後の統合確認
 
+- [x] Self-hosted Windows Runnerの手動スモークテスト成功（2026-12-10、run #2）。Node.js 24 / npm ci --ignore-scripts / npm run validate が成功。Windows実機でManifest V3・商品台帳112件・シリーズ／Variant・公式サムネイル・重複コード・初期自動購入OFF・購入フロー安全条件を検証。
 - [ ] PRごとにValidate・Chromium E2E・Package Extensionの結果を確認する。
 - [ ] CI失敗がrunner未起動か、実テスト失敗かを分けて判断する。
 - [ ] 差分レビューとテスト結果の確認後にSquash Mergeする。
