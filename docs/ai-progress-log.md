@@ -98,3 +98,14 @@
 - Package Extensionはworkflowによりskipped。成功として数えない。
 - 今回はMarkdown rendererによる描画テストを行っていない。Markdown構造・見出し・listと不要タグはソース確認のみ。
 - 追記のみ。上記head以後にhandoff/progress logへ記録更新を追加している場合、その新headのCI結果は別途確認すること。
+
+
+## 2026-12-10 — PR #181 最新確認済みCIの追記
+
+担当: Codex  
+確認対象head: `1d3a87affadca344e116c980b93a08fd3e11f9a7`
+
+- Actions run 48530609657: Validate success、Chromium E2E success、Package Extension skipped。
+- Markdown source checks: 5共有文書の見出し形式・コードフェンスの対・不要なraw HTML tag（inline codeを除く）を確認。handoffの `<badge>` は除去済み。progress logの履歴内に残るタグ表記はinline codeであり、HTMLとして解釈される記述ではない。
+- 専用Markdown rendererによる表示確認は未実施。
+- この追記とhandoffのCIスナップショット更新によりPR headが進むため、更新後headのCIは改めて確認する。
