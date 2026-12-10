@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const moduleSource = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const detectionDispatchSource = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const sandbox = { setInterval, clearInterval };
 vm.runInNewContext(moduleSource, sandbox);
 const utils = sandbox.MellojoyMonitorControlUtils;
@@ -76,7 +77,7 @@ assert.ok(schedulerSource.includes("requestFrameFn(() =>") && schedulerSource.in
   schedulerSource.includes("finally") && contentSource.includes("scanScheduler.schedule()"),
   "requestAnimationFrameの予約重複抑制と例外後の予約解除を維持する");
 assert.ok(contentSource.includes("pendingMutationRecordCount += records.length") &&
-  contentSource.includes("domMutationToScanMs"),
+  detectionDispatchSource.includes("domMutationToScanMs"),
   "DOM変更件数とMutation-to-scan計測をContent Scriptに維持する");
 assert.ok(contentSource.includes("monitorControl.isOwner()") &&
   contentSource.includes("dispatchDetections(items"),

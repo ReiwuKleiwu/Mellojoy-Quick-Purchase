@@ -18,6 +18,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
@@ -330,7 +331,7 @@ assert.ok(contentScript.includes("MellojoyPurchaseNetwork.linkAbortController(pr
 assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
-assert.ok(contentScript.includes("pageStateToJsonStartMs") && contentScript.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
+assert.ok(contentScript.includes("pageStateToJsonStartMs") && detectionDispatchUtils.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
 assert.ok(pageStateUtils.includes('state: "unknown"') && pageStateUtils.includes("variantId: null"), "ページ状態データを在庫・variant IDの購入根拠にしないこと");
 const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(new Set(popupIds).size, popupIds.length, "ポップアップHTMLのIDが重複しないこと");
@@ -618,8 +619,8 @@ assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が�
 assert.ok(popupHtml.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
 assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 
-assert.ok(contentScript.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
-assert.ok(contentScript.includes("changedCount: changed.length"), "変化した商品だけをバックグラウンドへ送ること");
+assert.ok(detectionDispatchUtils.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
+assert.ok(detectionDispatchUtils.includes("changedCount: changed.length"), "変化した商品だけをバックグラウンドへ送ること");
 assert.ok(contentScript.includes("scheduleScan(true)"), "監視設定変更時は現在の商品情報を再同期すること");
 assert.ok(contentScript.includes("performance.now()"), "DOM収集・JSON/HTML解析時間を計測すること");
 assert.ok(contentScript.includes('type: "PERFORMANCE_METRICS"'), "処理時間をバックグラウンドへ記録すること");

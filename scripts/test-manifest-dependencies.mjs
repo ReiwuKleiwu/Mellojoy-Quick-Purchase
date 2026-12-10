@@ -37,6 +37,7 @@ const requiredBeforeContent = [
   "page-state-utils.js",
   "page-comparison-utils.js",
   "detection-aggregation-utils.js",
+  "detection-dispatch-utils.js",
   "product-json-diagnostics.js",
   "product-json-snapshot-utils.js",
   "product-page-html-utils.js",

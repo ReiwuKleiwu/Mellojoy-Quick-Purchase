@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
 const aggregationSource = fs.readFileSync("extension/detection-aggregation-utils.js", "utf8");
+const dispatchSource = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 function extract(startText, endText, label) {
   const start = source.indexOf(startText);
   const end = source.indexOf(endText, start);
@@ -20,28 +21,27 @@ assert.equal(typeof merge, "function", "本番のページ横断マージユー�
 function createDispatchHarness() {
   const messages = [], timers = new Map();
   let nextTimerId = 1;
-  const context = {
-    Map, Set, Number, Array, String, URL,
-    DETECTION_SNAPSHOT_TTL_MS: 2600,
+  let currentTime = Date.now();
+  const dependencies = {
+    now: () => currentTime,
+    setTimeoutFn: callback => { const id = nextTimerId++; timers.set(id, callback); return id; },
+    clearTimeoutFn: id => timers.delete(id),
+    sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); },
     hasFreshDetectionSourcePair: hasPair,
     mergeDetectionSnapshots: merge,
-    globalThis: { MellojoyDetectionAggregationUtils: { hasFreshDetectionSourcePair: hasPair, mergeDetectionSnapshots: merge } },
-    Date,
-    performance: { now: () => Date.now() },
     lastItemSignatures: new Map(),
-    latestDomMutationMetrics: null,
-    setTimeout: callback => { const id = nextTimerId++; timers.set(id, callback); return id; },
-    clearTimeout: id => timers.delete(id),
-    chrome: { runtime: { sendMessage: message => { messages.push(message); return Promise.resolve({ ok: true, ms: 1 }); } } }
+    getLatestDomMutationMetrics: () => null
   };
-  const block = extract("const DETECTION_SNAPSHOT_TTL_MS", "  const scanExecutor =", "本番ディスパッチャー");
-  const dispatch = vm.runInNewContext(block + "\ndispatchDetections", context);
+  const context = vm.createContext({ Map, Set, Number, Array, String, URL });
+  vm.runInContext(dispatchSource, context);
+  const controller = context.MellojoyDetectionDispatchUtils.createDetectionDispatchController(dependencies);
   return {
-    dispatch, messages, timers,
+    dispatch: (...args) => controller.dispatch(...args), messages, timers,
     runNextTimer() {
       const entry = timers.entries().next().value;
       assert.ok(entry, "検知集約タイマーが登録される");
       timers.delete(entry[0]);
+      currentTime += 1500;
       entry[1]();
     }
   };
@@ -95,11 +95,11 @@ const urlOnly = merge([
 ], 20100);
 assert.equal(urlOnly.length, 1, "SKUがない商品は商品URLで重複排除する");
 
-assert.ok(source.includes("INITIAL_DETECTION_MERGE_WAIT_MS = 1500"), "初回は最大1.5秒の限定待機で片ページ遅延を吸収する");
-assert.ok(source.includes("DETECTION_SNAPSHOT_TTL_MS = 2600"), "古いページスナップショットをTTLで除外する");
-assert.ok(source.includes("DETECTION_BATCH_SETTLE_MS = 650"), "通常監視中も650msの短い集約窓を設ける");
-assert.ok(source.includes('source: "merged-detection"'), "統合結果を専用sourceとしてログに記録する");
-assert.ok(source.includes("initialMergeFallback: initialTimeout"), "片ページ遅延時のフォールバックをログに記録する");
+assert.ok(dispatchSource.includes("initialMergeWaitMs = 1500"), "初回は最大1.5秒の限定待機で片ページ遅延を吸収する");
+assert.ok(dispatchSource.includes("snapshotTtlMs = 2600"), "古いページスナップショットをTTLで除外する");
+assert.ok(dispatchSource.includes("batchSettleMs = 650"), "通常監視中も650msの短い集約窓を設ける");
+assert.ok(dispatchSource.includes('source: "merged-detection"'), "統合結果を専用sourceとしてログに記録する");
+assert.ok(dispatchSource.includes("initialMergeFallback: initialTimeout"), "片ページ遅延時のフォールバックをログに記録する");
 
 
 const harness = createDispatchHarness();
