@@ -204,6 +204,16 @@ Playwrightの直接バージョンは固定されているが、開発依存関�
 - Background：監視所有権・purchaseSession・通知・スケジューラが `background.js` に残る。状態更新経路の変更は別監査・個別テストを前提とする。
 - 検証：構文 / Manifest依存関係はAUD-006で自動化済み。残る `validate.mjs` の静的検査・テスト準備の責務整理は別PR候補。
 
+**2026-12-10後半追補（Popup UI分割の継続）**
+- PR #160：シリーズ一覧のViewModel生成を `popup-state-utils.js` へ抽出し、登録済み親シリーズの優先・未登録親の推定・自然な商品コード順を専用テストで固定。A035 E2Eは明示的なsessionIdを渡し、古い購入セッションの状態を新シナリオが拾わないようにした。
+- PR #161：シリーズ一覧のDOM描画を `popup-series-ui.js` へ抽出。名前変更・削除のStorage更新は `popup.js` 側のcallbackに残し、派生商品がある親シリーズの削除禁止を維持。
+- PR #162：画像ライブラリのDOM描画を `popup-image-library-ui.js` へ抽出。割当済み画像の整理、Storage更新、手動画像適用、Popup更新は `popup.js` に残し、公式URL制限を維持。
+- 各PRで専用テストを追加し、Validate CIとChromium E2Eが成功。PR #160後のmain CI run 48439809831、PR #161後のmain CI run 48440690443、PR #162後のmain CI run 48441340764はいずれもValidate / Chromium E2E / Package Extension成功。
+- 最新ZIP artifact：run 48441340764 / `Mellojoy-Quick-Purchase-0.1.1`（133,418 bytes）。
+- 現在のGit treeサイズ：`background.js` 101,921 bytes、`content.js` 90,531 bytes、`popup.js` 81,574 bytes、`validate.mjs` 102,084 bytes。PopupはPR #158以前の85,207 bytesから3,633 bytes減少。ソース容量であり圧縮後サイズではない。
+- Popupは通信ログ・シリーズ一覧・画像ライブラリを別モジュール化済み。次の候補は発見候補の登録UIだが、カタログ・Storage更新の複雑さがあるため、UI描画と登録処理の境界を先に設計する。
+- Content ScriptはDOM収集・監視タイマー・Product JSON取得・購入進行を同一IIFE内に保持。購入処理はまだ移動せず、DOM抽出の入力/出力fixtureと監視状態の依存を調査する段階。
+
 **残作業**
 - 関数一覧・Storage read/write・runtime message種別の対応表を、ファイル単位ではなく責務単位で完成させる。
 - `popup.js` のカタログ / 画像 / 発見候補UI controllerを、状態更新と混ぜずに小さく分離する。
