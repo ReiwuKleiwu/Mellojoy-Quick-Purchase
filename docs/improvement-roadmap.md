@@ -30,8 +30,8 @@
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
 | P1 | HTML取得・重複取得の原因分析 | コード経路の初期調査済み | snapshot queueとbatch preflight間の同一handle GET重複可能性をmockで検証 |
 | P1 | キャッシュヒット計測の検証 | 計測経路を確認・CSV列追加PR #192作成済み（未マージ） | PR #192最新head CI後、実ログでhit値と0の意味を確認 |
-| P1 | Product JSON画像情報欠落の調査 | 未着手 | 23商品でimages / featuredImageが空の原因を取得から保存まで追跡 |
-| P1 | GitHub Actions復旧後のPR・main統合確認 | 待ち | Validate・Chromium E2E・Package Extension、ZIP確認 |
+| P1 | Product JSON画像情報欠落の調査 | 23商品で画像空を再確認、raw応答未保存で原因未確定 | fetch直後からimages / featured_image有無を追跡 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191 main CI成功、PR #192 CI再確認中 | 各PRの3ジョブ状態とmain ZIP artifactを確認 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
@@ -355,17 +355,15 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。\n- PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。\n- PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
 - PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
 
-## 12. 直近の実行順（2026-12-10更新）
+## 12. 直近の実行順（2026-12-11更新）
 
-1. **PR #175の統合ロードマップをSquash Mergeする。** 完了（merge commit: 8cd2eabadcb63259078fe8d61ff93c3a8c5ad9e1）。
-2. **PR #174のローカル検証を完了する。** 未完了。GitHub Actionsはrunner未起動のため成功扱いにせず、最新mainとの差分・読み込み順・重点テスト・Chromium E2Eを確認する。ブランチが古くmergeable=falseのため、ローカルで最新mainへ安全にrebaseしてから検証する。
-3. **P0-1 A041の不一致時停止コード・回帰テストをmainへ反映する。** PR #183/#184で完了。公式ページ売り切れのため全Variant IDの照合は再販時まで保留し、A041は未確認・購入対象外を維持する。
-4. **P0-2 Checkout計測のnull / 0分離はmain反映済み。** PR #186とmain Run #1278でValidate・Chromium E2E・Package Extensionを確認済み。
-5. **P0-3 Checkout URL等のログ保管コード修正はmain反映済み。** PR #187とmain Run #1285で検証済み。公開済みFull Backupの保全・削除・履歴対応はユーザー確認後に別作業とする。
-6. **P0-4 PR #174の購入事前確認分離を最新main基準で検証する。** P0-3の既存公開データ対応をユーザーと合意した後、古いbaseを解消しローカル重点テスト・Chromium E2E・Actionsを確認する。
-7. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
-8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
-9. PR #192のドキュメント更新後headでPR CIを再確認し、マージ後はmain CI・ZIP成果物を確認する。
-10. P2のObserver・監視通信・CPU改善を計測ベースで進める。
-11. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
+1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
+2. **PR #191購入前照合分離はmain反映済み。** main Run #1309でValidate・Chromium E2E・Package Extensionが成功。
+3. **PR #192性能CSVのDOMキャッシュ計測列追加を確認する。** 最新headのPR CIを再確認し、独立レビュー後にユーザーのマージ判断を待つ。
+4. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
+5. **P1-3同一handle Product JSON GET重複の可能性をmockで検証する。** snapshot queueとbatch preflightのin-flight共有が必要か、実測後に判断する。
+6. **P1-5 Product JSON画像欠落を取得直後から追跡する。** raw応答・normalize・snapshotの各段階を分け、既存画像や手動割当を上書きしない。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** 状態所有権・メッセージ契約・Storage schema・監視間隔・購入フローを維持する。
+8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
+9. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
+10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
