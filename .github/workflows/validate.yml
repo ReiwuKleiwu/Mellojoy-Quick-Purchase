@@ -117,6 +117,8 @@ jobs:
         run: node scripts/test-checkout-progress.mjs
       - name: Test Checkout navigation timing trace
         run: node scripts/test-checkout-navigation-trace.mjs
+      - name: Test Checkout timing null and zero distinction
+        run: npm run test:checkout-timing
       - name: Test monitoring timing and JSON diagnostic
         run: node scripts/test-monitor-timing.mjs
       - name: Test monitor state and timer control
