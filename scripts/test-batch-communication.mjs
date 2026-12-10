@@ -235,7 +235,7 @@ async function runScenario(name, options = {}) {
       context.__runBatch(scenarioCandidates, detectionTiming)
     ]);
   } else {
-    await context.__runBatch(candidates, detectionTiming);
+    await context.__runBatch(scenarioCandidates, detectionTiming);
   }
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
