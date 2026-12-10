@@ -42,6 +42,23 @@ assert.ok(preflightScript.includes("selectPriorityCandidates") &&
   preflightScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
+  purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
+  contentScript.includes("globalThis.MellojoyBatchPurchasePreflight.prepare") &&
+  preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
+  "購入前読み取り処理を独立モジュールとしてcontent.jsより先に読み込むこと");
+assert.ok(preflightScript.includes("^(?:A|D|Z)\\\\d{3}") &&
+  !preflightScript.includes("A|B|D|Z") &&
+  !preflightScript.includes("cart/add.js") &&
+  !preflightScript.includes('method: "POST"') &&
+  contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'),
+  "PreflightはA/D/Zの商品を読み取り専用で照合し、カート追加POSTはContent Scriptに残すこと");
+assert.ok(contentScript.includes("manualCancelRequested") &&
+  contentScript.includes("preflightController.abort()") &&
+  contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
+  preflightScript.includes("assertPurchaseGeneration();"),
+  "購入世代・手動キャンセルの制御を維持すること");
+assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") < purchaseContentScript.js.indexOf("content.js"),
   "購入判定ユーティリティをcontent.jsより先に読み込むこと");
