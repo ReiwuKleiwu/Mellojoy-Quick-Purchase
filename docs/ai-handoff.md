@@ -9,7 +9,7 @@
 
 - 最新main: `a7cafca06a00032f7123de87cf833031a353a0de`（確認時点）。
 - 共有文書はPR #181のheadブランチで更新中。PR #181はDraft / Open / 未マージのため、これらの文書はmainには未反映。
-- PR #181の確認済みCI: head `66b4f00cef621d1b3935b043fe818d397f2bf941` のActions Run #1253（run ID `48532894907`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。この文書更新による新headのCIは別途確認する。
+- PR #181の確認済みCI: head `175b100cd6655465f365ba03b2bec75ddfac0d2b` のActions Run #1254（run ID `48535259097`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。Run #1254はこのheadに対する確認結果。
 - PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
 - PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
 - PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
