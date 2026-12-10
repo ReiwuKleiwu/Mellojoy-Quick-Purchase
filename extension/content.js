@@ -7,6 +7,7 @@
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
   let purchaseBusy = false;
+  let activeBatchPurchase = null;
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
     initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
@@ -445,6 +446,14 @@
       chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason: error?.message || "安全確認で停止しました" });
     } finally { purchaseBusy = false; }
   }
+  function cancelActiveBatchPurchase(message) {
+    const active = activeBatchPurchase;
+    if (!active ||
+        String(message?.sessionId || "") !== active.sessionId ||
+        Number(message?.sessionStartedAt) !== active.sessionStartedAt) return false;
+    active.cancel();
+    return true;
+  }
   function shopifyAjaxPath(path) {
     const configuredRoot = window.Shopify?.routes?.root;
     const root = typeof configuredRoot === "string" &&
@@ -459,6 +468,8 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
+    let manualCancelRequested = false;
+    let activeBatchRegistration = null;
     let preflightController = null;
     let preflightRootLink = null;
     let purchaseRequest = null;
@@ -484,7 +495,22 @@
       if (!purchaseRequest) throw new Error("監視世代を確認できないため購入前通信を停止しました");
       preflightRootLink = MellojoyPurchaseNetwork.linkAbortController(purchaseRequest.controller.signal);
       preflightController = preflightRootLink.controller;
+      activeBatchRegistration = {
+        sessionStartedAt: Number(activeSessionStartedAt) || 0,
+        sessionId: activeSessionId,
+        cancel: () => {
+          manualCancelRequested = true;
+          preflightController.abort();
+        }
+      };
+      activeBatchPurchase = activeBatchRegistration;
       const assertPurchaseGeneration = () => {
+        if (manualCancelRequested) {
+          const error = new Error("手動キャンセル：バッチ購入を中止しました");
+          error.name = "AbortError";
+          error.code = "manual-purchase-cancelled";
+          throw error;
+        }
         if (!purchaseRequest?.isCurrent() || purchaseRequest.generation !== purchaseGeneration ||
             preflightController?.signal.aborted) {
           const error = new Error("監視世代が変更されたため商品情報の取得・再試行を中止しました");
@@ -765,6 +791,7 @@
           ? buildRejectedCandidateRecord(candidates[index], result)
           : null)
         .filter(Boolean);
+      assertPurchaseGeneration();
       const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => ({
         candidate: candidates[index], result
       })));
@@ -867,9 +894,11 @@
     } catch (error) {
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
       if (!addAttempted && preflightController) preflightController.abort();
-      const reason = addAttempted
-        ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
-        : (error?.message || "一括購入の安全確認で停止しました");
+      const reason = manualCancelRequested
+        ? "手動キャンセル：バッチ購入を中止しました。既に送信開始したリクエストがある場合はカートを確認してください。"
+        : addAttempted
+          ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
+          : (error?.message || "一括購入の安全確認で停止しました");
       const failureMetrics = {
         source: "purchase-flow",
         status: "stopped",
@@ -906,12 +935,17 @@
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
+      if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
       preflightRootLink?.cleanup();
       purchaseRequest?.finish();
       purchaseBusy = false;
     }
   }
-  chrome.runtime.onMessage.addListener(message => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === "CANCEL_PURCHASE") {
+      sendResponse?.({ ok: cancelActiveBatchPurchase(message) });
+      return true;
+    }
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       const nextOwner = message.isOwner === true;
       if (monitorControl.isOwner() && !nextOwner) invalidateMonitorRequests();
