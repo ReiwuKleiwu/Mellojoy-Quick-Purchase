@@ -9,7 +9,11 @@ on:
 
 jobs:
   validate:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, X64, mellojoy-ci]
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -131,7 +135,13 @@ jobs:
         run: npm run test:manifest
 
   chromium-e2e:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, X64, mellojoy-ci]
+    defaults:
+      run:
+        shell: cmd
+    env:
+      PLAYWRIGHT_HEADLESS: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -139,31 +149,27 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Cache Playwright package and Chromium
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.npm
-            ~/.cache/ms-playwright
-          key: ${{ runner.os }}-node24-playwright-1.57.0-chromium-v1
-          restore-keys: |
-            ${{ runner.os }}-node24-playwright-1.57.0-chromium-
       - name: Install locked development dependencies
         run: npm ci
       - name: Install Chromium for extension E2E
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run Chromium extension E2E
-        run: xvfb-run -a npm run test:e2e
+        run: npm run test:e2e
 
   package-extension:
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, X64, mellojoy-ci]
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v7
       - name: Read extension version
         id: version
         run: |
-          VERSION="$(node -p "require('./extension/manifest.json').version")"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          $version = node -p "require('./extension/manifest.json').version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+        shell: pwsh
       - name: Upload installable extension folder
         uses: actions/upload-artifact@v6
         with:
