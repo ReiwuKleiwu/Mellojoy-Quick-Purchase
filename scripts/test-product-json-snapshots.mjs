@@ -52,6 +52,9 @@ assert.throws(() => api.buildSnapshot(product, { handle: product.handle, sourceU
 const firstMerge = api.mergeSnapshotRecords([], first);
 assert.equal(firstMerge.productCount, 1);
 assert.equal(firstMerge.versionCount, 1);
+assert.equal(firstMerge.records[0].versions[0].images.length, 1, "snapshot mergeが正規化済み画像を保持する");
+assert.equal(firstMerge.records[0].versions[0].featuredImage, first.featuredImage,
+  "snapshot mergeがfeaturedImageを保持する");
 const unchanged = api.mergeSnapshotRecords(firstMerge.records, { ...first, fetchedAt: 2000 });
 assert.equal(unchanged.changed, false);
 assert.equal(unchanged.versionCount, 1);
