@@ -25,6 +25,7 @@ const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observ
 const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
 const domScanExecutorScript = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
+const checkoutTimingUtils = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
@@ -907,6 +908,18 @@ assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("queueWaitMs") &&
   background.includes("checkoutReadyAfterQueueMs"),
   "Checkout前処理・画面到達・待機時間を別々に保存すること");
+assert.ok(checkoutTimingUtils.includes("function toFiniteOrNull") &&
+  checkoutTimingUtils.includes("function elapsedMs") &&
+  checkoutTimingUtils.includes("function formatDuration") &&
+  background.includes('importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js")') &&
+  popupHtml.includes('<script src="checkout-timing-utils.js"></script>') &&
+  manifest.content_scripts.some(item => item.js?.indexOf("checkout-timing-utils.js") >= 0 &&
+    item.js.indexOf("checkout-timing-utils.js") < item.js.indexOf("checkout-progress.js")),
+  "Checkout計測共通処理を各実行環境で利用前に読み込むこと");
+assert.ok(!background.includes("Number(next.checkoutNavigationDispatchMs) || null") &&
+  !background.includes("Number(next.queueWaitMs) || null") &&
+  popupScript.includes("MellojoyCheckoutTimingUtils.formatDuration(value)"),
+  "実測0msをnullに変換せず、Popupで0msを表示すること");
 assert.ok(popupScript.includes("renderCheckoutTiming") &&
   popupHtml.includes('id="checkoutTiming"'),
   "Checkout遷移・待機時間を購入状況パネルに表示すること");
