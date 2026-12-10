@@ -626,7 +626,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const imageByCode = new Map(items.filter(item => item.imageUrl && item.code).map(item => [item.code, item.imageUrl]));
   const variantNameByCode = new Map(items.filter(item => item.variantName && item.code).map(item => [item.code, item.variantName]));
   const enrichedCandidates = candidates.map(item => {
-    const parentCode = parentOf(item);
+    const parentCode = item.parentCode || "";
     const imageUrl = imageByCode.get(item.code) || imageByCode.get(parentCode) || item.imageUrl;
     const variantName = item.variantName || variantNameByCode.get(item.code) || "";
     return (imageUrl && imageUrl !== item.imageUrl) || (variantName && variantName !== item.variantName)
