@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
 const networkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const start = source.indexOf("async function probeAjaxProduct(items, generation) {");
 const end = source.indexOf("\n    async function pollOfficialPage()", start);
 assert.ok(start >= 0 && end > start, "本番のAjax診断関数を取得できる");
