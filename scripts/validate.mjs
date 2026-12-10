@@ -80,6 +80,7 @@ const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 assert.ok(popupStateUtils.includes("function buildProductSeriesEntries") &&
+  popupScript.includes("sessionLabel, buildProductSeriesEntries") &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
   "シリーズ一覧のViewModel生成をPopup状態ユーティリティへ分離すること");
 assert.ok(popupScript.includes("MellojoyPopupImageLibraryUI.renderImageLibrary") &&
