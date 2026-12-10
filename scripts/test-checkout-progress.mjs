@@ -2,11 +2,13 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
+const timingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const source = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const progressEntry = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js"));
 assert.ok(progressEntry, "Checkout専用スクリプトをmanifestへ登録する");
 assert.equal(progressEntry.run_at, "document_start", "Checkout専用スクリプトをdocument_startで起動する");
+assert.ok(progressEntry.js.indexOf("checkout-timing-utils.js") < progressEntry.js.indexOf("checkout-progress.js"), "Checkout計測ヘルパーを先に読み込む");
 assert.ok(!source.includes("setTimeout(inspect, 300)"), "固定300msの到着検知待機を設けない");
 
 const sent = [];
@@ -43,6 +45,7 @@ const context = {
   queueMicrotask,
   Date, Number, Math, String, RegExp, URL
 };
+vm.runInNewContext(timingUtilsSource, context);
 vm.runInNewContext(source, context);
 assert.equal(sent.length, 0, "body生成前は誤った到着イベントを送らない");
 async function waitForSent(predicate, message) {
