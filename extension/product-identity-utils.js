@@ -240,11 +240,6 @@ function normalizeBatchText(value) {
   }
   function resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
     const primary = resolveProductVariant(candidate, product, hardExpectedVariantId || learnedVariantId || null, expectedHandle);
-    if (primary.status === "failed" && primary.reasonCode === "variant-id-mismatch" && !hardExpectedVariantId && learnedVariantId) {
-      const refreshed = resolveProductVariant(candidate, product, null, expectedHandle);
-      if (refreshed.status === "matched") return { ...refreshed, learnedMappingStale: true };
-      return refreshed;
-    }
     return primary;
   }
 

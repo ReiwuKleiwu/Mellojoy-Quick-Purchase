@@ -55,7 +55,8 @@ const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜
 });
 assert.equal(ambiguous.status, "ambiguous", "option名だけで複数Variantを選択しない");
 const learnedFallback = api.auditCatalog(catalog, products, products.length, { A040: { variantId: 999 } });
-assert.equal(learnedFallback.results.find(x=>x.code==="A040").classification, "進行可能", "古い学習Variant IDが不一致ならSKU・単一Variantの厳格ルートへ戻す");
+assert.equal(learnedFallback.results.find(x=>x.code==="A040").classification, "停止", "学習済みVariant IDが不一致ならSKU・単一Variantへフォールバックせず停止する");
+assert.equal(learnedFallback.results.find(x=>x.code==="A040").reasonCode, "variant-id-mismatch", "学習済みVariant ID不一致の停止理由を保持する");
 const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[4], 999);
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));

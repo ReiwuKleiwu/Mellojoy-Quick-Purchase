@@ -20,6 +20,21 @@ assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
 assert.ok(performanceRows[1].includes('"say ""hello"""'));
 assert.ok(performanceRows[1].includes(',"2",'));
+const performanceHeaders = performanceRows[0].split(",");
+const timingRow = utils.buildPerformanceCsv([{
+  at: 1,
+  metrics: { source: "checkout-progress", checkoutPreparationMs: null, queueWaitMs: 0, navigationTtfbMs: 12 }
+}]).slice(1).split("\r\n")[1].split(",");
+assert.equal(timingRow[performanceHeaders.indexOf("checkoutPreparationMs")], '""', "CSVで未計測時間は空欄にする");
+assert.equal(timingRow[performanceHeaders.indexOf("queueWaitMs")], '"0"', "CSVで実測0msは0として出力する");
+assert.equal(timingRow[performanceHeaders.indexOf("navigationTtfbMs")], '"12"', "CSVにNavigation Timing値を含める");
+const timingJson = JSON.parse(utils.buildPerformanceJson([{
+  at: 1,
+  metrics: { source: "checkout-progress", checkoutPreparationMs: null, queueWaitMs: 0 }
+}], "test-time"));
+assert.equal(timingJson.records[0].metrics.checkoutPreparationMs, null, "JSONで未計測時間をnullとして保持する");
+assert.equal(timingJson.records[0].metrics.queueWaitMs, 0, "JSONで実測0msを0として保持する");
+assert.equal(timingJson.recordCount, 1, "JSON exportのrecordCountを維持する");
 assert.equal(utils.buildPerformanceCsv([]), "\uFEFF" + performanceRows[0]);
 
 const auditCsv = utils.buildProductJsonAuditCsv([{

@@ -22,10 +22,10 @@
 
 | 優先 | 項目 | 状態 | 次のアクション |
 |---|---|---|---|
-| P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | 要調査・修正 | 登録ID不一致で停止する回帰テストを追加。公式情報の確認前にカタログIDを変更しない |
-| P0 | Checkout計測のnull / 0分離 | 要修正 | 未計測nullと実測0msを区別する変換・区間計測テスト |
-| P0 | Checkout URL・セッション識別情報のログ保管見直し | 要調査 | 生URL・トークンを通常ログ／Gitへ残さない。既存ログと出力経路を監査 |
-| P0 | PR #174の購入事前確認分離をローカル検証 | 検証待ち | 差分・関連ユニットテスト・Chromium E2E。Actions復旧後CI |
+| P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | 実装修正済み・公式JSON確認待ち | 学習／登録ID不一致では単一Variantでも停止。A041の全公式Variant情報はProduct JSON確認後に記録 |
+| P0 | Checkout計測のnull / 0分離 | コード・ローカルテスト完了 | nullと0を保存・Popup・JSON/CSVで区別。CI待ち |
+| P0 | Checkout URL・セッション識別情報のログ保管見直し | 新規記録修正済み・既存バックアップ判断待ち | URLを保持しない分類ログへ変更。追跡済みバックアップ内の旧URLはユーザーの保全確認まで変更しない |
+| P0 | PR #174の購入事前確認分離をローカル検証 | ローカル検証済み・レビュー/CI/実機待ち | 差分・関連ユニットテスト・Chromium E2E成功。self-hosted Actions未着手 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
 | P1 | HTML取得・重複取得の原因分析 | 未着手 | DOM処理とネットワーク待ちを分け、同一URL要求を追跡 |
@@ -48,16 +48,16 @@
 
 ### P0-1. A041 Variant照合条件
 
-**問題:** 登録済みVariant IDと今回取得した公式Product JSONのVariant IDに不一致がある。コード上、学習済みVariant IDが一致しない場合にID条件を外して再照合する経路があり、単一Variantを理由に進行できる既存テストも残っている。
+**問題:** 登録済みVariant IDと今回取得した公式Product JSONのVariant IDに不一致がある。学習済みVariant IDが一致しない場合にID条件を外して再照合する経路があった。A041の現行Product JSON全Variant情報は未取得。
 
 **対応:**
 - [ ] A041の登録コード・登録名・公式商品名・Handle・公式URL・登録Variant ID・公式JSONの全Variant IDを照合する。
-- [ ] 学習済み／登録済みVariant IDが公式JSONと不一致なら停止する。
-- [ ] 単一Variantであることだけを根拠にVariant ID不一致を許容しない。
-- [ ] ID条件を外して再照合する処理と、その呼び出し元を確認する。
-- [ ] 不一致時にカート追加POSTへ到達しないテストを追加する。
-- [ ] 単一Variantでも登録ID不一致なら停止するテストを追加する。
-- [ ] 公式情報と登録元を再確認するまでcatalogのVariant IDを変更しない。
+- [x] 学習済み／登録済みVariant IDが公式JSONと不一致なら停止する。
+- [x] 単一Variantであることだけを根拠にVariant ID不一致を許容しない。
+- [x] ID条件を外して再照合する処理と、その呼び出し元を確認して削除する。
+- [x] 不一致時にカート追加POSTへ到達しないテストを追加する。
+- [x] 単一Variantでも登録ID不一致なら停止するテストを追加する。
+- [x] 公式情報と登録元を再確認するまでcatalogのVariant IDを変更しない。A041は購入OFFを維持する。
 
 **完了条件:** 商品識別・Variant IDに矛盾があると必ず停止し、カート追加要求が発生しない。正しい公式情報に基づくカタログ更新は別差分でレビューする。
 
@@ -66,12 +66,12 @@
 **問題:** 未計測・取得不能と実測0msが同じ数値として記録されると、待機時間や区間所要時間を誤認する。nullをNumber()で変換すると0になる点にも注意する。
 
 **対応:**
-- [ ] Checkout計測の入力・正規化・保存・表示・CSV出力の経路を確認する。
-- [ ] 未計測／取得不能はnullのまま保持する。
-- [ ] 実際に計測できた0msは0として保持する。
-- [ ] 区間の開始条件・終了条件・欠損条件を定義する。
-- [ ] null、undefined、空文字、不正値、0、正数のテストを追加する。
-- [ ] JSON・CSV・Popup表示でnullが0へ変換されないことを確認する。
+- [x] Checkout計測の入力・正規化・保存・表示・CSV出力の経路を確認する。
+- [x] 未計測／取得不能はnullのまま保持する。
+- [x] 実際に計測できた0msは0として保持する。
+- [x] 区間は前処理開始→Checkout要求、Checkout要求→dispatch/到達、queue開始→通過、通過→準備完了、カート照合→準備完了で計算し、端点不足・逆順を未計測として扱う。
+- [x] null、undefined、空文字、不正値、0、正数のテストを追加する。
+- [x] JSON・CSV・Popup表示でnullが0へ変換されないことを確認する。
 
 **完了条件:** 未計測と実測0msをすべての出力形式で区別でき、計測値から実測していない時間を推定しない。
 
@@ -80,14 +80,17 @@
 **問題:** Checkout URLやセッション識別子には、アクセス権・セッションに関わる情報が含まれる可能性がある。
 
 **対応:**
-- [ ] performance log、navigation trace、diagnostic log、エラー出力、CSV／JSON exportの保存項目を確認する。
-- [ ] 生のCheckout URL・token・session identifierを通常ログへ保存しない。
-- [ ] 必要な診断情報はorigin・pathnameの安全な範囲、状態名、時刻、匿名化された相関ID等に限定する。
-- [ ] URL query・fragment・パス中の識別子をマスキングする。
-- [ ] 過去ログとreview-upload内の既存データを調査する。既存ファイルはユーザーの保全確認前に削除・書換えしない。
-- [ ] ログ・バックアップ・Gitに秘密情報を出さない回帰テストを追加する。
+- [x] performance log、navigation trace、diagnostic log、エラー出力、CSV／JSON exportの保存項目を確認する。
+- [x] 新規のnavigation trace・diagnostic logに生URL・token・session identifierを保存しない。
+- [x] 診断情報をhost/route分類、状態名、時刻、許可リスト化した計測値に限定する。
+- [x] 新規ログではURL query・fragment・pathnameを保持せず、エラー文字列も既知コード以外は固定値にする。
+- [x] review-upload内の現行ファイルを値を表示せずパターンスキャンし、旧バックアップ内の該当fieldを特定した。
+- [x] 新規ログに秘密値を残さない回帰テストを追加する。
+- [ ] 旧バックアップ内の該当ログをどう保全・差し替えるか、PC上の別バックアップ確認後に判断する。
 
 **完了条件:** 通常ログ・export・診断出力にCheckout秘密情報やセッション識別子が残らず、必要な障害調査が可能。
+
+**未完了の保全事項:** `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` の `data.checkoutProgressDiagnostics[1..2].senderRoute` に旧Checkout pathnameを含む値が2件ある。値はここに転記していない。既存バックアップは変更していない。詳細は[棚卸し追記](review-upload-inventory-2026-12-09.md)を参照。
 
 ### P0-4. PR #174のローカル検証
 

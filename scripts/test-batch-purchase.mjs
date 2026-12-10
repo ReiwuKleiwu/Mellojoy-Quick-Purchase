@@ -181,6 +181,25 @@ const a042WrongName = resolveProductVariant(a042Candidate, {
 }, 51203252846832, a042Product.handle);
 assert.equal(a042WrongName.reasonCode, "product-title-mismatch", "ショップ名・注意書きを除いた正式商品名が違えば停止する");
 
+const a041Candidate = {
+  code: "A041", name: "オー！ドーナツー", variantName: "ムースクリーム",
+  registeredProductUrl: "https://www.mellojoyjapan.com/products/mellojoy-a041"
+};
+const a041SingleVariantProduct = {
+  handle: "mellojoy-a041", title: "Mellojoy - ムースクリーム - オー！ドーナツー【A041】",
+  variants: [{ id: 50556280537328, sku: "", title: "Default Title", options: [], available: true }]
+};
+const a041RegisteredIdMismatch = resolveProductVariantWithLearnedId(
+  { ...a041Candidate, variantId: 50556280537327 }, a041SingleVariantProduct,
+  50556280537327, 50556280537327, a041SingleVariantProduct.handle
+);
+assert.equal(a041RegisteredIdMismatch.status, "failed", "A041の登録Variant ID不一致は単一Variantでも停止する");
+assert.equal(a041RegisteredIdMismatch.reasonCode, "variant-id-mismatch", "A041登録ID不一致を明示する");
+const a041LearnedIdMismatch = resolveProductVariantWithLearnedId(
+  a041Candidate, a041SingleVariantProduct, null, 50556280537327, a041SingleVariantProduct.handle
+);
+assert.equal(a041LearnedIdMismatch.reasonCode, "variant-id-mismatch", "A041の学習済みID不一致から単一Variantへ戻らない");
+
 const a040Candidate = { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", texture: "ムースクリーム" };
 const a040Product = {
   handle: "mellojoy-a040",

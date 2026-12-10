@@ -258,10 +258,7 @@ function renderCheckoutTiming(session) {
     clearInterval(checkoutTimingTimer);
     checkoutTimingTimer = null;
   }
-  const duration = value => {
-    const ms = Math.max(0, Number(value) || 0);
-    return ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "秒";
-  };
+  const duration = MellojoyCheckoutNavigationTraceUtils.formatDuration;
   const lines = [];
   if (checkoutTimingSession.checkoutPreparationMs !== undefined && checkoutTimingSession.checkoutPreparationMs !== null)
     lines.push("Checkout前処理 " + duration(checkoutTimingSession.checkoutPreparationMs));
@@ -1038,11 +1035,7 @@ function downloadPerformanceData(format) {
       mime = "text/csv;charset=utf-8";
       extension = "csv";
     } else {
-      content = JSON.stringify({
-        exportedAt: new Date().toISOString(),
-        recordCount: performanceMetrics.length,
-        records: performanceMetrics
-      }, null, 2);
+      content = MellojoyPopupExportUtils.buildPerformanceJson(performanceMetrics);
       mime = "application/json;charset=utf-8";
       extension = "json";
     }

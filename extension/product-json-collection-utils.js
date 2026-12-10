@@ -96,9 +96,6 @@
         return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", handles: [String(product.handle || "")].filter(Boolean), variantId: null, availability: "不明", matchReason };
       }
       let resolved = resolveVariant(prepared, product, expectedId);
-      if (resolved.status === "failed" && resolved.reasonCode === "variant-id-mismatch" && !Number(candidate.variantId) && learnedId) {
-        resolved = resolveVariant(prepared, product, null);
-      }
       const variant = resolved.variant;
       // 商品単位のavailableではなく、選択したVariant自身のavailableで購入可否を判定する。
       const available = typeof variant?.available === "boolean" ? variant.available : null;
@@ -109,6 +106,7 @@
       return {
         code, name: candidate.name, classification,
         reason: resolved.reason || availabilityReason,
+        reasonCode: resolved.reasonCode || (available === null ? "variant-availability-unknown" : available ? "matched" : "variant-sold-out"),
         handles: [String(product.handle || "")].filter(Boolean),
         matchMode: resolved.matchMode || "", productTitle: String(product.title || ""),
         handle: String(product.handle || ""), variantId: resolved.variantId || null,
