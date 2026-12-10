@@ -4,7 +4,7 @@ This repository uses shared handoff files so Codex and ChatGPT work from the sam
 
 ## Required reading before work
 1. Read `docs/ai-collaboration-protocol.md` for the role split, review cycle, audit scope, and task-selection rules.
-2. Read `docs/ai-handoff.md` for the current state and next approved task.
+2. Read `docs/ai-handoff.md` for the current state and next-task proposals. Only start a task explicitly assigned by the user after ChatGPT's independent review.
 3. Read the latest entries in `docs/ai-progress-log.md` for recent decisions and evidence.
 4. Read the relevant sections of `docs/improvement-roadmap.md`, specifications, and tests before changing implementation.
 5. Check the live GitHub state (main SHA, open PRs, checks) when the task depends on it. Handoff notes are not a substitute for checking current CI or source.
