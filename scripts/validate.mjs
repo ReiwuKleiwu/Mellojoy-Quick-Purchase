@@ -331,7 +331,7 @@ assert.ok(contentScript.includes("MellojoyPurchaseNetwork.linkAbortController(pr
 assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
-assert.ok(contentScript.includes("pageStateToJsonStartMs") && contentScript.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
+assert.ok(contentScript.includes("pageStateToJsonStartMs") && detectionDispatchUtils.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
 assert.ok(pageStateUtils.includes('state: "unknown"') && pageStateUtils.includes("variantId: null"), "ページ状態データを在庫・variant IDの購入根拠にしないこと");
 const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(new Set(popupIds).size, popupIds.length, "ポップアップHTMLのIDが重複しないこと");
