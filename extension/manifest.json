@@ -63,7 +63,6 @@
         "dom-mutation-observer.js",
         "dom-scan-scheduler.js",
         "dom-scan-executor.js",
-        "background-detection-decision-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"
