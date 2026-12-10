@@ -452,6 +452,9 @@ async function refreshPopup() {
   const reasonText = session.reason || (session.status === "stopped" ? (state.status || "") : "");
   reasonEl.textContent = reasonText;
   reasonEl.hidden = !reasonText;
+  const canCancelBatch = session.mode === "batch" && session.status === "adding-to-cart";
+  $("#cancelPurchase").hidden = !canCancelBatch;
+  $("#cancelPurchase").disabled = !canCancelBatch;
   $("#resetPurchase").disabled = !canResetPurchase(session.status);
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   $("#markOrderFailed").disabled = session.status !== "checkout-ready";
@@ -1138,6 +1141,25 @@ $("#markOrderFailed").addEventListener("click", async () => {
     sessionId: expectedSession.sessionId, sessionStartedAt: expectedSession.startedAt, tabId: expectedSession.tabId
   });
   if (!result?.ok) alert(result?.reason || "購入失敗を記録できませんでした。");
+  await refreshPopup();
+});
+
+$("#cancelPurchase").addEventListener("click", async () => {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (purchaseSession?.mode !== "batch" || purchaseSession.status !== "adding-to-cart" ||
+      !Number.isInteger(purchaseSession.tabId) || !purchaseSession.sessionId) {
+    await refreshPopup();
+    return;
+  }
+  if (!confirm("実行中のバッチ購入をキャンセルしますか？送信開始済みのカート追加要求は取り消せないため、処理後に公式カートを確認してください。")) return;
+  $("#cancelPurchase").disabled = true;
+  const result = await chrome.runtime.sendMessage({
+    type: "CANCEL_PURCHASE",
+    tabId: purchaseSession.tabId,
+    sessionId: purchaseSession.sessionId,
+    sessionStartedAt: purchaseSession.startedAt
+  });
+  if (!result?.ok) alert(result?.reason || "手動キャンセルを完了できませんでした。購入状態を確認してください。");
   await refreshPopup();
 });
 
