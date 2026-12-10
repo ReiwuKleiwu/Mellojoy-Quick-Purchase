@@ -621,7 +621,8 @@ assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サ
 assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseStartedAt"), "商品ページからカート確認までの処理時間を計測すること");
 assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
 assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
-assert.ok(contentScript.includes('clock < "12:10:00"'), "ページ監視を12:10:00未満に限定すること");
+assert.ok(monitorControlUtils.includes('clock < "12:10:00"') && contentScript.includes("MellojoyMonitorControlUtils.isWithinMonitoringWindow"),
+  "ページ監視を12:10:00未満に限定すること");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
