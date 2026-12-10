@@ -8,6 +8,7 @@ const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils
 const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const htmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const diagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
+const preflightUtils = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const domCollector = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const parserStart = source.indexOf("function parseOfficialProductHandle(");
 const parserEnd = source.indexOf("\n  function collect(", parserStart);
@@ -20,7 +21,7 @@ const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message
 const cancelEnd = source.indexOf("\n  function shopifyAjaxPath", cancelStart);
 assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");
 const cancellationHelper = source.slice(cancelStart, cancelEnd).trim();
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + domCollector + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -299,7 +300,7 @@ assert.ok(addCall, "一括追加APIを呼び出す");
 assert.deepEqual(JSON.parse(addCall.body), {
   items: [{ id: 9000, quantity: 1 }, { id: 49705257763056, quantity: 1 }]
 }, "複数商品を1回のPOSTにまとめ、数量1に固定する");
-assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める");
+assert.equal(success.result.status, "cart-added", "追加後はカート照合へ進める: " + JSON.stringify(success.result));
 assert.equal(success.result.candidateResults.length, 2, "商品ごとの処理結果を個別に返す");
 assert.ok(success.result.candidateResults.every(item => item.status === "cart-added" && item.variantId && item.inventoryCheckedAt),
   "成功商品ごとにVariant ID・在庫確認時刻・取得元を保持する");

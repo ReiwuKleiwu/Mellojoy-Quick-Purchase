@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const content = fs.readFileSync("extension/content.js", "utf8");
+const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const dispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const communicationTest = fs.readFileSync("scripts/test-batch-communication.mjs", "utf8");
@@ -12,14 +13,15 @@ const batchEnd = content.indexOf("\n  chrome.runtime.onMessage.addListener", bat
 assert.ok(batchStart >= 0 && batchEnd > batchStart, "メイン一括購入関数を特定できる");
 const batchSource = content.slice(batchStart, batchEnd);
 assert.ok(batchSource.includes('location.pathname !== "/"'), "一括購入はトップページ起点に限定される");
-assert.ok(batchSource.includes('"products/" + encodeURIComponent(handle) + ".js"'), "Product JSONを取得する");
+assert.ok(preflight.includes('shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "分離した事前確認モジュールからProduct JSONを取得する");
+assert.ok(preflight.includes("loadProductJson(handle, code)"), "候補照合からProduct JSON取得処理を呼び出す");
 assert.ok(!batchSource.includes('tabs.update') && !batchSource.includes('location.assign'), "メイン一括ルートは商品ページへ遷移しない");
 assert.ok(communicationTest.includes("商品ページ本体へのGETを行わない"), "通信モック回帰テストで商品ページHTMLを除外する");
 
 // 回帰条件: 観測時刻→マージ送信→バックグラウンド→JSON開始の計測情報が連結される。
 assert.ok(dispatchUtils.includes("detectionObservedAt: newestSnapshotAt || null"), "検知元ページの観測時刻を保持する");
-assert.ok(content.includes("if (productJsonStartedAt === null) productJsonStartedAt = Date.now()"), "最初のProduct JSON fetch直前の時刻を記録する");
-assert.ok(content.includes("detectionToJsonStartMs:"), "検知からJSON開始までの所要時間を算出する");
+assert.ok(preflight.includes("if (productJsonStartedAt === null) productJsonStartedAt = Date.now()"), "分離した事前確認モジュールで最初のProduct JSON fetch直前の時刻を記録する");
+assert.ok(preflight.includes("productJsonStartedAt - detectionObservedAt"), "分離した事前確認モジュールで検知からJSON開始までの所要時間を算出する");
 assert.ok(background.includes("detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt)"), "一致した商品ごとの観測時刻を背景処理から渡す");
 assert.ok(background.includes("candidateMatchedAt: Date.now()"), "候補一致時刻を記録する");
 assert.ok(background.includes("backgroundHandlingMs:"), "背景処理時間を記録する");

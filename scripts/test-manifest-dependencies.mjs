@@ -42,7 +42,8 @@ const requiredBeforeContent = [
   "product-json-snapshot-utils.js",
   "product-page-html-utils.js",
   "product-identity-utils.js",
-  "purchase-decision-utils.js"
+  "purchase-decision-utils.js",
+  "batch-purchase-preflight-utils.js"
 ];
 for (const dependency of requiredBeforeContent) {
   const dependencyIndex = purchaseContent.js.indexOf(dependency);
