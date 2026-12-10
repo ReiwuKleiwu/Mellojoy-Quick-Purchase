@@ -673,7 +673,7 @@ assert.ok(preflightScript.includes("variantValidationMs"), "商品名・商品CD
 assert.ok(contentScript.includes("cartAddRequestMs"), "一括カート追加POSTの時間を個別計測すること");
 assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状態までの時間を計測すること");
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
-assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
+assert.ok(preflightScript.includes("phaseMetrics.candidateMatchingMs") && preflightScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
 assert.ok(preflightScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
 assert.ok(popupExportUtils.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
 assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
