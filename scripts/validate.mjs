@@ -558,7 +558,7 @@ assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
 assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
 assert.ok(backgroundDetectionDecisionUtils.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
-assert.ok(backgroundDetectionDecisionUtils.includes('if (productPage) {'), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
+assert.ok(backgroundDetectionDecisionUtils.includes("items.find(item => item.isProductPage && matchesCandidate(item, candidate))"), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
 const resolverBundle = productIdentityBundle;
