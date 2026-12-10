@@ -1448,7 +1448,7 @@
       }
     }
     chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]).then(state => {
-      monitorControl.updateState(state);
+      monitorControl.replaceState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         monitorControl.setOwner(result?.isOwner === true);
         if (monitorControl.isOwner()) requestPageStateSnapshot();
