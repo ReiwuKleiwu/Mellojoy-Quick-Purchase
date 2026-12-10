@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mellojoy Quick Purchase</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">JAPAN OFFICIAL STORE</div>
+      <h1>Mellojoy <span>Quick Purchase</span></h1>
+      <p class="muted">商品出現・在庫確認アシスタント</p>
+    </header>
+    <section class="status-card">
+      <div class="status-line"><span id="statusDot" class="dot"></span><strong id="statusText">停止中</strong></div>
+      <p id="statusDetail" class="muted">商品設定は保存されますが、Botは毎日あらためて起動確定が必要です。</p>
+      <button id="toggleMonitor" class="primary">本日のBot作動を確定して監視予約</button>
+      <div class="purchase-session">
+        <strong>購入処理：</strong><span id="purchaseStatus">待機中</span>
+        <p id="purchaseReason" class="purchase-reason" hidden></p>
+        <button id="markOrderComplete" type="button" disabled>注文完了を記録・通知</button>
+        <button id="markOrderFailed" type="button" disabled>購入失敗を記録・通知</button>
+        <button id="resetPurchase" type="button" disabled>購入ロックを解除</button>
+      </div>
+      <section class="purchase-progress" aria-live="polite">
+        <div class="section-head"><h2>購入状況</h2><span id="purchaseProgressCount" class="count">0商品</span></div>
+        <div id="purchaseProgressList" class="purchase-progress-list">
+          <p class="purchase-progress-empty">購入希望に商品を登録すると、ここに状況が表示されます。</p>
+        </div>
+        <p id="checkoutTiming" class="hint checkout-timing" hidden></p>
+      </section>
+      <div class="detection-test">
+        <strong>複数ページ検知の安全テスト</strong>
+        <p class="hint">ONにすると、トップページと商品一覧の統合候補だけを記録します。商品JSON照合・カート追加・チェックアウトには進みません。</p>
+        <button id="toggleDetectionTest" type="button" class="small-button">検知のみモード：OFF</button>
+        <p id="detectionTestSummary" class="hint">テスト結果はまだありません。</p>
+      </div>
+    </section>
+    <section class="backup-section">
+      <div class="section-head"><h2>バックアップ・データ移行</h2></div>
+      <p class="hint">商品候補・新規発見商品・画像URL・希望枠・学習済みID・ログなどをJSONに保存します。復元は既存データと統合し、監視・購入処理は必ず停止状態になります。</p>
+      <div class="backup-actions">
+        <button id="exportFullBackup" type="button" class="small-button">全データをバックアップ</button>
+        <label class="small-button backup-file-label" for="importFullBackup">バックアップを復元</label>
+        <input id="importFullBackup" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="backupStatus" class="hint">バックアップはこのPC内で生成されます。GitHubや外部サーバーへ自動送信しません。</p>
+      <div class="section-head"><h3>Gitカタログ反映用データ</h3></div>
+      <p class="hint">既存カタログを維持し、登録済みの新商品候補だけをコード順に整理したJSON・Markdownを出力します。出力内容を確認してからGitへ反映します。</p>
+      <div class="backup-actions">
+        <button id="exportCatalogJson" type="button" class="small-button">カタログJSONを出力</button>
+        <button id="exportCatalogMarkdown" type="button" class="small-button">カタログMarkdownを出力</button>
+      </div>
+    </section>
+    <section class="backup-section">
+      <div class="section-head"><h2>取得済みProduct JSON</h2><span id="productJsonSnapshotCount" class="count">0件</span></div>
+      <p class="hint">販売中に取得した商品・Variant・SKU・価格・画像URLなどをPC内に保存します。商品ページが非公開になっても確認でき、全データバックアップにも含まれます。</p>
+      <button id="exportProductJsonSnapshots" type="button" class="small-button">取得済みJSONデータを出力</button>
+      <p id="productJsonSnapshotStatus" class="hint">保存データは購入可否の判定には使いません。購入時は必ず最新の公式Product JSONを再確認します。</p>
+      <div class="backup-actions">
+        <button id="scheduleProductJsonCollection" type="button" class="small-button">今日12時の全商品JSON収集を予約／開始</button>
+        <button id="cancelProductJsonCollection" type="button" class="small-button">予約をキャンセル</button>
+      </div>
+      <p id="productJsonCollectionStatus" class="hint">11:55に公式公開商品のProduct JSON一覧を読み取り専用で取得します。監視・購入処理とは独立して動作します。</p>
+      <div class="backup-actions">
+        <button id="runProductJsonAudit" type="button" class="small-button">購入候補100件を照合</button>
+        <button id="exportProductJsonAudit" type="button" class="small-button" disabled>照合結果をJSON/CSV出力</button>
+      </div>
+      <p id="productJsonAuditSummary" class="hint">取得したJSONとカタログを照合すると、進行可能・要確認・停止の件数を表示します。</p>
+      <div class="section-head"><h3>通常の商品ページHTML（.js代替取得・照合）</h3></div>
+      <p class="hint">.js APIが失敗した場合に限り、購入処理内で通常の商品ページHTMLを代替取得します。追加の定期通信は発生させず、取得できた商品情報を保存して一括Product JSONと比較します。HTML内にVariant IDが見つからない場合は推測せず、購入照合で停止します。</p>
+      <div class="backup-actions">
+        <button id="exportProductPageHtmlComparison" type="button" class="small-button" disabled>HTML取得・比較結果をJSON保存</button>
+      </div>
+      <p id="productPageHtmlCollectionStatus" class="hint">HTML代替取得データはまだありません。</p>
+    </section>
+    <section class="priority-section">
+      <div class="section-head"><h2>購入優先枠</h2><span class="count">第1〜第3希望</span></div>
+      <p class="hint">商品設定は翌日以降も保存されます。希望商品を変更すると、その日の起動確定は自動解除されます。</p>
+      <div id="prioritySlots" class="priority-slots"></div>
+    </section>
+    <section class="communication-section">
+      <div class="section-head"><h2>リアルタイム通信ログ</h2><button id="clearLogs" type="button" class="small-button">表示ログ消去</button></div>
+      <div class="performance-export">
+        <div id="performanceMetricCount" class="communication-summary">保存済み計測データ 0件</div>
+        <div>
+          <button id="exportMetricsJson" type="button" class="small-button">計測データをJSON保存</button>
+          <button id="exportMetricsCsv" type="button" class="small-button">CSV保存</button>
+        </div>
+        <p class="hint">通常の性能計測データは最大20,000件、API失敗・variant照合・カート照合などの重要ログは別枠で最大5,000件保存します。保存容量にも上限を設け、古いログから整理します。検証後にJSONとCSVの両方を保存してください。「表示ログ消去」では計測データは消えません。</p>
+      </div>
+      <div id="communicationSummary" class="communication-summary">通信待機中</div>
+      <div id="communicationLog" class="communication-log" aria-live="polite"><p>監視開始後、送受信ログがここに表示されます。</p></div>
+    </section>
+    <section class="backup-section discord-settings">
+      <div class="section-head"><h2>Discord通知</h2></div>
+      <label for="discordWebhookUrl">Discord Webhook URL</label>
+      <input id="discordWebhookUrl" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." />
+      <div class="backup-actions">
+        <button id="saveDiscordWebhook" type="button" class="small-button">Webhook URLを保存</button>
+        <button id="testDiscordWebhook" type="button" class="small-button">接続テストを送信</button>
+      </div>
+      <p id="discordWebhookStatus" class="hint" aria-live="polite">未設定。接続テストを送るまではDiscordへ通信しません。</p>
+      <div class="discord-notification-preferences">
+        <strong>通知するイベント</strong>
+        <label><input id="discordNotifyProductDetection" type="checkbox"> 新商品・商品候補の検知</label>
+        <label><input id="discordNotifyInventoryConfirmed" type="checkbox"> 在庫ありVariantの確認</label>
+        <label><input id="discordNotifyCartAdded" type="checkbox"> カート追加APIの成功</label>
+        <label><input id="discordNotifyCartVerified" type="checkbox"> カート内容の照合成功</label>
+        <label><input id="discordNotifyCheckout" type="checkbox"> Checkout到達</label>
+        <label><input id="discordNotifyQueue" type="checkbox"> 順番待ちの開始・通過</label>
+        <label><input id="discordNotifyErrors" type="checkbox"> エラー・安全停止</label>
+        <label><input id="discordNotifyPurchaseCompleted" type="checkbox"> 注文完了（手動確認）</label>
+        <label><input id="discordNotifyPurchaseFailed" type="checkbox"> 購入失敗</label>
+        <p class="hint">初期設定はすべてON。同じイベントの重複通知は引き続き抑止します。</p>
+      </div>
+      <p class="hint">URLはこのPCの拡張機能内に保存し、Git・ログ・バックアップには含めません。ただしローカル保存のため、PC上の開発者ツール等から確認できる可能性があります。Webhook URLを知る人は通知を送信できるため、共有しないでください。</p>
+    </section>
+    <section>
+      <div class="section-head"><h2>商品カタログ</h2><span id="candidateCount" class="count">0件</span></div>
+      <button id="fetchThumbnails" type="button" class="small-button thumbnail-fetch">公式画像を取得・更新</button>
+      <p id="thumbnailStatus" class="hint">手動でいつでも公式画像を取得できます。監視確定中は通信負荷を抑えるため停止します。</p>
+      <div class="image-library-section">
+        <div class="section-head"><h3>取得画像ライブラリ</h3><span id="imageLibraryCount" class="count">0件</span></div>
+        <p class="hint">SKUが判定できない画像も保存されます。商品を選んで手動で割り当てできます。</p>
+        <div id="imageLibraryList" class="image-library-list"></div>
+      </div>
+      <div class="series-management"><div class="section-head"><h3>親シリーズ</h3></div><div id="seriesList" class="series-list"></div></div>
+      <div id="candidateList" class="candidate-list"></div>
+      <p class="hint">未確認の商品も希望枠に指定できます。公開商品データでSKU・バリエーション・在庫を確認し、安全に一致した商品だけをまとめてカートへ追加します。</p>
+    </section>
+    <section class="discovery-section">
+      <div class="section-head"><h2>新しく見つかった商品</h2><span id="discoveryCount" class="count">0件</span></div>
+      <div class="discovery-keyword-settings">
+        <label for="discoveryKeywords">新商品検知キーワード（1行に1つ）</label>
+        <textarea id="discoveryKeywords" rows="3" placeholder="例：チョコレコード / 桜シーズン / 新作スフレ"></textarea>
+        <div class="discovery-keyword-actions">
+          <button id="saveDiscoveryKeywords" type="button" class="small-button">キーワードを保存</button>
+          <span id="discoveryKeywordStatus" class="hint">キーワード未設定</span>
+        </div>
+        <p class="hint">商品名に含まれる2文字以上のキーワードを検知候補として記録します。1つでも一致すれば対象です。キーワード一致だけで購入・カート追加することはありません。</p>
+      </div>
+      <div id="discoveredList" class="candidate-list"></div>
+      <p class="hint">公式URLが完全一致する候補だけを既存商品として自動除外します。商品名の一致や商品コードの衝突は候補に残して警告し、コード衝突は新規登録を停止します。既存商品への統合・新規登録は必ず手動で選択し、希望順位・購入対象は自動変更されません。</p>
+    </section>
+    <footer>Botの起動確定は毎日必要です。翌日に自動で再起動することはありません。注文・決済の認証は公式サイトの通常手順に従います。</footer>
+  </main>
+  <script src="thumbnail-utils.js"></script>
+  <script src="official-thumbnail-collector.js"></script>
+  <script src="discovery-utils.js"></script>
+  <script src="performance-log-utils.js"></script>
+  <script src="checkout-navigation-trace-utils.js"></script>
+  <script src="product-json-snapshot-utils.js"></script>
+  <script src="backup-utils.js"></script>
+  <script src="discord-webhook-utils.js"></script>
+  <script src="catalog-sync-utils.js"></script>
+  <script src="catalog-migration-utils.js"></script>
+  <script src="product-json-collection-utils.js"></script>
+  <script src="popup-state-utils.js"></script>
+  <script src="popup-export-utils.js"></script>
+  <script src="popup-communication-ui.js"></script>
+  <script src="popup-series-ui.js"></script>
+  <script src="popup-image-library-ui.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

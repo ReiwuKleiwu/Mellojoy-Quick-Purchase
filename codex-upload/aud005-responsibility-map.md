@@ -1,0 +1,86 @@
+# AUD-005 責務境界マップ（2026-12-10）
+
+## 目的と読み方
+
+この文書は大型ファイルの責務と外部境界を、分割前に確認するための静的な調査メモ。関数の呼び出しグラフを完全に表すものではなく、関数名・イベント登録・メッセージ文字列・Storageアクセスをソースから抽出した概要である。動的キー、間接呼び出し、実行時に組み立てるメッセージは網羅しない。
+
+## 大型ファイルの現状
+
+| ファイル | Git tree bytes | 主な責務 | 実行コンテキスト |
+|---|---:|---|---|
+| `extension/background.js` | 101,921 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
+| `extension/content.js` | 82,309 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/dom-product-collector.js` | 8,836 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
+| `extension/popup.js` | 85,207 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
+| `scripts/validate.mjs` | 100,982 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
+
+## 境界一覧
+
+### Popup
+
+- `popup-state-utils.js`：グループ化、優先枠正規化、購入フラグ同期、購入進行表示状態、セッション解除可否・ラベルの純粋関数。
+- `popup-export-utils.js`：CSV/監査データの純粋な整形。Storage読込、Blob、ダウンロードはPopup側。
+- `popup-communication-ui.js`：通信ログのDOM描画。ログ配列とdocumentを受け取り、最新30件を降順で描画する。
+- `official-thumbnail-collector.js`：公式画像収集の処理。
+- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補UI、画像割当UI、Popup全体のStorage orchestration。
+
+### Content Script
+
+- `page-state-utils.js`：ページ状態の正規化。
+- `page-comparison-utils.js`：ページ別初回検知・在庫状態の連続確認。
+- `detection-aggregation-utils.js`：複数ページの候補スナップショット統合。
+- `dom-product-collector.js`：DOM商品カードの特定と、商品コード・商品名・在庫状態・公式画像URL・Variant IDの抽出。`content.js`から依存関数を受け取り、Storage・通信・購入処理を持たない。
+- `product-identity-utils.js` / `purchase-decision-utils.js)：商品・Variant識別、購入候補選定。
+- `purchase-network-utils.js` / `monitor-network-utils.js)：購入前通信と監視通信の制御。
+- 残る大きな領域：監視タイマー、MutationObserver、Product JSON取得、購入進行のオーケストレーション。これらは同じIIFE内の状態を共有するため、専用の中断・世代管理テストなしに移動しない。DOM抽出は`dom-product-collector.js`へ分離済み。
+
+### Background Service Worker
+
+- `purchase-session-queue-utils.js)：purchaseSessionの直列更新とセッション識別。
+- `cart-validation-utils.js)：カート全体の厳密照合。
+- `product-json-collection-utils.js` / `product-json-snapshot-utils.js` / `product-page-html-utils.js`：商品情報収集・保存・HTML比較。
+- `checkout-navigation-trace-utils.js)：Checkout遷移診断。
+- 残る大きな領域：監視所有権、スケジューラ、runtime message調停、通知・ログの副作用。purchaseSession更新経路はAUD-001の直列キューに結合しているため、専用の競合テストなしに移動しない。
+
+### Validate
+
+- `check-js-syntax.mjs`：Git管理下のJS/MJSを列挙し、構文検査。
+- `test-manifest-dependencies.mjs`：Manifest / Popup / Content Script / Service Workerの参照先と読み込み順を検証。
+- `validate.mjs`：多数の静的assertをまとめた統合検証入口。次の候補は、独立した検査群を副作用のない小モジュールへ移すこと。ただし検査条件を弱めず、CI実行順を維持する。
+
+## メッセージ境界（ソース内の静的文字列から抽出）
+
+- Background側の主な受信・通知型：`START_PURCHASE`、`START_BATCH_PURCHASE`、`GO_TO_CHECKOUT`、`MONITOR_OWNER_CHANGED`。
+- Content Script側の主な送信・受信型：`PRODUCT_DETECTIONS`、`PRODUCT_JSON_SNAPSHOT`、`PRODUCT_PAGE_HTML_SNAPSHOT`、`PURCHASE_RESULT`、`CHECKOUT_PROGRESS`、`CART_PAGE_LOADED`、`MONITOR_ACCESS_BLOCKED`、`CHECK_MONITOR_OWNER`。
+- Popup側からの主な操作型：`RESET_PURCHASE_SESSION`、`RECORD_PURCHASE_OUTCOME`、`SCHEDULE_PRODUCT_JSON_COLLECTION`、`CANCEL_PRODUCT_JSON_COLLECTION`、`SAVE_DISCORD_WEBHOOK`、`TEST_DISCORD_WEBHOOK`。
+- 実際の送信方向・payload・応答条件は、各ハンドラと送信元を確認する。上記一覧だけで互換性を判断しない。
+
+## Storage / 副作用境界
+
+- Popup：候補・優先枠・シリーズ・画像ライブラリ・発見候補・Webhook設定・性能ログ・Product JSON監査情報の読み書きと、バックアップ/エクスポート操作を担う。描画関数の外へStorageアクセスを持ち出す場合は、読み書きの順序とユーザー編集の競合をテストする。
+- Content Script：購入セッション・候補スナップショット・性能診断の読み書きやruntime messageを行う。購入中断、監視世代、タブID、sessionIdの条件を保つ。
+- Background：purchaseSessionは共通直列キュー経由で更新する。監視所有権・ログ・Product JSON収集状態もBackgroundが管理する。Popup/Content Scriptから直接書き込む設計へ戻さない。
+- Backup / catalog：既存Storage schema、カタログ正本、画像URL、Variant mapping、バックアップ形式を変更しない。ローカルデータの削除・移行はAUD-005の対象外。
+
+## 次の小分け順
+
+1. Popupの発見候補UIについて、ViewModel生成・DOM描画・カタログ登録処理の境界を調査する。Storage更新は現状の呼び出し元に残す。
+2. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
+3. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
+4. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
+
+## 2026-12-10 Content Script DOM収集分離（PR #164）
+
+- `dom-product-collector.js`へ商品カード特定、商品コード・名称・在庫状態・公式画像URL・Variant ID抽出を移動。
+- `content.js`は従来の`collect()`呼び出し形を維持し、ページ状態・監視・購入オーケストレーションを引き続き所有する。
+- Manifest V3のISOLATED / document_idleグループで、新モジュールを`content.js`より前に読み込む。
+- 本番モジュールを使うオフラインDOM fixture、Manifest依存関係検証、JavaScript全ファイル構文検査、既存Validateが成功。Chromium E2Eも再実行で成功。Package Extension artifactは全ジョブ再実行で確認する。
+- MutationObserver、1秒監視、Product JSON取得、カートPOST、Checkout遷移、Storage schema、カタログ・画像・Variant mappingは変更していない。
+
+## 各PR共通の受け入れ条件
+
+- 変更前後の既存Validate / Chromium E2Eが成功する。
+- 新規モジュール専用テストとManifest/Popup読み込み順テストが成功する。
+- 購入状態遷移、監視間隔、ネットワーク要求順、カートPOST、Checkout遷移条件を変更しない。
+- Storage schema、ユーザーのカタログ・画像・Variant mapping・バックアップ・ログを変更/削除しない。
+- CI成功と差分確認後にSquash Mergeし、mainの3ジョブとZIP artifactを確認する。

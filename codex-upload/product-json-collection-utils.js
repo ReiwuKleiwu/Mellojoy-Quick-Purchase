@@ -1,0 +1,131 @@
+(() => {
+  "use strict";
+  const CODE_RE = /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g;
+  const normalize = value => String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
+  function resolveVariant(candidate, product, expectedVariantId = null) {
+    const result = (status, reasonCode, reason, variant = null) => ({ status, reasonCode, reason, variant });
+    const code = String(candidate?.code || "").trim().toUpperCase();
+    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
+    if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
+    const actualTitle = normalize(product.title);
+    const expectedTitles = [candidate.name, candidate.parentName, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
+      .map(normalize).filter(title => title.length >= 4);
+    if (!actualTitle || !expectedTitles.some(title => actualTitle === title || actualTitle.includes(title))) {
+      return result("failed", "product-title-mismatch", "登録商品名または親シリーズ名の全文を公式商品名で確認できません");
+    }
+    const productCodes = [...new Set(String(product.title || "").toUpperCase().match(CODE_RE) || [])];
+    const acceptedCodes = [code, candidate.parentCode].map(value => String(value || "").trim().toUpperCase()).filter(Boolean);
+    const skuMatches = product.variants.filter(variant => String(variant?.sku || "").trim().toUpperCase() === code);
+    if (productCodes.length) {
+      if (!productCodes.every(found => acceptedCodes.includes(found))) {
+        return result("failed", "product-code-mismatch", "公式商品名に含まれる商品コードが登録商品コードと一致しません");
+      }
+    } else if (skuMatches.length > 1) {
+      return result("ambiguous", "multiple-product-code-skus", "登録商品コードと一致するSKUが複数あり、商品を一意に特定できません");
+    } else if (!skuMatches.length) {
+      return result("failed", "product-code-unconfirmed", "公式商品名にもSKUにも登録商品コードを確認できません");
+    }
+    const hardId = Number(expectedVariantId) || null;
+    let matches, matchMode;
+    if (hardId) {
+      matches = product.variants.filter(variant => Number(variant.id) === hardId);
+      matchMode = "variant-id";
+      if (!matches.length) return result("failed", "variant-id-mismatch", "登録Variant IDが商品JSONにありません");
+    } else {
+      if (skuMatches.length > 1) return result("ambiguous", "multiple-sku-matches", "商品コードと一致するSKUが複数あります");
+      if (skuMatches.length === 1) {
+        matches = skuMatches;
+        matchMode = "sku-hint";
+      } else {
+        matches = product.variants;
+        matchMode = "unique-variant";
+        if (matches.length > 1) return result("ambiguous", "variant-id-required", "一致SKUがなく複数Variantがあるため停止しました");
+      }
+    }
+    if (matches.length > 1) return result("ambiguous", "multiple-variants", "一致するVariant候補が複数あります");
+    if (!matches.length) return result("failed", "variant-not-found", "一致するVariantがありません");
+    const variant = matches[0], variantId = Number(variant.id);
+    if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "Variant IDを確認できません");
+    return { status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode };
+  }
+  function auditCatalog(catalog, products, publishedProductCount = null, variantMappings = {}, options = {}) {
+    const all = Array.isArray(catalog) ? catalog : [];
+    const published = Array.isArray(products) ? products : [];
+    const parentCodes = new Set(all.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
+    const byCode = new Map(all.map(item => [String(item.code || "").toUpperCase(), item]));
+    const candidates = all.filter(item => {
+      const code = String(item.code || "").toUpperCase();
+      return /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) && !parentCodes.has(code);
+    });
+    const results = candidates.map(candidate => {
+      const code = String(candidate.code).toUpperCase();
+      const parent = candidate.parentCode ? byCode.get(String(candidate.parentCode).toUpperCase()) : null;
+      const prepared = { ...candidate, parentName: candidate.parentName || parent?.name || "" };
+      const learnedId = Number(variantMappings?.[code]?.variantId) || null;
+      const expectedId = Number(candidate.variantId) || learnedId || null;
+      const expectedHandle = (() => {
+        try {
+          const url = new URL(String(candidate.productUrl || ""));
+          if (url.origin !== "https://www.mellojoyjapan.com") return "";
+          const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
+          return match ? decodeURIComponent(match[1]) : "";
+        } catch { return ""; }
+      })();
+      const titleNeedles = [prepared.name, prepared.parentName, prepared.officialTitle]
+        .map(normalize).filter(value => value.length >= 4);
+      const possible = published.filter(product => {
+        const title = String(product?.title || "");
+        const codes = [...new Set(title.toUpperCase().match(CODE_RE) || [])];
+        const codeHit = codes.includes(code) || (prepared.parentCode && codes.includes(String(prepared.parentCode).toUpperCase()));
+        const nameHit = titleNeedles.some(needle => normalize(title).includes(needle) || needle.includes(normalize(title)));
+        const idHit = expectedId && (product.variants || []).some(variant => Number(variant.id) === expectedId);
+        const handleHit = expectedHandle && String(product.handle || "") === expectedHandle;
+        return Boolean(idHit || handleHit || codeHit || nameHit);
+      });
+      let product = null, matchReason = "";
+      const idProducts = possible.filter(item => expectedId && (item.variants || []).some(v => Number(v.id) === expectedId));
+      const handleProducts = possible.filter(item => expectedHandle && String(item.handle || "") === expectedHandle);
+      if (idProducts.length === 1) { product = idProducts[0]; matchReason = "registered-variant-id"; }
+      else if (handleProducts.length === 1) { product = handleProducts[0]; matchReason = "registered-product-url"; }
+      else if (possible.length === 1) { product = possible[0]; matchReason = "title-or-code"; }
+      else if (possible.length > 1) {
+        return { code, name: candidate.name, classification: "要確認", reason: "複数の商品JSONが候補に一致しました", matchMode: "", productTitle: "", handle: "", handles: possible.map(item => String(item.handle || "")).filter(Boolean), variantId: null, availability: "不明", matchReason: "multiple-products" };
+      }
+      if (!product) return { code, name: candidate.name, classification: options.collectionComplete === false ? "要確認" : "停止", reason: options.collectionComplete === false ? "Product JSON収集が未完了のため、未取得か未公開か確認できません" : "取得した公式Product JSONに該当商品がありません", matchMode: "", productTitle: "", handle: "", handles: [], variantId: null, availability: "未公開・未取得", matchReason: "not-found" };
+      if (expectedHandle && String(product.handle || "") !== expectedHandle) {
+        return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", handles: [String(product.handle || "")].filter(Boolean), variantId: null, availability: "不明", matchReason };
+      }
+      let resolved = resolveVariant(prepared, product, expectedId);
+      const variant = resolved.variant;
+      // 商品単位のavailableではなく、選択したVariant自身のavailableで購入可否を判定する。
+      const available = typeof variant?.available === "boolean" ? variant.available : null;
+      const classification = resolved.status !== "matched" ? (resolved.status === "ambiguous" ? "要確認" : "停止") :
+        available === true ? "進行可能" : available === false ? "停止" : "要確認";
+      const availabilityReason = available === true ? "" :
+        available === false ? "選択したVariantは売り切れです" : "選択したVariantの在庫状態が不明です";
+      return {
+        code, name: candidate.name, classification,
+        reason: resolved.reason || availabilityReason,
+        reasonCode: resolved.reasonCode || (available === null ? "variant-availability-unknown" : available ? "matched" : "variant-sold-out"),
+        handles: [String(product.handle || "")].filter(Boolean),
+        matchMode: resolved.matchMode || "", productTitle: String(product.title || ""),
+        handle: String(product.handle || ""), variantId: resolved.variantId || null,
+        sku: String(variant?.sku || ""), variantTitle: String(variant?.title || ""),
+        availability: available === true ? "販売可能" : available === false ? "売り切れ" : "不明",
+        matchReason
+      };
+    });
+    const summary = {
+      catalogCount: all.length, parentSeriesCount: all.length - candidates.length, collectionComplete: options.collectionComplete !== false,
+      candidateCount: candidates.length, publishedProductCount: publishedProductCount !== null && publishedProductCount !== undefined && Number.isFinite(Number(publishedProductCount)) ? Number(publishedProductCount) : published.length,
+      proceedable: results.filter(item => item.classification === "進行可能").length,
+      review: results.filter(item => item.classification === "要確認").length,
+      stopped: results.filter(item => item.classification === "停止").length,
+      currentAvailable: results.filter(item => item.availability === "販売可能").length,
+      currentSoldOut: results.filter(item => item.availability === "売り切れ").length,
+      availabilityUnknown: results.filter(item => item.availability === "不明" || item.availability === "未公開・未取得").length
+    };
+    return { generatedAt: Date.now(), assumption: "進行可能は商品・Variantを一意に識別でき、選択Variant自身のavailable=trueを確認できた場合に限る。available=falseは停止、在庫不明は要確認とする。", summary, results };
+  }
+  globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({ auditCatalog, resolveVariant });
+})();

@@ -1,0 +1,190 @@
+(() => {
+  if (window.__mellojoyCheckoutProgressLoaded) return;
+  window.__mellojoyCheckoutProgressLoaded = true;
+  if (location.origin !== "https://www.mellojoyjapan.com" ||
+      !/^\/checkouts?(?:\/|$)/.test(location.pathname)) return;
+
+  function detectCheckoutQueueIndicator(value) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+    const patterns = [
+      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列/],
+      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active/]
+    ];
+    const match = patterns.find(([, pattern]) => pattern.test(text));
+    return match ? match[0] : "";
+  }
+  // 順番待ち・アクセス確認の表示だけを分類し、Checkout本文や個人情報は保存しない。
+  function extractCheckoutQueueDiagnostics(value) {
+    const raw = String(value || "").normalize("NFKC");
+    const lower = raw.toLocaleLowerCase("ja");
+    const estimatePatterns = [
+      /(?:推定|予想|目安|待ち時間|およそ|約|estimated wait|wait time|approximately|about)\s*[:：]?\s*(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))/i,
+      /(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))\s*(?:待ち|程度|remaining|left)/i
+    ];
+    const estimate = estimatePatterns.map(pattern => raw.match(pattern)?.[1] || "").find(Boolean) || "";
+    const challengePatterns = [
+      ["human-verification", /verify (?:that )?you are human|人間であることを確認|人間であることを証明/],
+      ["captcha", /captcha|recaptcha|hcaptcha|ロボットではないことを確認/],
+      ["unusual-traffic", /unusual traffic|suspicious traffic|automated requests|不審なアクセス|通常と異なるトラフィック|自動化されたアクセス/],
+      ["security-check", /security check|セキュリティチェック|checking your browser|ブラウザを確認しています/]
+    ];
+    const challenge = challengePatterns.find(([, pattern]) => pattern.test(lower))?.[0] || "";
+    return {
+      queueEstimateText: estimate.slice(0, 60),
+      accessChallengeIndicator: challenge,
+      pageTitle: String(document.title || "").replace(/\s+/g, " ").trim().slice(0, 120)
+    };
+  }
+
+  function detectCheckoutError(value) {
+    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+    const patterns = [
+      ["explicit-error-ja", /エラーが発生しました|問題が発生しました|処理を完了できませんでした|もう一度お試しください|一時的に利用できません/],
+      ["explicit-error-en", /something went wrong|an error occurred|unable to process your request|temporarily unavailable|please try again later/]
+    ];
+    return patterns.find(([, pattern]) => pattern.test(text))?.[0] || "";
+  }
+  function extractCheckoutNavigationTiming() {
+    const entry = performance.getEntriesByType("navigation")[0];
+    const finite = value => {
+      if (value === null || value === undefined || (typeof value === "string" && !value.trim())) return null;
+      if (typeof value !== "number" && typeof value !== "string") return null;
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 ? number : null;
+    };
+    const pathname = String(location.pathname || "").toLocaleLowerCase("en");
+    return {
+      checkoutPageRoute: /checkout/.test(pathname) ? "checkout" :
+        /queue|waiting|line/.test(pathname) ? "waiting-room" : "other",
+      navigationRedirectCount: finite(entry?.redirectCount),
+      navigationRedirectDurationMs: finite(entry?.redirectEnd - entry?.redirectStart),
+      navigationRequestStartMs: finite(entry?.requestStart),
+      navigationResponseStartMs: finite(entry?.responseStart),
+      navigationTtfbMs: finite(entry?.responseStart - entry?.requestStart),
+      navigationResponseStatus: finite(entry?.responseStatus),
+      navigationFirstContentfulPaintMs: finite(performance.getEntriesByName("first-contentful-paint")[0]?.startTime),
+      navigationDomInteractiveMs: finite(entry?.domInteractive),
+      navigationDomContentLoadedMs: finite(entry?.domContentLoadedEventEnd),
+      navigationLoadEventEndMs: finite(entry?.loadEventEnd)
+    };
+  }
+  function checkoutUiIsReady() {
+    const fields = [...document.querySelectorAll(
+      'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
+    )];
+    if (fields.some(element => checkoutElementVisible(element))) return true;
+    const text = String(document.body?.innerText || "").normalize("NFKC").slice(0, 12000);
+    return /連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text);
+  }
+
+  function checkoutElementVisible(element) {
+    if (!element || element.hidden || element.getAttribute("aria-hidden") === "true") return false;
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+  let queueObserved = false;
+  let checkoutArrivalSent = false;
+  let checkoutReadySent = false;
+  let lastProgressSignature = "";
+  const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
+  let purchaseSessionSnapshot = null;
+  try {
+    const rawSessionIdentity = sessionStorage.getItem("mellojoyPurchaseSessionIdentity");
+    if (rawSessionIdentity) purchaseSessionSnapshot = JSON.parse(rawSessionIdentity);
+  } catch {}
+  const purchaseSessionSnapshotPromise = Promise.resolve(purchaseSessionSnapshot);
+  // MutationObserver may report queue transitions back-to-back. Serialize message
+  // delivery and wait for the background's storage acknowledgement so a later
+  // checkout-ready result cannot overtake queue-start/queue-pass persistence.
+  let progressSendQueue = Promise.resolve();
+  let progressEventSequence = 0;
+  const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
+    const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
+      diagnostics.accessChallengeIndicator || ""].join("|");
+    if (lastProgressSignature === signature) return progressSendQueue;
+    lastProgressSignature = signature;
+    const message = {
+      type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
+      eventId: ++progressEventSequence,
+      ...diagnostics, observedAt: Date.now(), pageUrl: location.href
+    };
+    progressSendQueue = progressSendQueue.then(async () => {
+      const sessionSnapshot = await purchaseSessionSnapshotPromise;
+      if (sessionSnapshot?.startedAt) message.sessionStartedAt = sessionSnapshot.startedAt;
+      if (sessionSnapshot?.sessionId) message.sessionId = sessionSnapshot.sessionId;
+      const acknowledgement = await chrome.runtime.sendMessage(message);
+      if (acknowledgement?.ok === false) {
+        window.__mellojoyCheckoutProgressDiagnostics ||= [];
+        window.__mellojoyCheckoutProgressDiagnostics.push({
+          eventId: message.eventId, state, delivered: true, saved: false,
+          reason: String(acknowledgement.reason || "background-rejected").slice(0, 100)
+        });
+        throw new Error("Checkout progress was not saved");
+      }
+      window.__mellojoyCheckoutProgressDiagnostics ||= [];
+      window.__mellojoyCheckoutProgressDiagnostics.push({
+        eventId: message.eventId, state, delivered: true, saved: true
+      });
+      if (state === "checkout-ready") {
+        await chrome.runtime.sendMessage({ type: "PURCHASE_RESULT", status: "checkout-ready", sessionStartedAt: sessionSnapshot?.startedAt || null, sessionId: sessionSnapshot?.sessionId || null });
+      }
+    }).catch(error => {
+      window.__mellojoyCheckoutProgressDiagnostics ||= [];
+      window.__mellojoyCheckoutProgressDiagnostics.push({
+        eventId: message.eventId, state, delivered: false, saved: false,
+        reason: String(error?.message || error).slice(0, 100)
+      });
+    });
+    return progressSendQueue;
+  };
+  const inspect = () => {
+    if (!document.body) return;
+    const pageText = document.body.innerText || "";
+    const indicator = detectCheckoutQueueIndicator(pageText);
+    const diagnostics = {
+      ...extractCheckoutQueueDiagnostics(pageText),
+      ...extractCheckoutNavigationTiming()
+    };
+    const errorCode = detectCheckoutError(pageText);
+    if (errorCode) {
+      sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, diagnostics);
+      return;
+    }
+    if (isCheckoutRoute() && !checkoutArrivalSent) {
+      sendProgress("checkout-arrived", "", "", diagnostics);
+      checkoutArrivalSent = true;
+    }
+    if (indicator) {
+      if (checkoutReadySent) checkoutReadySent = false;
+      queueObserved = true;
+      sendProgress("queue-waiting", indicator, "", diagnostics);
+      return;
+    }
+    if (queueObserved) {
+      queueObserved = false;
+      sendProgress("queue-passed", "", "", diagnostics);
+    }
+    if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
+      sendProgress("checkout-ready", "", "", diagnostics);
+      checkoutReadySent = true;
+    }
+  };
+  let inspectQueued = false;
+  const scheduleInspect = () => {
+    if (inspectQueued) return;
+    inspectQueued = true;
+    queueMicrotask(() => {
+      inspectQueued = false;
+      inspect();
+    });
+  };
+  const observer = new MutationObserver(scheduleInspect);
+  observer.observe(document, { childList: true, subtree: true, characterData: true });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", inspect, { once: true });
+  } else {
+    inspect();
+  }
+})();
