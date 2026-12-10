@@ -25,7 +25,7 @@
 | P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | コード・回帰テスト反映済み／公式JSON照合待ち | 売り切れのため公式JSON確認は保留。A041を未確認・購入対象外のまま維持し、再販時に全Variant IDを照合 |
 | P0 | Checkout計測のnull / 0分離 | 完了（PR #186 main反映済み） | main Run #1278でValidate・Chromium E2E・Package Extension成功。0.1.6 artifact確認済み |
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
-| P0 | PR #174の購入事前確認分離をローカル検証 | 検証待ち | 差分・関連ユニットテスト・Chromium E2E。Actions復旧後CI |
+| P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
 | P1 | HTML取得・重複取得の原因分析 | コード経路の初期調査済み | snapshot queueとbatch preflight間の同一handle GET重複可能性をmockで検証 |
@@ -91,19 +91,15 @@
 
 **完了条件:** 新規ログ・ローカル診断・backup export/import/mergeからCheckout秘密情報を除去し、必要な障害調査が可能。公開済みの既存バックアップはPC別保全とユーザー承認後に別作業で対処する。
 
-### P0-4. PR #174のローカル検証
+### P0-4. 購入事前確認処理の責務分離
 
-対象: 一括購入の事前確認処理の分離。PR #174は未マージであり、Actionsのrunnerが起動しない失敗をテスト成功と扱わない。
+- [x] 読み取り専用preflightを専用モジュールへ分離（PR #191）。
+- [x] カート追加POSTはContent Script側に残し、preflightにPOST・Checkout遷移を持たせないことを確認。
+- [x] Variant・在庫・通信失敗・キャンセル・generation guardの既存条件を維持。
+- [x] PR #191のValidate・Chromium E2Eとmain Run #1309のValidate・Chromium E2E・Package Extensionが成功。
+- [ ] 古いPR #174はpreflight以外の変更（workflow、B002対応、カタログ等）を含むため、最新mainとの差分を別途監査し、必要な変更だけ判断する。PR #174を一括でマージしない。
 
-- [ ] 最新mainとの差分・読み込み順・依存関係を確認する。
-- [ ] Preflightが読み取り専用で、カート追加POST・Checkout遷移・購入セッション所有権を奪わないことを確認する。
-- [ ] Variant照合、Product JSON 404／通信失敗、在庫なし・不明・鮮度切れを確認する。
-- [ ] カート不一致・余計な明細・数量違いでCheckoutへ進まないことを確認する。
-- [ ] 二重起動・キャンセル・監視generation変更・古い応答・POST応答不明時の再送禁止を確認する。
-- [ ] 関連ユニットテストとChromium E2Eをローカル実行する。
-- [ ] GitHub Actions復旧後にValidate・Chromium E2E・Package Extensionを確認する。
-
-**完了条件:** ローカル重点テスト・E2E・差分レビューが成功し、Actions復旧後のPR CIも成功するまでマージしない。
+**状態:** preflight分離自体はmain反映済み。古いPR #174の残差分確認は別作業であり、PR #191の完了を取り消すものではない。
 
 ## 4. P1 — データ保全・責務分離・ログ根拠の確認
 
@@ -133,7 +129,7 @@
 - Batch purchase preflight（PR #191、Squash Merge済み。main Run #1309の3ジョブ成功）。
 
 **残作業:**
-- [ ] PR #174をP0条件で検証する。
+- [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
 - [ ] Content ScriptのMutationObserver・Product JSON取得・購入進行オーケストレーションの状態所有者を整理する。
 - [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
@@ -352,7 +348,9 @@ npm run test:e2e
 - PR #150〜#164：Popup / Content Scriptの段階的分割、DOM商品収集分離。
 - PR #166：監視タイマー・状態管理分離。
 - PR #167：Webhook関連修正（Chrome実機の接続問題は再確認待ち）。
-- PR #173：Background検知判断の分離。\n- PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。\n- PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
+- PR #173：Background検知判断の分離。
+- PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。
+- PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
 - PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
 
 ## 12. 直近の実行順（2026-12-11更新）
