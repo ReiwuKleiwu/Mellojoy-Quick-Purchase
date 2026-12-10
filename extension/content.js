@@ -107,6 +107,9 @@
     return handle;
   }
   const domProductCollector = globalThis.MellojoyDomProductCollector;
+  function parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) {
+    return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin);
+  }
   function collect(root = document, pageUrl = location.href, metrics = null) {
     return domProductCollector.collect(root, pageUrl, metrics, {
       codeRegex: CODE_RE,
