@@ -415,8 +415,8 @@ assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) =
 assert.ok(preflightScript.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
 assert.ok(preflightScript.includes("const productRequests = new Map()"), "同じ商品ページのProduct JSONを重複取得しない");
 assert.ok(preflightScript.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
-assert.ok(preflightScript.includes("recentProductJsonByHandle") && contentScript.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
-assert.ok(preflightScript.includes("prefetched.generation === currentGeneration") && contentScript.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
+assert.ok(preflightScript.includes("recentProductJsonByHandle") && preflightScript.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
+assert.ok(preflightScript.includes("prefetched.generation === currentGeneration") && preflightScript.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
 assert.ok(preflightScript.includes("productJsonPrefetchHitCount"), "先読みJSONの再利用件数を計測する");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
