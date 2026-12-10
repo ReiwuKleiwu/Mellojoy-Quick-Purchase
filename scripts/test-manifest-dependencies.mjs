@@ -32,6 +32,7 @@ assert.ok(purchaseContent && purchaseContent.run_at === "document_idle" && purch
 const requiredBeforeContent = [
   "purchase-network-utils.js",
   "monitor-network-utils.js",
+  "dom-product-collector.js",
   "page-state-utils.js",
   "page-comparison-utils.js",
   "detection-aggregation-utils.js",

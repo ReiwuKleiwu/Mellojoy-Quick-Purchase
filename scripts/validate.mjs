@@ -18,6 +18,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -197,18 +198,18 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
 assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
-const parseOfficialVariantId = new Function("location", contentScript.slice(
-  contentScript.indexOf("function parseOfficialVariantId("),
-  contentScript.indexOf("\n  function stockState", contentScript.indexOf("function parseOfficialVariantId("))
-) + "\nreturn parseOfficialVariantId;")({ origin: "https://www.mellojoyjapan.com" });
+const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
+  domProductCollectorScript.indexOf("function parseOfficialVariantId("),
+  domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
+) + "\nreturn parseOfficialVariantId;")();
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://evil.example/?variant=49705257763056"), null, "公式ドメイン以外のvariant IDを拒否すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=abc"), null, "数値以外のvariant IDを拒否すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056&variant=47712223985904"), null, "重複したvariant IDを拒否すること");
-assert.ok(contentScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
-assert.ok(contentScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
+assert.ok(domProductCollectorScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
+assert.ok(domProductCollectorScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
 
 for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832 })) {
   assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
@@ -657,8 +658,8 @@ assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
-assert.ok(contentScript.includes("root !== document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
-assert.ok(contentScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
+assert.ok(domProductCollectorScript.includes("root !== documentRef") && contentScript.includes("documentRef: document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
+assert.ok(domProductCollectorScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
 assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(monitorNetworkUtils.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
 assert.ok(monitorNetworkUtils.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
@@ -673,7 +674,7 @@ assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む
 assert.ok(thumbnailUtils.includes("(?:A|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
-assert.ok(contentScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
+assert.ok(domProductCollectorScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
 assert.ok(catalog.filter(item => item.variantName).length >= 20, "既知シリーズの公式バリエーション名が登録されていること");
 const retiredCandidateCodes = new Set(["Z072-5", "Z072-10", "Z067-2"]);
 assert.ok(catalog.every(item => !retiredCandidateCodes.has(item.code)), "整理済みの旧候補コードを商品台帳に残さないこと");
