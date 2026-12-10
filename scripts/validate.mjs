@@ -551,9 +551,9 @@ assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入�
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
-assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
-  contentScript.includes("fetchReadWithRetry(fetch, requestPath") &&
-  contentScript.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
+assert.ok(batchPurchasePreflightUtils.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
+  batchPurchasePreflightUtils.includes("fetchReadWithRetry(fetch, requestPath") &&
+  batchPurchasePreflightUtils.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
 assert.ok(batchPurchasePreflightUtils.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(contentScript.includes("purchaseBusy = true") && contentScript.indexOf("if (purchaseBusy) return;") < contentScript.indexOf("purchaseBusy = true"), "購入ロックを非同期開始前に取得し、二重起動を防止すること");
 assert.ok(batchPurchasePreflightUtils.includes("preflightController.abort()") && batchPurchasePreflightUtils.includes("assertPurchaseGeneration()"), "事前確認失敗・監視世代変更時に読み取り通信を停止すること");
