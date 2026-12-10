@@ -600,7 +600,7 @@ assert.ok(contentScript.includes("重複投入防止のため再送しません"
 assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
-assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
+assert.ok(background.includes('message?.status === "cart-added" && purchaseSession.status !== "adding-to-cart"') && background.includes('message?.status === "stopped" && purchaseSession.status === "stopped"'), "重複したカート追加結果と停止後の遅延結果を無視すること");
 assert.ok(background.includes("createSerialQueue()") && background.includes("purchaseQueue.enqueue"), "カートと購入結果の状態遷移を共通直列キューで処理すること");
 assert.ok(background.includes('message.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
