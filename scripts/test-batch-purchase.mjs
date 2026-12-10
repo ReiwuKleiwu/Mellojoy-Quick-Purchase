@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const background = fs.readFileSync("extension/background.js", "utf8");
+const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 function extract(source, startText, endText, label) {
   const start = source.indexOf(startText);
@@ -427,7 +428,7 @@ assert.ok(contentScript.includes("buildVariantFailureDiagnostic") && contentScri
 assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
 assert.ok(contentScript.includes("buildRejectedCandidateRecord(candidates[index], result)"), "候補ごとの商品タイトル・SKU・variant ID・optionを失敗ログに保持する");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
-assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
+assert.ok(backgroundDetectionDecisionUtilsSource.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
 
 console.log("一括購入テスト: PASS");
 console.log("カート検証: 2商品・3商品・不足・余分・variant ID違い・数量違い・SKU/option欠落許容・重複");
