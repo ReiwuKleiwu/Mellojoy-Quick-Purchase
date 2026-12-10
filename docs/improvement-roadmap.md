@@ -351,7 +351,7 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。
 - PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。
 - PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
-- PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
+- PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
 
