@@ -1,63 +1,61 @@
 # AI shared handoff
 
-最終更新: 2026-12-10  
+最終更新: 2026-12-11  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は最新mainの `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
+このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
 ## 最新main・CI
 
-- 最新main: `77066513a7892b7bc06d7d77307cb61c2ff613d3`（PR #187 Squash Merge後）
-- main Run #1285 / run ID `48545695412`: Validate success（64/64）、Chromium E2E success（11/11）、Package Extension success（6/6）。
-- Artifact `Mellojoy-Quick-Purchase-0.1.7`（139,213 bytes、artifact ID `16406011631`）生成。
-- PR #181・#183・#184・#185・#186・#187はSquash Merge済み。
-- P0-1のコード安全対策／実購入経路mock test、P0-2のCheckout null/0分離、P0-3のCheckout診断URL redactionはmain反映済み。
+- 最新main: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`（PR #191 Squash Merge後）。
+- main Run #1309 / run ID `48673381772`: Validate success、Chromium E2E success、Package Extension success。
+- PR #191「購入前照合処理を専用モジュールへ分離」はSquash Merge済み。merge commit: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`。
+- PR #192「性能CSVにDOMキャッシュ計測値を追加」はOpen / non-Draft / 未マージ。ブランチ `fix/dom-cache-metrics-csv`。コード差分のPR Run #1313はValidate success、Chromium E2E success、Package Extension skipped。progress log・handoff・roadmap更新を同じPRへ追加したため、最新headのCI再実行が必要。
 
 ## P0の現在状態
 
-### P0-1 A041 Variant ID不一致時の停止
+### A041 Variant照合
+- 不一致時の停止と、mocked startBatchPurchaseでcart/add.js POST 0件を確認する回帰テストはmain反映済み（PR #183/#184）。
+- A041の公式Product JSON全Variant照合はユーザー指示により一時保留。
+- 商品台帳・Variant ID・URL・画像は変更しない。A041は `未確認` / 購入対象外を維持する。
 
-- コードと回帰テストはmain反映済み（PR #183/#184）。
-- 学習済み／登録済みVariant ID不一致なら `variant-id-mismatch` で停止し、SKU・option・単一Variantへの再照合をしない。
-- mocked `startBatchPurchase` 統合テストで、不一致時に `cart/add.js` POST 0件を確認済み。
-- A041の公式商品ページは売り切れ。Product JSONの全Variant IDを取得・照合できていないため、ページURLのvariant queryだけで登録IDを確定しない。
-- A041は `status: 未確認` / `enabledForPurchase: false` のまま。商品台帳・Variant ID・URL・画像は変更しない。再販時までユーザー作業は不要。
+### Checkout計測・ログ保護
+- PR #186: nullと実測0msの分離をmain反映済み。
+- PR #187: Checkout URL / session識別情報の新規ログ保存・バックアップ出力をredactする修正をmain反映済み。
+- ただし既存公開Full Backup `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` にCheckoutの `senderRoute` pathが2件残る。ユーザーのPC別コピー・SHA-256確認と対応判断が必要。既存ファイル削除、追跡解除、履歴書換えは行わない。
 
-### P0-2 Checkout計測のnull / 0分離
+### PR #174のpreflight分離
+- 古いPR #174は未検証のまま扱わない。
+- 現行mainにはPR #191の `batch-purchase-preflight-utils.js` 分離が反映済み。PR #191では読み取り専用preflight、POST位置、Variant・在庫照合、キャンセル・generation guardを再確認し、main Run #1309の3ジョブ成功を確認済み。
 
-- PR #186 Merged。未計測／取得不能はnull、実測0msは0として、Background・Navigation Timing・Popup・JSON・CSVで区別。
-- main Run #1278: Validate 63/63 success、Chromium E2E 11/11 success、Package Extension 6/6 success。Artifact `0.1.6` 確認済み。
+## P1の現在状態
 
-### P0-3 Checkout URL・セッション識別情報のログ保管
+### AUD-002 既存追跡データ保全
+- PC上の独立バックアップ、ファイル名・サイズ・SHA-256比較、復元確認が未完了。ユーザー操作待ち。
+- 完了前に既存追跡データの削除・追跡解除・Git履歴変更を行わない。
 
-- PR #187 Merged、merge commit `77066513a7892b7bc06d7d77307cb61c2ff613d3`。
-- 新規Checkout診断はhost/route classのみ保存。content scriptからbackgroundへのfull `location.href` 送信を削除。
-- Extension update/startup時に既存ローカル `checkoutProgressDiagnostics` をredact。状態・時刻・理由・tab ID等を保持。
-- Full Backup export・validation・mergeでも旧診断記録のURL/session fieldsをredact。
-- main Run #1285: Validate 64/64 success、Chromium E2E 11/11 success、Package Extension 6/6 success。Artifact `0.1.7` 確認済み。
-- **重要な既存データの発見:** リポジトリはpublic。追跡済み `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` にCheckoutの `senderRoute` pathが2件含まれる。sessionId/tokenフィールドは見つかっていない。2026-12-09 Full Backup、Performance JSON/CSV、Product JSON snapshotsではCheckout pathは見つかっていない。
-- 既存バックアップは保全のため変更・削除していない。**ユーザー作業待ち:** 対象ファイルを独立したPCバックアップへコピーし、SHA-256で一致を確認する。その後、現行mainからのファイル削除とGit履歴からの除去要否を判断する。force push／履歴書換えは明示承認なしに行わない。
+### AUD-005 責務分離
+- Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。
+- MutationObserver・DOM scan scheduler/executorは専用モジュール化済み。残るContent Script orchestration、Background通知・ログ整形、Popup UI/Storage orchestration、Validate検査群は依存関係を調べ、小さな差分で進める。
 
-### P0-4 PR #174購入preflight分離
+### HTML重複取得・キャッシュ計測
+- batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
+- first-seen Product JSON snapshot queueは独立経路であり、snapshot取得中にbatch preflightが開始すると同一handleのGETが重複する可能性がある。実発生は未確認。
+- DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVには出力列がなかったためPR #192で追加中。実ログで0になる原因の切り分けは未完了。
 
-- PR #174はOpen / non-Draft / 未マージ。head/baseが古い。
-- 最新mainとの差分・依存関係・読み取り専用性・session所有権・POST回数・キャンセル・generation guardを再検証する。検証前にマージしない。
-
-## その他のOpen PR（作業開始時に再確認）
-
-- #179 roadmap ledger update: Open / non-Draft、base古い。
-- #180 AUD-005 A5-1調査: Draft / Open、base古い。
-- #182 batch manual cancellation regression: Draft / Open、base古い。
-- #178 purchase/checkout diagnostics hardening: Draft / Open、base古い・過去CI失敗あり。
-- #156 Variant mismatch E2E: Open / non-Draft、base古い・過去Chromium E2E失敗あり。P0-1完了根拠として扱わない。
+### Product JSON画像情報
+- 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。
+- 保存済みスナップショットにraw responseはないため、公式応答自体に画像がなかったか、取得後の処理で失われたかは未確定。fetch直後のfield countを記録して追跡する。
 
 ## 次の作業順
 
-1. **ユーザー作業:** 既存公開Full Backupの独立PC保全とSHA-256確認。対象ファイルの現行mainからの削除、およびGit履歴からの除去要否を決める。
-2. P0-4 PR #174を最新main基準で再検証。
-3. AUD-002のPC別バックアップ・SHA-256・復元確認。
-4. AUD-005残作業、HTML重複取得、キャッシュ計測、Product JSON画像欠落をロードマップ順に進める。
-5. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
+1. PR #192の最新head CIを確認し、ユーザーのレビュー・マージ判断を待つ。
+2. P1-3: snapshot queueとbatch preflightのin-flight GET重複可能性を、通信mockで再現・計測する。実測前にキャッシュ挙動を変更しない。
+3. P1-5: raw Product JSONのimages / featured_image有無を取得直後からsnapshot保存まで追跡する。既存画像・手動割当・登録URLは上書きしない。
+4. P1-4: 新CSV列を使える実ログでcache hit値を確認し、0を不具合と断定しない。
+5. AUD-005残作業を責務マップに沿って小さく分離する。
+6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
+7. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
 
 ## ガードレール
 

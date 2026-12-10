@@ -2,6 +2,8 @@
   "use strict";
   const PERFORMANCE_COLUMNS = Object.freeze([
     "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
+    "domCollectMs", "domCardLinkAnalysisCount", "domCardLinkCacheHits",
+    "domCardMetadataBuildCount", "domCardMetadataCacheHits", "domDetectedItemCount",
     "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
     "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
     "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",

@@ -467,3 +467,36 @@ Merge commit: `77066513a7892b7bc06d7d77307cb61c2ff613d3`
 - 同Full BackupにsessionId/tokenフィールドは見つからなかった。2026-12-09 Full Backup、Performance JSON/CSV、Product JSON snapshotsではCheckout pathは見つからなかった。
 - 既存バックアップ・performance logs・CSV・Product JSON snapshotsは変更・削除していない。Git履歴も変更していない。
 - 対象Full Backupはpublic repoで公開状態のまま。Checkout pathがセッション識別情報を含む可能性があるため、ユーザーに独立PCバックアップとSHA-256確認を依頼する。保全と対応範囲の明示判断後に別PRで扱う。
+
+
+## 2026-12-11 — P1-4 DOMキャッシュ計測値の性能CSV出力（PR #192）
+
+担当: ChatGPT  
+状態: 実装・PR作成済み。PR CI成功、未マージ。  
+ブランチ: `fix/dom-cache-metrics-csv`  
+head SHA: `c125ec0868067f3bb702f53435ce5b3ce7785902`  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/192
+
+### 調査結果
+- `dom-product-collector.js` はカードリンク解析回数・cache hit数・カード情報生成回数・cache hit数を計測。
+- `detection-dispatch-utils.js` はDOM計測値を `PRODUCT_DETECTIONS` の性能メトリクスへ渡す。
+- `performance-log-utils.js` は任意のmetrics objectを保持する。
+- しかし `popup-export-utils.js` の `PERFORMANCE_COLUMNS` にDOM計測6項目がなく、性能CSVから確認できなかった。
+- 2026-12-10の既存Full BackupではProduct JSON snapshots 23商品すべての `images` が0件、`featuredImage` が空。raw responseは保存されていないため、取得元が空だったのか保存前に失われたのかは未確定。
+
+### 実装
+- 性能CSV列に `domCollectMs`、`domCardLinkAnalysisCount`、`domCardLinkCacheHits`、`domCardMetadataBuildCount`、`domCardMetadataCacheHits`、`domDetectedItemCount` を追加。
+- Popup CSV export testにヘッダーと各値の出力assertionを追加。
+- 計測ロジック、キャッシュ動作、監視間隔、購入判定、Storage schema、カタログ、画像、Variant mappingは変更していない。
+
+### 検証
+- Push Run #1312 / run ID `48674317507`: Validate success、Chromium E2E success、Package Extension success。
+- PR Run #1313 / run ID `48674526797`: Validate success、Chromium E2E success、Package Extension skipped（PR event条件による想定どおり）。
+- ChatGPT独立差分レビュー: 2ファイルのみ、15 additions / 1 deletion。危険な変更なし。
+- 実ショップ・カート・Checkout・注文・決済通信なし。
+- PR #192は未マージ。ユーザー承認待ち。
+
+### 次の調査候補（未確定）
+- P1-3: first-seen Product JSON snapshot queueとbatch preflightは別々の取得経路。snapshot queue実行中に購入preflightが始まる場合、同一generation・同一handleのProduct JSON GETが重複する可能性がある。実際の重複発生は未確認。HTML fallbackはbatch preflight内のhandle単位Promise mapで同一バッチの重複を抑止している。
+- P1-5: raw Product JSONのimages / featured_image有無を取得直後に記録し、fetch → parse → normalize → snapshotのどこで欠落するか切り分ける。
+- P1-4: CSV列追加後の実ログでcache hit値が0となる条件を確認する。0は計測不具合と断定しない。

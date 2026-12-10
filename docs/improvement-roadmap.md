@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-10  
+更新日: 2026-12-11  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -25,13 +25,13 @@
 | P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | コード・回帰テスト反映済み／公式JSON照合待ち | 売り切れのため公式JSON確認は保留。A041を未確認・購入対象外のまま維持し、再販時に全Variant IDを照合 |
 | P0 | Checkout計測のnull / 0分離 | 完了（PR #186 main反映済み） | main Run #1278でValidate・Chromium E2E・Package Extension成功。0.1.6 artifact確認済み |
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
-| P0 | PR #174の購入事前確認分離をローカル検証 | 検証待ち | 差分・関連ユニットテスト・Chromium E2E。Actions復旧後CI |
+| P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | 未着手 | DOM処理とネットワーク待ちを分け、同一URL要求を追跡 |
-| P1 | キャッシュヒット計測の検証 | 未着手 | すべて0の原因が未使用か計測不具合かを切り分け |
-| P1 | Product JSON画像情報欠落の調査 | 未着手 | 23商品でimages / featuredImageが空の原因を取得から保存まで追跡 |
-| P1 | GitHub Actions復旧後のPR・main統合確認 | 待ち | Validate・Chromium E2E・Package Extension、ZIP確認 |
+| P1 | HTML取得・重複取得の原因分析 | コード経路の初期調査済み | snapshot queueとbatch preflight間の同一handle GET重複可能性をmockで検証 |
+| P1 | キャッシュヒット計測の検証 | 計測経路を確認・CSV列追加PR #192作成済み（未マージ） | PR #192最新head CI後、実ログでhit値と0の意味を確認 |
+| P1 | Product JSON画像情報欠落の調査 | 23商品で画像空を再確認、raw応答未保存で原因未確定 | fetch直後からimages / featured_image有無を追跡 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191 main CI成功、PR #192 CI再確認中 | 各PRの3ジョブ状態とmain ZIP artifactを確認 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
@@ -91,19 +91,15 @@
 
 **完了条件:** 新規ログ・ローカル診断・backup export/import/mergeからCheckout秘密情報を除去し、必要な障害調査が可能。公開済みの既存バックアップはPC別保全とユーザー承認後に別作業で対処する。
 
-### P0-4. PR #174のローカル検証
+### P0-4. 購入事前確認処理の責務分離
 
-対象: 一括購入の事前確認処理の分離。PR #174は未マージであり、Actionsのrunnerが起動しない失敗をテスト成功と扱わない。
+- [x] 読み取り専用preflightを専用モジュールへ分離（PR #191）。
+- [x] カート追加POSTはContent Script側に残し、preflightにPOST・Checkout遷移を持たせないことを確認。
+- [x] Variant・在庫・通信失敗・キャンセル・generation guardの既存条件を維持。
+- [x] PR #191のValidate・Chromium E2Eとmain Run #1309のValidate・Chromium E2E・Package Extensionが成功。
+- [ ] 古いPR #174はpreflight以外の変更（workflow、B002対応、カタログ等）を含むため、最新mainとの差分を別途監査し、必要な変更だけ判断する。PR #174を一括でマージしない。
 
-- [ ] 最新mainとの差分・読み込み順・依存関係を確認する。
-- [ ] Preflightが読み取り専用で、カート追加POST・Checkout遷移・購入セッション所有権を奪わないことを確認する。
-- [ ] Variant照合、Product JSON 404／通信失敗、在庫なし・不明・鮮度切れを確認する。
-- [ ] カート不一致・余計な明細・数量違いでCheckoutへ進まないことを確認する。
-- [ ] 二重起動・キャンセル・監視generation変更・古い応答・POST応答不明時の再送禁止を確認する。
-- [ ] 関連ユニットテストとChromium E2Eをローカル実行する。
-- [ ] GitHub Actions復旧後にValidate・Chromium E2E・Package Extensionを確認する。
-
-**完了条件:** ローカル重点テスト・E2E・差分レビューが成功し、Actions復旧後のPR CIも成功するまでマージしない。
+**状態:** preflight分離自体はmain反映済み。古いPR #174の残差分確認は別作業であり、PR #191の完了を取り消すものではない。
 
 ## 4. P1 — データ保全・責務分離・ログ根拠の確認
 
@@ -130,10 +126,10 @@
 - Content Script DOM商品収集（PR #164）。
 - Content Script監視タイマー／状態管理（PR #166）。
 - Background検知判断（PR #173）。
-- Batch purchase preflight（PR #174、未マージ・検証待ち）。
+- Batch purchase preflight（PR #191、Squash Merge済み。main Run #1309の3ジョブ成功）。
 
 **残作業:**
-- [ ] PR #174をP0条件で検証する。
+- [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
 - [ ] Content ScriptのMutationObserver・Product JSON取得・購入進行オーケストレーションの状態所有者を整理する。
 - [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
@@ -147,27 +143,31 @@
 
 ### P1-3. HTML取得・重複取得
 
+- [x] batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、同じhandleの候補が同一バッチ内で重複GETしない構造を確認。
+- [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
+- [ ] first-seen Product JSON snapshot queueとbatch preflightは別経路であり、snapshot GET実行中に購入preflightが始まる場合の同一handle・同一generation重複GETをmockで再現する。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
-- [ ] Product JSON失敗時のHTML代替取得の発生条件と回数を確認する。
-- [ ] 同一URL・同一generationで重複取得が起きる経路を調べる。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
 - [ ] 変更前後の取得回数・p50/p95・失敗率を比較する。
 
 ### P1-4. キャッシュヒット計測
 
-対象カウンター: cardLinkCacheHits / cardMetadataCacheHits / domCardLinkCacheHits / domCardMetadataCacheHits。
+対象カウンター: cardLinkCacheHits / cardMetadataCacheHits（DOM収集内）、domCardLinkCacheHits / domCardMetadataCacheHits（検知統合・性能ログ上の名称）。
 
-- [ ] すべて0という観測が、キャッシュ未使用なのかカウンター不接続なのかを切り分ける。
-- [ ] 初期化・increment・reset・ログ保存・CSV出力の全経路を確認する。
-- [ ] キャッシュhit/missをfixtureで発生させ、期待どおり計測されるテストを追加する。
+- [x] DOM collectorでWeakMap cache hitを計測し、detection dispatchがDOM計測値をPRODUCT_DETECTIONS metricsへ渡すことをソース・fixture testで確認。
+- [x] performance log utilityが任意metrics objectを保持することを確認。
+- [x] 性能CSVのPERFORMANCE_COLUMNSにDOM計測6項目が欠落していたため、PR #192でCSV列と値出力テストを追加（未マージ）。
+- [ ] PR #192の最新headでValidate・Chromium E2Eを再確認し、ユーザー承認後に統合する。
+- [ ] 実ログでcache hit/missを確認し、hitが0の場合は同一DOMカードの複数リンクがない等の正常条件と計測不具合を切り分ける。
 - [ ] 実際のキャッシュ効果と計測値を混同しない。
 
 ### P1-5. Product JSON画像情報の欠落
 
-対象ログでは23商品すべてのimages / featuredImageが空だった。
+2026-12-10の追跡Full Backupでは23商品すべてのimagesが0件、featuredImageが空。raw responseは保存されていないため、欠落段階は未確定。
 
-- [ ] 公式Product JSONのraw responseに画像情報が存在するか確認する。
+- [ ] 公式Product JSONのraw response取得直後にimages配列件数・featured_image有無・画像URL hostを計測する。
 - [ ] fetch・parse・normalize・snapshot保存の各段階で画像情報が失われていないか確認する。
+- [ ] Shopify画像URL形式と許可hostの正規化条件を確認する。
 - [ ] 商品画像URL・Variant画像URL・featured imageの扱いを分けて調べる。
 - [ ] 既存カタログ画像・手動割当・登録済みURLを自動取得で上書きしない。
 - [ ] fixtureとテストでraw → normalized → snapshotの画像情報保持を確認する。
@@ -349,19 +349,19 @@ npm run test:e2e
 - PR #166：監視タイマー・状態管理分離。
 - PR #167：Webhook関連修正（Chrome実機の接続問題は再確認待ち）。
 - PR #173：Background検知判断の分離。
-- PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
+- PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。
+- PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
+- PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
-## 12. 直近の実行順（2026-12-10更新）
+## 12. 直近の実行順（2026-12-11更新）
 
-1. **PR #175の統合ロードマップをSquash Mergeする。** 完了（merge commit: 8cd2eabadcb63259078fe8d61ff93c3a8c5ad9e1）。
-2. **PR #174のローカル検証を完了する。** 未完了。GitHub Actionsはrunner未起動のため成功扱いにせず、最新mainとの差分・読み込み順・重点テスト・Chromium E2Eを確認する。ブランチが古くmergeable=falseのため、ローカルで最新mainへ安全にrebaseしてから検証する。
-3. **P0-1 A041の不一致時停止コード・回帰テストをmainへ反映する。** PR #183/#184で完了。公式ページ売り切れのため全Variant IDの照合は再販時まで保留し、A041は未確認・購入対象外を維持する。
-4. **P0-2 Checkout計測のnull / 0分離はmain反映済み。** PR #186とmain Run #1278でValidate・Chromium E2E・Package Extensionを確認済み。
-5. **P0-3 Checkout URL等のログ保管コード修正はmain反映済み。** PR #187とmain Run #1285で検証済み。公開済みFull Backupの保全・削除・履歴対応はユーザー確認後に別作業とする。
-6. **P0-4 PR #174の購入事前確認分離を最新main基準で検証する。** P0-3の既存公開データ対応をユーザーと合意した後、古いbaseを解消しローカル重点テスト・Chromium E2E・Actionsを確認する。
-7. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
-8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
-9. Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
-10. P2のObserver・監視通信・CPU改善を計測ベースで進める。
-11. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
+1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
+2. **PR #191購入前照合分離はmain反映済み。** main Run #1309でValidate・Chromium E2E・Package Extensionが成功。
+3. **PR #192性能CSVのDOMキャッシュ計測列追加を確認する。** 最新headのPR CIを再確認し、独立レビュー後にユーザーのマージ判断を待つ。
+4. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
+5. **P1-3同一handle Product JSON GET重複の可能性をmockで検証する。** snapshot queueとbatch preflightのin-flight共有が必要か、実測後に判断する。
+6. **P1-5 Product JSON画像欠落を取得直後から追跡する。** raw応答・normalize・snapshotの各段階を分け、既存画像や手動割当を上書きしない。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** 状態所有権・メッセージ契約・Storage schema・監視間隔・購入フローを維持する。
+8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
+9. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
+10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
