@@ -46,7 +46,7 @@
   }
   function extractCheckoutNavigationTiming() {
     const entry = performance.getEntriesByType("navigation")[0];
-    const finite = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : null;
+    const finite = value => globalThis.MellojoyCheckoutTimingUtils.toNonNegativeOrNull(value);
     const pathname = String(location.pathname || "").toLocaleLowerCase("en");
     return {
       checkoutPageRoute: /checkout/.test(pathname) ? "checkout" :
