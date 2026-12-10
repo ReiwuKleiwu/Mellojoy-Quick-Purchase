@@ -3,7 +3,7 @@
 最終更新: 2026-12-10  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-このファイルはCodexとChatGPTが共有する**現在状態の正本**。過去の経緯は `docs/ai-progress-log.md`、全体の優先順位は `docs/improvement-roadmap.md` を参照する。ここに書かれたCI・PR状態は、作業開始時にGitHubで再確認すること。
+CodexとChatGPTの役割分担・監査手順・タスク選定ルールは `docs/ai-collaboration-protocol.md` を参照する。このファイルはCodexとChatGPTが共有する**現在状態の正本**。過去の経緯は `docs/ai-progress-log.md`、全体の優先順位は `docs/improvement-roadmap.md` を参照する。ここに書かれたCI・PR状態は、作業開始時にGitHubで再確認すること。
 
 ## 現在の作業位置
 
