@@ -3,7 +3,9 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const utilitySource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
+const timingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const sandbox = { URL, globalThis: {} };
+vm.runInNewContext(timingUtilsSource, sandbox);
 vm.runInNewContext(utilitySource, sandbox);
 const utils = sandbox.globalThis.MellojoyCheckoutNavigationTraceUtils;
 
@@ -51,7 +53,7 @@ const timing = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).tr
     getEntriesByName: () => [{ startTime: 390 }]
   },
   location: { pathname: "/checkout" },
-  Number, Math, String
+  Number, Math, String, globalThis: sandbox.globalThis
 });
 assert.equal(timing.checkoutPageRoute, "checkout");
 assert.equal(timing.navigationRedirectCount, 2);
@@ -63,6 +65,20 @@ assert.equal(timing.navigationResponseStatus, 200);
 assert.equal(timing.navigationFirstContentfulPaintMs, 390);
 assert.equal(timing.navigationDomInteractiveMs, 420);
 assert.equal(timing.navigationLoadEventEndMs, 700);
+const zeroTiming = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).trim() + ")()", {
+  performance: { getEntriesByType: () => [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0,
+    requestStart: 0, responseStart: 0, responseStatus: 200, domInteractive: 0,
+    domContentLoadedEventEnd: 0, loadEventEnd: 0 }], getEntriesByName: () => [{ startTime: 0 }] },
+  location: { pathname: "/checkout" }, Number, Math, String, globalThis: sandbox.globalThis
+});
+assert.equal(zeroTiming.navigationTtfbMs, 0, "実測TTFB 0msを保持する");
+assert.equal(zeroTiming.navigationFirstContentfulPaintMs, 0, "実測FCP 0msを保持する");
+const missingTiming = vm.runInNewContext("(" + content.slice(timingStart, timingEnd).trim() + ")()", {
+  performance: { getEntriesByType: () => [], getEntriesByName: () => [] },
+  location: { pathname: "/checkout" }, Number, Math, String, globalThis: sandbox.globalThis
+});
+assert.equal(missingTiming.navigationTtfbMs, null, "未計測TTFBはnullを保持する");
+assert.equal(missingTiming.navigationFirstContentfulPaintMs, null, "未計測FCPはnullを保持する");
 
 console.log("Checkout navigation trace tests: PASS");
 console.log("検証: リダイレクト・Navigation Timing応答時間・遷移完了/エラー・URL秘匿・履歴上限");

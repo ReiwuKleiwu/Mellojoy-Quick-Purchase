@@ -40,7 +40,7 @@
 | `商品ページ処理 xxx ms` | 商品JSON照合・一括追加・カート確認 | 購入フロー内の処理時間 |
 | `cart-validation` | Shopify `/cart.js` によるカート全体の照合 | Variant ID・商品名・数量・商品行数・取得時間を確認。SKU・variant title/optionsは診断値としてCSVに保存 |
 
-※現在のログ表示では一部の計測項目が存在しない場合に0.0msと表示されることがある。0.0msは「処理が確実に発生し、ゼロ時間だった」という意味ではなく、そのログで値が計測されていない可能性もある。
+※Checkout計測は未計測・取得不能をJSONのnull、CSVの空欄として保持し、実測0msは数値0として保持する。Popupでも実測0msは「0ms」、未計測は表示しない。Navigation Timing APIが値を返さない場合は0へ変換しない。
 
 ## 2. HTML方式とJSON方式の比較表
 
@@ -123,7 +123,7 @@
 - 各カート行の商品名が希望商品名と一致すること
 - Variant ID・商品名・数量のいずれかが不一致、余分な商品行、またはAPI取得失敗の場合はチェックアウトへ進まず停止する。SKU・variant title/optionsの欠落・不一致は診断情報として記録し、それだけでは停止しない。
 
-照合成功時のみチェックアウトへ自動遷移する。注文確定・決済や本人認証は自動実行しない。CSVには `cartItemCount`、`cartSku`、`cartQuantity`、`cartVerified`、`expectedBatchCount`、`batchCount`、`batchSkus`、`skippedCandidates`、`cartAddStatus` に加え、`detectionToCartMs`（検知からカート確認まで）と `cartProcessMs`（並列商品照合から一括追加要求まで）を保存する。これらは購入フロー段階の実測候補であり、チェックアウト表示・通信待ちなどを含む総時間とは区別する。
+照合成功時のみチェックアウトへ自動遷移する。注文確定・決済や本人認証は自動実行しない。Checkout計測の `checkoutPreparationMs` / `checkoutNavigationDispatchMs` / `checkoutRequestToArrivalMs` / `queueWaitMs` / `checkoutReadyAfterQueueMs` / `cartVerifiedToCheckoutReadyMs` とNavigation Timing値はJSON・CSVへ出力し、未計測nullと実測0msを区別する。CSVには `cartItemCount`、`cartSku`、`cartQuantity`、`cartVerified`、`expectedBatchCount`、`batchCount`、`batchSkus`、`skippedCandidates`、`cartAddStatus` に加え、`detectionToCartMs`（検知からカート確認まで）と `cartProcessMs`（並列商品照合から一括追加要求まで）を保存する。これらは購入フロー段階の実測候補であり、チェックアウト表示・通信待ちなどを含む総時間とは区別する。
 
 ## 6. 明日の実測手順
 

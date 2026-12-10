@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const utilitySource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
+const sandbox = { globalThis: {} };
+vm.runInNewContext(utilitySource, sandbox);
+const utils = sandbox.globalThis.MellojoyCheckoutTimingUtils;
+
+assert.equal(utils.toFiniteOrNull(null), null);
+assert.equal(utils.toFiniteOrNull(undefined), null);
+assert.equal(utils.toFiniteOrNull(""), null);
+assert.equal(utils.toFiniteOrNull("0"), 0);
+assert.equal(utils.toFiniteOrNull(0), 0);
+assert.equal(utils.toFiniteOrNull("12.5"), 12.5);
+assert.equal(utils.toFiniteOrNull(Number.NaN), null);
+assert.equal(utils.toFiniteOrNull(Number.POSITIVE_INFINITY), null);
+assert.equal(utils.toNonNegativeOrNull(-1), null);
+assert.equal(utils.toNonNegativeOrNull(0), 0);
+assert.equal(utils.elapsedMs(null, 100), null);
+assert.equal(utils.elapsedMs(100, null), null);
+assert.equal(utils.elapsedMs(100, 99), null);
+assert.equal(utils.elapsedMs(100, 100), 0);
+assert.equal(utils.elapsedMs(100, 125.5), 25.5);
+assert.equal(utils.formatDuration(null), "");
+assert.equal(utils.formatDuration(undefined), "");
+assert.equal(utils.formatDuration(0), "0ms");
+assert.equal(utils.formatDuration(12.4), "12ms");
+assert.equal(utils.formatDuration(1250), "1.3秒");
+
+const performanceLogSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const logSandbox = { globalThis: {} };
+vm.runInNewContext(performanceLogSource, logSandbox);
+const logUtils = logSandbox.globalThis.MellojoyPerformanceLogUtils;
+const stored = logUtils.appendMetric({}, {
+  at: 1,
+  metrics: { source: "checkout-progress", checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null }
+});
+assert.equal(stored.performanceMetrics[0].metrics.checkoutNavigationDispatchMs, 0, "JSON保存で実測0msを保持する");
+assert.equal(stored.performanceMetrics[0].metrics.checkoutRequestToArrivalMs, null, "JSON保存で未計測nullを保持する");
+assert.deepEqual(JSON.parse(JSON.stringify(stored.performanceMetrics[0].metrics)), {
+  source: "checkout-progress", checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null
+}, "JSON exportでnullと0を区別する");
+
+const background = fs.readFileSync("extension/background.js", "utf8");
+const popup = fs.readFileSync("extension/popup.js", "utf8");
+const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+assert.ok(background.includes('importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js")'));
+assert.ok(background.includes("checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs)"));
+assert.ok(background.includes("checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt)"));
+assert.ok(popupHtml.includes('<script src="checkout-timing-utils.js"></script>'));
+assert.ok(popup.includes("MellojoyCheckoutTimingUtils.formatDuration(value)"));
+const checkoutScripts = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js")).js;
+assert.ok(checkoutScripts.indexOf("checkout-timing-utils.js") < checkoutScripts.indexOf("checkout-progress.js"));
+
+console.log("Checkout timing null/zero distinction tests: PASS");
+console.log("検証: null/undefined/空文字/不正値と実測0ms、区間計測、Popup表示、実行環境の読み込み順");
+console.log("実ショップ通信・カート操作・注文確定・決済は行いません。");
