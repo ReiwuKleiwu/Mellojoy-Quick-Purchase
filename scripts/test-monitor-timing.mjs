@@ -57,7 +57,7 @@ assert.equal(messages[0].metrics.variantCount, 2);
 assert.equal(messages[0].metrics.hasSku, true);
 assert.equal(messages[0].metrics.hasAvailability, true);
 
-assert.ok(source.includes("CHECK_MONITOR_OWNER") && source.includes("isMonitorOwner && location.pathname === \"/\"") && source.includes("pollOfficialPage();") && source.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始する");
+assert.ok(source.includes("CHECK_MONITOR_OWNER") && source.includes("monitorControl.isOwner() && location.pathname === \"/\"") && source.includes("pollOfficialPage();") && source.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始する");
 assert.ok(source.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("pollingFailureDecision(error, failureCount)"), "HTML取得失敗時に共通の再試行判定を使う");
