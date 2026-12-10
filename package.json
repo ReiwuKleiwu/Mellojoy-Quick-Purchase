@@ -9,6 +9,7 @@
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "test:batch": "node scripts/test-batch-purchase.mjs",
+    "test:batch-cancel": "node scripts/test-batch-manual-cancel.mjs",
     "test:e2e": "node scripts/test-chromium-e2e.mjs",
     "check:syntax": "node scripts/check-js-syntax.mjs",
     "test:manifest": "node scripts/test-manifest-dependencies.mjs",
