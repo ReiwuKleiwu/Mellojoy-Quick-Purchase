@@ -58,6 +58,47 @@ assert.equal(control.stopPolling(), true, "タイマー停止");
 assert.deepEqual(cleared, [1], "開始したタイマーだけを解除する");
 assert.equal(control.stopPolling(), false, "停止済みタイマーを二重解除しない");
 
+const helperStart = contentSource.indexOf("function hasProductLink(");
+const helperEnd = contentSource.indexOf("const observer = new MutationObserver", helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, "本番のMutationObserver向けDOM判定関数を取得できる");
+const domHelpers = vm.runInNewContext(
+  "(() => { " + contentSource.slice(helperStart, helperEnd) + "; return { hasProductLink, relevantMutation }; })()",
+  { location: { pathname: "/" } }
+);
+const productLink = {};
+const productCard = {
+  matches: selector => selector.includes('[class*="card"]'),
+  querySelector: selector => selector.includes('/products/') ? productLink : null
+};
+const productTarget = {
+  nodeType: 1,
+  closest: selector => selector.includes('[class*="card"]') ? productCard : null
+};
+assert.equal(domHelpers.relevantMutation({ type: "attributes", target: productTarget }), true,
+  "商品カード内の属性変化を監視対象にする");
+const unrelatedTarget = { nodeType: 1, closest: () => null };
+assert.equal(domHelpers.relevantMutation({ type: "attributes", target: unrelatedTarget }), false,
+  "商品に関係しない属性変化は除外する");
+const productForm = {};
+const productPageTarget = {
+  nodeType: 1,
+  closest: selector => selector.includes('form[action*="/cart/add"]') ? productForm : null
+};
+const productPageHelpers = vm.runInNewContext(
+  "(() => { " + contentSource.slice(helperStart, helperEnd) + "; return { relevantMutation }; })()",
+  { location: { pathname: "/products/sample" } }
+);
+assert.equal(productPageHelpers.relevantMutation({ type: "attributes", target: productPageTarget }), true,
+  "商品ページのカートフォーム変化を監視対象にする");
+const insertedProductNode = {
+  nodeType: 1,
+  matches: () => false,
+  querySelector: selector => selector.includes('/products/') ? productLink : null
+};
+assert.equal(domHelpers.relevantMutation({
+  type: "childList", target: unrelatedTarget, addedNodes: [insertedProductNode]
+}), true, "追加ノード内の商品リンクを監視対象にする");
+
 assert.ok(contentSource.includes("new MutationObserver(records =>"), "本番Content ScriptにMutationObserverを維持");
 assert.ok(contentSource.includes('attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]'),
   "監視対象属性を維持");
