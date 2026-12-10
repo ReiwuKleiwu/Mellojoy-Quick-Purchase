@@ -33,12 +33,12 @@ P1以下の順序・完了条件は正式ロードマップを参照する。PR 
 
 ## 現在進行中の作業
 
-- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：中核コード修正はPR #183でmainへ統合済み。現在はPR #184（Draft / Open / 未マージ）で、A041の学習ID不一致時に実購入経路がcart/add.jsへPOSTしないことをモック統合テストで追加検証中。
+- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：中核コード修正はPR #183でmainへ統合済み。現在はPR #184（Draft / Open / 未マージ）で、A041の学習ID不一致時に実購入経路がcart/add.jsへPOSTしないことをモック統合テストで追加検証中。 PR #184のRun #1265（run ID `48537889595`、head `18d8e1c6c54b283ade679dbb456d6668c58eb342`）はValidate success、Chromium E2E success、Package Extension skipped。
 - 対象ブランチ: `docs/p0-1-status-after-merge`（PR #184）。
 - PR #183で `extension/product-identity-utils.js` と `extension/product-json-collection-utils.js` の不一致時フォールバックを削除済み。PR #184は `scripts/test-batch-communication.mjs` の実購入経路モック統合テストを追加。
 - 登録済み／学習済みVariant IDが公式Product JSONに存在しない場合は、SKU・option・単一Variantへ再照合せず `variant-id-mismatch` で停止する。
 - 公式商品ページは確認でき、URLのvariant queryに `50556280537328` が含まれる。ただしProduct JSONのVariant配列は独立取得・照合できていないため、登録Variant IDの確定根拠にはしない。商品カタログのVariant IDは変更しない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
-- 次の段階はPR #184のCI・差分監査。これが完了してもA041のProduct JSON全Variant IDの独立確認は未完了。公式Product JSONを確認するまでカタログIDを変更せず、A041は `status: 未確認` / `enabledForPurchase: false` を維持する。
+- Run #1265で実購入経路モックテストを含むValidateとChromium E2Eは成功。今回の共有記録更新後の最新headにもCIを再実行し、成功を確認してからPR #184を統合する。これが完了してもA041のProduct JSON全Variant IDの独立確認は未完了。公式Product JSONを確認するまでカタログIDを変更せず、A041は `status: 未確認` / `enabledForPurchase: false` を維持する。
 
 ## 作業・変更のガードレール
 
