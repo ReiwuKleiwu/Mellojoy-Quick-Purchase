@@ -352,7 +352,7 @@
 - [x] AUD-009：PR #99の在庫優先判定を現行mainへ再設計してPR #140で反映、PR #63の手動画像取得制限をPR #139で反映、PR #53のD002公式画像割当をPR #141で反映。古い3 PRは重複マージせずクローズし、各PRのCI成功を確認。
 - [x] AUD-004：package.json / package-lock.jsonを追加し、CIをnpm ciで再現可能にする（main commit 5e018bf、Node.js 24 / Playwright 1.57.0固定、CI全3ジョブ成功）。
 - [x] AUD-006：Git管理下の全JS/MJS構文検査とManifest参照先・読み込み順の自動検証を追加（main commit 95499e2、CI全3ジョブ成功）。
-- [~] AUD-005：background.js / content.js / popup.js / validate.mjsの責務を可視化し、純粋関数・非購入UIから段階的に分割中（PR #150〜#158を反映。詳細はrepository-audit-2026-12-09.mdとaud005-responsibility-map.md）。
+- [~] AUD-005：大型ファイルの責務分割を継続中。Popupの状態・CSV・通信ログ・シリーズ・画像ライブラリを段階的に分割（PR #150〜#162）。Background / Content Script / validate.mjsの残作業は継続。詳細はrepository-audit-2026-12-09.mdとaud005-responsibility-map.md。
 - [ ] AUD-007：Checkout ObserverのMutation回数・inspect回数・テキスト解析時間を測定し、検知遅延を増やさず軽量化する。
 - [ ] AUD-008：監視通信量・CPU・検知からProduct JSON開始までのp50/p95を同時に測定し、リクエスト頻度を増やさず最適化する。
 
