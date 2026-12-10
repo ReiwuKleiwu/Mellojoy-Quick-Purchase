@@ -1,0 +1,9 @@
+# Local review uploads: do not add raw logs, screenshots, backups, or personal environment data.
+/review-upload/*
+!/review-upload/README.md
+
+# Node.js development dependencies and local npm cache.
+/node_modules/
+/.npm/
+/.playwright-browsers/
+/.tmp-e2e/
