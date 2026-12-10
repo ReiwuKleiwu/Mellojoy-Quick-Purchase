@@ -367,3 +367,39 @@ PR #184最終head: `07bef8427db6478002966ac7a6df6f9514a9c540`
 - Variant ID不一致時の停止ロジックと、cart/add.js POSTが発生しない統合テストはmainへ反映済み。
 - A041の公式Product JSON Variant配列を独立取得できていない。ページURLのvariant query `50556280537328`だけでは公式JSONとの一致を確定しない。
 - カタログA041は `status: 未確認` / `enabledForPurchase: false` のまま。Product JSONの全Variant ID確認とカタログ反映はユーザーのブラウザ情報が必要。
+
+
+## 2026-12-10 — P0-2 Checkout計測null / 0分離（PR #186）
+
+担当: ChatGPT  
+PR #186: Draft / Open / 未マージ  
+作業ブランチ: `fix/p0-2-checkout-null-zero`
+
+### 調査結果
+- Checkout区間計測で `Number(value) || null` が使われ、実測0msをnullへ変換していた。
+- Navigation Timingの正規化でも `Number(null) === 0` により未取得値が0へ化ける経路があった。
+- Popupの時間表示関数はnullを0msとして表示する。
+- Checkout timing値はJSONに保存される一方、CSV列にCheckout区間・Navigation Timingの多くが含まれていなかった。
+
+### 実装
+- `extension/checkout-timing-utils.js` を追加。未計測・取得不能・不正値はnull、実測0は0、負の時間は無効値としてnullに正規化。
+- BackgroundのCheckout区間時間、Navigation Timing、first response、通信ログ整形を共通関数へ統一。
+- Popupは実測0msを「0ms」、未計測値は表示しない。
+- Performance CSVにCheckout区間・Navigation Timing・navigation trace timing列を追加。JSON保存はnull/0をそのまま保持。
+- `manifest.json` / `package.json` / `package-lock.json` を `0.1.6` に同期。
+- `docs/performance-measurement.md` の計測定義を更新。
+
+### テストとCI
+- `scripts/test-checkout-timing.mjs`: null / undefined / 空文字 / 不正値 / 0 / 正数、区間計測、JSON保持、Popup helper、読み込み順を検証。
+- `scripts/test-checkout-navigation-trace.mjs`: Navigation Timingの実測0msと未計測nullを検証。
+- `scripts/test-popup-export-utils.mjs`: CSVで0は0、nullは空欄となることを検証。
+- `scripts/test-checkout-progress.mjs` と `scripts/test-detection.mjs`: 新しいhelperの読み込み順・Service Worker importScripts harnessを更新。
+- Run #1271 / run ID `48542007295`: Test product detection scenarios失敗。新しい `checkout-timing-utils.js` をtest harnessのimportScripts whitelistに追加して修正。
+- Run #1272 / run ID `48542137844`: Test popup CSV export utilities失敗。CSV parserがunquoteした値に対して引用符付き期待値を使っていたため、期待値を修正。
+- Run #1273 / run ID `48542242129`、head `376dafc1923df639092f56ce9df618f5fa3ddcd1`: Validate success（63/63）、Chromium E2E success（11/11）、Package Extension skipped。これは共有ドキュメント更新前のheadに対するCI。ドキュメント更新後の最新headで再実行が必要。
+
+### 影響範囲・非変更
+- 変更対象はCheckout計測・表示・CSV export・テスト・関連ドキュメントのみ。
+- 商品カタログ、Variant ID、画像、既存ログ、review-upload、Storage schema、購入判定・カートPOST・Checkout遷移ロジックは変更していない。
+- テストはオフライン/モックのみ。実ショップのカート・Checkout・注文・決済通信なし。
+- A041は売り切れのため公式Product JSON全Variant IDが未確認。カタログは `status: 未確認` / `enabledForPurchase: false` のまま。
