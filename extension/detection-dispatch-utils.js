@@ -151,7 +151,6 @@
       pendingDetectionMetrics = {};
       pendingDetectionForce = false;
       hasSentInitialDetectionSnapshot = false;
-      lastItemSignatures.clear();
     }
 
     return Object.freeze({ dispatch, reset });
