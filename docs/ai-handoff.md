@@ -3,50 +3,68 @@
 最終更新: 2026-12-10  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-このファイルを現在状態の引き継ぎ情報の正本とする。役割・標準手順は `docs/ai-collaboration-protocol.md`、過去の作業履歴は追記専用の `docs/ai-progress-log.md`、正式な優先順位・依存関係は最新mainの `docs/improvement-roadmap.md` を参照する。PR本文は概要・状態・本共有記録への案内に限定する。PR・CI状態は作業開始時にGitHubで再確認すること。
+このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は最新mainの `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 監査基準と現在位置
+## 最新main・CI
 
-- 最新main: `276487d60eacd0402bf01ed00461e9217c3c96ea`（PR #184 Squash Merge後）。
-- 共有文書はPR #181でmainへ統合済み。PR #181は2026-12-10にSquash Merge済み（merge commit `844b29159a99c8bb17b31873221ed5b8b9653cd5`）。
-- PR #181の最終head `dba2ad4da0c718aad0e791cd79ea41ac8207d671` のActions Run #1255（run ID `48536074129`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。PR #181はこのCI確認後にSquash Merge済み。
-- PR #183はhead `599902c781d96b1eaf260b0857c116d946779ac9` でRun #1258（run ID `48536852469`）のValidate・Chromium E2Eがsuccess、Package Extensionはskipped。2026-12-10にSquash Merge済み（merge commit `2965d95434649ea59ddc15ed958016adb54c88d4`）。
-- PR #183 merge後のmain Run #1260（run ID `48537113993`）はValidate・Chromium E2E・Package Extensionすべてsuccess。Artifact `Mellojoy-Quick-Purchase-0.1.5`（137,686 bytes）を生成。
-- PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
-- PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
-- PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
-- PR #156（Variant不一致E2E）はOpen・非Draft・未マージ。Validate成功、Chromium E2E失敗、Package Extensionスキップ（run 48315605153）。base SHA `8fd3f952e23dd2178565f469bd90b78ce00d187e` は現在のmainと異なる。P0-1の完了根拠として扱わず、失敗原因・現行mainとの差分の独立確認が必要。
-- PR #174（batch preflight分離）はOpen・非Draft・未マージ。Validate・Chromium E2E・Package Extensionは確認時点でqueued（run 48486753517）。base SHA `938d5905caf28ab8739338890a08d950353fa65c` は現在のmainと異なる。P0-4は検証完了扱いにしない。
-- PR #178（購入・Checkout診断強化）はDraft / Open / 未マージ。Validate・Chromium E2E失敗、Package Extensionスキップ（run 48490614304）。base SHA `938d5905caf28ab8739338890a08d950353fa65c` は現在のmainと異なる。
-- mainの最新SHAではValidate・Chromium E2E・Package Extensionが失敗記録（run 48494280077）。本記録では失敗原因ログを再調査していないため、既存のロードマップ記載どおり原因未確定として扱う。
+- 最新main（PR #185 Squash Merge後）: `c8ce1b0d11e20d1a349baaf4078ff7b504f8fa2f`
+- main Run #1269 / run ID `48540273221`: Validate success（63? main時点のworkflow 62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。
+- Artifact `Mellojoy-Quick-Purchase-0.1.5` を生成。PR #186で拡張バージョンを0.1.6へ上げる予定。
+- PR #181・#183・#184・#185はSquash Merge済み。PR #183/#184でP0-1のコード安全対策と実購入経路モックテストがmainへ反映された。
+- 共有handoffの過去記録はmain SHAが古いまま残っていたため、本PRで現在状態へ同期している。
 
-## 正式ロードマップの未完了優先順位（main基準）
+## P0の現在状態
 
-`docs/improvement-roadmap.md` の優先順位をそのまま適用する。優先順位の変更は行っていない。
+### P0-1 A041 Variant ID不一致時の停止
 
-1. **P0 — A041 Variant ID不一致時のフォールバック禁止・照合根拠確認。** 公式情報を確認するまでカタログIDを変更しない。PR #156は関連する不一致E2Eを含むが、OpenかつChromium E2E失敗・古いbaseのため完了根拠ではない。
-2. **P0 — Checkout計測のnull / 0分離。**
-3. **P0 — Checkout URL・セッション識別情報のログ保管見直し。** 既存ログや追跡データは保全確認前に書き換えない。
-4. **P0 — PR #174の購入事前確認分離の検証。** PR #174の最新mainとの差分とqueuedのCI結果が未解決。
+- **コードと回帰テストはmain反映済み**（PR #183/#184）。
+- 学習済み／登録済みVariant IDが公式Product JSONと不一致なら `variant-id-mismatch` で停止し、SKU・option・単一Variantへの再照合をしない。
+- mocked `startBatchPurchase` 統合テストで、A041の不一致ケースが停止し `cart/add.js` POST 0件であることを確認済み。
+- A041の公式商品ページは現在売り切れ。公式Product JSONのVariant配列全件を取得・照合できていないため、ページURLのvariant queryだけで登録IDを確定しない。
+- **A041は `status: 未確認` / `enabledForPurchase: false` のまま。** カタログ・Variant ID・商品URL・画像は変更しない。再販時に公式JSONを取得できた場合のみ照合する。現時点でユーザーの作業は不要。
 
-P1以下の順序・完了条件は正式ロードマップを参照する。PR #179の未マージ提案でmain上の優先順位を置き換えない。
+### P0-2 Checkout計測のnull / 0分離
 
-## 現在の状態
+- PR #186: [Checkout timing null/zero](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/186)、Draft / Open / 未マージ。
+- 実装内容: 共通 `checkout-timing-utils.js`、区間計測・Navigation Timingのnull/0保持、Popup表示、JSON/CSV出力、focused tests。
+- extension / package / lockfileは `0.1.6` に同期。
+- PR head `376dafc1923df639092f56ce9df618f5fa3ddcd1` より前のRun #1273（run ID `48542242129`）はValidate success（63/63）、Chromium E2E success（11/11）、Package Extension skipped。共有ドキュメント更新でheadが変わったため、**最新headに対するCI再確認が必要**。
+- Run #1271/#1272の失敗は、それぞれテストハーネスのimportScripts whitelist不足、CSV parser assertionの期待値誤り。修正後のRun #1273は成功。
 
-- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：中核コード修正はPR #183、実購入経路のcart/add.js POST禁止テストはPR #184でmainへ統合済み。
-- PR #183 merge commit: `2965d95434649ea59ddc15ed958016adb54c88d4`。PR #184 merge commit: `276487d60eacd0402bf01ed00461e9217c3c96ea`。
-- PR #184最終head `07bef8427db6478002966ac7a6df6f9514a9c540` のRun #1266（run ID `48538427732`）はValidate success、Chromium E2E success、Package Extension skipped。
-- PR #184 merge後のmain Run #1267（run ID `48538774885`）はValidate success（62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。Artifact `Mellojoy-Quick-Purchase-0.1.5`（137,686 bytes、artifact ID `16402386876`）を生成。
-- PR #183で `extension/product-identity-utils.js` と `extension/product-json-collection-utils.js` の不一致時フォールバックを削除。登録済み／学習済みVariant ID不一致は `variant-id-mismatch` で停止し、SKU・option・単一Variantへの再照合をしない。
-- PR #184で `scripts/test-batch-communication.mjs` にA041の実購入経路モック統合テストを追加。単一Variant・SKU一致・学習ID不一致でも処理が停止し、`cart/add.js` POSTが0件であることを検証。
-- 公式商品ページのURLのvariant queryには `50556280537328` が含まれる。ただしProduct JSONのVariant配列は独立取得・照合できていないため、登録Variant IDの確定根拠にはしない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
-- **ユーザー作業待ち**：A041の公式Product JSON全Variant IDを確認する。公式JSONを照合するまでカタログを変更せず、A041は `status: 未確認` / `enabledForPurchase: false` を維持する。
+### P0-3 Checkout URL・セッション識別情報のログ保管
 
-## 作業・変更のガードレール
+- 未着手。既存ログ・export・診断・backup経路を継続監査する。
+- 予備監査で、`CHECKOUT_PROGRESS` の `pageUrl: location.href` はbackground側で保存されていないこと、navigation traceはhost/route classのみを記録することを確認。
+- **要修正候補:** `background.js` の `checkoutProgressDiagnostics.senderRoute` が `origin + pathname` を保存する。Shopify checkoutのpathnameに識別子が含まれる可能性があるため、route class等に置き換える。過去のローカル診断・review-uploadファイルは保全確認前に削除・書換えしない。
+- 生URL、query、fragment、パス中token、session IDが通常ログ・JSON/CSV export・バックアップ・Gitへ残らないことを確認し、モック回帰テストを追加する。
 
-- 専用ブランチとPRを使用する。ユーザーの明示承認なしにマージしない。
-- 商品台帳、画像、既存review-uploadデータ、ローカルデータを保護する。
-- Variant ID不一致・曖昧さがあれば停止する。
-- 自動化はCheckoutページへの遷移まで。注文確定・決済は自動化しない。
-- 購入フローのテストはモックのみ。実サイトのカート追加・Checkout・注文・決済通信は禁止。
-- テスト未実施、CI未実行、ログ未取得を成功扱いしない。
+### P0-4 PR #174購入preflight分離
+
+- PR #174はOpen / 非Draft / 未マージ。head `59fe07a2a7dad6cf68d31226a660c97ea98c2912`、base `938d5905caf28ab8739338890a08d950353fa65c` は古い。
+- 最新mainとの差分・依存関係・テストを再確認し、必要なら専用ブランチで最新mainへ安全に再構成する。preflightが読み取り専用であること、購入session所有権・POST回数・キャンセル・generation guardを重点確認する。検証前にマージしない。
+
+## その他のOpen PR（作業開始時に再確認）
+
+- #179 roadmap ledger update: Open / non-Draft、base古い。
+- #180 AUD-005 A5-1調査: Draft / Open、base古い。
+- #182 batch manual cancellation regression: Draft / Open、base古い。
+- #178 purchase/checkout diagnostics hardening: Draft / Open、base古い・過去CI失敗あり。
+- #156 Variant mismatch E2E: Open / non-Draft、base古い・過去Chromium E2E失敗あり。P0-1完了根拠として扱わない。
+
+## 次の作業順
+
+1. PR #186の最新head CI・差分監査を完了し、問題なければSquash Merge。mainのValidate / Chromium E2E / Package ExtensionとZIP artifactを確認。
+2. P0-3のログ保管経路を独立PRで監査・修正。既存ログとreview-uploadの保全は維持。
+3. P0-4 PR #174を最新main基準で再検証。
+4. AUD-002のPC別バックアップ・SHA-256・復元確認。
+5. AUD-005残作業、HTML重複取得、キャッシュ計測、Product JSON画像欠落をロードマップ順に進める。
+6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
+
+## ガードレール
+
+- 商品台帳・Variant ID・画像・既存追跡データ・ローカルデータを保護する。明示的な作業範囲外の削除・上書き・再生成は禁止。
+- Variant ID不一致・曖昧さ・在庫不明なら停止。類似度だけで商品を選ばない。
+- 自動化はCheckout画面への遷移まで。注文確定・本人認証・決済は自動化しない。
+- 購入テストはmock/fixtureのみ。実ショップのcart/add.js、Checkout、注文、決済への通信は禁止。
+- force push・履歴書換えは禁止。PRは独立監査後にSquash Mergeし、ユーザーが明示的に許可した場合のみマージする。
+- CIのsuccess / failure / skipped / not runを区別し、skipを成功扱いしない。
