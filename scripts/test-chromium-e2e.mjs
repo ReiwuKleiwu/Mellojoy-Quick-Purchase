@@ -418,7 +418,11 @@ try {
   assert.equal(cartPostCount - a035PostCountBefore, 1, "A035 fallback success must add exactly one cart item");
   assert.deepEqual(cartAddPayloads.at(-1), { items: [{ id: 49705257763056, quantity: 1 }] },
     "A035 must add only the exact catalog Variant ID");
-  assert.ok(cartReadCount >= 4, "A035 must have its cart checked before and after adding");
+  assert.ok(Number(a035Success.cartVerifiedAt) > 0, "A035 must complete post-add cart verification before checkout");
+  assert.equal(a035Success.cartSku, "A035", "A035 checkout must be based on the verified A035 cart item");
+  assert.equal(a035Success.cartQuantity, 1, "A035 cart verification must confirm exactly one item");
+  assert.ok(a035Success.candidateResults?.some(item => item.code === "A035" && item.status === "checkout-ready"),
+    "A035 candidate must reach checkout-ready only after successful cart verification");
   // A visible error while the queue is active must stop the session without a retry.
   checkoutQueueScenario = "error";
   const postsBeforeQueueError = cartPostCount;
