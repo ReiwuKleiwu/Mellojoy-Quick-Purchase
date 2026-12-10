@@ -4,7 +4,7 @@ import vm from "node:vm";
 const source = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const utils = vm.runInNewContext(source + "\nglobalThis.MellojoyPopupStateUtils");
 const { productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
-  syncPurchaseFlags, canResetPurchase, sessionLabel } = utils;
+  syncPurchaseFlags, canResetPurchase, sessionLabel, buildProductSeriesEntries } = utils;
 
 const flagFixture = [
   { code: "A001", status: "未確認" },
@@ -47,6 +47,22 @@ assert.deepEqual(JSON.parse(JSON.stringify(groups[0].variants.map(x=>x.code))),[
 assert.equal(groups[0].name,"A001");
 assert.equal(groups[1].variants.length,0);
 assert.deepEqual(JSON.parse(JSON.stringify(groups[2].variants.map(x=>x.code))),["Z001"]);
+
+const seriesEntries = buildProductSeriesEntries(
+  [{ code: "A001", name: "登録済みシリーズ" }, { code: "Z999", name: "空シリーズ" }],
+  [
+    { code: "A001-1", parentCode: "A001", name: "A001-1 派生" },
+    { code: "Z002-2", parentCode: "Z002", name: "Z002 公式商品 Z002-2" },
+    { code: "A002-1", parentCode: "A002", name: "A002 もちもち A002-1" },
+    { code: "Z002-1", parentCode: "Z002", name: "Z002 公式商品 Z002-1" }
+  ]
+);
+assert.deepEqual(JSON.parse(JSON.stringify(seriesEntries.map(item => [item.code, item.name, Boolean(item.inferred)]))), [
+  ["A001", "登録済みシリーズ", false],
+  ["A002", "A002 もちもち", true],
+  ["Z002", "Z002 公式商品", true],
+  ["Z999", "空シリーズ", false]
+], "登録済みシリーズを優先し、候補から未登録親を推定してコード順に並べる");
 const slots=normalizePrioritySlots(["A001-2",{groupCode:"Z001",variantCode:"Z001"}],candidates);
 assert.deepEqual(JSON.parse(JSON.stringify(slots)),[
  {groupCode:"A001",variantCode:"A001-2"},{groupCode:"Z001",variantCode:"Z001"},{groupCode:"",variantCode:""}
