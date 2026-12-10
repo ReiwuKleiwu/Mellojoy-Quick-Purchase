@@ -57,6 +57,8 @@ assert.ok(background.includes("senderHostClass: senderLocation.hostClass"));
 assert.ok(background.includes("senderRouteClass: senderLocation.routeClass"));
 assert.ok(!background.includes("return url.origin + url.pathname"), "diagnostics no longer persist raw origin/path");
 assert.ok(background.includes("await sanitizeStoredCheckoutProgressDiagnostics();"), "legacy local diagnostics are redacted on install/update and startup");
+assert.ok(background.includes('chrome.runtime.onInstalled.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
+assert.ok(background.includes('chrome.runtime.onStartup.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
 assert.ok(!progress.includes("pageUrl: location.href"), "Checkout content script no longer sends its full URL");
 assert.ok(popupHtml.indexOf("checkout-navigation-trace-utils.js") < popupHtml.indexOf("backup-utils.js"), "backup loads the sanitizer before use");
 
