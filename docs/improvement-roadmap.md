@@ -348,15 +348,16 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。
 - PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
 
-## 12. 直近の実行順
+## 12. 直近の実行順（2026-12-10更新）
 
-1. PR #174のローカル検証を完了し、購入経路の安全性を確認する。
-2. AUD-002のPC別バックアップ・SHA-256・復元確認を進める。データ保全が終わるまで既存追跡ファイルを変更しない。
-3. P0-1 A041 Variant照合の不一致時停止を独立PRで修正する。
-4. P0-2 Checkout計測のnull / 0分離を独立PRで修正する。
-5. P0-3 Checkout URL等のログ保管監査・修正を行う。
-6. AUD-005のMutationObserver等の残作業を最新main基準で再設計する。
-7. HTML取得・キャッシュ計測・画像情報欠落を調査する。
-8. Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
-9. P2のObserver・監視通信・CPU改善を計測ベースで進める。
-10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
+1. **PR #175の統合ロードマップをSquash Mergeする。** 完了（merge commit: 8cd2eabadcb63259078fe8d61ff93c3a8c5ad9e1）。
+2. **PR #174のローカル検証を完了する。** 未完了。GitHub Actionsはrunner未起動のため成功扱いにせず、最新mainとの差分・読み込み順・重点テスト・Chromium E2Eを確認する。ブランチが古くmergeable=falseのため、ローカルで最新mainへ安全にrebaseしてから検証する。
+3. **P0-1 A041 Variant照合の不一致時停止を独立PRで修正する。** 登録済み／学習済みVariant IDが公式JSONに存在しない場合、単一Variantへの再解決を禁止し、カートPOSTが発生しない回帰テストを追加する。
+4. **P0-2 Checkout計測のnull / 0分離を独立PRで修正する。** JSON・CSV・UIの全経路で未計測と実測0msを区別する。
+5. **P0-3 Checkout URL等のログ保管監査・修正を行う。** 生URL・query・fragment・セッション識別子を通常ログへ保存しない。既存ログはAUD-002の保全条件を守って調査する。
+6. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
+7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
+8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
+9. Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
+10. P2のObserver・監視通信・CPU改善を計測ベースで進める。
+11. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
