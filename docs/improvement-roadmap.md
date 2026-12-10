@@ -350,9 +350,9 @@
 - [~] AUD-002：PR #135で新規review-uploadファイルのGit混入防止と安全な共有手順を整備済み。既存追跡4データファイルの構造・サイズ・限定スキャンをdocs/review-upload-inventory-2026-12-09.mdに記録。PC上の別保管確認後に追跡解除の可否を判断し、履歴変更は別途明示合意がある場合のみ。
 - [x] AUD-003：PR #137・#138をSquash Merge。README・仕様書・テスト計画・性能計測ガイドを現行のVariant ID優先照合・在庫鮮度・カート全体検証へ統一し、PR CI / main CI成功を確認。
 - [x] AUD-009：PR #99の在庫優先判定を現行mainへ再設計してPR #140で反映、PR #63の手動画像取得制限をPR #139で反映、PR #53のD002公式画像割当をPR #141で反映。古い3 PRは重複マージせずクローズし、各PRのCI成功を確認。
-- [ ] AUD-004：package.json / package-lock.jsonを追加し、CIをnpm ciで再現可能にする。
-- [ ] AUD-006：全JS構文検査とManifest参照先・読み込み順の自動検証を追加する。
-- [ ] AUD-005：background.js / content.js / popup.js / validate.mjsの責務を可視化し、純粋関数・非購入UIから段階的に分割する。
+- [x] AUD-004：package.json / package-lock.jsonを追加し、CIをnpm ciで再現可能にする（main commit 5e018bf、Node.js 24 / Playwright 1.57.0固定、CI全3ジョブ成功）。
+- [x] AUD-006：Git管理下の全JS/MJS構文検査とManifest参照先・読み込み順の自動検証を追加（main commit 95499e2、CI全3ジョブ成功）。
+- [~] AUD-005：background.js / content.js / popup.js / validate.mjsの責務を可視化し、純粋関数・非購入UIから段階的に分割中（PR #150〜#158を反映。詳細はrepository-audit-2026-12-09.mdとaud005-responsibility-map.md）。
 - [ ] AUD-007：Checkout ObserverのMutation回数・inspect回数・テキスト解析時間を測定し、検知遅延を増やさず軽量化する。
 - [ ] AUD-008：監視通信量・CPU・検知からProduct JSON開始までのp50/p95を同時に測定し、リクエスト頻度を増やさず最適化する。
 
@@ -370,4 +370,4 @@
 - main CI確認：
   - PR #140後：run 48298473108、validate / chromium-e2e / package-extension成功、ZIP artifact 16280989484（128,147 bytes）。
   - PR #141後：run 48299042716、validate / chromium-e2e / package-extension成功、ZIP artifact 16281107530（128,295 bytes）。
-- **次項目：AUD-004（package.json / package-lock.jsonとnpm ciへの移行）**。AUD-002のPC上の別保管確認は引き続きユーザー作業待ち。
+- **次項目：AUD-005のPopup / Content Scriptの段階的分割を継続**。AUD-002のPC上の別保管確認は引き続きユーザー作業待ち。
