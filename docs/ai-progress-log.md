@@ -281,3 +281,39 @@ GitHub Actions: Run #1257 / run ID `48536558563`
 - ローカルNodeテストは未実施。Validate / Chromium E2EはGitHub Actionsで実行。
 - 商品カタログ、Variant ID、画像、Storage schema、ローカルログ、既存追跡データは変更していない。
 - 実店舗のカート・Checkout・注文・決済通信は行っていない。
+
+
+
+## 2026-12-10 — PR #183 Merge・main CI確認・P0-1実購入経路テスト追加
+
+担当: ChatGPT  
+PR #183: Merged  
+Merge commit: `2965d95434649ea59ddc15ed958016adb54c88d4`  
+PR #183最終head: `599902c781d96b1eaf260b0857c116d946779ac9`
+
+### PR #183とmain反映
+- Run #1258 / run ID `48536852469`: Validate success、Chromium E2E success、Package Extension skipped。
+- main Run #1260 / run ID `48537113993`: Validate success（62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。
+- Artifact `Mellojoy-Quick-Purchase-0.1.5`（137,686 bytes、artifact ID `16401840696`）生成を確認。
+- main上の `product-identity-utils.js` と `product-json-collection-utils.js` を再取得し、学習Variant ID不一致時のフォールバックコードが残っていないことを確認。
+- mainのA041カタログ行は `status: 未確認` / `enabledForPurchase: false` のまま。Variant ID・商品URL・画像の変更なし。
+
+### P0-1の残作業を再確認
+正式ロードマップの完了条件には「Variant ID不一致時にcart/add.js POSTが発生しないこと」の実購入経路テストが含まれる。PR #183はresolver単位の回帰テストを追加したが、mocked batch communicationで学習ID不一致を実際の開始関数に通す統合テストが未追加だったため、完了扱いにしない。
+
+### 実施中 — PR #184
+- PR #184用ブランチ `test/a041-learned-id-cart-stop` を作成。
+- `scripts/test-batch-communication.mjs` にA041 fixtureを追加。公式Product JSONのVariantは1件、SKUはA041一致、学習済みVariant IDは意図的に不一致とする。
+- 実際の `startBatchPurchase` 関数をモック通信で実行し、処理全体が停止し `cart/add.js` POSTが0件であること、A041の商品別結果も停止であることを検証する。
+- 通信はすべてmock。実店舗のカート・Checkout・注文・決済へ接続しない。
+
+### A041公式情報・ユーザー作業待ち
+- 公式商品ページのURLにvariant query `50556280537328` があることは確認できた。
+- Product JSON endpointのVariant配列を独立取得できていないため、query値だけで登録Variant IDを確定しない。
+- A041は `status: 未確認` / `enabledForPurchase: false` のまま。公式Product JSON全Variant IDの照合とカタログ反映は未実施。
+- PR #184のCI・独立監査後、Product JSONの取得・照合にユーザーのブラウザ操作が必要な場合は、その手順を案内する。
+
+### 未検証
+- PR #184のCIは未実行。
+- ローカルNodeテストは未実施。PR #184のGitHub Actionsで検証予定。
+- A041の公式Product JSON Variant配列は未確認。
