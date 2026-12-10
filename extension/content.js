@@ -468,6 +468,7 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
+    let addStatus = 0, addResponseItemCount = 0, addError = "";
     let manualCancelRequested = false;
     let activeBatchRegistration = null;
     let preflightController = null;
@@ -540,7 +541,6 @@
       phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
-      let addStatus = 0, addResponseItemCount = 0, addError = "";
       assertPurchaseGeneration();
       addAttempted = true;
       const cartAddStartedAt = performance.now();
@@ -625,6 +625,10 @@
         source: "purchase-flow",
         status: "stopped",
         reason,
+        failureError: String(error?.message || error).slice(0, 240),
+        cartAddStatus: addStatus,
+        cartAddResponseItems: addResponseItemCount,
+        cartAddError: addError,
         cartProcessMs: performance.now() - purchaseStartedAt,
         ...phaseMetrics,
         batchCount: verifiedCandidates.length,
