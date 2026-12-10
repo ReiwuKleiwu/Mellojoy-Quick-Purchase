@@ -1107,7 +1107,7 @@
   }
   const observer = new MutationObserver(records => {
     if (!records.some(relevantMutation)) return;
-    const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
+    const clock = japanClock();
     const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(stateCache, clock);
     if (!monitorControl.isOwner() || !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(stateCache, clock)) return;
     if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
