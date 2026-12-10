@@ -443,3 +443,27 @@ PR #187: Draft / Open / 未マージ
 - 商品カタログ、Variant ID、画像、既存Performance JSON/CSV、review-upload、Storage schema、購入判定、カート追加処理は変更していない。
 - 既存 `checkoutProgressDiagnostics` はURL/session関連フィールドのみredactし、その他のイベント情報を保持する。
 - テストはdummy fixtureのみ。実ショップのカート・Checkout・注文・決済通信なし。
+
+
+## 2026-12-10 — PR #187 P0-3 Checkout URL redaction main反映
+
+担当: ChatGPT  
+PR #187: Squash Merged  
+Merge commit: `77066513a7892b7bc06d7d77307cb61c2ff613d3`
+
+### 実装・検証
+- `checkoutProgressDiagnostics.senderRoute` のraw origin/path保存を廃止し、host/route classのみ保存。
+- Extension update / startup時に既存ローカル診断配列を非破壊でredact。状態・時刻・理由・senderTabId等は保持。
+- Checkout progress messageからfull `location.href` を削除。
+- Full Backup export / validation / mergeで旧診断記録のURL・session関連フィールドをredact。
+- Dummy fixtureテストでlocal migration、backup export/import/merge、full URL送信除去を検証。
+- PR Run #1284 / run ID `48545465616`: Validate success（64/64）、Chromium E2E success（11/11）、Package Extension skipped。
+- main Run #1285 / run ID `48545695412`: Validate success（64/64）、Chromium E2E success（11/11）、Package Extension success（6/6）。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`（139,213 bytes、artifact ID `16406011631`）生成。
+- 途中のRun #1279/#1280/#1283の失敗はテスト／fixtureの不備を修正し、最終Run #1284/#1285で成功。実装の回帰は確認されていない。
+
+### review-upload既存データ監査（read-only）
+- Public repoの `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` にCheckoutの `senderRoute` pathが2件存在。
+- 同Full BackupにsessionId/tokenフィールドは見つからなかった。2026-12-09 Full Backup、Performance JSON/CSV、Product JSON snapshotsではCheckout pathは見つからなかった。
+- 既存バックアップ・performance logs・CSV・Product JSON snapshotsは変更・削除していない。Git履歴も変更していない。
+- 対象Full Backupはpublic repoで公開状態のまま。Checkout pathがセッション識別情報を含む可能性があるため、ユーザーに独立PCバックアップとSHA-256確認を依頼する。保全と対応範囲の明示判断後に別PRで扱う。

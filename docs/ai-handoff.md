@@ -7,10 +7,11 @@
 
 ## 最新main・CI
 
-- 最新main（PR #186 Squash Merge後）: `32501317b3121648334d94f61c53b6ee05e4ad3d`
-- main Run #1278 / run ID `48543233473`: Validate success（63/63）、Chromium E2E success（11/11）、Package Extension success（6/6）。
-- Artifact `Mellojoy-Quick-Purchase-0.1.6`（138,441 bytes、artifact ID `16403726941`）生成。
-- PR #181・#183・#184・#185・#186はSquash Merge済み。P0-1コード／実購入経路モックテスト、P0-2 Checkout null/0分離はmain反映済み。
+- 最新main: `77066513a7892b7bc06d7d77307cb61c2ff613d3`（PR #187 Squash Merge後）
+- main Run #1285 / run ID `48545695412`: Validate success（64/64）、Chromium E2E success（11/11）、Package Extension success（6/6）。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`（139,213 bytes、artifact ID `16406011631`）生成。
+- PR #181・#183・#184・#185・#186・#187はSquash Merge済み。
+- P0-1のコード安全対策／実購入経路mock test、P0-2のCheckout null/0分離、P0-3のCheckout診断URL redactionはmain反映済み。
 
 ## P0の現在状態
 
@@ -24,19 +25,18 @@
 
 ### P0-2 Checkout計測のnull / 0分離
 
-- PR #186 Merged、merge commit `32501317b3121648334d94f61c53b6ee05e4ad3d`。
-- 未計測／取得不能はnull、実測0msは0として、Background・Navigation Timing・Popup・JSON・CSVで区別。
-- main Run #1278: Validate 63/63 success、Chromium E2E 11/11 success、Package Extension 6/6 success。Artifact `0.1.6` を確認。
+- PR #186 Merged。未計測／取得不能はnull、実測0msは0として、Background・Navigation Timing・Popup・JSON・CSVで区別。
+- main Run #1278: Validate 63/63 success、Chromium E2E 11/11 success、Package Extension 6/6 success。Artifact `0.1.6` 確認済み。
 
 ### P0-3 Checkout URL・セッション識別情報のログ保管
 
-- PR #187: Draft / Open / 未マージ。作業ブランチ `fix/p0-3-checkout-log-privacy`。
-- 修正: `checkoutProgressDiagnostics.senderRoute` に生pathnameを保存せずhost/route classだけを保存。Extension update/startup時に既存診断配列をredactし、状態・時刻・理由・tab ID等は保持。
-- Checkout progress messageからfull `location.href` を削除。Full Backup export・validation・mergeも旧診断記録をredact。
-- PR head `c0f0a9c03d3dde6f60592f7aacc7b317e2d4732f` のRun #1281（run ID `48544781416`）はValidate success（64/64）、Chromium E2E success（11/11）、Package Extension skipped。共有記録更新後の最新headで再実行が必要。
-- Run #1279はbackup utilityのundefined配列処理、Run #1280は古いCheckout progressテスト期待値で失敗。いずれも修正済み、Run #1281で成功。
+- PR #187 Merged、merge commit `77066513a7892b7bc06d7d77307cb61c2ff613d3`。
+- 新規Checkout診断はhost/route classのみ保存。content scriptからbackgroundへのfull `location.href` 送信を削除。
+- Extension update/startup時に既存ローカル `checkoutProgressDiagnostics` をredact。状態・時刻・理由・tab ID等を保持。
+- Full Backup export・validation・mergeでも旧診断記録のURL/session fieldsをredact。
+- main Run #1285: Validate 64/64 success、Chromium E2E 11/11 success、Package Extension 6/6 success。Artifact `0.1.7` 確認済み。
 - **重要な既存データの発見:** リポジトリはpublic。追跡済み `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` にCheckoutの `senderRoute` pathが2件含まれる。sessionId/tokenフィールドは見つかっていない。2026-12-09 Full Backup、Performance JSON/CSV、Product JSON snapshotsではCheckout pathは見つかっていない。
-- 既存バックアップはユーザーデータ保全のため変更・削除していない。**ユーザー作業待ち:** 独立したPCバックアップとSHA-256を確認し、現行mainからのファイル削除とGit履歴からの除去要否を判断する。force push／履歴書換えは明示承認なしに行わない。
+- 既存バックアップは保全のため変更・削除していない。**ユーザー作業待ち:** 対象ファイルを独立したPCバックアップへコピーし、SHA-256で一致を確認する。その後、現行mainからのファイル削除とGit履歴からの除去要否を判断する。force push／履歴書換えは明示承認なしに行わない。
 
 ### P0-4 PR #174購入preflight分離
 
@@ -53,12 +53,11 @@
 
 ## 次の作業順
 
-1. PR #187の最新head CI・差分監査を完了し、問題なければSquash Merge。mainの3ジョブと0.1.7 ZIPを確認。
-2. ユーザーが公開済みFull Backupの独立PC保全・SHA-256を確認し、現行mainからの削除とGit履歴対応の範囲を判断する。
-3. P0-4 PR #174を最新main基準で再検証。
-4. AUD-002のPC別バックアップ・SHA-256・復元確認。
-5. AUD-005残作業、HTML重複取得、キャッシュ計測、Product JSON画像欠落をロードマップ順に進める。
-6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
+1. **ユーザー作業:** 既存公開Full Backupの独立PC保全とSHA-256確認。対象ファイルの現行mainからの削除、およびGit履歴からの除去要否を決める。
+2. P0-4 PR #174を最新main基準で再検証。
+3. AUD-002のPC別バックアップ・SHA-256・復元確認。
+4. AUD-005残作業、HTML重複取得、キャッシュ計測、Product JSON画像欠落をロードマップ順に進める。
+5. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
 
 ## ガードレール
 
