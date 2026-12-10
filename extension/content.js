@@ -237,6 +237,8 @@
       timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
     }).format(new Date());
   }
+  const { hasFreshDetectionSourcePair, mergeDetectionSnapshots } =
+    globalThis.MellojoyDetectionAggregationUtils;
   const detectionDispatchController = globalThis.MellojoyDetectionDispatchUtils.createDetectionDispatchController({
     sendMessage: message => chrome.runtime.sendMessage(message),
     hasFreshDetectionSourcePair,
