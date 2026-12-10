@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const {
   productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
-  syncPurchaseFlags, canResetPurchase, sessionLabel
+  syncPurchaseFlags, canResetPurchase, sessionLabel, buildProductSeriesEntries
 } = globalThis.MellojoyPopupStateUtils;
 const CODE_PATTERN = /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/i;
 
