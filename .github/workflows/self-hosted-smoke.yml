@@ -1,0 +1,30 @@
+name: Self-hosted runner smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-hosted-runner-smoke
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate manifest and product catalog
+    runs-on: [self-hosted, Windows, X64, mellojoy-ci]
+    timeout-minutes: 10
+    steps:
+      - name: Check out trusted repository code
+        uses: actions/checkout@v7
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Validate manifest and product catalog
+        run: npm run validate
