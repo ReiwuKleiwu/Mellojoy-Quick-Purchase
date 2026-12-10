@@ -18,7 +18,8 @@
     "test:popup-series-ui": "node scripts/test-popup-series-ui.mjs",
     "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
-    "test:monitor-control": "node scripts/test-monitor-control-utils.mjs"
+    "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
+    "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
