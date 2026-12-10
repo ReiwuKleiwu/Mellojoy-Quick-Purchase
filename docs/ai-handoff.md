@@ -7,9 +7,11 @@
 
 ## 監査基準と現在位置
 
-- 最新main: `844b29159a99c8bb17b31873221ed5b8b9653cd5`（PR #181 Squash Merge後）。
+- 最新main: `2965d95434649ea59ddc15ed958016adb54c88d4`（PR #183 Squash Merge後）。
 - 共有文書はPR #181でmainへ統合済み。PR #181は2026-12-10にSquash Merge済み（merge commit `844b29159a99c8bb17b31873221ed5b8b9653cd5`）。
 - PR #181の最終head `dba2ad4da0c718aad0e791cd79ea41ac8207d671` のActions Run #1255（run ID `48536074129`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。PR #181はこのCI確認後にSquash Merge済み。
+- PR #183はhead `599902c781d96b1eaf260b0857c116d946779ac9` でRun #1258（run ID `48536852469`）のValidate・Chromium E2Eがsuccess、Package Extensionはskipped。2026-12-10にSquash Merge済み（merge commit `2965d95434649ea59ddc15ed958016adb54c88d4`）。
+- PR #183 merge後のmain Run #1260（run ID `48537113993`）はValidate・Chromium E2E・Package Extensionすべてsuccess。Artifact `Mellojoy-Quick-Purchase-0.1.5`（137,686 bytes）を生成。
 - PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
 - PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
 - PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
@@ -31,12 +33,12 @@ P1以下の順序・完了条件は正式ロードマップを参照する。PR 
 
 ## 現在進行中の作業
 
-- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：PR #183（Draft / Open / 未マージ）で実装・回帰テストを進行中。CI Run #1257（run ID `48536558563`、head `b1d93dc31725a36d7d7a8b728f0da2fa4c12ca4c`）はValidate success、Chromium E2E success、Package Extension skipped。
-- 対象ブランチ: `fix/strict-learned-variant-id`
-- 対象: `extension/product-identity-utils.js`、`extension/product-json-collection-utils.js`、関連テスト。
+- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：中核コード修正はPR #183でmainへ統合済み。現在はPR #184（Draft / Open / 未マージ）で、A041の学習ID不一致時に実購入経路がcart/add.jsへPOSTしないことをモック統合テストで追加検証中。 PR #184のRun #1265（run ID `48537889595`、head `18d8e1c6c54b283ade679dbb456d6668c58eb342`）はValidate success、Chromium E2E success、Package Extension skipped。
+- 対象ブランチ: `docs/p0-1-status-after-merge`（PR #184）。
+- PR #183で `extension/product-identity-utils.js` と `extension/product-json-collection-utils.js` の不一致時フォールバックを削除済み。PR #184は `scripts/test-batch-communication.mjs` の実購入経路モック統合テストを追加。
 - 登録済み／学習済みVariant IDが公式Product JSONに存在しない場合は、SKU・option・単一Variantへ再照合せず `variant-id-mismatch` で停止する。
 - 公式商品ページは確認でき、URLのvariant queryに `50556280537328` が含まれる。ただしProduct JSONのVariant配列は独立取得・照合できていないため、登録Variant IDの確定根拠にはしない。商品カタログのVariant IDは変更しない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
-- 次の段階はPR #183のCI・差分監査。失敗・未検証が残る場合は修正して再検証する。
+- Run #1265で実購入経路モックテストを含むValidateとChromium E2Eは成功。今回の共有記録更新後の最新headにもCIを再実行し、成功を確認してからPR #184を統合する。これが完了してもA041のProduct JSON全Variant IDの独立確認は未完了。公式Product JSONを確認するまでカタログIDを変更せず、A041は `status: 未確認` / `enabledForPurchase: false` を維持する。
 
 ## 作業・変更のガードレール
 
