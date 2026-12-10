@@ -109,3 +109,26 @@
 - Markdown source checks: 5共有文書の見出し形式・コードフェンスの対・不要なraw HTML tag（inline codeを除く）を確認。handoffの `<badge>` は除去済み。progress logの履歴内に残るタグ表記はinline codeであり、HTMLとして解釈される記述ではない。
 - 専用Markdown rendererによる表示確認は未実施。
 - この追記とhandoffのCIスナップショット更新によりPR headが進むため、更新後headのCIは改めて確認する。
+
+
+## 2026-12-10 — PR #181 Actions Run #1251の確認
+
+担当: Codex  
+PR: #181（Draft / Open / 未Merged、確認時点）  
+対象head: `306f7bb2da88980f252cc7bbba6da8c7f7bfbb83`  
+GitHub Actions: Run #1251 / run ID `48530982708`
+
+### 結果
+- Validate: **success**
+- Chromium E2E: **success**
+- Package Extension: **skipped**（成功ではない）
+- Run全体: **success**。ジョブ上のfailureはなし。
+
+### 未実施
+- この記録更新ではローカルのアプリケーションテスト・ビルド・Markdown rendererは実行していない。
+- Run #1251より後のheadに対するCI結果は、このエントリーの対象外。PR状態・最新head・checkを作業開始時に再確認する。
+
+### 変更範囲
+- handoffのCI確認欄をRun #1251の実結果に更新。
+- 本エントリーを追記専用で追加。過去のログは削除・上書きしていない。
+- アプリケーションコード、購入処理、Storage schema、ロードマップ優先順位、商品台帳、画像、ログデータは変更していない。
