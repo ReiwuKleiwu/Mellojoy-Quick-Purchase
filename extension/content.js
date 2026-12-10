@@ -367,35 +367,45 @@
       );
     }
   }
+  const scanExecutor = globalThis.MellojoyDomScanExecutor.createScanExecutor({
+    isMonitoringActive: (state, clock) =>
+      globalThis.MellojoyMonitorControlUtils.isMonitoringActive(state, clock),
+    isWithinMonitoringWindow: (state, clock) =>
+      globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock),
+    isOwner: () => monitorControl.isOwner(),
+    collect: (root, pageUrl, metrics) => collect(root, pageUrl, metrics),
+    documentRef: document,
+    locationRef: location,
+    performanceRef: performance,
+    now: () => Date.now()
+  });
   const scanScheduler = globalThis.MellojoyDomScanScheduler.createFrameScheduler({
     requestFrameFn: callback => requestAnimationFrame(callback),
     onFrame() {
       const state = monitorControl.getState();
-        const clock = japanClock();
-        const session = state.purchaseSession || { status: "idle" };
-        const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
-        if (!globalThis.MellojoyMonitorControlUtils.isMonitoringActive(state, clock)) return;
-        const allowedPage = location.pathname === "/" ||
-          (/^\/products\//.test(location.pathname) && session.status === "opening-product");
-        if (!monitorControl.isOwner() || !allowedPage) return;
-        const mutationObservedAt = pendingMutationObservedAt;
-        const mutationRecordCount = pendingMutationRecordCount;
-        pendingMutationObservedAt = 0;
-        pendingMutationRecordCount = 0;
-        const collectStartedAt = performance.now();
-        const collectMetrics = {};
-        const items = collect(document, location.href, collectMetrics);
-        const collectMs = performance.now() - collectStartedAt;
-        if (withinWindow && location.pathname === "/") recordPageComparison("homepage", items);
-        const force = forceNextDispatch;
-        forceNextDispatch = false;
-        const domMutationMetrics = mutationObservedAt ? {
-          domMutationObservedAt: mutationObservedAt,
-          domMutationToScanMs: Math.max(0, Date.now() - mutationObservedAt),
-          mutationRecordCount
-        } : null;
-        if (domMutationMetrics) latestDomMutationMetrics = domMutationMetrics;
-        dispatchDetections(items, { collectMs, ...collectMetrics, source: "dom", ...(domMutationMetrics || {}) }, force);
+      const clock = japanClock();
+      const session = state.purchaseSession || { status: "idle" };
+      const scan = scanExecutor.execute({
+        state, clock, session,
+        pendingMutationObservedAt,
+        pendingMutationRecordCount,
+        resetMutationState() {
+          pendingMutationObservedAt = 0;
+          pendingMutationRecordCount = 0;
+        },
+        consumeForce() {
+          const force = forceNextDispatch;
+          forceNextDispatch = false;
+          return force;
+        }
+      });
+      if (!scan) return;
+      if (scan.withinWindow && scan.pathname === "/") recordPageComparison("homepage", scan.items);
+      if (scan.domMutationMetrics) latestDomMutationMetrics = scan.domMutationMetrics;
+      dispatchDetections(scan.items, {
+        collectMs: scan.collectMs, ...scan.collectMetrics, source: "dom",
+        ...(scan.domMutationMetrics || {})
+      }, scan.force);
     }
   });
   function scheduleScan(force = false) {

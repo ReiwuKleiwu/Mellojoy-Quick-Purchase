@@ -1,0 +1,102 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const moduleSource = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
+const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const context = vm.createContext({});
+vm.runInContext(moduleSource, context, { timeout: 1000 });
+const create = context.MellojoyDomScanExecutor.createScanExecutor;
+
+let owner = true;
+let active = true;
+let withinWindow = true;
+let collectCalls = 0;
+let resets = 0;
+let forceConsumes = 0;
+let perf = 10;
+let epoch = 5000;
+const collectedMetrics = { cardCount: 3 };
+const collectedItems = [{ code: "A035", state: "available" }];
+const executor = create({
+  isMonitoringActive: () => active,
+  isWithinMonitoringWindow: () => withinWindow,
+  isOwner: () => owner,
+  collect(root, href, metrics) {
+    collectCalls += 1;
+    assert.equal(root, documentRef, "現在のDocumentを収集対象にする");
+    assert.equal(href, "https://www.mellojoyjapan.com/", "現在のページURLを渡す");
+    Object.assign(metrics, collectedMetrics);
+    return collectedItems;
+  },
+  documentRef,
+  locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
+  performanceRef: { now: () => (perf += 4) },
+  now: () => epoch
+});
+function documentRef() {}
+
+const input = {
+  state: {}, clock: "12:00:00", session: { status: "idle" },
+  pendingMutationObservedAt: 4900, pendingMutationRecordCount: 2,
+  resetMutationState() { resets += 1; },
+  consumeForce() { forceConsumes += 1; return true; }
+};
+active = false;
+assert.equal(executor.execute({ ...input, state: null }), null, "監視が無効なら実行しない");
+active = true;
+owner = false;
+assert.equal(executor.execute(input), null, "所有権がなければ実行しない");
+owner = true;
+const productPathExecutor = create({
+  isMonitoringActive: () => true, isWithinMonitoringWindow: () => true, isOwner: () => true,
+  collect: () => { collectCalls += 1; return []; }, documentRef,
+  locationRef: { pathname: "/products/sample", href: "https://www.mellojoyjapan.com/products/sample" },
+  performanceRef: { now: () => 1 }, now: () => 1
+});
+assert.equal(productPathExecutor.execute({ session: { status: "idle" } }), null,
+  "待機中の商品ページではスキャンしない");
+const productScan = productPathExecutor.execute({ session: { status: "opening-product" } });
+assert.ok(productScan, "購入遷移中の商品ページはスキャンする");
+assert.equal(productScan.pathname, "/products/sample");
+
+const result = executor.execute(input);
+assert.ok(result, "所有者トップページのスキャンを実行する");
+assert.equal(collectCalls, 2, "有効なトップページと購入中商品ページだけ収集する");
+assert.equal(resets, 1, "収集前にMutation計測の保留状態を消費する");
+assert.equal(forceConsumes, 1, "収集成功後に強制送信フラグを消費する");
+assert.deepEqual(Array.from(result.items, item => item.code), ["A035"]);
+assert.equal(result.collectMs, 4, "収集時間をperformance.nowで計測する");
+assert.deepEqual({ ...result.collectMetrics }, collectedMetrics, "Collectorの追加計測値を保持する");
+assert.equal(result.force, true, "強制送信フラグを検知側へ渡す");
+assert.equal(result.withinWindow, true, "監視時間内判定を返す");
+assert.deepEqual({ ...result.domMutationMetrics }, {
+  domMutationObservedAt: 4900, domMutationToScanMs: 100, mutationRecordCount: 2
+}, "Mutation発生からスキャンまでの計測値を保持する");
+
+let consumeAfterThrow = 0;
+const throwing = create({
+  isMonitoringActive: () => true, isWithinMonitoringWindow: () => true, isOwner: () => true,
+  collect() { throw new Error("collector failed"); }, documentRef,
+  locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
+  performanceRef: { now: () => 1 }
+});
+assert.throws(() => throwing.execute({
+  session: { status: "idle" },
+  resetMutationState() {},
+  consumeForce() { consumeAfterThrow += 1; return true; }
+}), /collector failed/);
+assert.equal(consumeAfterThrow, 0, "収集失敗時は強制送信フラグを消費しない");
+
+assert.ok(contentSource.includes("MellojoyDomScanExecutor.createScanExecutor"),
+  "Content Scriptが本番スキャン実行モジュールを利用する");
+assert.ok(contentSource.includes("scanExecutor.execute(") &&
+  contentSource.includes("recordPageComparison(\"homepage\", scan.items)") &&
+  contentSource.includes("dispatchDetections(scan.items"),
+  "Content Scriptはページ比較・検知統合の既存境界を維持する");
+assert.ok(!contentSource.includes("const allowedPage = location.pathname === \"/\""),
+  "監視ページ判定をContent Script内へ重複保持しない");
+
+console.log("DOMスキャン実行テスト: PASS");
+console.log("監視条件 / 所有権 / 商品ページ購入状態 / DOM収集 / 収集計測 / Mutation計測 / 強制送信フラグを確認");
+console.log("オフライン実行: 実ショップ・カート・Checkout・決済には接続していません。");
