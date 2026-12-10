@@ -15,12 +15,28 @@ const performanceCsv = utils.buildPerformanceCsv([{
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
-    domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5 }
+    domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
+    productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
+    productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
+    productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true,
+    productJsonRawFeaturedImageHost: "cdn.shopify.com", productJsonNormalizedImagesCount: 2,
+    productJsonNormalizedFeaturedImagePresent: true, productJsonSnapshotSaveSucceeded: true,
+    productJsonSanitizedImagesCount: 2, productJsonSanitizedFeaturedImagePresent: true,
+    productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
+  performanceRows[0].includes("productJsonRawImageValueTypes") &&
+  performanceRows[0].includes("productJsonRawImageHosts") &&
+  performanceRows[0].includes("productJsonRawFeaturedImagePresent") &&
+  performanceRows[0].includes("productJsonNormalizedImagesCount") &&
+  performanceRows[0].includes("productJsonSnapshotSaveSucceeded") &&
+  performanceRows[0].includes("productJsonSanitizedImagesCount") &&
+  performanceRows[0].includes("productJsonStoredImagesCount"),
+  "Product JSONの取得直後・正規化・保存後の画像件数とホストをCSVへ出力する");
 assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
   performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
   performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
@@ -58,6 +74,15 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkCacheHits")], "8
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataBuildCount")], "4", "DOMカード情報生成回数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataCacheHits")], "6", "DOMカード情報cache hit数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domDetectedItemCount")], "5", "DOM検知件数をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesFieldType")], "array");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesCount")], "2");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageValueTypes")], "string");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageHosts")], "cdn.shopify.com");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawFeaturedImagePresent")], "true");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonNormalizedImagesCount")], "2");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonSnapshotSaveSucceeded")], "true");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonStoredImagesCount")], "2");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonStoredFeaturedImagePresent")], "true");
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
 assert.ok(performanceRows[1].includes('"say ""hello"""'));
 assert.ok(performanceRows[1].includes(',"2",'));
