@@ -415,8 +415,8 @@ assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) =
 assert.ok(preflightSource.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
 assert.ok(preflightSource.includes("const productRequests = new Map()"), "同じ商品ページのProduct JSONを重複取得しない");
 assert.ok(preflightSource.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
-assert.ok(preflightSource.includes("recentProductJsonByHandle") && contentScript.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
-assert.ok(preflightSource.includes("prefetched.generation === currentGeneration") && contentScript.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
+assert.ok(preflightSource.includes("recentProductJsonByHandle") && preflightSource.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
+assert.ok(preflightSource.includes("prefetched.generation === currentGeneration") && preflightSource.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
 assert.ok(preflightSource.includes("productJsonPrefetchHitCount"), "先読みJSONの再利用件数を計測する");
 assert.ok(preflightSource.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
@@ -425,7 +425,7 @@ assert.ok(identityUtilsSource.includes("inventoryVerified !== true") && identity
 assert.ok(identityUtilsSource.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
 assert.ok(identityUtilsSource.includes('matchMode = "variant-id"') && identityUtilsSource.includes("skuMatchesCode") && identityUtilsSource.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
 assert.ok(cartValidationSource.includes("expectedByVariantId.get(actualVariantId)") && cartValidationSource.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
-assert.ok(preflightSource.includes("buildVariantFailureDiagnostic") && contentScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
+assert.ok(preflightSource.includes("buildVariantFailureDiagnostic") && preflightSource.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
 assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
 assert.ok(preflightSource.includes("buildRejectedCandidateRecord(candidates[index], result)"), "候補ごとの商品タイトル・SKU・variant ID・optionを失敗ログに保持する");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
