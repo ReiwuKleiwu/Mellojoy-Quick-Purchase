@@ -27,6 +27,7 @@ const domScanExecutorScript = fs.readFileSync("extension/dom-scan-executor.js", 
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
+const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
@@ -231,7 +232,7 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
 }
 assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
-assert.ok(productIdentityUtils.includes("candidate.parentName") && background.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
+assert.ok(productIdentityUtils.includes("candidate.parentName") && backgroundDetectionDecisionUtils.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
 assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
@@ -387,7 +388,7 @@ for (const item of catalog) {
 }
 
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
-assert.ok(background.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
+assert.ok(backgroundDetectionDecisionUtils.includes("const selectedCodes = prioritySlots") && backgroundDetectionDecisionUtils.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
 const popupStateUtilsBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const { syncPurchaseFlags } = popupStateUtilsBundle;
@@ -414,7 +415,7 @@ assert.deepEqual(
   [["Z002", false], ["Z002-1", true]],
   "parentCode未設定の枝番付き商品Z002-1も独立して希望登録できること"
 );
-assert.ok(background.includes('const parentOf = item => item.parentCode || "";'), "購入候補の親子判定は明示的なparentCodeだけを使うこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("const parentOf = item => item?.parentCode || \"\";"), "購入候補の親子判定は明示的なparentCodeだけを使うこと");
 assert.ok(!background.includes('item.code.split("-")[0]'), "購入候補の親子判定で商品コードのハイフンから親を推測しないこと");
 
 assert.deepEqual(
@@ -541,10 +542,10 @@ assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエー
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
 assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
-assert.ok(background.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
-assert.ok(background.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
-assert.ok(background.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
-assert.ok(background.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
+assert.ok(backgroundDetectionDecisionUtils.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
+assert.ok(backgroundDetectionDecisionUtils.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "同時に検知した希望商品をSKU単位で重複排除すること");
 assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入処理をcontent scriptへ渡すこと");
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
@@ -556,8 +557,8 @@ assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品�
 assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
 assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
-assert.ok(background.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
-assert.ok(background.includes('if (productPage) {'), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
+assert.ok(backgroundDetectionDecisionUtils.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
+assert.ok(backgroundDetectionDecisionUtils.includes("items.find(item => item.isProductPage && matchesCandidate(item, candidate))"), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
 const resolverBundle = productIdentityBundle;
@@ -596,7 +597,7 @@ assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate,
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
 
-assert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
