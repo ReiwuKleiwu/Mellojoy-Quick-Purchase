@@ -214,7 +214,7 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/../cart"), null, "商品パス以外への正規化を拒否すること");
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
-assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
+assert.ok(batchPurchasePreflightUtils.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
   domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
@@ -288,7 +288,7 @@ assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryChecked
   "5秒を超えた在庫情報は古いと判定すること");
 assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt + 1, d002InventoryCheckedAt), false,
   "未来の取得時刻を有効と扱わないこと");
-assert.ok(contentScript.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
+assert.ok(batchPurchasePreflightUtils.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
   contentScript.includes("INVENTORY_FRESHNESS_WINDOW_MS"), "Product JSON取得完了時刻を記録し、カート直前に鮮度を検証すること");
 
 
@@ -645,7 +645,7 @@ assert.ok(contentScript.includes("cartAddRequestMs"), "一括カート追加POST
 assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状態までの時間を計測すること");
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
 assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
-assert.ok(contentScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
+assert.ok(batchPurchasePreflightUtils.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
 assert.ok(popupExportUtils.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
 assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
