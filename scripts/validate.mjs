@@ -510,7 +510,8 @@ assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[f
   popupScript.includes("MellojoyCatalogSyncUtils.mergeCatalogCandidates(existing, seed)"),
   "商品台帳の明示的な親コードを共通マージ処理でローカル候補へ反映すること");
 assert.ok(popupStateUtils.includes('const parentCode = candidate.parentCode || "";') &&
-  popupScript.includes("buildProductSeriesEntries(series, candidates)"), "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
+  popupScript.includes("buildEntries: buildProductSeriesEntries"),
+  "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
