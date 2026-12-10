@@ -188,7 +188,7 @@
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
             source: "product-json-image-audit", productHandle: task.handle,
-            ...imageAudit, productJsonSnapshotSaveSucceeded: true
+            ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveSucceeded: true
           } }).catch(() => {});
           if (retryCount > 0) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
             metrics: { source: "product-json-snapshot", productHandle: task.handle,
