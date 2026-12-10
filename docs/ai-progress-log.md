@@ -302,7 +302,7 @@ PR #183最終head: `599902c781d96b1eaf260b0857c116d946779ac9`
 正式ロードマップの完了条件には「Variant ID不一致時にcart/add.js POSTが発生しないこと」の実購入経路テストが含まれる。PR #183はresolver単位の回帰テストを追加したが、mocked batch communicationで学習ID不一致を実際の開始関数に通す統合テストが未追加だったため、完了扱いにしない。
 
 ### 実施中 — PR #184
-- PR #184用ブランチ `test/a041-learned-id-cart-stop` を作成。
+- テスト用ブランチ `test/a041-learned-id-cart-stop` でテストを作成し、PR #184の共有記録ブランチ `docs/p0-1-status-after-merge` に反映。
 - `scripts/test-batch-communication.mjs` にA041 fixtureを追加。公式Product JSONのVariantは1件、SKUはA041一致、学習済みVariant IDは意図的に不一致とする。
 - 実際の `startBatchPurchase` 関数をモック通信で実行し、処理全体が停止し `cart/add.js` POSTが0件であること、A041の商品別結果も停止であることを検証する。
 - 通信はすべてmock。実店舗のカート・Checkout・注文・決済へ接続しない。
