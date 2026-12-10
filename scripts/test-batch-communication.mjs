@@ -152,7 +152,7 @@ async function runScenario(name, options = {}) {
         activeProducts--;
         productsResolved++;
         const candidate = scenarioCandidates.find(item => url.includes(new URL(item.url).pathname.split("/").pop()));
-        const index = candidates.indexOf(candidate);
+        const index = scenarioCandidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
         if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
         const product = makeProduct(candidate, index);
