@@ -16,7 +16,8 @@
     "test:popup-export": "node scripts/test-popup-export-utils.mjs",
     "test:popup-communication": "node scripts/test-popup-communication-ui.mjs",
     "test:popup-series-ui": "node scripts/test-popup-series-ui.mjs",
-    "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs"
+    "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
+    "test:dom-collector": "node scripts/test-product-card-boundaries.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
