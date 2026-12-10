@@ -276,6 +276,8 @@ phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((
 phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
 phaseMetrics.productJsonRequestCount = productRequestDurations.size;
 phaseMetrics.variantValidationMs = variantValidationTotalMs;
+phaseMetrics.candidateMatchingMs = Number.isFinite(Number(detectionTiming.candidateMatchingMs))
+  ? Number(detectionTiming.candidateMatchingMs) : null;
 phaseMetrics.detectionToJsonStartMs = detectionObservedAt && productJsonStartedAt
   ? productJsonStartedAt - detectionObservedAt : null;
 phaseMetrics.pageStateToJsonStartMs = Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
