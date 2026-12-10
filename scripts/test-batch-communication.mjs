@@ -232,7 +232,7 @@ async function runScenario(name, options = {}) {
   if (options.concurrentStart) {
     await Promise.all([
       context.__runBatch(scenarioCandidates, detectionTiming),
-      context.__runBatch(candidates, detectionTiming)
+      context.__runBatch(scenarioCandidates, detectionTiming)
     ]);
   } else {
     await context.__runBatch(candidates, detectionTiming);
