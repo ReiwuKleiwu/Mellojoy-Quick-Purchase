@@ -37,8 +37,8 @@
       isOwner() { return owner; },
       setTick(callback) { tick = typeof callback === "function" ? callback : () => {}; },
       startPolling(callback) {
-        if (typeof callback === "function") tick = callback;
         if (timerId !== null) return false;
+        if (typeof callback === "function") tick = callback;
         timerId = setIntervalFn(() => {
           if (owner) tick();
         }, intervalMs);
