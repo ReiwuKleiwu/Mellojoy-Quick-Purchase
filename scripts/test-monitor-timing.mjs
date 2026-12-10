@@ -64,7 +64,7 @@ assert.ok(source.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商�
 assert.ok(source.includes("pollingFailureDecision(error, failureCount)"), "HTML取得失敗時に共通の再試行判定を使う");
 assert.ok(networkUtils.includes("failureCount >= 3"), "連続失敗が3回に達したら監視を停止する");
 assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");
-assert.ok(source.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
+assert.ok(monitorControlUtils.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
 assert.ok(source.includes("pollingFailureDecision(error, collectionFailureCount)"), "商品一覧取得失敗時も共通の再試行判定を使う");
 assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
