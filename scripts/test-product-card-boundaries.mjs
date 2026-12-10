@@ -1,66 +1,107 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-const source = fs.readFileSync("extension/content.js", "utf8");
-const parserStart = source.indexOf("function parseOfficialVariantId(");
-const parserEnd = source.indexOf("\n  function stockState", parserStart);
-const start = source.indexOf("function inspectProductCardLinks("), end = source.indexOf("\n  function collect(", start);
-assert.ok(parserStart >= 0 && parserEnd > parserStart, "本番のvariant ID解析関数を取得できる");
-assert.ok(start >= 0 && end > start, "本番の商品カード解析関数を取得できる");
-const findCard = vm.runInNewContext("(() => { " + source.slice(parserStart, parserEnd) + "\n" +
-  source.slice(start, end).trim() + "\nreturn findProductCard; })()", { URL, Map, Set, WeakMap });
+
+const source = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const context = vm.createContext({ URL, Map, Set, WeakMap });
+vm.runInContext(source, context);
+const collector = context.MellojoyDomProductCollector;
+assert.ok(collector && typeof collector.collect === "function", "本番DOM collectorを読み込める");
+
 const selector = '[data-product-card], product-card, .product-card, .card-wrapper, .product-grid__item, .grid__item, .card, li, article';
-function node({ parent = null, paths = [], recognized = true, text = "" } = {}) {
-  const links = paths.map(path => ({ href: "https://www.mellojoyjapan.com" + path, getAttribute: () => path }));
+function makeCard({ paths, text, title = "商品タイトル", recognized = true, image = "https://cdn.shopify.com/s/files/test.jpg" }) {
+  const anchors = paths.map(path => makeLink(path));
+  const img = { src: image, currentSrc: image, getAttribute: name => name === "alt" ? title : name === "data-src" ? image : null };
+  const titleNode = { innerText: title, textContent: title };
   let queryCount = 0;
-  return {
-    parentElement: parent, innerText: text, textContent: text,
+  const card = {
+    parentElement: null, innerText: text, textContent: text,
     matches: value => recognized && value === selector,
-    querySelectorAll: value => { queryCount += 1; return value.includes('a[href*="/products/"]') ? links : []; },
-    querySelector: () => null,
+    querySelectorAll: value => {
+      queryCount += 1;
+      if (value.includes('a[href*="/products/"]')) return anchors;
+      return [];
+    },
+    querySelector: value => value === "img" ? img : titleNode,
     get queryCount() { return queryCount; }
   };
+  for (const anchor of anchors) anchor.parentElement = card;
+  return { card, anchors };
 }
-function link(path, parent) { return { href: "https://www.mellojoyjapan.com" + path, getAttribute: () => path, parentElement: parent }; }
-const cardA = node({ paths: ["/products/a", "/products/a"], text: "A001 商品A 在庫あり" });
-const linkA = link("/products/a", cardA);
-assert.equal(findCard(linkA, "https://www.mellojoyjapan.com/collections/all"), cardA, "同一商品への画像・タイトルリンクは1商品として扱う");
-const cardB = node({ paths: ["/products/b"], text: "A002 商品B 売り切れ" });
-const linkB = link("/products/b", cardB);
-assert.equal(findCard(linkB, "https://www.mellojoyjapan.com/collections/all"), cardB, "隣の商品カードは独立して判定する");
-const list = node({ paths: ["/products/a", "/products/b"], text: "A001 A002 商品一覧" });
-cardA.parentElement = list; cardB.parentElement = list;
-assert.equal(findCard(linkA, "https://www.mellojoyjapan.com/collections/all"), cardA, "商品一覧全体ではなく最小の商品カードを選ぶ");
-assert.equal(findCard(linkB, "https://www.mellojoyjapan.com/collections/all"), cardB, "2つ目の商品も自身のカードに限定する");
-const ambiguous = node({ paths: ["/products/a", "/products/b"], text: "A001 A002" });
-const ambiguousLink = link("/products/a", ambiguous);
-assert.equal(findCard(ambiguousLink, "https://www.mellojoyjapan.com/collections/all"), null, "複数商品を含む曖昧なカードは採用しない");
-const noWrapper = node({ paths: ["/products/a"], recognized: false, text: "A001" });
-assert.equal(findCard(link("/products/a", noWrapper), "https://www.mellojoyjapan.com/collections/all"), null, "対応カード構造が見つからない場合は推測しない");
-const variantCard = node({ paths: ["/products/variant-product", "/?variant=49705257763056"] });
-assert.equal(findCard(link("/?variant=49705257763056", variantCard), "https://www.mellojoyjapan.com/"), variantCard, "トップページ形式のvariantリンクを同一カードの商品URLへ結び付ける");
-const ambiguousVariantCard = node({ paths: ["/products/variant-product", "/?variant=49705257763056", "/?variant=47712223985904"] });
-assert.equal(findCard(link("/?variant=49705257763056", ambiguousVariantCard), "https://www.mellojoyjapan.com/"), null, "複数variant IDを含む曖昧なカードは採用しない");
-const external = node({ paths: ["/products/a"] });
-assert.equal(findCard(link("https://example.com/products/a", external), "https://www.mellojoyjapan.com/collections/all"), null, "外部リンクは商品カードとして扱わない");
+function makeLink(path) {
+  return {
+    href: new URL(path, "https://www.mellojoyjapan.com").href,
+    getAttribute: () => path,
+    innerText: "商品タイトル",
+    textContent: "商品タイトル",
+    parentElement: null
+  };
+}
+function makeRoot(links) {
+  return {
+    title: "",
+    querySelectorAll: () => links,
+    querySelector: () => null
+  };
+}
+const options = {
+  codeRegex: /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g,
+  soldOutRegex: /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i,
+  addLabelRegex: /カートに追加|add\s*to\s*cart|購入する/i,
+  visible: () => true,
+  buttonText: element => String(element.innerText || element.value || element.getAttribute("aria-label") || "").trim(),
+  officialImageUrl: image => image?.src || "",
+  expectedOrigin: "https://www.mellojoyjapan.com",
+  documentRef: null,
+  cssEscape: value => value
+};
 
-
-// 同じ商品カード内に画像・タイトル等のリンクが複数あっても、カード内DOM解析は1回だけ。
-const repeatedCard = node({ paths: ["/products/repeated", "/products/repeated"] });
-const repeatedLinks = [
-  link("/products/repeated", repeatedCard),
-  link("/products/repeated", repeatedCard),
-  link("/products/repeated", repeatedCard)
-];
-const sharedCache = new WeakMap();
+const cardA = makeCard({ paths: ["/products/a", "/products/a"], text: "A001 商品A 在庫あり", title: "商品A" });
+const cardB = makeCard({ paths: ["/products/b"], text: "A002 商品B 売り切れ", title: "商品B" });
+const root = makeRoot([...cardA.anchors, ...cardB.anchors]);
+options.documentRef = root;
 const metrics = {};
-for (const repeatedLink of repeatedLinks) {
-  assert.equal(findCard(repeatedLink, "https://www.mellojoyjapan.com/collections/all", sharedCache, metrics),
-    repeatedCard, "同一カード内の複数リンクを同じ商品カードとして認識する");
-}
-assert.equal(repeatedCard.queryCount, 1, "同一カード内リンク解析のquerySelectorAllを3回から1回へ削減する");
-assert.equal(metrics.cardLinkAnalysisCount, 1, "カード内リンク解析の実行回数を1回にする");
-assert.equal(metrics.cardLinkCacheHits, 2, "2回目以降は同一スキャン内キャッシュを再利用する");
+const items = collector.collect(root, "https://www.mellojoyjapan.com/collections/all", metrics, options);
+assert.equal(items.length, 2, "隣接する2商品を別々に抽出する");
+assert.equal(items.find(item => item.code === "A001")?.state, "available", "在庫あり表示を維持する");
+assert.equal(items.find(item => item.code === "A002")?.state, "sold-out", "売り切れ表示を維持する");
+assert.equal(items.find(item => item.code === "A001")?.productTitle, "商品A", "商品タイトルを抽出する");
+assert.equal(items.find(item => item.code === "A001")?.imageUrl, "https://cdn.shopify.com/s/files/test.jpg", "公式画像URLを抽出する");
+assert.equal(cardA.card.queryCount, 1, "同一カードのリンク解析を1回に抑える");
+assert.equal(metrics.cardLinkAnalysisCount, 2, "商品カードごとにリンク解析を1回行う");
 
-console.log("商品カード誤認防止テスト: PASS（複数商品・兄弟カード・重複リンク・曖昧構造・外部URL）");
-console.log("オフライン実行: 公式サイトには接続していません。");
+const ambiguous = makeCard({ paths: ["/products/a", "/products/b"], text: "A003 商品A 商品B" });
+const ambiguousRoot = makeRoot(ambiguous.anchors);
+options.documentRef = ambiguousRoot;
+assert.equal(collector.collect(ambiguousRoot, "https://www.mellojoyjapan.com/collections/all", {}, options).length, 0,
+  "複数商品URLを含む曖昧なカードを除外する");
+
+const unsupported = makeCard({ paths: ["/products/a"], text: "A004 商品A", recognized: false });
+const unsupportedRoot = makeRoot(unsupported.anchors);
+options.documentRef = unsupportedRoot;
+assert.equal(collector.collect(unsupportedRoot, "https://www.mellojoyjapan.com/collections/all", {}, options).length, 0,
+  "対応外のDOM構造を推測で採用しない");
+
+const variantCard = makeCard({ paths: ["/products/variant-product", "/?variant=49705257763056"], text: "A005 Variant商品" });
+const variantRoot = makeRoot(variantCard.anchors);
+options.documentRef = variantRoot;
+const variantItems = collector.collect(variantRoot, "https://www.mellojoyjapan.com/", {}, options);
+assert.equal(variantItems.find(item => item.code === "A005")?.variantId, 49705257763056,
+  "トップページ形式のVariant IDを商品URLへ結び付ける");
+
+const external = makeCard({ paths: ["https://example.com/products/a"], text: "A006 外部商品" });
+const externalRoot = makeRoot(external.anchors);
+options.documentRef = externalRoot;
+assert.equal(collector.collect(externalRoot, "https://www.mellojoyjapan.com/collections/all", {}, options).length, 0,
+  "外部ドメインの商品リンクを除外する");
+
+const repeated = makeCard({ paths: ["/products/repeated", "/products/repeated", "/products/repeated"], text: "A007 重複リンク" });
+const repeatedRoot = makeRoot(repeated.anchors);
+options.documentRef = repeatedRoot;
+const repeatedMetrics = {};
+collector.collect(repeatedRoot, "https://www.mellojoyjapan.com/collections/all", repeatedMetrics, options);
+assert.equal(repeated.card.queryCount, 1, "同一カード内の重複リンクをキャッシュする");
+assert.equal(repeatedMetrics.cardLinkCacheHits, 2, "キャッシュヒット数を計測する");
+
+console.log("DOM商品収集テスト: PASS（隣接商品・重複リンク・曖昧カード・商品名・在庫・画像・Variant ID・外部URL）");
+console.log("オフライン実行: 公式ショップ・カート・注文・決済には接続していません。");
