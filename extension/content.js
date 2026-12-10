@@ -7,7 +7,9 @@
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
   let scanQueued = false, purchaseBusy = false;
-  let isMonitorOwner = false;
+  const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
+    initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
+  });
   let checkoutNavigationRequestHandledAt = 0;
   let cachedCheckoutButton = null;
   let checkoutButtonPreArmedAt = 0;
@@ -17,7 +19,7 @@
   let pendingMutationRecordCount = 0;
   let latestDomMutationMetrics = null;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
-  let stateCache = { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } };
+  const stateCache = monitorControl.getState();
   const {
     buildBatchCartPayload,
     INVENTORY_FRESHNESS_WINDOW_MS,
@@ -35,7 +37,7 @@
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   function isMonitorRequestCurrent(request) {
-    if (!request?.isCurrent() || !isMonitorOwner) return false;
+    if (!request?.isCurrent() || !monitorControl.isOwner()) return false;
     const state = stateCache;
     const session = state.purchaseSession || { status: "idle" };
     const clock = japanClock();
@@ -137,7 +139,7 @@
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
   function queueProductJsonSnapshot(item, generation) {
     if (stateCache.detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
-        !isMonitorOwner || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
+        !monitorControl.isOwner() || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
     const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
     if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
     snapshotCaptureQueued.add(handle);
@@ -381,7 +383,7 @@
         if (!withinWindow && !purchaseInProgress) return;
         const allowedPage = location.pathname === "/" ||
           (/^\/products\//.test(location.pathname) && session.status === "opening-product");
-        if (!isMonitorOwner || !allowedPage) return;
+        if (!monitorControl.isOwner() || !allowedPage) return;
         const mutationObservedAt = pendingMutationObservedAt;
         const mutationRecordCount = pendingMutationRecordCount;
         pendingMutationObservedAt = 0;
@@ -408,13 +410,13 @@
   // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
   // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
   function requestPageStateSnapshot() {
-    if (!isMonitorOwner || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
+    if (!monitorControl.isOwner() || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
     window.postMessage({ source: "mellojoy-content-script", type: "request-page-state" }, location.origin);
   }
   function receivePageStateSnapshot(event) {
     if (event.source !== window || event.origin !== location.origin ||
         location.origin !== "https://www.mellojoyjapan.com" ||
-        location.pathname !== "/" || !isMonitorOwner || !stateCache.enabled) return;
+        location.pathname !== "/" || !monitorControl.isOwner() || !stateCache.enabled) return;
     const payload = event.data;
     if (!payload || payload.source !== "mellojoy-page-state-bridge" ||
         payload.type !== "snapshot" || !Array.isArray(payload.products)) return;
@@ -1026,15 +1028,15 @@
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       const nextOwner = message.isOwner === true;
-      if (isMonitorOwner && !nextOwner) invalidateMonitorRequests();
-      isMonitorOwner = nextOwner;
-      if (isMonitorOwner) {
+      if (monitorControl.isOwner() && !nextOwner) invalidateMonitorRequests();
+      monitorControl.setOwner(nextOwner);
+      if (monitorControl.isOwner()) {
         requestPageStateSnapshot();
         scheduleScan(true);
       }
     }
     if (message?.type === "MONITOR_ACCESS_BLOCKED") {
-      isMonitorOwner = false;
+      monitorControl.setOwner(false);
       invalidateMonitorRequests();
     }
     if (message?.type === "START_PURCHASE" && !stateCache.detectionOnlyMode) {
@@ -1110,7 +1112,7 @@
     const session = stateCache.purchaseSession || { status: "idle" }, clock = japanClock();
     const withinWindow = stateCache.enabled && clock >= (stateCache.monitorStart || "11:55") && clock < "12:10:00";
     const purchaseInProgress = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
-    if (!isMonitorOwner || (!withinWindow && !purchaseInProgress)) return;
+    if (!monitorControl.isOwner() || (!withinWindow && !purchaseInProgress)) return;
     if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
     pendingMutationRecordCount += records.length;
     scheduleScan();
@@ -1125,7 +1127,7 @@
     let purchaseSessionChanged = false;
     for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
       if (changes[key]) {
-        stateCache[key] = changes[key].newValue;
+        monitorControl.updateState({ [key]: changes[key].newValue });
         if (key === "purchaseSession") {
           purchaseSessionChanged = true;
           if (changes[key].newValue?.status === "checking-cart") preArmCheckoutButton();
@@ -1254,7 +1256,7 @@
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
-      if (!isMonitorOwner || !withinWindow || !isMonitorablePage(location.pathname, session.status) ||
+      if (!monitorControl.isOwner() || !withinWindow || !isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           pollInFlight || Date.now() < nextPollAt) return;
 
@@ -1335,7 +1337,7 @@
           }
         }).catch(() => {});
         if (decision.stop) {
-          isMonitorOwner = false;
+          monitorControl.setOwner(false);
           invalidateMonitorRequests();
           nextPollAt = Number.MAX_SAFE_INTEGER;
           nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
@@ -1353,7 +1355,7 @@
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = state.enabled &&
         clock >= (state.monitorStart || "11:55") && clock < "12:10:00";
-      if (!isMonitorOwner || location.pathname !== "/" || !withinWindow ||
+      if (!monitorControl.isOwner() || location.pathname !== "/" || !withinWindow ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
 
@@ -1440,7 +1442,7 @@
           }
         }).catch(() => {});
         if (decision.stop) {
-          isMonitorOwner = false;
+          monitorControl.setOwner(false);
           invalidateMonitorRequests();
           nextPollAt = Number.MAX_SAFE_INTEGER;
           nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
@@ -1453,22 +1455,21 @@
       }
     }
     chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]).then(state => {
-      stateCache = { ...stateCache, ...state };
+      monitorControl.updateState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
-        isMonitorOwner = result?.isOwner === true;
-        if (isMonitorOwner) requestPageStateSnapshot();
+        monitorControl.setOwner(result?.isOwner === true);
+        if (monitorControl.isOwner()) requestPageStateSnapshot();
         scheduleScan(true);
-        if (isMonitorOwner && location.pathname === "/") {
+        if (monitorControl.isOwner() && location.pathname === "/") {
           pollOfficialPage();
           pollComparisonCollection();
         }
       }).catch(() => {});
     }).catch(() => {});
     // 所有タブだけが約1秒間隔で監視する。他タブは通信・検知を行わない。
-    setInterval(() => {
-      if (!isMonitorOwner) return;
+    monitorControl.startPolling(() => {
       pollOfficialPage();
       if (location.pathname === "/") pollComparisonCollection();
-    }, 1000);
+    });
   }
 })();
