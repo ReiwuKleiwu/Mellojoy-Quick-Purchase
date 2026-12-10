@@ -41,6 +41,39 @@
       variants: product.variants, images: product.images, featuredImage: product.featured_image, options: product.options,
       createdAt: product.created_at, publishedAt: product.published_at, sourceUrl: meta.sourceUrl, fetchedAt: meta.fetchedAt });
   }
+  const imageFieldType = value => value === undefined ? "undefined" : value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  function imageSource(value) {
+    if (typeof value === "string") return value;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+    return value.src || value.url || value.originalSrc || value.original_src || "";
+  }
+  function imageHost(value) {
+    try {
+      const url = new URL(String(imageSource(value) || ""));
+      return url.protocol === "https:" ? url.hostname.toLowerCase() : "";
+    } catch { return ""; }
+  }
+  // Raw values and normalized snapshot counts are kept separate so diagnostics
+  // can identify whether the source response or normalization removed images.
+  // Only value types and hostnames are returned; full image URLs are never logged.
+  function inspectImageFields(product, snapshot = null) {
+    const rawImages = product?.images;
+    const values = Array.isArray(rawImages) ? rawImages.slice(0, 12) : [];
+    const valueTypes = [...new Set(values.map(imageFieldType))].sort();
+    const hosts = [...new Set(values.map(imageHost).filter(Boolean))].sort();
+    const featured = product?.featured_image;
+    return {
+      productJsonRawImagesFieldType: imageFieldType(rawImages),
+      productJsonRawImagesCount: Array.isArray(rawImages) ? rawImages.length : null,
+      productJsonRawImageValueTypes: valueTypes.join("|"),
+      productJsonRawImageHosts: hosts.join("|"),
+      productJsonRawFeaturedImageType: imageFieldType(featured),
+      productJsonRawFeaturedImagePresent: Boolean(featured),
+      productJsonRawFeaturedImageHost: imageHost(featured),
+      productJsonNormalizedImagesCount: Array.isArray(snapshot?.images) ? snapshot.images.length : null,
+      productJsonNormalizedFeaturedImagePresent: Boolean(snapshot?.featuredImage)
+    };
+  }
   const latestAt = item => Math.max(0, ...(Array.isArray(item?.versions) ? item.versions.map(v => Number(v?.fetchedAt) || 0) : []));
   function mergeSnapshotRecords(current, incoming) {
     const snapshot = sanitizeSnapshotRecord(incoming), records = JSON.parse(JSON.stringify(Array.isArray(current) ? current : []));
@@ -66,5 +99,5 @@
     bytes: new TextEncoder().encode(JSON.stringify(list)).byteLength
   }; }
   globalThis.MellojoyProductJsonSnapshotUtils = Object.freeze({ MAX_PRODUCTS, MAX_VERSIONS_PER_PRODUCT, MAX_TOTAL_BYTES,
-    MAX_SNAPSHOT_BYTES, sanitizeSnapshotRecord, buildSnapshot, mergeSnapshotRecords, summarize });
+    MAX_SNAPSHOT_BYTES, sanitizeSnapshotRecord, buildSnapshot, inspectImageFields, mergeSnapshotRecords, summarize });
 })();
