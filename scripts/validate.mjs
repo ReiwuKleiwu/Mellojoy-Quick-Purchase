@@ -19,6 +19,7 @@ const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-qu
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -37,6 +38,14 @@ assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") < purchaseContentScript.js.indexOf("content.js"),
   "購入判定ユーティリティをcontent.jsより先に読み込むこと");
+assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("monitor-control-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
+  monitorControlUtils.includes("function createMonitorControl") &&
+  contentScript.includes("monitorControl.startPolling") &&
+  contentScript.includes("monitorControl.updateState") &&
+  contentScript.includes("MellojoyMonitorControlUtils.isMonitoringActive") &&
+  !contentScript.includes("setInterval(() =>"),
+  "監視状態・所有権・1秒タイマーを先行ロードする制御モジュールへ委譲すること");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
