@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const traceSource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
 const backupSource = fs.readFileSync("extension/backup-utils.js", "utf8");
-const background = fs.readFileSync("extension/background.js", "utf8");
+const background = fs.readFileSync("extension/background.js", "utf8").replace(/\r\n/g, "\n");
 const progress = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 

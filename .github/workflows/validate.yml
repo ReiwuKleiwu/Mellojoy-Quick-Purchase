@@ -79,6 +79,8 @@ jobs:
         run: node scripts/test-purchase-network.mjs
       - name: Test batch purchase and multi-item cart validation
         run: npm run test:batch
+      - name: Test manual batch purchase cancellation
+        run: npm run test:batch-cancel
       - name: Test 2026-12-08 catalog snapshot checkout simulation
         run: node scripts/test-catalog-snapshot-checkout.mjs
       - name: Test batch purchase communication with mocked network

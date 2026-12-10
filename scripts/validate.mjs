@@ -614,13 +614,13 @@ assert.ok(contentScript.includes("重複投入防止のため再送しません"
 assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
-assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
+assert.ok(background.includes('message?.status === "cart-added" && purchaseSession.status !== "adding-to-cart"') && background.includes('message?.status === "stopped" && purchaseSession.status === "stopped"'), "重複したカート追加結果と停止後の遅延結果を無視すること");
 assert.ok(background.includes("createSerialQueue()") && background.includes("purchaseQueue.enqueue"), "カートと購入結果の状態遷移を共通直列キューで処理すること");
-assert.ok(background.includes('message.status === "checkout-ready" &&') &&
+assert.ok(background.includes('message?.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
 assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
-assert.ok(background.includes("/checkouts?(?:[/?#]|$)/.test(sender.tab.url)"), "checkout通知の送信元URLを確認すること");
+assert.ok(background.includes("senderUrl &&") && background.includes("/checkouts?(?:[/?#]|$)/.test(senderUrl)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
 assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
