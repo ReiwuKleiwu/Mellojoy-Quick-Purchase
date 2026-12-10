@@ -88,8 +88,8 @@ const requiredImportOrder = [
   "product-json-collection-utils.js",
   "product-page-html-utils.js",
   "cart-validation-utils.js",
-  "checkout-navigation-trace-utils.js",
-  "background-detection-decision-utils.js"
+  "background-detection-decision-utils.js",
+  "checkout-navigation-trace-utils.js"
 ];
 let previousIndex = -1;
 for (const dependency of requiredImportOrder) {
