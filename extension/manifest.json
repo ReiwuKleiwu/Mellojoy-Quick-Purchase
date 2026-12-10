@@ -64,6 +64,7 @@
         "dom-mutation-observer.js",
         "dom-scan-scheduler.js",
         "dom-scan-executor.js",
+        "batch-purchase-preflight-utils.js",
         "content.js"
       ],
       "run_at": "document_idle"

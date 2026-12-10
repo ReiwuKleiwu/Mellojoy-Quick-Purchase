@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const background = fs.readFileSync("extension/background.js", "utf8");
 const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 function extract(source, startText, endText, label) {
   const start = source.indexOf(startText);
   const end = source.indexOf(endText, start);
@@ -417,7 +418,7 @@ assert.ok(contentScript.includes("return productRequests.get(handle)"), "同じ�
 assert.ok(contentScript.includes("recentProductJsonByHandle") && contentScript.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
 assert.ok(contentScript.includes("prefetched.generation === currentGeneration") && contentScript.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
 assert.ok(contentScript.includes("productJsonPrefetchHitCount"), "先読みJSONの再利用件数を計測する");
-assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
+assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");
 assert.ok(identityUtilsSource.includes("inventoryVerified !== true") && identityUtilsSource.includes("item?.available !== true"), "Cart payload builderも在庫確認済みVariant以外を拒否する");

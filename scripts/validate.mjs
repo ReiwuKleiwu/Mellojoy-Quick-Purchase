@@ -18,6 +18,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
@@ -36,9 +37,9 @@ const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.j
 assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
   purchaseDecisionUtils.includes("variant-sold-out") &&
   purchaseDecisionUtils.includes("inventoryVerified !== true"), "売り切れだけを飛ばし、在庫不明・未検証候補は一括投入を止めること");
-assert.ok(contentScript.includes("selectPriorityCandidates") &&
-  contentScript.includes("productAvailability: product.available") &&
-  contentScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
+assert.ok(preflightScript.includes("selectPriorityCandidates") &&
+  preflightScript.includes("productAvailability: product.available") &&
+  preflightScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&
@@ -57,9 +58,9 @@ const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js"
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
   purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
-assert.ok(contentScript.includes("MellojoyPurchaseNetwork.fetchReadWithRetry") &&
-  contentScript.includes("response.status === 404") &&
-  contentScript.includes("productJsonRetryCount"), "Product JSON/HTML GETの再試行・404区別・再試行回数記録を行うこと");
+assert.ok(preflightScript.includes("MellojoyPurchaseNetwork.fetchReadWithRetry") &&
+  preflightScript.includes("response.status === 404") &&
+  preflightScript.includes("productJsonRetryCount"), "Product JSON/HTML GETの再試行・404区別・再試行回数記録を行うこと");
 assert.ok(contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
   contentScript.includes("monitor-generation-changed") &&
   contentScript.includes("assertPurchaseGeneration();"), "監視世代変更時に購入前GETとカートPOST前処理を中止すること");
@@ -128,10 +129,10 @@ assert.ok(background.startsWith("importScripts(") && background.includes('"purch
 assert.ok(background.includes('"product-page-html-utils.js"') &&
   manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
-assert.ok(contentScript.includes("MellojoyProductPageHtmlUtils.parseProductPageHtml") &&
-  contentScript.includes('source: "product-page-html-fetch"') &&
-  contentScript.includes('Accept: "text/html"') &&
-  contentScript.includes("通常商品ページHTMLと一括Product JSONの内容が一致しません"),
+assert.ok(preflightScript.includes("MellojoyProductPageHtmlUtils.parseProductPageHtml") &&
+  preflightScript.includes('source: "product-page-html-fetch"') &&
+  preflightScript.includes('Accept: "text/html"') &&
+  preflightScript.includes("通常商品ページHTMLと一括Product JSONの内容が一致しません"),
   ".js API失敗時に日本公式の商品ページHTMLを代替取得し、取得結果を計測すること");
 assert.ok(background.includes('message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT"') &&
   background.includes("compareProductSources") && background.includes("productPageHtmlSnapshots"),
@@ -214,7 +215,7 @@ assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/../cart"), null, "商品パス以外への正規化を拒否すること");
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
-assert.ok(contentScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
+assert.ok(preflightScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
   domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
@@ -234,7 +235,7 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
 assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(productIdentityUtils.includes("candidate.parentName") && backgroundDetectionDecisionUtils.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
-assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
+assert.ok(preflightScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
@@ -288,8 +289,8 @@ assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryChecked
   "5秒を超えた在庫情報は古いと判定すること");
 assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt + 1, d002InventoryCheckedAt), false,
   "未来の取得時刻を有効と扱わないこと");
-assert.ok(contentScript.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
-  contentScript.includes("INVENTORY_FRESHNESS_WINDOW_MS"), "Product JSON取得完了時刻を記録し、カート直前に鮮度を検証すること");
+assert.ok(preflightScript.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
+  preflightScript.includes("INVENTORY_FRESHNESS_WINDOW_MS"), "Product JSON取得完了時刻を記録し、カート直前に鮮度を検証すること");
 
 
 
@@ -320,8 +321,8 @@ assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJson
 assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
 
 assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
-assert.ok(contentScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
-assert.ok(contentScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
+assert.ok(preflightScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
+assert.ok(preflightScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
 assert.ok(contentScript.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
 assert.ok(popupExportUtils.includes('"requestUrl"') && popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
@@ -329,7 +330,7 @@ assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
 assert.ok(contentScript.includes("isMonitorRequestCurrent(request)"), "監視応答の処理前に世代と監視状態を再確認すること");
 assert.ok(contentScript.includes("probeAjaxProduct(items, request.generation)"), "商品JSON診断も検知元の監視世代に紐づけること");
-assert.ok(contentScript.includes("MellojoyPurchaseNetwork.linkAbortController(preflightController.signal)") && contentScript.includes("preflightController.abort()"), "購入前の通信を親AbortSignalで連携し、事前確認失敗時に中断すること");
+assert.ok(preflightScript.includes("MellojoyPurchaseNetwork.linkAbortController(preflightController.signal)") && contentScript.includes("preflightController.abort()"), "購入前の通信を親AbortSignalで連携し、事前確認失敗時に中断すること");
 assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
@@ -458,7 +459,7 @@ assert.ok(cartValidationUtils.includes("function validateCartSnapshot(cart, cand
 assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
-assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
+assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
 assert.ok(cartValidationUtils.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
 assert.ok(cartValidationUtils.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
@@ -551,11 +552,11 @@ assert.ok(background.includes("type: \"START_BATCH_PURCHASE\""), "一括購入�
 assert.ok(background.includes("batchCandidates"), "購入セッションに一括購入対象を保存すること");
 assert.ok(productIdentityUtils.includes("function buildBatchCartPayload(verifiedCandidates, now = Date.now())"), "複数商品用の一括カートpayload生成関数が独立ユーティリティにあること");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopify Cart APIの複数商品追加を使うこと");
-assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
-  contentScript.includes("fetchReadWithRetry(fetch, requestPath") &&
-  contentScript.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
-assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
-assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
+assert.ok(preflightScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
+  preflightScript.includes("fetchReadWithRetry(fetch, requestPath") &&
+  preflightScript.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
+assert.ok(preflightScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
+assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
 assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
 assert.ok(backgroundDetectionDecisionUtils.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
@@ -648,15 +649,15 @@ assert.ok(monitorControlUtils.includes('clock < "12:10:00"') && contentScript.in
   "ページ監視を12:10:00未満に限定すること");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
-assert.ok(contentScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
-assert.ok(contentScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
-assert.ok(contentScript.includes("productJsonTotalMs"), "商品JSONリクエストの累積時間を計測すること");
-assert.ok(contentScript.includes("variantValidationMs"), "商品名・商品CD・variantの照合時間を計測すること");
+assert.ok(preflightScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
+assert.ok(preflightScript.includes("productJsonWallMs"), "商品JSONの並列取得時間を計測すること");
+assert.ok(preflightScript.includes("productJsonTotalMs"), "商品JSONリクエストの累積時間を計測すること");
+assert.ok(preflightScript.includes("variantValidationMs"), "商品名・商品CD・variantの照合時間を計測すること");
 assert.ok(contentScript.includes("cartAddRequestMs"), "一括カート追加POSTの時間を個別計測すること");
 assert.ok(contentScript.includes("preCartAddReadyMs"), "カート追加可能状態までの時間を計測すること");
 assert.ok(background.includes("candidateMatchingMs"), "バックグラウンド候補照合時間を計測すること");
 assert.ok(contentScript.includes("detectionTiming.candidateMatchingMs"), "候補照合時間を購入計測へ引き継ぐこと");
-assert.ok(contentScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
+assert.ok(preflightScript.includes("productJsonWallEndedAt - productJsonWallStartedAt"), "商品JSONの並列時間をリクエスト期間だけで計測すること");
 assert.ok(popupExportUtils.includes('"candidateMatchingMs"'), "詳細な購入計測値をCSVへ出力すること");
 assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.includes('"cartAddRequestMs"'), "商品JSONとカート追加の計測値をCSVへ出力すること");
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
