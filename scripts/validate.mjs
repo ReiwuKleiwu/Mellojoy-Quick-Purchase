@@ -320,9 +320,9 @@ assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJson
 assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
 
 assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
-assert.ok(contentScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
-assert.ok(contentScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
-assert.ok(contentScript.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
+assert.ok(batchPurchasePreflightUtils.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
+assert.ok(batchPurchasePreflightUtils.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
+assert.ok(batchPurchasePreflightUtils.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
 assert.ok(popupExportUtils.includes('"requestUrl"') && popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
 assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.includes("invalidateMonitorRequests()"), "監視リクエストを世代単位で開始・中断すること");
