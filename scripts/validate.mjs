@@ -18,6 +18,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
@@ -618,7 +619,7 @@ assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が�
 assert.ok(popupHtml.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
 assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
 
-assert.ok(contentScript.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
+assert.ok(detectionDispatchUtils.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
 assert.ok(contentScript.includes("changedCount: changed.length"), "変化した商品だけをバックグラウンドへ送ること");
 assert.ok(contentScript.includes("scheduleScan(true)"), "監視設定変更時は現在の商品情報を再同期すること");
 assert.ok(contentScript.includes("performance.now()"), "DOM収集・JSON/HTML解析時間を計測すること");
