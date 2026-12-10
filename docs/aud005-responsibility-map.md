@@ -9,7 +9,8 @@
 | ファイル | Git tree bytes | 主な責務 | 実行コンテキスト |
 |---|---:|---|---|
 | `extension/background.js` | 101,921 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
-| `extension/content.js` | 90,531 | DOM商品収集、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/content.js` | 82,309 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/dom-product-collector.js` | 8,836 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
 | `extension/popup.js` | 85,207 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
 | `scripts/validate.mjs` | 100,982 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
 
@@ -28,9 +29,10 @@
 - `page-state-utils.js`：ページ状態の正規化。
 - `page-comparison-utils.js`：ページ別初回検知・在庫状態の連続確認。
 - `detection-aggregation-utils.js`：複数ページの候補スナップショット統合。
+- `dom-product-collector.js`：DOM商品カードの特定と、商品コード・商品名・在庫状態・公式画像URL・Variant IDの抽出。`content.js`から依存関数を受け取り、Storage・通信・購入処理を持たない。
 - `product-identity-utils.js` / `purchase-decision-utils.js)：商品・Variant識別、購入候補選定。
 - `purchase-network-utils.js` / `monitor-network-utils.js)：購入前通信と監視通信の制御。
-- 残る大きな領域：DOM収集、監視タイマー、Product JSON取得、購入進行のオーケストレーション。これらは同じIIFE内の状態を共有するため、現段階では移動しない。
+- 残る大きな領域：監視タイマー、MutationObserver、Product JSON取得、購入進行のオーケストレーション。これらは同じIIFE内の状態を共有するため、専用の中断・世代管理テストなしに移動しない。DOM抽出は`dom-product-collector.js`へ分離済み。
 
 ### Background Service Worker
 
@@ -62,10 +64,18 @@
 
 ## 次の小分け順
 
-1. Popupのシリーズ一覧・画像ライブラリ・発見候補UIについて、ViewModel生成とDOM描画を分離する。Storage更新は現状の呼び出し元に残す。
-2. Content ScriptのDOMカード抽出結果と監視制御の境界を調査する。DOM抽出の純粋な入力/出力をfixtureで固定してから抽出する。
+1. Popupの発見候補UIについて、ViewModel生成・DOM描画・カタログ登録処理の境界を調査する。Storage更新は現状の呼び出し元に残す。
+2. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
 3. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
 4. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
+
+## 2026-12-10 Content Script DOM収集分離（PR #164）
+
+- `dom-product-collector.js`へ商品カード特定、商品コード・名称・在庫状態・公式画像URL・Variant ID抽出を移動。
+- `content.js`は従来の`collect()`呼び出し形を維持し、ページ状態・監視・購入オーケストレーションを引き続き所有する。
+- Manifest V3のISOLATED / document_idleグループで、新モジュールを`content.js`より前に読み込む。
+- 本番モジュールを使うオフラインDOM fixture、Manifest依存関係検証、JavaScript全ファイル構文検査、既存Validateが成功。Chromium E2Eも再実行で成功。Package Extension artifactは全ジョブ再実行で確認する。
+- MutationObserver、1秒監視、Product JSON取得、カートPOST、Checkout遷移、Storage schema、カタログ・画像・Variant mappingは変更していない。
 
 ## 各PR共通の受け入れ条件
 
