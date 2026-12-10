@@ -14,7 +14,8 @@ assert.equal(utils.isWithinMonitoringWindow(defaultState, "11:55:00"), true, "�
 assert.equal(utils.isWithinMonitoringWindow(defaultState, "12:09:59"), true, "終了時刻直前は監視窓内");
 assert.equal(utils.isWithinMonitoringWindow(defaultState, "12:10:00"), false, "12:10:00ちょうどに監視窓を閉じる");
 assert.equal(utils.isWithinMonitoringWindow({ ...defaultState, enabled: false }, "12:00:00"), false, "無効時は監視窓外");
-assert.equal(utils.isWithinMonitoringWindow({ enabled: true }, "11:54:59"), true, "monitorStart未指定時は11:55を使う");
+assert.equal(utils.isWithinMonitoringWindow({ enabled: true }, "11:54:59"), false, "monitorStart未指定時も11:55より前は監視窓外");
+assert.equal(utils.isWithinMonitoringWindow({ enabled: true }, "11:55:00"), true, "monitorStart未指定時は11:55から監視窓内");
 
 for (const status of ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"]) {
   assert.equal(utils.isPurchaseInProgress({ status }), true, status + "は購入進行中");
