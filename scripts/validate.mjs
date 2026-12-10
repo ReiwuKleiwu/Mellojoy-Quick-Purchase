@@ -649,7 +649,7 @@ assert.ok(background.includes('"バリエーション " + Number(metrics.variant
 assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
 assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "毎秒監視間隔を維持すること");
-assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("isMonitorOwner && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
+assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
 assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
