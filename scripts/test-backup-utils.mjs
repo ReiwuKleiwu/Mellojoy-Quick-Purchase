@@ -5,6 +5,7 @@ const window = {};
 const context = { window, Date, JSON, Map, Set, Array, Object, String, Number, RegExp, Error };
 vm.runInNewContext(fs.readFileSync("extension/performance-log-utils.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("extension/thumbnail-utils.js", "utf8"), context);
+vm.runInNewContext(fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8"), context);
 vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
 const api = window.MellojoyBackupUtils;
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");

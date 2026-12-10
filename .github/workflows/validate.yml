@@ -45,6 +45,8 @@ jobs:
         run: node scripts/test-product-page-html.mjs
       - name: Test backup restore and catalog export
         run: node scripts/test-backup-utils.mjs
+      - name: Test Checkout log privacy and backup redaction
+        run: npm run test:checkout-privacy
       - name: Test Discord webhook URL validation and mocked delivery
         run: node scripts/test-discord-webhook-utils.mjs
       - name: Test Discord event notification payload and deduplication

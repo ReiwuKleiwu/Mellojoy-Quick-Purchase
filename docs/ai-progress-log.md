@@ -403,3 +403,43 @@ PR #186: Draft / Open / 未マージ
 - 商品カタログ、Variant ID、画像、既存ログ、review-upload、Storage schema、購入判定・カートPOST・Checkout遷移ロジックは変更していない。
 - テストはオフライン/モックのみ。実ショップのカート・Checkout・注文・決済通信なし。
 - A041は売り切れのため公式Product JSON全Variant IDが未確認。カタログは `status: 未確認` / `enabledForPurchase: false` のまま。
+
+
+## 2026-12-10 — P0-3 Checkout URL / session diagnostics redaction（PR #187）
+
+担当: ChatGPT  
+PR #187: Draft / Open / 未マージ  
+作業ブランチ: `fix/p0-3-checkout-log-privacy`
+
+### コード監査で確認した問題
+- `CHECKOUT_PROGRESS` のdiagnostic entryは `senderRoute = origin + pathname` を `checkoutProgressDiagnostics` に保存していた。Checkoutのpathnameにセッション識別情報が含まれる可能性がある。
+- Checkout content scriptは不要な `location.href` をbackgroundへ送信していた（background側では保存していなかった）。
+- Full Backupは旧 `checkoutProgressDiagnostics` をそのまま含み、過去記録のsenderRouteをバックアップへ再出力する可能性があった。
+- navigation traceは `hostClass` / `routeClass` のみで、生URLは記録していなかった。Homepageのpage-state snapshotにある `pageUrl` は `location.pathname === "/"` の場合だけ送信される。
+
+### 実装
+- `checkout-navigation-trace-utils.js` に診断配列のredaction関数を追加。senderRoute/pageUrl/requestUrl/responseUrl/sessionId/token等を削除し、必要ならhost/route classへ置換。
+- BackgroundはsenderのURLをclassifyし、診断には `senderHostClass` / `senderRouteClass` だけ保存。
+- Extension update / startup時に既存 `checkoutProgressDiagnostics` を非破壊でredact。イベント状態・時刻・理由・senderTabId等は保持。
+- Checkout progress messageからfull `location.href` を削除。
+- Full Backup export・validation・mergeでも旧診断記録をredact。既存ローカルデータの他項目・Storage schemaは変更しない。
+- Dummy fixtureによるlocal sanitizer、backup export/import/merge、送信内容のテストを追加。
+- extension / package / lockfileを `0.1.7` に同期。
+
+### 既存review-uploadの監査（read-only）
+- GitHub API treeで追跡済みファイルを確認。既存ファイルは変更・削除していない。
+- `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` に `checkoutProgressDiagnostics[].senderRoute` の `/checkouts/` pathが2件存在。
+- 同Full BackupにsessionId/tokenキーは見つからなかった。pageUrlの1784件は確認したがCheckout pathは含まれない。query keyは `v` / `width` / `variant` のみ。
+- 2026-12-09 Full Backup、2026-12-09/10 Performance JSON・CSV、Product JSON snapshotsでは `/checkouts/` pathやsessionId/tokenキーは見つからなかった。
+- リポジトリvisibilityはpublic。Checkout pathがセッション識別情報を含む可能性があるため、既存ファイルは公開状態で残っていることを重大な要確認事項として記録する。
+- 既存ファイルの削除、上書き、履歴書換えは行っていない。ユーザーのPC別保全・SHA-256確認と明示判断が必要。
+
+### CI
+- Run #1279 / run ID `48544042292`: Test backup restore and catalog export失敗。診断配列未設定時にsanitize関数がundefinedを返し、mergeBackupDataでclone(undefined)が発生。missing arrayは空配列へ正規化するよう修正。
+- Run #1280 / run ID `48544362689`: Test Checkout queue and access-challenge diagnostics失敗。既存テストが削除対象の `pageUrl: location.href` を期待していたため、full URLを含まないことを確認するテストへ更新。
+- Run #1281 / run ID `48544781416`、head `c0f0a9c03d3dde6f60592f7aacc7b317e2d4732f`: Validate success（64/64）、Chromium E2E success（11/11）、Package Extension skipped。共有handoff更新後の最新head CIを再実行してからPRを統合する。
+
+### 非変更・安全境界
+- 商品カタログ、Variant ID、画像、既存Performance JSON/CSV、review-upload、Storage schema、購入判定、カート追加処理は変更していない。
+- 既存 `checkoutProgressDiagnostics` はURL/session関連フィールドのみredactし、その他のイベント情報を保持する。
+- テストはdummy fixtureのみ。実ショップのカート・Checkout・注文・決済通信なし。

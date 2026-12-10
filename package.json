@@ -1,6 +1,6 @@
 {
   "name": "mellojoy-quick-purchase",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,6 +15,7 @@
     "test:popup-state": "node scripts/test-popup-state-utils.mjs",
     "test:popup-export": "node scripts/test-popup-export-utils.mjs",
     "test:checkout-timing": "node scripts/test-checkout-timing.mjs",
+    "test:checkout-privacy": "node scripts/test-checkout-privacy.mjs",
     "test:popup-communication": "node scripts/test-popup-communication-ui.mjs",
     "test:popup-series-ui": "node scripts/test-popup-series-ui.mjs",
     "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",

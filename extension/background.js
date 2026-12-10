@@ -74,6 +74,15 @@ function registerCheckoutTraceListener(api, eventName, listener, filter, extraIn
   }
 }
 
+async function sanitizeStoredCheckoutProgressDiagnostics() {
+  const { checkoutProgressDiagnostics = [] } = await chrome.storage.local.get("checkoutProgressDiagnostics");
+  if (!Array.isArray(checkoutProgressDiagnostics)) return;
+  const sanitized = checkoutTraceUtils.sanitizeCheckoutProgressDiagnostics(checkoutProgressDiagnostics);
+  if (JSON.stringify(sanitized) !== JSON.stringify(checkoutProgressDiagnostics)) {
+    await chrome.storage.local.set({ checkoutProgressDiagnostics: sanitized });
+  }
+}
+
 registerCheckoutTraceListener(chrome.webNavigation, "onBeforeNavigate", details => {
   if (details.frameId !== 0 || details.tabId < 0) return;
   recordCheckoutNavigationEvent(details.tabId, navigationTraceEvent("navigation-start", details));
@@ -339,6 +348,7 @@ async function notify(title, message) {
   try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
 }
 chrome.runtime.onInstalled.addListener(async () => {
+  await sanitizeStoredCheckoutProgressDiagnostics();
   const current = await chrome.storage.local.get([...Object.keys(DEFAULTS), "candidates", "candidatesSeeded"]);
   const missing = {};
   for (const [key, value] of Object.entries(DEFAULTS)) if (current[key] === undefined) missing[key] = value;
@@ -364,6 +374,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (current.enabled) await scheduleDailyStart(true);
 });
 chrome.runtime.onStartup.addListener(async () => {
+  await sanitizeStoredCheckoutProgressDiagnostics();
   await chrome.alarms.clear("mellojoy-minute-check");
   await scheduleDailyStart(true);
 });
@@ -984,16 +995,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
       const senderPageUrl = String(sender.url || sender.tab?.url || "");
-      const senderRoute = (() => {
-        try { const url = new URL(senderPageUrl); return url.origin + url.pathname; }
-        catch { return ""; }
-      })();
+      const senderLocation = checkoutTraceUtils.classifyNavigationUrl(senderPageUrl);
       const recordDiagnostic = async (result, reason = "") => {
         const { checkoutProgressDiagnostics = [] } = await chrome.storage.local.get("checkoutProgressDiagnostics");
         const entry = {
           eventId: Number(message.eventId) || null, state, result, reason: String(reason).slice(0, 120),
           receivedAt: Date.now(), observedAt, senderTabId: Number.isInteger(sender.tab?.id) ? sender.tab.id : null,
-          senderRoute
+          senderHostClass: senderLocation.hostClass,
+          senderRouteClass: senderLocation.routeClass
         };
         await chrome.storage.local.set({
           checkoutProgressDiagnostics: [...(Array.isArray(checkoutProgressDiagnostics) ? checkoutProgressDiagnostics : []), entry].slice(-40)
