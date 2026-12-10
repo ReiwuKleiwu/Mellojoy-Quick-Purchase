@@ -26,5 +26,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies without lifecycle scripts
         run: npm ci --ignore-scripts
+        shell: cmd
       - name: Validate manifest and product catalog
         run: npm run validate
+        shell: cmd
