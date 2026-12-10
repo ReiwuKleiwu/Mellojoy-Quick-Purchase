@@ -590,9 +590,22 @@ assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variant
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "option名が一件に一致しても複数variantからは選ばず停止すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "ambiguous", "SKU・optionがなく複数variantがある場合は停止すること");
 const staleMapping = resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle");
-assert.equal(staleMapping.status, "matched", "古い学習IDはSKU・バリエーション名で再照合できること");
-assert.equal(staleMapping.learnedMappingStale, true, "古い学習IDを更新対象として識別すること");
-assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致は自動上書きしないこと");
+assert.equal(staleMapping.status, "failed", "学習済みVariant IDが不一致ならSKU一致でも再照合せず停止すること");
+assert.equal(staleMapping.reasonCode, "variant-id-mismatch", "学習済みIDの不一致理由を維持すること");
+assert.equal(staleMapping.learnedMappingStale, true, "不一致の学習IDを診断対象として識別すること");
+const staleSingleVariantNoSku = resolverBundle.resolveProductVariantWithLearnedId(
+  dynamicCandidate,
+  { ...dynamicProduct, title: dynamicProduct.title + " Z072-8", variants: [{ ...dynamicVariant, sku: "" }] },
+  null, 600000000099, "mellojoy-souffle"
+);
+assert.equal(staleSingleVariantNoSku.status, "failed", "学習済みID不一致時はコード確認済みの単一Variantにもフォールバックしないこと");
+assert.equal(staleSingleVariantNoSku.reasonCode, "variant-id-mismatch", "単一Variantでも不一致IDを停止理由として保持すること");
+const stalePurchasable = resolverBundle.resolvePurchasableProductVariantWithLearnedId(
+  dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle", Date.now(), Date.now()
+);
+assert.equal(stalePurchasable.status, "failed", "学習済みID不一致の商品は購入可能判定へ進めないこと");
+assert.equal(stalePurchasable.reasonCode, "variant-id-mismatch", "購入ゲートでもVariant ID不一致を維持すること");
+assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致も引き続き停止すること");
 
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
