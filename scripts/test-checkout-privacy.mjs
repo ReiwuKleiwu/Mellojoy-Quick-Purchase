@@ -60,7 +60,7 @@ assert.ok(background.includes("await sanitizeStoredCheckoutProgressDiagnostics()
 assert.ok(background.includes('chrome.runtime.onInstalled.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
 assert.ok(background.includes('chrome.runtime.onStartup.addListener(async () => {\n  await sanitizeStoredCheckoutProgressDiagnostics();'));
 const migrationStart = background.indexOf("async function sanitizeStoredCheckoutProgressDiagnostics()");
-const migrationEnd = background.indexOf("\\n}\\n\\nregisterCheckoutTraceListener", migrationStart) + 2;
+const migrationEnd = background.indexOf("\n}\n\nregisterCheckoutTraceListener", migrationStart) + 2;
 assert.ok(migrationStart >= 0 && migrationEnd > migrationStart, "local diagnostic migration function is extractable");
 const migrationSource = background.slice(migrationStart, migrationEnd);
 const migrationContext = {
@@ -70,7 +70,7 @@ const migrationContext = {
   } } },
   checkoutTraceUtils: traceUtils, JSON, Array, Object, String, Number
 };
-await vm.runInNewContext(migrationSource + "\\nsanitizeStoredCheckoutProgressDiagnostics()", migrationContext);
+await vm.runInNewContext(migrationSource + "\nsanitizeStoredCheckoutProgressDiagnostics()", migrationContext);
 assert.equal(migrationContext.saved.checkoutProgressDiagnostics[0].senderRouteClass, "checkout");
 assert.equal(migrationContext.saved.checkoutProgressDiagnostics[0].senderRoute, undefined);
 assert.ok(!JSON.stringify(migrationContext.saved).includes("secret"), "startup migration redacts legacy local storage while retaining the diagnostic");
