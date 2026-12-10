@@ -105,7 +105,7 @@ Storage key/schemaは既存のものを維持する前提。配列をread-modify
 - 既存商品へ統合した時、空欄だけを補完し、既存URL・Variant ID・手動画像を上書きしないこと。画像適用のON/OFF両方。
 - 新Candidateが `enabledForPurchase:false` であり、prioritySlots/purchaseSession/variantMappingsが変わらない契約。
 - Content/Background契約: `PRODUCT_DETECTIONS` payloadから保存される候補属性・コード未確認時のキーワード条件・URL完全一致重複・tombstone抑止・上限200、検知判断と候補保存の順序。
-- Popupの追加scriptがManifest/PHPではなくpopup.html内で意図した順にロードされ、従来のPopup機能/Chromium E2Eを保つ。
+- Popupの追加scriptがManifestではなくpopup.html内で意図した順にロードされ、従来のPopup機能/Chromium E2Eを保つ。
 - 実ブラウザー、Chrome Storage競合、実通知の到達など、静的/fixtureテストでは証明できないものは別の実機確認として明記する。
 
 ## 7. リスクと問題点（確認事実と未確認事項を分離）
