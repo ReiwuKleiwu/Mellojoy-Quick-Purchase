@@ -12,6 +12,8 @@
     return Object.freeze({
       execute(input = {}) {
         const { state, clock, session = { status: "idle" } } = input;
+        const withinWindow = typeof isWithinMonitoringWindow === "function"
+          ? isWithinMonitoringWindow(state, clock) : false;
         if (typeof isMonitoringActive !== "function" || !isMonitoringActive(state, clock)) return null;
         const pathname = String(locationRef?.pathname || "");
         const allowedPage = pathname === "/" ||
@@ -27,8 +29,6 @@
         const items = collect(documentRef, String(locationRef?.href || ""), collectMetrics);
         const collectMs = performanceRef.now() - collectStartedAt;
         const force = typeof input.consumeForce === "function" ? input.consumeForce() === true : false;
-        const withinWindow = typeof isWithinMonitoringWindow === "function"
-          ? isWithinMonitoringWindow(state, clock) : false;
         const domMutationMetrics = mutationObservedAt ? {
           domMutationObservedAt: mutationObservedAt,
           domMutationToScanMs: Math.max(0, now() - mutationObservedAt),

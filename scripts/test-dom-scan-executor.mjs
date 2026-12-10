@@ -42,6 +42,7 @@ const input = {
   resetMutationState() { resets += 1; },
   consumeForce() { forceConsumes += 1; return true; }
 };
+active = false;
 assert.equal(executor.execute({ ...input, state: null }), null, "監視が無効なら実行しない");
 active = true;
 owner = false;
