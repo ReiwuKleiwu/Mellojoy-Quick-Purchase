@@ -6,7 +6,7 @@
   const ADD_LABEL = /カートに追加|add\s*to\s*cart|購入する/i;
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
-  let scanQueued = false, purchaseBusy = false;
+  let purchaseBusy = false;
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
     initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
@@ -367,13 +367,10 @@
       );
     }
   }
-  function scheduleScan(force = false) {
-    if (force) forceNextDispatch = true;
-    if (scanQueued) return;
-    scanQueued = true;
-    requestAnimationFrame(() => {
-      try {
-        const state = monitorControl.getState();
+  const scanScheduler = globalThis.MellojoyDomScanScheduler.createFrameScheduler({
+    requestFrameFn: callback => requestAnimationFrame(callback),
+    onFrame() {
+      const state = monitorControl.getState();
         const clock = japanClock();
         const session = state.purchaseSession || { status: "idle" };
         const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
@@ -399,10 +396,11 @@
         } : null;
         if (domMutationMetrics) latestDomMutationMetrics = domMutationMetrics;
         dispatchDetections(items, { collectMs, ...collectMetrics, source: "dom", ...(domMutationMetrics || {}) }, force);
-      } finally {
-        scanQueued = false;
-      }
-    });
+    }
+  });
+  function scheduleScan(force = false) {
+    if (force) forceNextDispatch = true;
+    scanScheduler.schedule();
   }
   // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
   // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
@@ -1084,37 +1082,17 @@
       });
     }
   });
-  function hasProductLink(node) {
-    return node?.nodeType === 1 && (
-      node.matches?.('a[href*="/products/"]') ||
-      node.querySelector?.('a[href*="/products/"]')
-    );
-  }
-  function relevantMutation(record) {
-    const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
-    const productAncestor = target?.closest?.('a[href*="/products/"], [class*="card"], [class*="product"], li, article');
-    if (productAncestor && (
-      productAncestor.matches?.('a[href*="/products/"], [class*="card"], [class*="product"]') ||
-      hasProductLink(productAncestor)
-    )) return true;
-    if (location.pathname.includes("/products/") &&
-        target?.closest?.('form[action*="/cart/add"], [data-product-form], .product__info-container, media-gallery')) return true;
-    if (record.type === "childList") {
-      for (const node of record.addedNodes) if (hasProductLink(node)) return true;
+  const mutationObserver = globalThis.MellojoyDomMutationObserver.observe({
+    target: document.documentElement,
+    locationRef: location,
+    onRelevantMutations(records) {
+      const clock = japanClock();
+      if (!monitorControl.isOwner() ||
+          !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(monitorControl.getState(), clock)) return;
+      if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
+      pendingMutationRecordCount += records.length;
+      scheduleScan();
     }
-    return false;
-  }
-  const observer = new MutationObserver(records => {
-    if (!records.some(relevantMutation)) return;
-    const clock = japanClock();
-    if (!monitorControl.isOwner() || !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(monitorControl.getState(), clock)) return;
-    if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
-    pendingMutationRecordCount += records.length;
-    scheduleScan();
-  });
-  observer.observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]
   });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;

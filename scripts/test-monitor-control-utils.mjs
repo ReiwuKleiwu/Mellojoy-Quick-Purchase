@@ -63,57 +63,26 @@ assert.equal(control.stopPolling(), true, "タイマー停止");
 assert.deepEqual(cleared, [1], "開始したタイマーだけを解除する");
 assert.equal(control.stopPolling(), false, "停止済みタイマーを二重解除しない");
 
-const helperStart = contentSource.indexOf("function hasProductLink(");
-const helperEnd = contentSource.indexOf("const observer = new MutationObserver", helperStart);
-assert.ok(helperStart >= 0 && helperEnd > helperStart, "本番のMutationObserver向けDOM判定関数を取得できる");
-const domHelpers = vm.runInNewContext(
-  "(() => { " + contentSource.slice(helperStart, helperEnd) + "; return { hasProductLink, relevantMutation }; })()",
-  { location: { pathname: "/" } }
-);
-const productLink = {};
-const productCard = {
-  matches: selector => selector.includes('[class*="card"]'),
-  querySelector: selector => selector.includes('/products/') ? productLink : null
-};
-const productTarget = {
-  nodeType: 1,
-  closest: selector => selector.includes('[class*="card"]') ? productCard : null
-};
-assert.equal(domHelpers.relevantMutation({ type: "attributes", target: productTarget }), true,
-  "商品カード内の属性変化を監視対象にする");
-const unrelatedTarget = { nodeType: 1, closest: () => null };
-assert.equal(domHelpers.relevantMutation({ type: "attributes", target: unrelatedTarget }), false,
-  "商品に関係しない属性変化は除外する");
-const productForm = {};
-const productPageTarget = {
-  nodeType: 1,
-  closest: selector => selector.includes('form[action*="/cart/add"]') ? productForm : null
-};
-const productPageHelpers = vm.runInNewContext(
-  "(() => { " + contentSource.slice(helperStart, helperEnd) + "; return { relevantMutation }; })()",
-  { location: { pathname: "/products/sample" } }
-);
-assert.equal(productPageHelpers.relevantMutation({ type: "attributes", target: productPageTarget }), true,
-  "商品ページのカートフォーム変化を監視対象にする");
-const insertedProductNode = {
-  nodeType: 1,
-  matches: () => false,
-  querySelector: selector => selector.includes('/products/') ? productLink : null
-};
-assert.equal(domHelpers.relevantMutation({
-  type: "childList", target: unrelatedTarget, addedNodes: [insertedProductNode]
-}), true, "追加ノード内の商品リンクを監視対象にする");
-
-assert.ok(contentSource.includes("new MutationObserver(records =>"), "本番Content ScriptにMutationObserverを維持");
-assert.ok(contentSource.includes('attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]'),
-  "監視対象属性を維持");
-assert.ok(contentSource.includes("pendingMutationRecordCount += records.length"), "MutationObserverの記録件数を維持");
-assert.ok(contentSource.includes("requestAnimationFrame(() =>"), "DOMスキャンをrequestAnimationFrameで集約");
-assert.ok(contentSource.includes("startPolling("), "本番Content Scriptから制御モジュールのタイマーを起動");
-assert.ok(contentSource.includes("pollOfficialPage();") && contentSource.includes("pollComparisonCollection();"),
-  "1秒tickから従来の2系統のHTML監視を呼び出す");
+const observerSource = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
+const schedulerSource = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
+assert.ok(contentSource.includes("MellojoyDomMutationObserver.observe"), "本番Content Scriptが独立Observerモジュールを使用する");
+assert.ok(contentSource.includes("MellojoyDomScanScheduler.createFrameScheduler"), "本番Content Scriptが独立スキャン予約モジュールを使用する");
+assert.ok(observerSource.includes("new MutationObserverCtor") &&
+  observerSource.includes("records.some(record => isRelevantMutation(record, locationRef))"),
+  "Observer生成と関連DOM判定を独立モジュールへ委譲する");
+assert.ok(observerSource.includes('attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]'),
+  "Observerの属性フィルターを維持する");
+assert.ok(schedulerSource.includes("requestFrameFn(() =>") && schedulerSource.includes("if (queued) return false") &&
+  schedulerSource.includes("finally") && contentSource.includes("scanScheduler.schedule()"),
+  "requestAnimationFrameの予約重複抑制と例外後の予約解除を維持する");
+assert.ok(contentSource.includes("pendingMutationRecordCount += records.length") &&
+  contentSource.includes("domMutationToScanMs"),
+  "DOM変更件数とMutation-to-scan計測をContent Scriptに維持する");
+assert.ok(contentSource.includes("monitorControl.isOwner()") &&
+  contentSource.includes("dispatchDetections(items"),
+  "所有権判定と検知送信はContent Script側に維持する");
 
 console.log("監視制御モジュールテスト: PASS");
 console.log("時間境界・購入進行中・所有タブ限定tick・1秒間隔・状態参照維持・停止処理を確認");
-console.log("MutationObserverの監視属性・記録集約・requestAnimationFrame・HTML監視接続を確認");
+console.log("Observer・フレーム予約の独立モジュール接続と、所有権・検知送信のContent Script残置を確認");
 console.log("オフライン実行: 実ショップ・カート・Checkout・決済には接続していません。");

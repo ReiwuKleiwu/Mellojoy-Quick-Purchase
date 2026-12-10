@@ -20,6 +20,8 @@ const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js"
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
+const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
+const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -432,8 +434,10 @@ const scanEnd = contentScript.indexOf("async function startPurchase", scanStart)
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
-assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
-assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
+assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record, locationRef") &&
+  domMutationObserverScript.includes("records.some(record => isRelevantMutation(record, locationRef))") &&
+  contentScript.includes("MellojoyDomMutationObserver.observe"),
+  "商品カード・商品フォームに関係するDOM変化だけを独立Observerで検知すること");
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
@@ -669,7 +673,18 @@ assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
-assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
+assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") &&
+  domMutationObserverScript.includes("new MutationObserverCtor") &&
+  domMutationObserverScript.includes("function isRelevantMutation(record, locationRef"),
+  "MutationObserverの登録と商品関連DOM判定を独立モジュールへ分離すること");
+assert.ok(contentScript.includes("MellojoyDomScanScheduler.createFrameScheduler") &&
+  contentScript.includes("scanScheduler.schedule()") &&
+  domScanSchedulerScript.includes("if (queued) return false") &&
+  domScanSchedulerScript.includes("finally"),
+  "requestAnimationFrameによるスキャン予約の重複抑制を独立モジュールへ分離すること");
+assert.ok(purchaseContentScript.js.indexOf("dom-mutation-observer.js") < purchaseContentScript.js.indexOf("content.js") &&
+  purchaseContentScript.js.indexOf("dom-scan-scheduler.js") < purchaseContentScript.js.indexOf("content.js"),
+  "DOM監視・スキャン予約モジュールをContent Scriptより先に読み込むこと");
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");

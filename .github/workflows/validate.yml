@@ -91,6 +91,8 @@ jobs:
         run: node scripts/test-monitor-network-cancellation.mjs
       - name: Test product card boundaries
         run: node scripts/test-product-card-boundaries.mjs
+      - name: Test DOM MutationObserver and frame scan scheduling
+        run: npm run test:dom-mutation-scheduler
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
       - name: Test single monitor ownership and detection sender gate
