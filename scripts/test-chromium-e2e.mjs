@@ -98,7 +98,7 @@ try {
   assert.equal(await popup.locator("#purchaseProgressList [data-product-code]").getAttribute("data-product-code"),
     progressCandidates[1].code, "Clearing wishlist slots must remove their progress rows without touching catalog entries");
 
-  const page = diagnosticPage = await context.newPage();
+  let page = diagnosticPage = await context.newPage();
   await page.addInitScript(() => {
     window.__e2ePageStateSnapshots = [];
     window.addEventListener("message", event => {
@@ -109,7 +109,7 @@ try {
   });
 
   // All store-origin traffic is fulfilled locally. No request reaches the live store.
-  await page.route("**/*", async route => {
+  const storeRouteHandler = async route => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.origin !== "https://www.mellojoyjapan.com") return route.abort();
     if (decodeURIComponent(requestUrl.pathname) === `/products/${a035Handle}.js` && route.request().method() === "GET") {
@@ -205,7 +205,8 @@ try {
       });
     }
     return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureHtml });
-  });
+  };
+  await page.route("**/*", storeRouteHandler);
 
   await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() =>
@@ -254,7 +255,7 @@ try {
 
   // Exercise the real Product JSON resolver, cart-add request, background cart validator,
   // and checkout navigation using only locally fulfilled fixtures. No live store request is made.
-  const tabId = await popup.evaluate(async () => {
+  let tabId = await popup.evaluate(async () => {
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
     return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
   });
@@ -325,6 +326,26 @@ try {
     "Only the exact resolved Variant ID may be added, with quantity one");
   assert.ok(cartReadCount >= 2, "The flow must read the cart before adding and verify it after adding");
   const cartVerifiedCandidate = { ...expectedCandidate, variantId: 700001 };
+
+  // Use a fresh tab for A035 so the previous checkout scenario cannot leak delayed
+  // navigation/cart messages or sessionStorage identity into the A035 regression.
+  await page.close();
+  page = diagnosticPage = await context.newPage();
+  await page.addInitScript(() => {
+    window.__e2ePageStateSnapshots = [];
+    window.addEventListener("message", event => {
+      if (event.source === window && event.data?.source === "mellojoy-page-state-bridge") {
+        window.__e2ePageStateSnapshots.push(event.data);
+      }
+    });
+  });
+  await page.route("**/*", storeRouteHandler);
+  await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
+  tabId = await popup.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+    return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
+  });
+  assert.ok(Number.isInteger(tabId), "The isolated A035 homepage fixture tab must be addressable by the extension");
 
   // A035 reproduces the observed HTTP 404 and exercises the real HTML fallback,
   // strict identity/Variant ID resolution, cart validation, and checkout navigation.
