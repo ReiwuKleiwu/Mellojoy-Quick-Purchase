@@ -371,3 +371,156 @@
   - PR #140後：run 48298473108、validate / chromium-e2e / package-extension成功、ZIP artifact 16280989484（128,147 bytes）。
   - PR #141後：run 48299042716、validate / chromium-e2e / package-extension成功、ZIP artifact 16281107530（128,295 bytes）。
 - **次項目：AUD-005のPopup / Content Scriptの段階的分割を継続**。AUD-002のPC上の別保管確認は引き続きユーザー作業待ち。
+
+
+---
+
+## 2026-12-10追補：AUD・ローカル検証・GitHub Actions復旧までの統合ロードマップ
+
+この追補を本書の**最新の優先順位・進行基準**とする。過去のフェーズ記録・PR履歴は監査証跡として保持し、古い「次項目」記述より本追補を優先する。チェックは実際の検証結果が確認できた場合のみ付ける。
+
+### 現在のAUD状況
+
+| ID | 項目 | 状態 | 次の対応 |
+|---|---|---|---|
+| AUD-001 | purchaseSession更新の直列化 | 完了 | 回帰テストで維持 |
+| AUD-002 | 既存追跡データの保全・バックアップ | 一部完了 | PC別バックアップ、SHA-256照合、復元テスト |
+| AUD-003 | 仕様・テスト計画と実装の整合 | 完了 | 変更時に再確認 |
+| AUD-004 | package.json / package-lock.json整備 | 完了 | 依存更新時に再確認 |
+| AUD-005 | 大型ファイルの責務分離 | 進行中 | PR #174、残りの分離、古いPR整理 |
+| AUD-006 | JS構文・Manifest自動検証 | 完了 | 回帰テストで維持 |
+| AUD-007 | Checkout Observer負荷改善 | 未着手 | 計測後に最小限の最適化 |
+| AUD-008 | 監視通信量・CPU・検知速度改善 | 未着手 | ベースライン計測後に最適化 |
+| AUD-009 | 過去PR改善の再設計・統合 | 完了 | 新規重複の発生を防ぐ |
+
+### 最優先ロードマップ
+
+#### P0-1：PR #174と購入経路のローカル検証（進行中）
+
+対象：PR #174「一括購入の事前確認処理の分離」。未マージのまま検証する。
+
+- [ ] PR #174の差分を最新mainと照合し、意図しない変更・競合・依存漏れがないことを確認する。
+- [ ] 事前確認処理が読み取り専用であり、カート追加POST・Checkout遷移・購入セッションの所有権を奪わないことを確認する。
+- [ ] Variant IDの完全一致、SKU／オプション照合、Product JSON取得失敗・404、在庫不明・売切れ・鮮度切れをテストする。
+- [ ] カート不一致・余計な明細・数量違いではCheckoutへ進まないことを確認する。
+- [ ] 二重起動、キャンセル、監視世代変更、古い非同期応答、応答不明時の再送防止を確認する。
+- [ ] purchaseSessionの直列キューと停止条件を維持する。
+- [ ] npm run validate、npm run check:syntax、npm run test:manifest、購入経路の関連テストをローカル実行する。
+- [ ] Chromium E2Eをローカル実行し、注文確定・決済POSTが発生しないことを確認する。
+
+受け入れ条件：ローカル重点テストとChromium E2Eが成功し、差分レビューで購入安全条件・データ形式・既存動作の変更がない。未実行のテストは成功扱いにしない。GitHub Actions復旧後のPR CI成功まではマージしない。
+
+#### P0-2：購入経路の回帰テスト
+
+- [ ] test-purchase-session-queue
+- [ ] test-cart-validation
+- [ ] test-purchase-network
+- [ ] test-monitor-network-cancellation
+- [ ] test-monitor-ownership
+- [ ] test-product-json-retry
+- [ ] test-product-json-diagnostics
+- [ ] test-batch-purchase
+- [ ] test-batch-communication
+- [ ] test-catalog-snapshot-checkout
+- [ ] test-detection-only-mode
+- [ ] test-checkout-progress / test-checkout-navigation-trace
+- [ ] npm run test:e2e
+
+受け入れ条件：不一致・不明・キャンセル・通信失敗で安全停止し、正しい商品・Variant・数量の検証を通過した場合だけCheckoutへ進む。注文確定・決済は自動化しない。
+
+#### P1-1：AUD-002 データ保全
+
+対象：既存追跡4ファイル（Full Backup JSON、Performance JSON、Performance CSV、Product JSON snapshots）。
+
+- [ ] ユーザーPC上にGitHubとは独立したバックアップを作成する。
+- [ ] バックアップ元・コピー先のファイル名、サイズ、SHA-256を記録して一致を確認する。
+- [ ] 別フォルダへ復元し、JSON/CSVの読み取りと内容を確認する。
+- [ ] .gitignore・追跡状態・容量・秘密情報の混入を再確認する。
+- [ ] 追跡解除・Git履歴整理が必要かを別途判断する。
+
+保護条件：PCバックアップ・ハッシュ照合・復元確認が完了するまで、既存ファイルの削除、追跡解除、force push、履歴書換えを行わない。履歴変更が必要な場合も、影響と復元手順を示してから別途合意を得る。
+
+#### P1-2：AUD-005 責務分離と未マージPR整理
+
+- [ ] PR #174をP0-1の条件で検証する。
+- [ ] PR #156など古いOpen PRについて、最新mainへの差分・重複・取り込み漏れを調べる。検証前にマージしない。
+- [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な変更だけを再設計する。
+- [ ] Content Script / Background / Popupの責務・依存関係・状態所有者を整理する。
+- [ ] 分割は小さな独立PRにし、各PRで関連テストを追加する。
+
+受け入れ条件：責務境界が明確で、読み込み順・状態所有権・通信契約・購入フローを変えずにテストが通る。
+
+#### P1-3：GitHub Actions復旧後の統合確認
+
+- [ ] PRごとにValidateを実行する。
+- [ ] Chromium E2Eを実行する。
+- [ ] 差分・テスト結果を確認してからSquash Mergeする。
+- [ ] mainのvalidate / chromium-e2e / package-extensionの3ジョブを確認する。
+- [ ] ZIP成果物の生成・バージョン・内容を確認する。
+- [ ] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する。
+
+Actionsの利用枠が戻るまでは、無意味な再実行を繰り返さずローカル検証と差分レビューを進める。リポジトリを公開して枠を回避することは行わない。
+
+#### P2-1：AUD-007 Checkout Observer負荷改善
+
+- [ ] MutationObserver発火数・inspect回数・テキスト解析時間を計測する。
+- [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画を特定する。
+- [ ] 検知遅延を増やさない最小限の改善を行う。
+- [ ] 改善前後のCPU負荷・検知遅延を比較する。
+
+#### P2-2：AUD-008 監視通信・CPU・検知速度改善
+
+- [ ] 監視通信数・失敗数・応答サイズ・CPU負荷を計測する。
+- [ ] first-seenからProduct JSON開始までのp50/p95を記録する。
+- [ ] DOM解析、JSON化、Storage書き込み、重複送信のコストを分解する。
+- [ ] 1秒監視・MutationObserverの方針を維持し、サイト負荷を増やす高頻度化を避ける。
+- [ ] 変更前後の性能ログを比較し、速度と安定性の両方が改善した場合だけ採用する。
+
+#### P3：実利用前の総合確認
+
+- [ ] 商品検知からProduct JSON取得開始までを計測する。
+- [ ] 商品コード・公式名・Handle・URL・Variant IDを照合する。
+- [ ] 在庫ありVariantの確定と在庫情報の鮮度を確認する。
+- [ ] カート追加要求・応答を記録する。
+- [ ] カート全明細・Variant ID・数量を再照合する。
+- [ ] Checkout到達・待機列開始・通過・画面到達を区間別に計測する。
+- [ ] 20,000件規模の性能ログ、JSON/CSV出力、重要診断ログを確認する。
+- [ ] Discord WebhookのChrome Service Worker読み込み・設定値・接続テストを実機で再確認する。
+- [ ] 実店舗での確認は検知のみモードを基本とし、実注文・決済を行わない。
+
+### ローカル検証の実行順
+
+~~~powershell
+node -v
+git status --short --branch
+git branch --show-current
+npm ci
+npm run validate
+npm run check:syntax
+npm run test:manifest
+npm run test:batch
+node scripts/test-cart-validation.mjs
+node scripts/test-purchase-network.mjs
+node scripts/test-purchase-session-queue.mjs
+node scripts/test-monitor-network-cancellation.mjs
+node scripts/test-monitor-ownership.mjs
+node scripts/test-product-json-retry.mjs
+npm run test:e2e
+~~~
+
+上記は重点検証の入口であり、CIワークフロー全ステップの代替ではない。各コマンドの実行結果・Node.jsバージョン・ブランチ・作業ツリー状態を記録する。未実行・未確認の項目を完了にしない。
+
+### 進行ルール・変更禁止事項
+
+1. 最初にP0-1とP0-2を実施し、購入経路の安全性を確定する。
+2. AUD-002のデータ保全を並行して進める。既存データを失う可能性のある変更を先行させない。
+3. AUD-005は小さなPR単位で進め、古いPRを内容未確認のままマージしない。
+4. GitHub Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
+5. AUD-007・008はベースライン計測後に着手し、体感ではなくログで改善を判断する。
+6. 商品照合・Variant ID・在庫ゲート・カート全体検証・停止条件を、リファクタリングの都合で緩和しない。
+7. 購入対象はユーザーが明示選択した最大3枠のみ。注文確定・決済は手動のまま維持する。
+8. 拡張機能更新時はmanifest.json / package.json / package-lock.jsonのバージョンを同期する。
+
+### 直近の次アクション
+
+**PR #174の差分レビューとローカル重点テスト**を最初に行う。ユーザーPCの作業ツリー状態（Node.js version、git status、現在のbranch）を確認してから検証対象ブランチを決める。ローカル実行結果が未共有の間は「検証待ち」とし、合格・マージ可能とは判定しない。
