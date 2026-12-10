@@ -615,13 +615,17 @@ try {
     try {
       const storedDiagnostics = await diagnosticPopup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get(
-          ["checkoutProgressDiagnostics", "purchaseSession"], resolve
+          ["checkoutProgressDiagnostics", "purchaseSession", "performanceMetrics", "criticalPerformanceMetrics"], resolve
         ))
       );
       console.error("Checkout progress background diagnostics:",
         JSON.stringify(storedDiagnostics.checkoutProgressDiagnostics || [], null, 2));
       console.error("Purchase session at failure:",
         JSON.stringify(storedDiagnostics.purchaseSession || null, null, 2));
+      console.error("Recent purchase performance diagnostics:", JSON.stringify({
+        performanceMetrics: storedDiagnostics.performanceMetrics,
+        criticalPerformanceMetrics: storedDiagnostics.criticalPerformanceMetrics
+      }, null, 2));
     } catch (diagnosticError) {
       console.error("Could not read background diagnostics:", String(diagnosticError?.message || diagnosticError));
     }
