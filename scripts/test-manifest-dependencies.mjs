@@ -85,10 +85,10 @@ const requiredImportOrder = [
   "performance-log-utils.js",
   "product-json-snapshot-utils.js",
   "discovery-utils.js",
+  "background-detection-decision-utils.js",
   "product-json-collection-utils.js",
   "product-page-html-utils.js",
   "cart-validation-utils.js",
-  "background-detection-decision-utils.js",
   "checkout-navigation-trace-utils.js"
 ];
 let previousIndex = -1;
