@@ -329,7 +329,7 @@ assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
 assert.ok(contentScript.includes("isMonitorRequestCurrent(request)"), "監視応答の処理前に世代と監視状態を再確認すること");
 assert.ok(contentScript.includes("probeAjaxProduct(items, request.generation)"), "商品JSON診断も検知元の監視世代に紐づけること");
-assert.ok(contentScript.includes("MellojoyPurchaseNetwork.linkAbortController(preflightController.signal)") && contentScript.includes("preflightController.abort()"), "購入前の通信を親AbortSignalで連携し、事前確認失敗時に中断すること");
+assert.ok(batchPurchasePreflightUtils.includes("MellojoyPurchaseNetwork.linkAbortController(preflightController.signal)") && batchPurchasePreflightUtils.includes("preflightController.abort()"), "購入前の通信を親AbortSignalで連携し、事前確認失敗時に中断すること");
 assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
