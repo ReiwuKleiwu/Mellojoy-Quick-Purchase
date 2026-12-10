@@ -232,7 +232,7 @@ for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 4771222398
 }
 assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
-assert.ok(productIdentityUtils.includes("candidate.parentName") && background.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
+assert.ok(productIdentityUtils.includes("candidate.parentName") && backgroundDetectionDecisionUtils.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
 assert.ok(contentScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
@@ -415,7 +415,7 @@ assert.deepEqual(
   [["Z002", false], ["Z002-1", true]],
   "parentCode未設定の枝番付き商品Z002-1も独立して希望登録できること"
 );
-assert.ok(background.includes('const parentOf = item => item.parentCode || "";'), "購入候補の親子判定は明示的なparentCodeだけを使うこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("const parentOf = item => item?.parentCode || \"\";"), "購入候補の親子判定は明示的なparentCodeだけを使うこと");
 assert.ok(!background.includes('item.code.split("-")[0]'), "購入候補の親子判定で商品コードのハイフンから親を推測しないこと");
 
 assert.deepEqual(
@@ -557,8 +557,8 @@ assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品�
 assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
 assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
-assert.ok(background.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
-assert.ok(background.includes('if (productPage) {'), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
+assert.ok(backgroundDetectionDecisionUtils.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
+assert.ok(backgroundDetectionDecisionUtils.includes('if (productPage) {'), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
 
 // 商品JSONの動的variant照合テスト（通信・カート追加なし）。
 const resolverBundle = productIdentityBundle;
@@ -597,7 +597,7 @@ assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate,
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
 
-assert.ok(background.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
+assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message.status === "cart-added" && purchaseSession.status !== "adding-to-cart"'), "重複したカート追加結果を無視すること");
