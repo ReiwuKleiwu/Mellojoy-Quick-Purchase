@@ -500,3 +500,51 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/192
 - P1-3: first-seen Product JSON snapshot queueとbatch preflightは別々の取得経路。snapshot queue実行中に購入preflightが始まる場合、同一generation・同一handleのProduct JSON GETが重複する可能性がある。実際の重複発生は未確認。HTML fallbackはbatch preflight内のhandle単位Promise mapで同一バッチの重複を抑止している。
 - P1-5: raw Product JSONのimages / featured_image有無を取得直後に記録し、fetch → parse → normalize → snapshotのどこで欠落するか切り分ける。
 - P1-4: CSV列追加後の実ログでcache hit値が0となる条件を確認する。0は計測不具合と断定しない。
+
+## 2026-12-11 — PR #192 merge・P1-3 Product JSON重複GET mock追加
+
+担当: ChatGPT  
+状態: PR #192はSquash Merge済み。P1-3 mock testは追加済み、CI待ち。  
+PR #192 merge commit: `92d48ac635b485b04f117418213c1da319f6f758`  
+P1-3 branch: `test/p1-3-product-json-request-overlap`
+
+### PR #192
+- 最新head `08f7af80ad80f1b993a4ad1307a214a9074c35d4` を確認し、PRはOpen・mergeableであることを確認。
+- 性能CSVにDOM収集計測値6項目を追加する変更と値出力テストを確認し、ユーザーの継続指示に基づきSquash Merge。
+- merge commit: `92d48ac635b485b04f117418213c1da319f6f758`。
+- PR Run #1325: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- merge commitに紐づくpush runは取得時点で未確認。次のmain CI runでValidate / Chromium E2E / Package ExtensionとZIP artifactを確認する。
+
+### P1-3コード調査
+- Content Scriptのfirst-seen snapshot queueは `monitorRequestGate.begin(task.generation)` を使ってProduct JSONをGETし、成功後に `recentProductJsonByHandle` へ格納する。
+- `START_BATCH_PURCHASE` のmessage handlerは `invalidateMonitorRequests()` を先に呼び、request gateをinvalidateしてactive requestをAbortし、recent prefetch mapもclearしてから `startBatchPurchase` を呼ぶ。
+- batch preflightは新generationで独立したProduct JSON GETを実行する。
+- そのため、先読みGETがすでにdispatch済みなら、Abort後に同じURLの購入前照合GETがdispatchされ、通信履歴上は2回となる可能性がある。これは通信mockで確認する。
+
+### 実装・テスト
+- `scripts/test-product-json-overlap.mjs` を追加。本番の `monitor-network-utils.js` と `purchase-network-utils.js` をVMで読み込み、実際のrequest gate / retry helperを使用する。
+- モックでは先読みGET dispatch後にgeneration invalidationでAbortし、その後の新generationで同一URLのpreflight GETを実行する。GET dispatch回数2回、先読み側Abort 1回、preflight側成功をassertする。
+- `.github/workflows/validate.yml` に専用テストstepを追加。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。購入ロジック・監視間隔・Storage schema・カタログ・画像・Variant IDは変更していない。
+- CI結果は未確認。mockがCIで成功するまでは再現完了扱いにしない。
+## 2026-12-11 — P1-3 mock CI確認
+
+担当: ChatGPT  
+対象: PR #193 / head `a7be81f2b05e964197084750c18aa8ea1ff4c751`  
+GitHub Actions Run #1334 / run ID `48676516620`
+
+### CI結果
+- Validate: success。専用step「Reproduce overlapping Product JSON prefetch and purchase preflight GETs」もsuccess。
+- Chromium E2E: success。
+- Package Extension: skipped（pull_request event条件）。
+- Run #1334の対象headに対するValidate / Chromium E2Eの失敗なし。
+
+### 再現結果
+- 本番request gate / retry utilityを使ったmockで、同一Product JSON URLへのGET dispatch 2回を確認。
+- 先読みGETはgeneration invalidationでAbort。購入前照合GETは新generationで成功。
+- Abort前にdispatch済みのGETは通信履歴から消えないため、重複GETとなる条件が確認できた。
+- このPRでは重複抑止の実装変更は行わず、Abort ownership / inventory freshness / generation guardを維持した解決案を別途評価する。
+
+### 次
+- Roadmap・handoff・progress logにRun #1334の結果を追記。これらの文書更新によりPR headが進んだため、更新後headのCIを再確認してからSquash Mergeする。
+- P1-3の結果を確定後、次の優先作業P1-5（Product JSON画像情報欠落の取得直後〜snapshot保存の追跡）へ進む。

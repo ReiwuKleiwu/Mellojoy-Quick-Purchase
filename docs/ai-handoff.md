@@ -7,10 +7,10 @@
 
 ## 最新main・CI
 
-- 最新main: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`（PR #191 Squash Merge後）。
-- main Run #1309 / run ID `48673381772`: Validate success、Chromium E2E success、Package Extension success。
-- PR #191「購入前照合処理を専用モジュールへ分離」はSquash Merge済み。merge commit: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`。
-- PR #192「性能CSVにDOMキャッシュ計測値を追加」はOpen / non-Draft / 未マージ。ブランチ `fix/dom-cache-metrics-csv`。コード差分のPR Run #1313はValidate success、Chromium E2E success、Package Extension skipped。progress log・handoff・roadmap更新を同じPRへ追加したため、最新headのCI再実行が必要。
+- 最新main: `92d48ac635b485b04f117418213c1da319f6f758`（PR #192 Squash Merge後）。
+- PR #191はSquash Merge済み。merge commit: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`。main Run #1309でValidate / Chromium E2E / Package Extension success。
+- PR #192「性能CSVにDOMキャッシュ計測値を追加」はSquash Merge済み。merge commit: `92d48ac635b485b04f117418213c1da319f6f758`。PR最新head Run #1325でValidate / Chromium E2E success、Package Extension skipped（PR event条件）。このmerge commitに紐づくpush runは取得時点で未確認。次のmain CI runで3ジョブとZIPを確認する。
+- PR #193「Product JSON先読みと購入前照合の重複GETをモック再現」はOpen / 未マージ。PR Run #1334: Validate success、Chromium E2E success、Package Extension skipped。最新のroadmap/progress記録を同PRへ追記したため、更新後headのCI再確認が必要。
 
 ## P0の現在状態
 
@@ -40,8 +40,8 @@
 
 ### HTML重複取得・キャッシュ計測
 - batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
-- first-seen Product JSON snapshot queueは独立経路であり、snapshot取得中にbatch preflightが開始すると同一handleのGETが重複する可能性がある。実発生は未確認。
-- DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVには出力列がなかったためPR #192で追加中。実ログで0になる原因の切り分けは未完了。
+- first-seen Product JSON snapshot queueは独立経路。`START_BATCH_PURCHASE`受信時にmonitor request gateをinvalidateして先読みGETをAbortし、その後preflightが新世代で同じhandleをGETする構造。先読みGETがdispatch済みなら、Abortされても同一URLへの2回のGET dispatchとなる。`scripts/test-product-json-overlap.mjs`で本番request gate / retry utilityを使って再現し、PR Run #1334でValidate・Chromium E2E success。重複抑止の実装変更はまだ行っていない。
+- DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVの6列追加はPR #192でmain反映済み。実ログで0になる条件の切り分けは未完了。
 
 ### Product JSON画像情報
 - 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。
@@ -49,8 +49,7 @@
 
 ## 次の作業順
 
-1. PR #192の最新head CIを確認し、ユーザーのレビュー・マージ判断を待つ。
-2. P1-3: snapshot queueとbatch preflightのin-flight GET重複可能性を、通信mockで再現・計測する。実測前にキャッシュ挙動を変更しない。
+1. P1-3 mock testのCI結果を確認し、重複GETが発生する条件とAbort timingを確定する。実測前にキャッシュ挙動を変更しない。
 3. P1-5: raw Product JSONのimages / featured_image有無を取得直後からsnapshot保存まで追跡する。既存画像・手動割当・登録URLは上書きしない。
 4. P1-4: 新CSV列を使える実ログでcache hit値を確認し、0を不具合と断定しない。
 5. AUD-005残作業を責務マップに沿って小さく分離する。
@@ -63,5 +62,5 @@
 - Variant ID不一致・曖昧さ・在庫不明なら停止。類似度だけで商品を選ばない。
 - 自動化はCheckout画面への遷移まで。注文確定・本人認証・決済は自動化しない。
 - 購入テストはmock/fixtureのみ。実ショップのcart/add.js、Checkout、注文、決済への通信は禁止。
-- force push・履歴書換えは禁止。PRは独立監査後にSquash Mergeし、ユーザーが明示的に許可した場合のみ行う。
+- force push・履歴書換えは禁止。ユーザーの継続指示に基づき、差分レビュー・必要テスト・CIが成功し、mergeableで安全性に問題がないPRはSquash Mergeしてよい。
 - CIのsuccess / failure / skipped / not runを区別し、skipを成功扱いしない。
