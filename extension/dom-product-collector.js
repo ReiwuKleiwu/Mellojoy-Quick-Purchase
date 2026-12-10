@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  function parseOfficialVariantId(rawUrl, expectedOrigin) {
+  function parseOfficialVariantId(rawUrl, expectedOrigin = globalThis.location?.origin || "https://www.mellojoyjapan.com") {
     let url;
     try { url = new URL(String(rawUrl || "")); } catch { return null; }
     if (url.origin !== expectedOrigin) return null;
