@@ -346,57 +346,60 @@ try {
     cartScenario = "valid";
     await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
     const scenarioStartedAt = Date.now();
+    const scenarioSessionId = "e2e-a035-" + scenario + "-" + scenarioStartedAt;
     const scenarioTabId = await popup.evaluate(async () => {
       const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
       return tabs.find(tab => tab.url?.endsWith("/"))?.id ?? null;
     });
     assert.equal(scenarioTabId, tabId, "A035 scenarios must reuse the same homepage fixture tab");
-    await popup.evaluate(({ tabId, candidate, scenarioStartedAt }) => new Promise(resolve => {
+    await popup.evaluate(({ tabId, candidate, startedAt, sessionId }) => new Promise(resolve => {
       chrome.storage.local.set({
         purchaseSession: {
+          sessionId,
           status: "adding-to-cart", mode: "batch", code: candidate.code,
-          batchCandidates: [candidate], batchSize: 1, tabId, startedAt: scenarioStartedAt
+          batchCandidates: [candidate], batchSize: 1, tabId, startedAt
         },
         candidates: [candidate],
         variantMappings: {}
       }, resolve);
-    }), { tabId, candidate: a035Candidate, scenarioStartedAt });
-    // Register the navigation waiter before starting the purchase. The state may reach
-    // checkout-ready before the next storage poll, so attaching waitForURL afterward can miss it.
-    const checkoutNavigation = scenario === "valid"
-      ? page.waitForURL("**/checkout", { timeout: 10000, waitUntil: "commit" })
-      : null;
-    await popup.evaluate(({ tabId, candidate }) => chrome.tabs.sendMessage(tabId, {
+    }), { tabId, candidate: a035Candidate, startedAt: scenarioStartedAt, sessionId: scenarioSessionId });
+    await popup.evaluate(({ tabId, candidate, startedAt, sessionId }) => chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [candidate],
+      sessionStartedAt: startedAt,
+      sessionId,
       detectionTiming: { detectionObservedAt: Date.now() }
-    }), { tabId, candidate: a035Candidate, scenarioStartedAt });
+    }), { tabId, candidate: a035Candidate, startedAt: scenarioStartedAt, sessionId: scenarioSessionId });
     if (scenario === "valid") {
-      await popup.waitForFunction(async startedAt => {
+      await popup.waitForFunction(async ({ startedAt, sessionId }) => {
         const state = await new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve));
-        return Number(state.purchaseSession?.startedAt) >= startedAt &&
-          ["stopped", "checkout-opening", "checkout-ready"].includes(state.purchaseSession?.status);
-      }, scenarioStartedAt, { timeout: 10000 });
+        const session = state.purchaseSession || {};
+        return session.sessionId === sessionId &&
+          Number(session.startedAt) >= startedAt &&
+          ["stopped", "checkout-opening", "checkout-ready"].includes(session.status);
+      }, { startedAt: scenarioStartedAt, sessionId: scenarioSessionId }, { timeout: 10000 });
       const earlyState = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", state => resolve(state.purchaseSession)))
       );
       if (earlyState?.status === "stopped") {
         throw new Error("A035 purchase stopped before Checkout: " + JSON.stringify(earlyState));
       }
-      await popup.waitForFunction(async expectedTabId => {
-        const tab = await chrome.tabs.get(expectedTabId);
-        return new URL(tab.url).pathname === "/checkout";
-      }, tabId, { timeout: 10000 });
-      const checkoutTab = await popup.evaluate(expectedTabId => chrome.tabs.get(expectedTabId), tabId);
-      assert.equal(new URL(checkoutTab.url).pathname, "/checkout",
-        "The extension-owned target tab must reach Checkout");
+      await popup.waitForFunction(async ({ startedAt, sessionId }) => {
+        const state = await new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve));
+        const session = state.purchaseSession || {};
+        return session.sessionId === sessionId &&
+          session.status === "checkout-ready" &&
+          session.checkoutPageRoute === "checkout" &&
+          Number(session.checkoutPageArrivedAt) >= startedAt;
+      }, { startedAt: scenarioStartedAt, sessionId: scenarioSessionId }, { timeout: 10000 });
     }
     let state = null;
     for (let attempt = 0; attempt < 100; attempt++) {
       state = await popup.evaluate(() =>
         new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve))
       );
-      if (Number(state.purchaseSession?.startedAt) >= scenarioStartedAt &&
+      if (state.purchaseSession?.sessionId === scenarioSessionId &&
+          Number(state.purchaseSession?.startedAt) >= scenarioStartedAt &&
           (state.purchaseSession?.status === "stopped" ||
             (scenario === "valid" && state.purchaseSession?.status === "checkout-ready"))) break;
       await page.waitForTimeout(100);
