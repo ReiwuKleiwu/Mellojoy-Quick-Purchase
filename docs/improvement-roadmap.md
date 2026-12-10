@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-10  
+更新日: 2026-12-11  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -28,8 +28,8 @@
 | P0 | PR #174の購入事前確認分離をローカル検証 | 検証待ち | 差分・関連ユニットテスト・Chromium E2E。Actions復旧後CI |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | 未着手 | DOM処理とネットワーク待ちを分け、同一URL要求を追跡 |
-| P1 | キャッシュヒット計測の検証 | 未着手 | すべて0の原因が未使用か計測不具合かを切り分け |
+| P1 | HTML取得・重複取得の原因分析 | コード経路の初期調査済み | snapshot queueとbatch preflight間の同一handle GET重複可能性をmockで検証 |
+| P1 | キャッシュヒット計測の検証 | 計測経路を確認・CSV列追加PR #192作成済み（未マージ） | PR #192最新head CI後、実ログでhit値と0の意味を確認 |
 | P1 | Product JSON画像情報欠落の調査 | 未着手 | 23商品でimages / featuredImageが空の原因を取得から保存まで追跡 |
 | P1 | GitHub Actions復旧後のPR・main統合確認 | 待ち | Validate・Chromium E2E・Package Extension、ZIP確認 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
@@ -130,7 +130,7 @@
 - Content Script DOM商品収集（PR #164）。
 - Content Script監視タイマー／状態管理（PR #166）。
 - Background検知判断（PR #173）。
-- Batch purchase preflight（PR #174、未マージ・検証待ち）。
+- Batch purchase preflight（PR #191、Squash Merge済み。main Run #1309の3ジョブ成功）。
 
 **残作業:**
 - [ ] PR #174をP0条件で検証する。
@@ -147,27 +147,31 @@
 
 ### P1-3. HTML取得・重複取得
 
+- [x] batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、同じhandleの候補が同一バッチ内で重複GETしない構造を確認。
+- [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
+- [ ] first-seen Product JSON snapshot queueとbatch preflightは別経路であり、snapshot GET実行中に購入preflightが始まる場合の同一handle・同一generation重複GETをmockで再現する。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
-- [ ] Product JSON失敗時のHTML代替取得の発生条件と回数を確認する。
-- [ ] 同一URL・同一generationで重複取得が起きる経路を調べる。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
 - [ ] 変更前後の取得回数・p50/p95・失敗率を比較する。
 
 ### P1-4. キャッシュヒット計測
 
-対象カウンター: cardLinkCacheHits / cardMetadataCacheHits / domCardLinkCacheHits / domCardMetadataCacheHits。
+対象カウンター: cardLinkCacheHits / cardMetadataCacheHits（DOM収集内）、domCardLinkCacheHits / domCardMetadataCacheHits（検知統合・性能ログ上の名称）。
 
-- [ ] すべて0という観測が、キャッシュ未使用なのかカウンター不接続なのかを切り分ける。
-- [ ] 初期化・increment・reset・ログ保存・CSV出力の全経路を確認する。
-- [ ] キャッシュhit/missをfixtureで発生させ、期待どおり計測されるテストを追加する。
+- [x] DOM collectorでWeakMap cache hitを計測し、detection dispatchがDOM計測値をPRODUCT_DETECTIONS metricsへ渡すことをソース・fixture testで確認。
+- [x] performance log utilityが任意metrics objectを保持することを確認。
+- [x] 性能CSVのPERFORMANCE_COLUMNSにDOM計測6項目が欠落していたため、PR #192でCSV列と値出力テストを追加（未マージ）。
+- [ ] PR #192の最新headでValidate・Chromium E2Eを再確認し、ユーザー承認後に統合する。
+- [ ] 実ログでcache hit/missを確認し、hitが0の場合は同一DOMカードの複数リンクがない等の正常条件と計測不具合を切り分ける。
 - [ ] 実際のキャッシュ効果と計測値を混同しない。
 
 ### P1-5. Product JSON画像情報の欠落
 
-対象ログでは23商品すべてのimages / featuredImageが空だった。
+2026-12-10の追跡Full Backupでは23商品すべてのimagesが0件、featuredImageが空。raw responseは保存されていないため、欠落段階は未確定。
 
-- [ ] 公式Product JSONのraw responseに画像情報が存在するか確認する。
+- [ ] 公式Product JSONのraw response取得直後にimages配列件数・featured_image有無・画像URL hostを計測する。
 - [ ] fetch・parse・normalize・snapshot保存の各段階で画像情報が失われていないか確認する。
+- [ ] Shopify画像URL形式と許可hostの正規化条件を確認する。
 - [ ] 商品画像URL・Variant画像URL・featured imageの扱いを分けて調べる。
 - [ ] 既存カタログ画像・手動割当・登録済みURLを自動取得で上書きしない。
 - [ ] fixtureとテストでraw → normalized → snapshotの画像情報保持を確認する。
@@ -348,7 +352,7 @@ npm run test:e2e
 - PR #150〜#164：Popup / Content Scriptの段階的分割、DOM商品収集分離。
 - PR #166：監視タイマー・状態管理分離。
 - PR #167：Webhook関連修正（Chrome実機の接続問題は再確認待ち）。
-- PR #173：Background検知判断の分離。
+- PR #173：Background検知判断の分離。\n- PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。\n- PR #192：DOMキャッシュ計測値の性能CSV出力追加（Open、PR CI Run #1313 Validate / Chromium E2E success、Package Extension skipped）。
 - PR #174：Batch purchase preflight分離（未マージ・検証待ち）。
 
 ## 12. 直近の実行順（2026-12-10更新）
@@ -362,6 +366,6 @@ npm run test:e2e
 7. **AUD-002のPC別バックアップ・SHA-256・復元確認を進める。** データ保全が終わるまで既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で再設計する。** PR #165のMutationObserver案を再評価し、必要な部分だけ小さなPRへ分割する。
 8. HTML取得・キャッシュ計測・画像情報欠落を調査する。
-9. Actions復旧後にPR CI・main CI・ZIP成果物を確認する。
+9. PR #192のドキュメント更新後headでPR CIを再確認し、マージ後はmain CI・ZIP成果物を確認する。
 10. P2のObserver・監視通信・CPU改善を計測ベースで進める。
 11. 実機は検知のみモード・ユーザー操作で確認し、注文確定・決済は手動のまま維持する。
