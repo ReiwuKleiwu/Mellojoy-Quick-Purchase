@@ -3,66 +3,43 @@
 最終更新: 2026-12-10  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-CodexとChatGPTの役割分担・監査手順・タスク選定ルールは `docs/ai-collaboration-protocol.md` を参照する。このファイルはCodexとChatGPTが共有する**現在状態の正本**。過去の経緯は `docs/ai-progress-log.md`、全体の優先順位は `docs/improvement-roadmap.md` を参照する。ここに書かれたCI・PR状態は、作業開始時にGitHubで再確認すること。
+役割分担・監査・作業選定の手順は `docs/ai-collaboration-protocol.md`、履歴は `docs/ai-progress-log.md`、優先順位の正本は最新mainの `docs/improvement-roadmap.md` を参照する。このファイルのPR・CI状態は作業開始時にGitHubで再確認すること。
 
-## 現在の作業位置
+## 監査基準と現在位置
 
-<badge>次の作業候補</badge> バッチ購入の手動キャンセル回帰テスト
+- 最新main: `a7cafca06a00032f7123de87cf833031a353a0de`（確認時点）。
+- 共有文書はPR #181のheadブランチで更新中。PR #181はDraft / Open / 未マージのため、これらの文書はmainには未反映。
+- PR #181の修正前head `b081df0e3f4eb8bff97f0f4aef328d8043bcc430` はValidate・Chromium E2E成功、Package Extensionはスキップ（Actions run 48527262327）。今回の文書更新後CIは再確認が必要。
+- PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
+- PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
+- PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
+- PR #156（Variant不一致E2E）はOpen・非Draft・未マージ。Validate成功、Chromium E2E失敗、Package Extensionスキップ（run 48315605153）。base SHA `8fd3f952e23dd2178565f469bd90b78ce00d187e` は現在のmainと異なる。P0-1の完了根拠として扱わず、失敗原因・現行mainとの差分の独立確認が必要。
+- PR #174（batch preflight分離）はOpen・非Draft・未マージ。Validate・Chromium E2E・Package Extensionは確認時点でqueued（run 48486753517）。base SHA `938d5905caf28ab8739338890a08d950353fa65c` は現在のmainと異なる。P0-4は検証完了扱いにしない。
+- PR #178（購入・Checkout診断強化）はDraft / Open / 未マージ。Validate・Chromium E2E失敗、Package Extensionスキップ（run 48490614304）。base SHA `938d5905caf28ab8739338890a08d950353fa65c` は現在のmainと異なる。
+- mainの最新SHAではValidate・Chromium E2E・Package Extensionが失敗記録（run 48494280077）。本記録では失敗原因ログを再調査していないため、既存のロードマップ記載どおり原因未確定として扱う。
 
-### 直近の確認事項
+## 正式ロードマップの未完了優先順位（main基準）
 
-- PR #180「AUD-005 A5-1 発見候補UIの現状調査」はドラフト・未マージ。
-- PR #180の差分は調査レポート1ファイル、164行追加のみ。コード、購入ロジック、Storage schema、商品台帳、画像、ログへの変更なし。
-- PR #180のGitHub ActionsではNode 24のValidateとChromium E2Eが成功。Package Extensionはworkflow条件によりスキップ。
-- 添付差分確認レポートによると、ローカル実行環境はNode 26.13.1で、リポジトリ指定の `>=24 <25` から外れている。Node 24でのローカル再現は未実施。
-- main SHAを基準にしたValidateにfailure記録があるが、main側ログは取得できておらず原因未確定。同じSHAを基準にしたPRのValidate/E2E成功だけでmainのfailure原因を解決済みとは扱わない。
-- 既存テストでは事前確認失敗時に並行中の商品情報取得を中断し、POSTしないことを確認している。一方、バッチ処理途中の**ユーザーによる手動キャンセル**専用統合テストは見つかっていない。
+`docs/improvement-roadmap.md` の優先順位をそのまま適用する。優先順位の変更は行っていない。
 
-## 次の作業順
+1. **P0 — A041 Variant ID不一致時のフォールバック禁止・照合根拠確認。** 公式情報を確認するまでカタログIDを変更しない。PR #156は関連する不一致E2Eを含むが、OpenかつChromium E2E失敗・古いbaseのため完了根拠ではない。
+2. **P0 — Checkout計測のnull / 0分離。**
+3. **P0 — Checkout URL・セッション識別情報のログ保管見直し。** 既存ログや追跡データは保全確認前に書き換えない。
+4. **P0 — PR #174の購入事前確認分離の検証。** PR #174の最新mainとの差分とqueuedのCI結果が未解決。
 
-### 1. Node 24で既存テストを再実行
-- リポジトリ指定のNode `>=24 <25` を使用する。
-- PR #180で実施したローカル検証のうち、関連するバッチ購入・通信・セッション・構文・Manifest検査を再実行する。
-- 実行コマンド、Nodeの正確なバージョン、PASS/FAILを記録する。
-- Node 26での結果をNode 24の結果として扱わない。
+P1以下の順序・完了条件は正式ロードマップを参照する。PR #179の未マージ提案でmain上の優先順位を置き換えない。
 
-### 2. 手動キャンセルの回帰テストを追加
-まず既存の手動キャンセル経路、AbortController/キャンセル信号、購入セッション更新、カート追加POSTの境界を調査する。いきなり本番ロジックを変更しない。
+## 次の作業候補（Codex提案・未承認）
 
-モック統合テストの必須確認:
-- 複数商品バッチの途中、並行した商品情報取得中に手動キャンセルできる。
-- キャンセル後に新しいカート追加POSTが開始されない。
-- キャンセル前に開始済みの遅延リクエストが完了してもPOSTが再開しない。
-- 購入セッションに手動キャンセルの停止理由と終了状態が保存される。
-- 遅延した結果や競合する更新でキャンセル状態が上書きされない。
-- 手動キャンセルを事前確認失敗・通信失敗と区別できる。
-- 実店舗、実カート、Checkout、注文、決済への通信がない。
-
-テストだけで既存実装がPASSするなら、不要な本番コード変更はしない。FAILした場合は原因を特定し、必要最小限の修正に限定する。
-
-### 3. main Validateのfailure調査
-- 対象main SHA、workflow run、job、ログ取得可否を再確認する。
-- ログを取得できない場合は「原因未確定」と維持し、推測で原因を断定しない。
-- PR側の成功とmain側の失敗記録を別々に記録する。
+- ChatGPTの独立監査候補: 正式ロードマップ先頭のP0-1について、最新mainのVariant照合経路とPR #156の実差分・Chromium E2E失敗を照合し、未完了項目と安全に着手できる範囲を判断する。
+- PR #156が古いbaseで失敗中のため、P0-1を「テスト追加済み」「完了」とは扱わない。公式の商品情報未確認のままカタログIDを変更する作業も候補にしない。
+- これはCodexの提案に限る。ChatGPTがロードマップ・依存関係・差分・CIを独立監査し、ユーザーが具体的な指示をCodexへ渡すまで、次の実装タスクは承認済みではない。
 
 ## 作業・変更のガードレール
 
-- 専用ブランチで作業し、PRでレビューする。原則ドラフトで作成する。
-- ユーザーの明示承認なしにマージしない。
+- 専用ブランチとPRを使用する。ユーザーの明示承認なしにマージしない。
 - 商品台帳、画像、既存review-uploadデータ、ローカルデータを保護する。
-- Variant ID不一致・曖昧さがあれば停止する安全性を維持する。
-- 自動化はCheckoutページへの遷移まで。注文確定・決済は絶対に自動化しない。
-- 実購入系テストはモックのみ。実サイトのカート追加・Checkout・注文・決済通信は禁止。
-
-## タスク状態の記録ルール
-
-各タスクを次のいずれかで管理する:
-- `未着手`
-- `調査中`
-- `実装中`
-- `検証待ち`
-- `検証済み`
-- `ブロック`
-- `完了`
-
-「実装済み」と「検証済み」を混同しない。テスト未実施、CI未実行、ログ未取得は明記する。
+- Variant ID不一致・曖昧さがあれば停止する。
+- 自動化はCheckoutページへの遷移まで。注文確定・決済は自動化しない。
+- 購入フローのテストはモックのみ。実サイトのカート追加・Checkout・注文・決済通信は禁止。
+- テスト未実施、CI未実行、ログ未取得を成功扱いしない。
