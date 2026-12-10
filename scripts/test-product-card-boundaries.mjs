@@ -18,8 +18,10 @@ function makeCard({ paths, text, title = "商品タイトル", recognized = true
     parentElement: null, innerText: text, textContent: text,
     matches: value => recognized && value === selector,
     querySelectorAll: value => {
-      queryCount += 1;
-      if (value.includes('a[href*="/products/"]')) return anchors;
+      if (value.includes('a[href*="/products/"]')) {
+        queryCount += 1;
+        return anchors;
+      }
       return [];
     },
     querySelector: value => value === "img" ? img : titleNode,
