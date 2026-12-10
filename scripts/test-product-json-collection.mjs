@@ -54,12 +54,25 @@ const ambiguous = api.resolveVariant({code:"A040",name:"もこもこ山の野菜
  ...products[1], variants:[...products[1].variants,{id:401,sku:"",title:"別種",options:["別種"],available:true}]
 });
 assert.equal(ambiguous.status, "ambiguous", "option名だけで複数Variantを選択しない");
-const learnedFallback = api.auditCatalog(catalog, products, products.length, { A040: { variantId: 999 } });
-assert.equal(learnedFallback.results.find(x=>x.code==="A040").classification, "進行可能", "古い学習Variant IDが不一致ならSKU・単一Variantの厳格ルートへ戻す");
+const learnedMismatch = api.auditCatalog(catalog, products, products.length, { A040: { variantId: 999 } });
+assert.equal(learnedMismatch.results.find(x=>x.code==="A040").classification, "停止", "学習済みVariant IDが不一致ならSKUや単一Variantへフォールバックせず停止する");
+assert.equal(learnedMismatch.results.find(x=>x.code==="A040").reason, "登録Variant IDが商品JSONにありません", "学習済みVariant IDの不一致理由を表示する");
+assert.equal(learnedMismatch.results.find(x=>x.code==="A040").variantId, null, "不一致時に別Variant IDを採用しない");
+const a041LearnedMismatch = api.auditCatalog(
+  [{ code:"A041", name:"オー！ドーナツ", productUrl:"https://www.mellojoyjapan.com/products/mellojoy-a041" }],
+  [{ id:5, handle:"mellojoy-a041", title:"メロジョイ オー！ドーナツ【A041】", available:true,
+    variants:[{ id:410, sku:"", title:"ムースクリーム", options:["ムースクリーム"], available:true }] }],
+  1,
+  { A041: { variantId:999 } }
+);
+const a041Mismatch = a041LearnedMismatch.results[0];
+assert.equal(a041Mismatch.classification, "停止", "A041の学習済みVariant ID不一致は公式Product JSONが単一Variantでも停止する");
+assert.equal(a041Mismatch.reason, "登録Variant IDが商品JSONにありません", "A041の停止理由をVariant ID不一致として明示する");
+assert.equal(a041Mismatch.variantId, null, "A041の不一致時に別Variant IDを返さない");
 const wrongId = api.resolveVariant({code:"D002",name:"スターウィッシュツリー ぬいぐるみブリスターパック"}, products[4], 999);
 assert.equal(wrongId.reasonCode, "variant-id-mismatch", "登録Variant IDの不一致は停止する");
 const missing = api.auditCatalog(catalog, products.slice(1));
 assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "全ページ取得完了時に未公開商品を停止として明示する");
 const incomplete = api.auditCatalog(catalog, products.slice(1), products.length, {}, { collectionComplete: false });
 assert.equal(incomplete.results.find(x=>x.code==="Z001-1").classification, "要確認", "収集途中終了時は未取得商品を停止と断定しない");
-console.log("Product JSON collection audit tests passed: 15 assertions.");
+console.log("Product JSON collection audit and strict Variant ID mismatch tests passed.");

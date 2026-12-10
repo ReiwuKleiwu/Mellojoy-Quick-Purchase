@@ -214,3 +214,70 @@ GitHub Actions: Run #1254 / run ID `48535259097`
 - 文書変更のみのため、アプリケーションテスト・実機テストは未実施。
 - Package Extensionはskipped。
 - ChatGPTはリポジトリのローカル作業ツリーを使った検証を行っていない。GitHub上の差分・ファイル・Actions結果を直接確認した。
+
+
+
+## 2026-12-10 — PR #181 Squash Merge・P0-1実装開始
+
+担当: ChatGPT  
+PR #181: Merged  
+Merge commit: `844b29159a99c8bb17b31873221ed5b8b9653cd5`  
+PR #181最終head: `dba2ad4da0c718aad0e791cd79ea41ac8207d671`
+
+### PR #181の確認・統合
+- PR #181の4ファイル差分（`AGENTS.md`、`docs/ai-collaboration-protocol.md`、`docs/ai-handoff.md`、`docs/ai-progress-log.md`）を独立確認。
+- アプリケーションコード、購入ロジック、Storage schema、商品台帳、画像、既存テスト、ログデータ、ロードマップの変更がないことを確認。
+- Run #1255 / run ID `48536074129`: Validate success、Chromium E2E success、Package Extension skipped。
+- 上記確認後、ユーザーの条件付き承認に基づきPR #181をReady for reviewへ変更し、Squash Merge。merge commitは上記SHA。
+- mainのrefがmerge commitへ更新されたことを確認。
+
+### P0-1で独立確認した問題
+- `extension/product-identity-utils.js` の `resolveProductVariantWithLearnedId` が、学習済みVariant ID不一致時にID条件を外して再照合し、SKU・option・単一Variantで別IDを採用できる。
+- `extension/product-json-collection-utils.js` の `auditCatalog` にも同じ学習ID不一致フォールバックがある。
+- `scripts/validate.mjs` と `scripts/test-product-json-collection.mjs` に、古い学習ID不一致でも再照合を許可する既存期待値がある。
+- これは正式ロードマップP0-1の「不一致時停止」「単一Variantを理由にID不一致を許容しない」と矛盾する。
+
+### 実施済み — PR #183
+- PR #183をDraftで作成: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/183
+- `resolveProductVariantWithLearnedId` は学習ID不一致を `variant-id-mismatch` で返し、古いmappingの診断フラグのみ保持。別Variantへのフォールバックを禁止。
+- Product JSONカタログ監査でも学習ID不一致時の再照合を削除。
+- テストにSKU一致時の不一致停止、SKU欠落・単一Variant時の不一致停止、A041の単一Variant fixtureによる停止を追加。
+- 商品カタログ・Variant ID・画像・ローカルログは変更していない。
+- 実店舗のカート／Checkout／注文／決済通信は行っていない。
+
+### 未検証
+- PR #183のCIは未確認。Draft / Open / 未マージ。
+- ローカルでのNodeテスト実行は未実施。GitHub Actionsで検証予定。
+- A041の公式Product JSONにおける実Variant IDは未確認。カタログIDの変更は行っていない。
+
+
+
+## 2026-12-10 — P0-1 Variant ID不一致フォールバック禁止・Run #1257確認
+
+担当: ChatGPT  
+PR: [#183](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/183)（Draft / Open / 未マージ）  
+対象head: `b1d93dc31725a36d7d7a8b728f0da2fa4c12ca4c`  
+GitHub Actions: Run #1257 / run ID `48536558563`
+
+### 実装・テスト変更
+- `extension/product-identity-utils.js`: 学習済みVariant ID不一致時にID条件を外して再照合する経路を削除。失敗理由 `variant-id-mismatch` を維持し、古い学習mappingの診断フラグのみ保持。
+- `extension/product-json-collection-utils.js`: カタログ監査でも学習ID不一致後のSKU／単一Variantフォールバックを削除。
+- `scripts/validate.mjs`: 学習ID不一致、SKU欠落の単一Variant、購入可能判定前の停止を検証する回帰assertionを追加。
+- `scripts/test-product-json-collection.mjs`: A040の学習ID不一致とA041の単一Variant fixtureで停止・理由・別ID非採用を検証するassertionを追加。
+
+### CI結果
+- Validate: **success**（全62 steps success）
+- Chromium E2E: **success**（全11 steps success）
+- Package Extension: **skipped**（成功ではない）
+- Run #1257は対象head SHAと一致。CIリンク: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48536558563
+
+### A041公式情報の確認状況
+- 公式商品ページの検索結果にA041「オー！ドーナツー」が掲載され、ページURLのvariant queryは `50556280537328`。
+- ただしProduct JSON endpointのVariant配列を独立取得できていない。ページURLのqueryだけで公式Product JSONとの一致を確定せず、カタログVariant IDは変更していない。
+- 公式ページ参照: https://www.mellojoyjapan.com/en/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%82%AA%E3%83%BC-%E3%83%89%E3%83%BC%E3%83%8A%E3%83%84%E3%83%BCa041-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50556280537328
+
+### 未検証・未変更
+- 専用Markdown rendererによる描画確認は未実施。
+- ローカルNodeテストは未実施。Validate / Chromium E2EはGitHub Actionsで実行。
+- 商品カタログ、Variant ID、画像、Storage schema、ローカルログ、既存追跡データは変更していない。
+- 実店舗のカート・Checkout・注文・決済通信は行っていない。
