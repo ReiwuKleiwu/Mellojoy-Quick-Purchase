@@ -433,7 +433,9 @@ assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
 assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
 assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
-assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "トップページHTMLの定期確認を毎秒行うこと");
+assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
+  monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
+  "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
 assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います"), "ポップアップの監視・検知説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(contentScript.includes("function isMonitorablePage(pathname, sessionStatus)"), "トップページ・商品一覧・購入対象の商品ページを監視対象として判定すること");
