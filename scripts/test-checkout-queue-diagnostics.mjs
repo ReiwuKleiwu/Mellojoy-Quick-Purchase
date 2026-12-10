@@ -40,8 +40,8 @@ assert.equal(diagnostics("セキュリティチェック中です").accessChalle
 
 assert.ok(source.includes("const signature = [state, indicator, errorCode, diagnostics.queueEstimateText"),
   "同じqueue-waiting状態でも待ち時間表示の更新を再送できる");
-assert.ok(source.includes("...diagnostics, observedAt: Date.now(), pageUrl: location.href"),
-  "診断情報をCheckout進捗イベントに含める");
+assert.ok(source.includes("...diagnostics, observedAt: Date.now()") && !source.includes("pageUrl: location.href"),
+  "診断情報を含めつつCheckoutの生URLを送信しない");
 
 console.log("Checkout queue diagnostics tests: PASS");
 console.log("検証: 待機列判定・待ち時間抽出・アクセス確認表示・同一状態の表示更新");
