@@ -524,3 +524,25 @@ npm run test:e2e
 ### 直近の次アクション
 
 **PR #174の差分レビューとローカル重点テスト**を最初に行う。ユーザーPCの作業ツリー状態（Node.js version、git status、現在のbranch）を確認してから検証対象ブランチを決める。ローカル実行結果が未共有の間は「検証待ち」とし、合格・マージ可能とは判定しない。
+
+
+## 2026-12-10 実利用ログ監査からの改善項目
+
+対象ログ: 2026-12-10 の performance JSON / CSV、Product JSON snapshots。3商品のカート照合からCheckout到達まで進行した実績は確認できた。一方、計測欠損・照合根拠・データ保管上の課題は未解決として扱う。ログの観測結果と実装完了を混同しない。
+
+| 優先 | 対応内容 | 理由・確認事項 | 状態 |
+|---|---|---|---|
+| P0 | A041のVariant照合条件を確認 | 登録Variant IDと今回取得した公式Product JSONのVariant IDに差異がある。Product JSONが単一Variantでも、登録ID不一致を理由に自動で単一Variantへフォールバックしてよいとは限らない。商品Handle・商品コード・公式URL・登録IDの整合性を確認し、不一致時は停止を維持する。 | 要調査 |
+| P0 | Checkout計測のnull / 0分離 | 未計測・取得不能を0msとして扱うと実際の所要時間と誤認する。未計測はnull、計測できた0msは0として保持し、区間ごとの開始・終了条件を明確化する。 | 要修正 |
+| P0 | Checkout URL等のログ保管方法を見直す | URLにはCheckout識別子等の機微情報が含まれる可能性がある。生URL・セッション識別子を通常ログやGit管理へ残さず、必要な診断情報だけをマスキング・短縮して保存する。 | 要調査 |
+| P1 | HTML取得・重複取得を調査 | ログ上、DOM走査時間だけでなくHTML取得・ネットワーク待ちが支配的な可能性がある。取得経路・同一URL重複要求・HTML代替取得の発生条件を分けて測定する。 | 要調査 |
+| P1 | キャッシュヒット計測を検証 | cardLinkCacheHits / cardMetadataCacheHits / domCardLinkCacheHits / domCardMetadataCacheHits が記録上すべて0。キャッシュ未使用なのか、カウンター接続・リセット・ログ出力の不具合なのかを切り分ける。 | 要調査 |
+| P1 | Product JSON画像情報の欠落を調査 | 取得した23商品すべてでimages / featuredImageが空。Shopify JSONの実データ、取得・正規化・スナップショット保存の各段階を確認し、既存の手動画像を上書きしない。 | 要調査 |
+| P2 | 検知差・MutationObserver計測を改善 | homepage / collectionのfirst-seen差分とMutationObserverの検知時刻・走査開始時刻・対象件数を区別して記録し、先行検知の有効性と計測精度を確認する。 | 要調査 |
+
+### P0の独立PR方針
+
+1. **A041 Variant照合の安全性確認** — 登録Variant IDと公式JSONの不一致を単一Variantという理由だけで許容しない。商品識別が一致していても、Variant ID不一致・根拠矛盾ではカート投入を停止する回帰テストを追加する。カタログのVariant ID変更は公式情報と登録元を再確認してから別途判断する。
+2. **Checkout計測のnull / 0分離** — 欠損値の数値変換でnullが0へ変わらないようにし、未計測と実測0msを区別する純粋関数・区間計測テストを追加する。
+
+両PRは独立したブランチ・差分・テストに分ける。CI枠が利用できない間はローカル検証を先行し、Actions復旧後にValidate・Chromium E2Eを確認してからSquash Mergeする。実ショップでの注文確定・決済は行わない。
