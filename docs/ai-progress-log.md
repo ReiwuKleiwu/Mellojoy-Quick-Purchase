@@ -132,3 +132,28 @@ GitHub Actions: Run #1251 / run ID `48530982708`
 - handoffのCI確認欄をRun #1251の実結果に更新。
 - 本エントリーを追記専用で追加。過去のログは削除・上書きしていない。
 - アプリケーションコード、購入処理、Storage schema、ロードマップ優先順位、商品台帳、画像、ログデータは変更していない。
+
+
+## 2026-12-10 — PR #181 Actions Run #1252の確認
+
+担当: Codex  
+PR: #181（Draft / Open / 未Merged、確認時点）  
+対象head: `c2483f78062fa173d10202de49adb7c075470b84`  
+GitHub Actions: Run #1252 / run ID `48532070776`
+
+### 結果
+- Validate: **success**
+- Chromium E2E: **success**
+- Package Extension: **skipped**（成功ではない）
+- Run全体: **success**。CI jobのfailureはなし。
+
+### 更新・未実施
+- `docs/ai-handoff.md` のCI欄を、対象headとRun #1252の実結果へ更新。
+- この記録をprogress logの末尾に追記。過去記録は変更・削除していない。
+- ローカルテストとPackage Extensionは実行していない（Package ExtensionはGitHub Actionsでもskipped）。
+- 文書更新後に生成されたheadのCIは別途確認する。
+
+### 変更範囲
+- 共有記録2ファイルのみを変更。
+- アプリケーションコード、購入処理、Storage schema、ロードマップ、商品台帳、画像、ログデータは変更していない。
+- 新規PR作成、マージ、force push、履歴書き換えは行っていない。
