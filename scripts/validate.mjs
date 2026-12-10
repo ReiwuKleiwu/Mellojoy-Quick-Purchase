@@ -57,9 +57,9 @@ const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js"
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
   purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
-assert.ok(contentScript.includes("MellojoyPurchaseNetwork.fetchReadWithRetry") &&
-  contentScript.includes("response.status === 404") &&
-  contentScript.includes("productJsonRetryCount"), "Product JSON/HTML GETの再試行・404区別・再試行回数記録を行うこと");
+assert.ok(batchPurchasePreflightUtils.includes("MellojoyPurchaseNetwork.fetchReadWithRetry") &&
+  batchPurchasePreflightUtils.includes("response.status === 404") &&
+  batchPurchasePreflightUtils.includes("productJsonRetryCount"), "Product JSON/HTML GETの再試行・404区別・再試行回数記録を行うこと");
 assert.ok(contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
   contentScript.includes("monitor-generation-changed") &&
   contentScript.includes("assertPurchaseGeneration();"), "監視世代変更時に購入前GETとカートPOST前処理を中止すること");
