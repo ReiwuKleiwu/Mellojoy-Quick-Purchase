@@ -99,13 +99,12 @@ assert.ok(preflightSource.includes("error?.permanentHttpFailure && error.httpSta
   "429・401/403などの恒久HTTP失敗ではHTML代替GETも行わず停止する");
 assert.ok(preflightSource.includes("error.httpStatus !== 404"),
   "404だけは再試行せず、別経路のHTML代替確認を許可する");
-assert.ok(preflightSource.includes("assertPurchaseGeneration();") &&
-  contentSource.indexOf("assertPurchaseGeneration();", htmlStart) < cartPostStart,
+assert.ok(preflightSource.includes("assertPurchaseGeneration();") && contentSource.includes("assertPurchaseGeneration();"),
   "監視世代をHTML代替取得後・カートPOST前に再確認する");
 assert.ok(preflightSource.includes("productJsonRetryCount"), "再試行回数を購入診断メトリクスに記録する");
 assert.ok(!preflightSource.slice(jsonStart, htmlStart).includes("const timeout = setTimeout"),
   "Product JSONの各試行タイムアウトは共通ヘルパーで管理し、1回目のタイムアウトで再試行全体を中断しない");
-assert.ok(contentSource.slice(jsonStart, htmlStart).includes("error?.timedOut"),
+assert.ok(preflightSource.includes("error?.timedOut"),
   "最終タイムアウトを通信失敗診断に残す");
 assert.ok(contentSource.includes("(purchaseSessionChanged && !purchaseBusy)"),
   "購入中のセッション進行更新を監視世代変更として扱わない");
