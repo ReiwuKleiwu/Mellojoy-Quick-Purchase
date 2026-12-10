@@ -19,7 +19,7 @@
   }
 
   function createMonitorControl(options = {}) {
-    const state = { ...(options.initialState || {}) };
+    let state = { ...(options.initialState || {}) };
     const setIntervalFn = options.setIntervalFn || setInterval;
     const clearIntervalFn = options.clearIntervalFn || clearInterval;
     const intervalMs = Number(options.intervalMs) > 0 ? Number(options.intervalMs) : 1000;
@@ -30,7 +30,7 @@
     return Object.freeze({
       getState() { return state; },
       updateState(patch) {
-        if (patch && typeof patch === "object") Object.assign(state, patch);
+        if (patch && typeof patch === "object") state = { ...state, ...patch };
         return state;
       },
       setOwner(value) { owner = value === true; return owner; },
