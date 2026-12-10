@@ -66,17 +66,18 @@ async function runScenario(name, options = {}) {
   let productsResolved = 0;
   let postStartedAt = null;
   const clockStart = Date.now();
+  let requestGeneration = 1;
 
   const monitorState = { detectionOnlyMode: false, purchaseSession: { status: "idle" } };
   const context = vm.createContext({
     monitorControl: { getState: () => monitorState },
     recentProductJsonByHandle: new Map(),
     monitorRequestGate: {
-      getGeneration: () => 1,
+      getGeneration: () => requestGeneration,
       begin: expectedGeneration => ({
         generation: expectedGeneration,
         controller: new AbortController(),
-        isCurrent: () => true,
+        isCurrent: () => requestGeneration === expectedGeneration,
         finish() {}
       })
     },
@@ -146,6 +147,7 @@ async function runScenario(name, options = {}) {
         if (!candidate) throw new Error("unexpected product URL: " + url);
         if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
         const product = makeProduct(candidate, index);
+        if (options.invalidateGenerationAfterProductFetch) requestGeneration++;
         if (options.variantMismatchFor === candidate.code) product.variants[0].id += 1;
         if (options.unavailableAll || options.unavailableFor === candidate.code) {
           product.variants[0].available = false;
@@ -311,6 +313,13 @@ assert.match(timeout.result.metrics.cartAddError, /mock network timeout/, "タ�
 const concurrent = await runScenario("concurrent start", { concurrentStart: true });
 assert.equal(concurrent.postCount, 1, "同時に開始要求が来てもPOSTは1回だけ");
 assert.equal(concurrent.result.status, "cart-added", "同時開始でも処理を完了する");
+
+const generationChanged = await runScenario("monitor generation changes during product read", {
+  invalidateGenerationAfterProductFetch: true
+});
+assert.equal(generationChanged.postCount, 0, "商品情報取得中に監視世代が変わった場合はカート追加POSTしない");
+assert.equal(generationChanged.result.status, "stopped", "監視世代の変更を検出したら開始前処理で停止する");
+assert.equal(generationChanged.navigationCalls.length, 0, "世代変更時に商品ページ・チェックアウトへ遷移しない");
 
 
 const occupiedCart = await runScenario("occupied baseline cart", {

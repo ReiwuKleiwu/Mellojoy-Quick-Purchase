@@ -27,6 +27,7 @@ const domScanExecutorScript = fs.readFileSync("extension/dom-scan-executor.js", 
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
+const batchPurchasePreflightUtils = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
@@ -553,7 +554,9 @@ assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "Shopi
 assert.ok(contentScript.includes('const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")') &&
   contentScript.includes("fetchReadWithRetry(fetch, requestPath") &&
   contentScript.includes("response = jsonFetch.response"), "商品JSONを候補ごとに取得し、一時的な通信失敗だけ再試行すること");
-assert.ok(contentScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
+assert.ok(batchPurchasePreflightUtils.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
+assert.ok(contentScript.includes("purchaseBusy = true") && contentScript.indexOf("if (purchaseBusy) return;") < contentScript.indexOf("purchaseBusy = true"), "購入ロックを非同期開始前に取得し、二重起動を防止すること");
+assert.ok(batchPurchasePreflightUtils.includes("preflightController.abort()") && batchPurchasePreflightUtils.includes("assertPurchaseGeneration()"), "事前確認失敗・監視世代変更時に読み取り通信を停止すること");
 assert.ok(contentScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
 assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
