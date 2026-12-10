@@ -435,7 +435,8 @@ const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
 assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record, locationRef") &&
-  domMutationObserverScript.includes("records.some(record => isRelevantMutation(record, locationRef))"),
+  domMutationObserverScript.includes("records.some(record => isRelevantMutation(record, locationRef))") &&
+  contentScript.includes("MellojoyDomMutationObserver.observe"),
   "商品カード・商品フォームに関係するDOM変化だけを独立Observerで検知すること");
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
