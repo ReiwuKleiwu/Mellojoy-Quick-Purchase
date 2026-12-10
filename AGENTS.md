@@ -11,7 +11,7 @@ This repository uses shared handoff files so Codex and ChatGPT work from the sam
 
 ## Required updates after work
 Update `docs/ai-handoff.md` whenever the current task, blockers, verified state, or next step changes.
-Append a dated entry to `docs/ai-progress-log.md` after each meaningful investigation, implementation, test run, or PR update.
+Append one consolidated dated entry to `docs/ai-progress-log.md` when a task is completed or handed back. Group the task's investigations, tests, and PR actions in that entry; preserve all earlier entries.
 Follow the ownership, evidence, and task-selection rules in `docs/ai-collaboration-protocol.md`.
 
 Every report must distinguish:
@@ -42,10 +42,11 @@ Record exact commit SHA, PR number/link, test command, runtime version, and CI r
 
 ## Completion checklist
 Before handing back work, state:
-1. What changed (paths and summary).
-2. What was not changed.
-3. Tests actually run, runtime version, and results.
-4. CI status with run/job references; identify skipped or unavailable jobs.
-5. Remaining risks and unknowns.
-6. Next recommended action as a proposal.
-7. PR link and whether it is draft/open/merged.
+1. Work summary and impact scope, including important areas not changed.
+2. Branch, commit SHA, PR link, and current Draft/Open/Merged state.
+3. Changed files.
+4. Tests actually run, exact runtime version, and results; list unrun tests separately.
+5. CI status by job with run/job references; distinguish success, failure, skipped, and not run.
+6. Unresolved issues, unknowns, and user decisions needed.
+7. Next work candidates as proposals tied to roadmap priority and dependencies.
+8. Codex self-assessment separately from ChatGPT's independent audit (which remains pending until ChatGPT performs it).

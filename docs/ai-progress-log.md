@@ -157,3 +157,32 @@ GitHub Actions: Run #1252 / run ID `48532070776`
 - 共有記録2ファイルのみを変更。
 - アプリケーションコード、購入処理、Storage schema、ロードマップ、商品台帳、画像、ログデータは変更していない。
 - 新規PR作成、マージ、force push、履歴書き換えは行っていない。
+
+
+## 2026-12-10 — PR #181 連携ワークフローとRun #1253記録の更新
+
+担当: Codex  
+作業対象ブランチ: `docs/ai-collaboration-handoff`  
+作業前head: `66b4f00cef621d1b3935b043fe818d397f2bf941`  
+PR: [#181](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/181)（Draft / Open / 未マージ）
+
+### 作業内容・変更ファイル
+- `AGENTS.md`: 作業ログを完了・引き継ぎ時の一括追記にまとめ、作業報告にブランチ、SHA、PR状態、変更ファイル、CI区分、影響、未解決事項、ユーザー判断を含めるよう統一。
+- `docs/ai-collaboration-protocol.md`: handoffを現在状態、progress logを追記専用履歴、最新mainのroadmapを優先順位の正本と定義。Codex完了報告からChatGPT独立監査までの記録項目を明確化。指摘範囲に限定した修正、終了時のPR本文・共有記録整合確認、提案の未承認扱いを明記。
+- `docs/ai-handoff.md`: Run #1253の確認結果へ更新し、各共有情報の正本を明確化。
+- PR本文: 概要、Draft/Open/未マージ状態、共有記録への案内だけに簡素化。詳細ログは共有文書へ集約。
+
+### 作業前CI（確認済み）
+- 対象head: `66b4f00cef621d1b3935b043fe818d397f2bf941`
+- GitHub Actions Run #1253 / run ID `48532894907`: Validate **success**、Chromium E2E **success**、Package Extension **skipped**（成功ではない）。
+
+### テスト・検証
+- 文書更新後のMarkdown構造を差分・ソース上で確認予定。専用Markdown renderer、アプリケーションテスト、ビルドは未実行（文書のみの範囲）。
+- この変更後のheadには別のCI実行が必要。結果は確認後にこのエントリーを改変せず、必要なら別エントリーで追記する。
+- Codex自己確認とChatGPTの独立監査は別扱い。ChatGPTの監査は未実施。
+
+### 影響・未解決事項
+- 作業範囲は連携文書4ファイルおよびPR本文。アプリケーションコード、購入処理、Storage schema、ロードマップ、商品台帳、画像、ログデータ、既存テストは変更していない。
+- ロードマップの優先順位は変更していない。次の開発タスクには着手していない。
+- 更新後headのCIは未確認。PR #181はDraft / Open / 未マージ。
+- force push、履歴書き換え、新規PR作成、マージは行っていない。

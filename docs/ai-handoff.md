@@ -3,13 +3,13 @@
 最終更新: 2026-12-10  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-役割分担・監査・作業選定の手順は `docs/ai-collaboration-protocol.md`、履歴は `docs/ai-progress-log.md`、優先順位の正本は最新mainの `docs/improvement-roadmap.md` を参照する。このファイルのPR・CI状態は作業開始時にGitHubで再確認すること。
+このファイルを現在状態の引き継ぎ情報の正本とする。役割・標準手順は `docs/ai-collaboration-protocol.md`、過去の作業履歴は追記専用の `docs/ai-progress-log.md`、正式な優先順位・依存関係は最新mainの `docs/improvement-roadmap.md` を参照する。PR本文は概要・状態・本共有記録への案内に限定する。PR・CI状態は作業開始時にGitHubで再確認すること。
 
 ## 監査基準と現在位置
 
 - 最新main: `a7cafca06a00032f7123de87cf833031a353a0de`（確認時点）。
 - 共有文書はPR #181のheadブランチで更新中。PR #181はDraft / Open / 未マージのため、これらの文書はmainには未反映。
-- PR #181の確認済みCI: head `c2483f78062fa173d10202de49adb7c075470b84` のActions Run #1252（run ID `48532070776`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。
+- PR #181の確認済みCI: head `66b4f00cef621d1b3935b043fe818d397f2bf941` のActions Run #1253（run ID `48532894907`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。この文書更新による新headのCIは別途確認する。
 - PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
 - PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
 - PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
