@@ -383,7 +383,13 @@ try {
       if (earlyState?.status === "stopped") {
         throw new Error("A035 purchase stopped before Checkout: " + JSON.stringify(earlyState));
       }
-      await checkoutNavigation;
+      await popup.waitForFunction(async expectedTabId => {
+        const tab = await chrome.tabs.get(expectedTabId);
+        return new URL(tab.url).pathname === "/checkout";
+      }, tabId, { timeout: 10000 });
+      const checkoutTab = await popup.evaluate(expectedTabId => chrome.tabs.get(expectedTabId), tabId);
+      assert.equal(new URL(checkoutTab.url).pathname, "/checkout",
+        "The extension-owned target tab must reach Checkout");
     }
     let state = null;
     for (let attempt = 0; attempt < 100; attempt++) {
