@@ -317,3 +317,29 @@ PR #183最終head: `599902c781d96b1eaf260b0857c116d946779ac9`
 - PR #184のCIは未実行。
 - ローカルNodeテストは未実施。PR #184のGitHub Actionsで検証予定。
 - A041の公式Product JSON Variant配列は未確認。
+
+
+
+## 2026-12-10 — PR #184 Run #1265 実購入経路モックテスト確認
+
+担当: ChatGPT  
+PR #184: Draft / Open / 未マージ  
+対象head: `18d8e1c6c54b283ade679dbb456d6668c58eb342`  
+GitHub Actions: Run #1265 / run ID `48537889595`
+
+### CI結果
+- Validate: **success**（全62 steps success）
+- Chromium E2E: **success**（全11 steps success）
+- Package Extension: **skipped**（成功ではない）
+- Validate内の `Test batch purchase communication with mocked network` がsuccess。
+
+### 統合テストの確認
+- A041 fixtureを単一Variant・SKU一致・学習済みVariant ID不一致で実行。
+- 本番の `startBatchPurchase` 関数をモック通信で実行。
+- A041を含む一括処理が停止し、A041の商品別結果も `stopped` となるassertionを追加。
+- `cart/add.js` へのPOST回数が0であることをassertionで確認。
+- テスト通信はモックのみ。実ショップ・実カート・Checkout・注文・決済には接続していない。
+
+### 状態
+- Run #1265はこの記録更新前のheadに対する結果。handoff / progress logの更新でheadが変わるため、最新headのCIを再実行してからPR #184を統合する。
+- A041の公式Product JSON全Variant IDは未確認。カタログは `未確認` / `enabledForPurchase: false` を維持。
