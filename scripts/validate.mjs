@@ -36,9 +36,9 @@ const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.j
 assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
   purchaseDecisionUtils.includes("variant-sold-out") &&
   purchaseDecisionUtils.includes("inventoryVerified !== true"), "売り切れだけを飛ばし、在庫不明・未検証候補は一括投入を止めること");
-assert.ok(contentScript.includes("selectPriorityCandidates") &&
-  contentScript.includes("productAvailability: product.available") &&
-  contentScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
+assert.ok(batchPurchasePreflightUtils.includes("selectPriorityCandidates") &&
+  batchPurchasePreflightUtils.includes("productAvailability: product.available") &&
+  batchPurchasePreflightUtils.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("purchase-decision-utils.js") >= 0 &&

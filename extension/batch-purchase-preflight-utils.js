@@ -1,7 +1,7 @@
 (function (global) {
   "use strict";
   async function prepare({
-    candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration,
+    candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
     assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle,
     INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
