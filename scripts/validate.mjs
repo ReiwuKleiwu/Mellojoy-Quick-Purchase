@@ -19,6 +19,7 @@ const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-qu
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
@@ -910,3 +911,9 @@ assert.ok(background.includes("const expectedSessionKey = expectedSessionId") &&
   background.includes('expectedSessionKey, expectedTabId, expectedStatuses: ["checkout-ready"]') &&
   background.includes("Number(current.startedAt) !== expectedStartedAt"),
   "手動結果記録は期待したセッション世代・タブ・開始時刻が一致する場合だけ更新すること");
+
+assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") && !contentScript.includes("new MutationObserver") &&
+  manifest.content_scripts.some(item => item.js?.includes("dom-mutation-observer.js") && item.js.indexOf("dom-mutation-observer.js") < item.js.indexOf("content.js")) &&
+  domMutationObserverScript.includes("childList: true, subtree: true, characterData: true, attributes: true") &&
+  domMutationObserverScript.includes('attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]'),
+  "MutationObserverの生成・監視条件を独立モジュールへ分離し、既存の監視対象と属性フィルターを維持すること");
