@@ -527,3 +527,24 @@ P1-3 branch: `test/p1-3-product-json-request-overlap`
 - `.github/workflows/validate.yml` に専用テストstepを追加。
 - 実ショップ・実カート・Checkout・注文・決済への通信なし。購入ロジック・監視間隔・Storage schema・カタログ・画像・Variant IDは変更していない。
 - CI結果は未確認。mockがCIで成功するまでは再現完了扱いにしない。
+## 2026-12-11 — P1-3 mock CI確認
+
+担当: ChatGPT  
+対象: PR #193 / head `a7be81f2b05e964197084750c18aa8ea1ff4c751`  
+GitHub Actions Run #1334 / run ID `48676516620`
+
+### CI結果
+- Validate: success。専用step「Reproduce overlapping Product JSON prefetch and purchase preflight GETs」もsuccess。
+- Chromium E2E: success。
+- Package Extension: skipped（pull_request event条件）。
+- Run #1334の対象headに対するValidate / Chromium E2Eの失敗なし。
+
+### 再現結果
+- 本番request gate / retry utilityを使ったmockで、同一Product JSON URLへのGET dispatch 2回を確認。
+- 先読みGETはgeneration invalidationでAbort。購入前照合GETは新generationで成功。
+- Abort前にdispatch済みのGETは通信履歴から消えないため、重複GETとなる条件が確認できた。
+- このPRでは重複抑止の実装変更は行わず、Abort ownership / inventory freshness / generation guardを維持した解決案を別途評価する。
+
+### 次
+- Roadmap・handoff・progress logにRun #1334の結果を追記。これらの文書更新によりPR headが進んだため、更新後headのCIを再確認してからSquash Mergeする。
+- P1-3の結果を確定後、次の優先作業P1-5（Product JSON画像情報欠落の取得直後〜snapshot保存の追跡）へ進む。
