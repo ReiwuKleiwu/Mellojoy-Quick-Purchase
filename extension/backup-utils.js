@@ -6,7 +6,7 @@
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const clone = value => JSON.parse(JSON.stringify(value));
   function sanitizeCheckoutProgressDiagnostics(entries) {
-    if (!Array.isArray(entries)) return entries;
+    if (!Array.isArray(entries)) return [];
     const traceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
     return entries.map(entry => {
       if (!isObject(entry)) return entry;
