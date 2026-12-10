@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const utilitySource = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const preflightSource = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const context = vm.createContext({ AbortController, setTimeout, clearTimeout });
 vm.runInContext(utilitySource + "\nglobalThis.__network = MellojoyPurchaseNetwork;", context, { timeout: 1000 });
 const network = context.__network;
@@ -85,24 +86,24 @@ await assert.rejects(staleGeneration, error =>
 assert.equal(calls, 1, "監視世代変更後に2回目のGETを送らない");
 
 const snapshotStart = contentSource.indexOf("const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry");
-const jsonStart = contentSource.indexOf("const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
-const htmlStart = contentSource.indexOf("const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
-assert.ok(snapshotStart >= 0 && snapshotStart < jsonStart, "first-seen Product JSON snapshot取得にも同じ再試行制御を使う");
-assert.ok(contentSource.slice(snapshotStart, jsonStart).includes("isMonitorRequestCurrent(request)"),
+const jsonStart = preflightSource.indexOf("const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
+const htmlStart = preflightSource.indexOf("const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
+assert.ok(snapshotStart >= 0 && jsonStart >= 0, "first-seen Product JSONと購入前Product JSONの両方に再試行制御を実装する");
+assert.ok(contentSource.slice(snapshotStart).includes("isMonitorRequestCurrent(request)"),
   "first-seenの再試行も監視世代が変わったら中止する");
 const cartPostStart = contentSource.indexOf('fetch(shopifyAjaxPath("cart/add.js")');
 assert.ok(jsonStart >= 0 && htmlStart > jsonStart, "Product JSONとHTML代替GETに再試行関数を使う");
-assert.ok(contentSource.indexOf("response.status === 404", jsonStart) > jsonStart,
+assert.ok(preflightSource.indexOf("response.status === 404", jsonStart) > jsonStart,
   "HTTP 404をHTTP状態として保持し、再試行対象から分ける");
-assert.ok(contentSource.includes("error?.permanentHttpFailure && error.httpStatus !== 404"),
+assert.ok(preflightSource.includes("error?.permanentHttpFailure && error.httpStatus !== 404"),
   "429・401/403などの恒久HTTP失敗ではHTML代替GETも行わず停止する");
-assert.ok(contentSource.includes("error.httpStatus !== 404"),
+assert.ok(preflightSource.includes("error.httpStatus !== 404"),
   "404だけは再試行せず、別経路のHTML代替確認を許可する");
-assert.ok(contentSource.includes("assertPurchaseGeneration();") &&
+assert.ok(preflightSource.includes("assertPurchaseGeneration();") &&
   contentSource.indexOf("assertPurchaseGeneration();", htmlStart) < cartPostStart,
   "監視世代をHTML代替取得後・カートPOST前に再確認する");
-assert.ok(contentSource.includes("productJsonRetryCount"), "再試行回数を購入診断メトリクスに記録する");
-assert.ok(!contentSource.slice(jsonStart, htmlStart).includes("const timeout = setTimeout"),
+assert.ok(preflightSource.includes("productJsonRetryCount"), "再試行回数を購入診断メトリクスに記録する");
+assert.ok(!preflightSource.slice(jsonStart, htmlStart).includes("const timeout = setTimeout"),
   "Product JSONの各試行タイムアウトは共通ヘルパーで管理し、1回目のタイムアウトで再試行全体を中断しない");
 assert.ok(contentSource.slice(jsonStart, htmlStart).includes("error?.timedOut"),
   "最終タイムアウトを通信失敗診断に残す");
