@@ -343,3 +343,27 @@ GitHub Actions: Run #1265 / run ID `48537889595`
 ### 状態
 - Run #1265はこの記録更新前のheadに対する結果。handoff / progress logの更新でheadが変わるため、最新headのCIを再実行してからPR #184を統合する。
 - A041の公式Product JSON全Variant IDは未確認。カタログは `未確認` / `enabledForPurchase: false` を維持。
+
+
+
+## 2026-12-10 — PR #184 Squash Merge・P0-1統合テストmain反映
+
+担当: ChatGPT  
+PR #184: Merged  
+PR #184 merge commit: `276487d60eacd0402bf01ed00461e9217c3c96ea`  
+PR #184最終head: `07bef8427db6478002966ac7a6df6f9514a9c540`
+
+### PR #184 CI
+- Run #1266 / run ID `48538427732`: Validate success（62 steps）、Chromium E2E success（11 steps）、Package Extension skipped。
+- Validate内の `Test batch purchase communication with mocked network` success。A041単一Variant・SKU一致・学習ID不一致のシナリオが実際の `startBatchPurchase` を通り、`cart/add.js` POST 0件のassertionを通過。
+- テスト通信はモックのみ。実ショップのカート・Checkout・注文・決済通信なし。
+
+### main反映後のCI
+- main Run #1267 / run ID `48538774885`: Validate success（62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。
+- Artifact `Mellojoy-Quick-Purchase-0.1.5`（137,686 bytes、artifact ID `16402386876`）生成。
+- PR #184はテストと共有ドキュメントのみ。アプリケーションコード・商品台帳・Variant ID・画像・Storage schemaは変更していない。
+
+### P0-1残件
+- Variant ID不一致時の停止ロジックと、cart/add.js POSTが発生しない統合テストはmainへ反映済み。
+- A041の公式Product JSON Variant配列を独立取得できていない。ページURLのvariant query `50556280537328`だけでは公式JSONとの一致を確定しない。
+- カタログA041は `status: 未確認` / `enabledForPurchase: false` のまま。Product JSONの全Variant ID確認とカタログ反映はユーザーのブラウザ情報が必要。
