@@ -655,7 +655,7 @@ assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
-assert.ok(contentScript.includes("new MutationObserver"), "DOM変化をページ再読み込みなしで監視すること");
+assert.ok(domMutationObserverScript.includes("new MutationObserverCtor") && contentScript.includes("MellojoyDomMutationObserver.observe"), "DOM変化をページ再読み込みなしで監視すること");
 assert.ok(contentScript.includes("async function pollOfficialPage()"), "公式ページの商品情報を定期確認すること");
 assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件付き再検証を利用すること");
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
