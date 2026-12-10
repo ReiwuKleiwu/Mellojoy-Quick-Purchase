@@ -364,3 +364,13 @@ Checkout/待機画面が大量のDOM更新を行う場合、全文テキスト�
 - PR #150 / #151 / #152をSquash Merge。PR #153でVariant ID不一致E2Eのセッション識別を強化。
 - main CI run 48312602359：Validate / Chromium E2E / Package Extensionすべて成功。artifact 131,025 bytes。
 - AUD-005は未完了。次はPopupの非購入UI controllerとContent ScriptのDOM収集境界を調査し、購入処理・Storage schemaを変えない小さな分割を続ける。
+
+ 
+**2026-12-10追補（AUD-005継続）**
+- PR #154：Popupの購入ON/OFF同期、セッション解除可否、セッション状態ラベルを `popup-state-utils.js` に集約。Storage更新・購入操作の実行はPopup側に残した。
+- PR #157：Variant ID不一致E2Eを独立fixtureタブで実行し、Checkout navigation waiterを購入開始前に登録。main CIのテスト間状態干渉を解消。
+- PR #158：通信ログDOM rendererを `popup-communication-ui.js` へ分離。Popupはログデータの受け渡しに専念し、DOM描画は独立モジュールが担当する。最新30件・降順・直近応答平均・空状態を専用テストで固定。
+- PR #158後のmain CI run 48437913670：Validate / Chromium E2E / Package Extensionすべて成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.1`（131,654 bytes）。
+- PR #157後のmain CI run 48317360837も全3ジョブ成功、ZIP artifact 131,067 bytes。
+- 現在のGit treeサイズ（bytes）：`background.js` 101,921、`content.js` 90,531、`popup.js` 85,207、`validate.mjs` 100,982。これはソースファイルの容量であり、ZIPサイズではない。
+- 次の分割候補はPopup内のシリーズ・画像・発見候補UI controller。Storage副作用と画面描画を一度に移さず、純粋なViewModel / DOM rendererから分離する。Content ScriptはDOM収集・監視・購入進行が同じIIFEにあるため、関数一覧と状態依存を可視化してから境界を決める。BackgroundのpurchaseSession更新とvalidate.mjsの静的検査は一括変更しない。
