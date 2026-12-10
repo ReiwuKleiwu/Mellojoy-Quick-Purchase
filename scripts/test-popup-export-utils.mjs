@@ -12,11 +12,40 @@ assert.equal(utils.quoteCsvCell(null), '""');
 
 const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
-  metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2 }
+  metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
+    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0 }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
+assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+function parseCsvRow(line) {
+  const values = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"' && quoted && line[index + 1] === '"') {
+      value += '"';
+      index += 1;
+    } else if (character === '"') {
+      quoted = !quoted;
+    } else if (character === "," && !quoted) {
+      values.push(value);
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  values.push(value);
+  return values;
+}
+const checkoutColumns = parseCsvRow(performanceRows[0]);
+const checkoutValues = parseCsvRow(performanceRows[1]);
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchMs")], "0", "実測0msをCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
 assert.ok(performanceRows[1].includes('"say ""hello"""'));
 assert.ok(performanceRows[1].includes(',"2",'));

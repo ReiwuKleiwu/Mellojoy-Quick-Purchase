@@ -45,6 +45,8 @@ jobs:
         run: node scripts/test-product-page-html.mjs
       - name: Test backup restore and catalog export
         run: node scripts/test-backup-utils.mjs
+      - name: Test Checkout log privacy and backup redaction
+        run: npm run test:checkout-privacy
       - name: Test Discord webhook URL validation and mocked delivery
         run: node scripts/test-discord-webhook-utils.mjs
       - name: Test Discord event notification payload and deduplication
@@ -119,6 +121,8 @@ jobs:
         run: node scripts/test-checkout-progress.mjs
       - name: Test Checkout navigation timing trace
         run: node scripts/test-checkout-navigation-trace.mjs
+      - name: Test Checkout timing null and zero distinction
+        run: npm run test:checkout-timing
       - name: Test monitoring timing and JSON diagnostic
         run: node scripts/test-monitor-timing.mjs
       - name: Test monitor state and timer control

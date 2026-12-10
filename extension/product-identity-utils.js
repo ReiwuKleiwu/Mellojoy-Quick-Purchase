@@ -240,10 +240,10 @@ function normalizeBatchText(value) {
   }
   function resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
     const primary = resolveProductVariant(candidate, product, hardExpectedVariantId || learnedVariantId || null, expectedHandle);
-    if (primary.status === "failed" && primary.reasonCode === "variant-id-mismatch" && !hardExpectedVariantId && learnedVariantId) {
-      const refreshed = resolveProductVariant(candidate, product, null, expectedHandle);
-      if (refreshed.status === "matched") return { ...refreshed, learnedMappingStale: true };
-      return refreshed;
+    // 学習済みVariant IDも照合根拠として扱う。不一致時にSKU・option・単一Variantへフォールバックしない。
+    if (primary.status === "failed" && primary.reasonCode === "variant-id-mismatch" &&
+        !Number(hardExpectedVariantId) && Number(learnedVariantId)) {
+      return { ...primary, learnedMappingStale: true };
     }
     return primary;
   }

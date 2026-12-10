@@ -258,10 +258,7 @@ function renderCheckoutTiming(session) {
     clearInterval(checkoutTimingTimer);
     checkoutTimingTimer = null;
   }
-  const duration = value => {
-    const ms = Math.max(0, Number(value) || 0);
-    return ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "秒";
-  };
+  const duration = value => globalThis.MellojoyCheckoutTimingUtils.formatDuration(value);
   const lines = [];
   if (checkoutTimingSession.checkoutPreparationMs !== undefined && checkoutTimingSession.checkoutPreparationMs !== null)
     lines.push("Checkout前処理 " + duration(checkoutTimingSession.checkoutPreparationMs));

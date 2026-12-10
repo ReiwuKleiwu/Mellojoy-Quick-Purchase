@@ -25,6 +25,7 @@ const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observ
 const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
 const domScanExecutorScript = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
 const checkoutProgressScript = fs.readFileSync("extension/checkout-progress.js", "utf8");
+const checkoutTimingUtils = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const productIdentityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
@@ -590,9 +591,22 @@ assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variant
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "option名が一件に一致しても複数variantからは選ばず停止すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "ambiguous", "SKU・optionがなく複数variantがある場合は停止すること");
 const staleMapping = resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle");
-assert.equal(staleMapping.status, "matched", "古い学習IDはSKU・バリエーション名で再照合できること");
-assert.equal(staleMapping.learnedMappingStale, true, "古い学習IDを更新対象として識別すること");
-assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致は自動上書きしないこと");
+assert.equal(staleMapping.status, "failed", "学習済みVariant IDが不一致ならSKU一致でも再照合せず停止すること");
+assert.equal(staleMapping.reasonCode, "variant-id-mismatch", "学習済みIDの不一致理由を維持すること");
+assert.equal(staleMapping.learnedMappingStale, true, "不一致の学習IDを診断対象として識別すること");
+const staleSingleVariantNoSku = resolverBundle.resolveProductVariantWithLearnedId(
+  dynamicCandidate,
+  { ...dynamicProduct, title: dynamicProduct.title + " Z072-8", variants: [{ ...dynamicVariant, sku: "" }] },
+  null, 600000000099, "mellojoy-souffle"
+);
+assert.equal(staleSingleVariantNoSku.status, "failed", "学習済みID不一致時はコード確認済みの単一Variantにもフォールバックしないこと");
+assert.equal(staleSingleVariantNoSku.reasonCode, "variant-id-mismatch", "単一Variantでも不一致IDを停止理由として保持すること");
+const stalePurchasable = resolverBundle.resolvePurchasableProductVariantWithLearnedId(
+  dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle", Date.now(), Date.now()
+);
+assert.equal(stalePurchasable.status, "failed", "学習済みID不一致の商品は購入可能判定へ進めないこと");
+assert.equal(stalePurchasable.reasonCode, "variant-id-mismatch", "購入ゲートでもVariant ID不一致を維持すること");
+assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致も引き続き停止すること");
 
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
@@ -894,6 +908,18 @@ assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("queueWaitMs") &&
   background.includes("checkoutReadyAfterQueueMs"),
   "Checkout前処理・画面到達・待機時間を別々に保存すること");
+assert.ok(checkoutTimingUtils.includes("function toFiniteOrNull") &&
+  checkoutTimingUtils.includes("function elapsedMs") &&
+  checkoutTimingUtils.includes("function formatDuration") &&
+  background.includes('importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js")') &&
+  popupHtml.includes('<script src="checkout-timing-utils.js"></script>') &&
+  manifest.content_scripts.some(item => item.js?.indexOf("checkout-timing-utils.js") >= 0 &&
+    item.js.indexOf("checkout-timing-utils.js") < item.js.indexOf("checkout-progress.js")),
+  "Checkout計測共通処理を各実行環境で利用前に読み込むこと");
+assert.ok(!background.includes("Number(next.checkoutNavigationDispatchMs) || null") &&
+  !background.includes("Number(next.queueWaitMs) || null") &&
+  popupScript.includes("MellojoyCheckoutTimingUtils.formatDuration(value)"),
+  "実測0msをnullに変換せず、Popupで0msを表示すること");
 assert.ok(popupScript.includes("renderCheckoutTiming") &&
   popupHtml.includes('id="checkoutTiming"'),
   "Checkout遷移・待機時間を購入状況パネルに表示すること");

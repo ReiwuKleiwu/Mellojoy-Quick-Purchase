@@ -5,10 +5,32 @@
   const ARRAY_LIMITS = { communicationLogs: 100, performanceMetrics: 20000, criticalPerformanceMetrics: 5000, detectionTestRuns: 100 };
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const clone = value => JSON.parse(JSON.stringify(value));
+  function sanitizeCheckoutProgressDiagnostics(entries) {
+    if (!Array.isArray(entries)) return [];
+    const traceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
+    return entries.map(entry => {
+      if (!isObject(entry)) return entry;
+      const safe = clone(entry);
+      const rawRoute = [safe.senderRoute, safe.senderPageUrl, safe.pageUrl, safe.checkoutUrl, safe.url]
+        .find(value => typeof value === "string" && value.trim());
+      for (const field of [
+        "senderRoute", "senderPageUrl", "pageUrl", "checkoutUrl", "url",
+        "requestUrl", "responseUrl", "sessionId", "sessionIdentifier",
+        "token", "accessToken", "checkoutToken"
+      ]) delete safe[field];
+      if (rawRoute && traceUtils?.classifyNavigationUrl) {
+        const location = traceUtils.classifyNavigationUrl(rawRoute);
+        safe.senderHostClass = location.hostClass;
+        safe.senderRouteClass = location.routeClass;
+      }
+      return safe;
+    });
+  }
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
     delete data.discordWebhookUrl;
+    data.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(data.checkoutProgressDiagnostics);
     const thumbnailUtils = globalThis.MellojoyThumbnailUtils;
     if (thumbnailUtils) data.imageLibrary = thumbnailUtils.pruneAssignedImages(data.imageLibrary, data.candidates);
     const logUtils = globalThis.MellojoyPerformanceLogUtils;
@@ -35,6 +57,7 @@
     if (JSON.stringify(value).length > 8 * 1024 * 1024) throw new Error("バックアップが大きすぎます（8MB超）。");
     const data = clone(value.data);
     delete data.discordWebhookUrl;
+    data.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(data.checkoutProgressDiagnostics);
     return data;
   }
   function itemKey(key, item) {
@@ -98,6 +121,7 @@
       else if (isObject(value) && isObject(current[key])) merged[key] = { ...clone(current[key]), ...clone(value) };
       else if (current[key] === undefined) merged[key] = clone(value);
     }
+    merged.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(merged.checkoutProgressDiagnostics);
     merged.enabled = false;
     merged.dailyConfirmedDate = "";
     merged.monitorOwnerTabId = null;
@@ -166,6 +190,6 @@
   }
   window.MellojoyBackupUtils = Object.freeze({
     BACKUP_FORMAT, BACKUP_VERSION, createBackupEnvelope, validateBackupEnvelope,
-    mergeBackupData, summarizeBackup, buildCatalogProposal
+    mergeBackupData, summarizeBackup, buildCatalogProposal, sanitizeCheckoutProgressDiagnostics
   });
 })();

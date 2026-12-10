@@ -12,6 +12,7 @@ const productPageHtmlUtilsSource = fs.readFileSync("extension/product-page-html-
 const cartValidationUtilsSource = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const discordWebhookUtilsSource = fs.readFileSync("extension/discord-webhook-utils.js", "utf8");
 const checkoutNavigationTraceUtilsSource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
+const checkoutTimingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const gateStart = source.indexOf("function isAllowedDetectionSender(");
 const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
@@ -108,6 +109,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(backgroundDetectionDecisionUtilsSource, context, { filename: path });
       } else if (path === "checkout-navigation-trace-utils.js") {
         vm.runInNewContext(checkoutNavigationTraceUtilsSource, context, { filename: path });
+      } else if (path === "checkout-timing-utils.js") {
+        vm.runInNewContext(checkoutTimingUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }

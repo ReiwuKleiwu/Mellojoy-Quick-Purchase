@@ -95,10 +95,7 @@
       if (expectedHandle && String(product.handle || "") !== expectedHandle) {
         return { code, name: candidate.name, classification: "停止", reason: "登録商品URLのHandleと公式JSONが一致しません", matchMode: "", productTitle: product.title || "", handle: product.handle || "", handles: [String(product.handle || "")].filter(Boolean), variantId: null, availability: "不明", matchReason };
       }
-      let resolved = resolveVariant(prepared, product, expectedId);
-      if (resolved.status === "failed" && resolved.reasonCode === "variant-id-mismatch" && !Number(candidate.variantId) && learnedId) {
-        resolved = resolveVariant(prepared, product, null);
-      }
+      const resolved = resolveVariant(prepared, product, expectedId);
       const variant = resolved.variant;
       // 商品単位のavailableではなく、選択したVariant自身のavailableで購入可否を判定する。
       const available = typeof variant?.available === "boolean" ? variant.available : null;
