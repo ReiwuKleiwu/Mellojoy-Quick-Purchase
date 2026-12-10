@@ -1,28 +1,72 @@
 {
-  "name": "mellojoy-quick-purchase",
-  "version": "0.1.5",
-  "private": true,
-  "type": "module",
+  "name": "playwright",
+  "version": "1.57.0",
+  "description": "A high-level API to automate web browsers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/microsoft/playwright.git"
+  },
+  "homepage": "https://playwright.dev",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=18"
   },
-  "scripts": {
-    "validate": "node scripts/validate.mjs",
-    "test:batch": "node scripts/test-batch-purchase.mjs",
-    "test:e2e": "node scripts/test-chromium-e2e.mjs",
-    "check:syntax": "node scripts/check-js-syntax.mjs",
-    "test:manifest": "node scripts/test-manifest-dependencies.mjs",
-    "test:popup-state": "node scripts/test-popup-state-utils.mjs",
-    "test:popup-export": "node scripts/test-popup-export-utils.mjs",
-    "test:popup-communication": "node scripts/test-popup-communication-ui.mjs",
-    "test:popup-series-ui": "node scripts/test-popup-series-ui.mjs",
-    "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
-    "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
-    "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
-    "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
-    "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs"
+  "main": "index.js",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.js",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json",
+    "./lib/common/configLoader": "./lib/common/configLoader.js",
+    "./lib/fsWatcher": "./lib/fsWatcher.js",
+    "./lib/mcp/index": "./lib/mcp/index.js",
+    "./lib/mcp/browser/tools": "./lib/mcp/browser/tools.js",
+    "./lib/mcp/program": "./lib/mcp/program.js",
+    "./lib/mcp/sdk/bundle": "./lib/mcp/sdk/bundle.js",
+    "./lib/mcp/sdk/exports": "./lib/mcp/sdk/exports.js",
+    "./lib/program": "./lib/program.js",
+    "./lib/reporters/base": "./lib/reporters/base.js",
+    "./lib/reporters/list": "./lib/reporters/list.js",
+    "./lib/transform/babelBundle": "./lib/transform/babelBundle.js",
+    "./lib/transform/compilationCache": "./lib/transform/compilationCache.js",
+    "./lib/transform/esmLoader": "./lib/transform/esmLoader.js",
+    "./lib/transform/transform": "./lib/transform/transform.js",
+    "./lib/internalsForTest": "./lib/internalsForTest.js",
+    "./lib/plugins": "./lib/plugins/index.js",
+    "./lib/runner/testRunner": "./lib/runner/testRunner.js",
+    "./jsx-runtime": {
+      "import": "./jsx-runtime.mjs",
+      "require": "./jsx-runtime.js",
+      "default": "./jsx-runtime.js"
+    },
+    "./lib/util": "./lib/util.js",
+    "./lib/utilsBundle": "./lib/utilsBundle.js",
+    "./types/test": {
+      "types": "./types/test.d.ts"
+    },
+    "./types/testReporter": {
+      "types": "./types/testReporter.d.ts"
+    },
+    "./test": {
+      "types": "./test.d.ts",
+      "import": "./test.mjs",
+      "require": "./test.js",
+      "default": "./test.js"
+    }
   },
-  "devDependencies": {
-    "playwright": "1.57.0"
+  "bin": {
+    "playwright": "cli.js"
+  },
+  "author": {
+    "name": "Microsoft Corporation"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "playwright-core": "1.57.0"
+  },
+  "optionalDependencies": {
+    "fsevents": "2.3.2"
   }
 }
