@@ -16,7 +16,11 @@ const start = source.indexOf("function shopifyAjaxPath(");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "Shopify通信・一括購入関数群を本番コードから抽出できる");
 const identityBindings = "const { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;\nconst { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;";
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + domCollector + "\nlet purchaseBusy = false;\n" + source.slice(parserStart, parserEnd) + "\n" + source.slice(start, end) + "\nglobalThis.__runBatch = startBatchPurchase;";
+const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message)");
+const cancelEnd = source.indexOf("\n  function shopifyAjaxPath", cancelStart);
+assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");
+const cancellationHelper = source.slice(cancelStart, cancelEnd).trim();
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + domCollector + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -64,6 +68,10 @@ async function runScenario(name, options = {}) {
   let firstProductStartedAt = null;
   let productsResolved = 0;
   let postStartedAt = null;
+  let manualCancelAccepted = null;
+  let resolveManualProductRequests;
+  const manualProductRequestsReady = new Promise(resolve => { resolveManualProductRequests = resolve; });
+  const manualProductResolvers = [];
   const clockStart = Date.now();
 
   const monitorState = { detectionOnlyMode: false, purchaseSession: { status: "idle" } };
@@ -137,9 +145,7 @@ async function runScenario(name, options = {}) {
             init.signal?.addEventListener("abort", abort, { once: true });
           });
         }
-        await new Promise(resolve => setTimeout(resolve, 12));
-        activeProducts--;
-        productsResolved++;
+        if (!options.deferProductUntilManualCancel) await new Promise(resolve => setTimeout(resolve, 12));
         const candidate = candidates.find(item => url.includes(new URL(item.url).pathname.split("/").pop()));
         const index = candidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
@@ -149,10 +155,23 @@ async function runScenario(name, options = {}) {
         if (options.unavailableAll || options.unavailableFor === candidate.code) {
           product.variants[0].available = false;
         }
-        return {
+        const productResponse = {
           ok: true, status: 200, url: new URL(url, "https://www.mellojoyjapan.com/").href,
           json: async () => product
         };
+        if (options.deferProductUntilManualCancel) {
+          return await new Promise(resolve => {
+            manualProductResolvers.push(() => {
+              activeProducts--;
+              productsResolved++;
+              resolve(productResponse);
+            });
+            if (manualProductResolvers.length === candidates.length) resolveManualProductRequests();
+          });
+        }
+        activeProducts--;
+        productsResolved++;
+        return productResponse;
       }
       if (url.endsWith("/cart/add.js") && init.method === "POST") {
         postStartedAt = Date.now() - clockStart;
@@ -223,13 +242,21 @@ async function runScenario(name, options = {}) {
       context.__runBatch(candidates, detectionTiming),
       context.__runBatch(candidates, detectionTiming)
     ]);
+  } else if (options.manualCancelDuringBatch) {
+    const sessionStartedAt = Date.now();
+    const sessionId = "batch-manual-cancel-test";
+    const runningBatch = context.__runBatch(candidates, detectionTiming, sessionStartedAt, sessionId);
+    await manualProductRequestsReady;
+    manualCancelAccepted = context.__cancelActiveBatchPurchase({ sessionStartedAt, sessionId });
+    for (const resolveProduct of manualProductResolvers) resolveProduct();
+    await runningBatch;
   } else {
     await context.__runBatch(candidates, detectionTiming);
   }
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
   assert.ok(result, name + ": PURCHASE_RESULTを通知する");
-  return { calls, messages, result, postCount, htmlFallbackCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls };
+  return { calls, messages, result, postCount, htmlFallbackCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls, manualCancelAccepted };
 }
 
 const prefetchedSuccess = await runScenario("fresh-prefetch-reuse", { prefetchedCodes: ["Z071-6", "A035"] });
@@ -237,6 +264,17 @@ assert.equal(prefetchedSuccess.postCount, 1, "fresh prefetch reuseでも一括�
 assert.equal(prefetchedSuccess.productsResolved, 0, "fresh prefetch reuse時はProduct JSONを再取得しない");
 assert.equal(prefetchedSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 0, "fresh prefetch reuse時はProduct JSONの重複GETを発生させない");
 assert.equal(prefetchedSuccess.result.metrics.productJsonPrefetchHitCount, 2, "再利用件数を記録する");
+
+const manualCancel = await runScenario("manual cancellation during two pending Product JSON requests", {
+  manualCancelDuringBatch: true, deferProductUntilManualCancel: true
+});
+assert.equal(manualCancel.manualCancelAccepted, true, "実行中バッチの手動キャンセル要求を受け入れる");
+assert.equal(manualCancel.maxActiveProducts, 2, "2商品の通信処理が並行中にキャンセルする");
+assert.equal(manualCancel.productsResolved, 2, "キャンセル後も開始済みのProduct JSON応答を遅れて完了させる");
+assert.equal(manualCancel.postCount, 0, "遅延したProduct JSON完了後も新しいカート追加POSTを発生させない");
+assert.equal(manualCancel.result.status, "stopped", "手動キャンセル後の購入結果を停止として報告する");
+assert.match(manualCancel.result.reason, /手動キャンセル/, "通信・事前確認失敗と区別できる手動キャンセル理由を報告する");
+assert.equal(manualCancel.navigationCalls.length, 0, "キャンセル後にカート遷移しない");
 
 const success = await runScenario("success");
 assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送る: " + JSON.stringify(success.result) + " calls=" + JSON.stringify(success.calls));
@@ -324,6 +362,7 @@ const baselineFailure = await runScenario("cart baseline failure cancels product
   baselineFailure: true, waitProductForAbort: true
 });
 assert.equal(baselineFailure.result.status, "stopped", "カート事前確認失敗時は購入前に停止する");
+assert.doesNotMatch(baselineFailure.result.reason, /手動キャンセル/, "事前確認失敗を手動キャンセルとして記録しない");
 assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追加POSTしない");
 assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
 assert.ok(baselineFailure.result.candidateResults.every(item => item.status === "stopped"),
@@ -392,4 +431,5 @@ console.log("並列化検証: 商品JSON開始 " + success.firstProductStartedAt
 console.log("HTTP 422: 応答記録・再送なし・カート照合へ移行");
 console.log("POST timeout: 応答不明を記録・再送なし・カート照合へ移行");
 console.log("同時開始: purchaseBusyにより二重POSTを防止");
+console.log("手動キャンセル: 2商品処理中に要求を受け付け、遅延JSON完了後もPOSTなし・理由を区別");
 console.log("すべてモック通信。実ショップ・実カート・チェックアウト・注文・決済には接続していません。");
