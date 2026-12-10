@@ -1120,8 +1120,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "checkout-ready") {
         if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
         if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
-        next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
-          ? next.queuePassedAt - next.queueStartedAt : null;
+        next.queueWaitMs = checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt);
         next.checkoutReadyAfterQueueMs = checkoutTimingUtils.elapsedMs(next.queuePassedAt, observedAt);
         next.cartVerifiedToCheckoutReadyMs = checkoutTimingUtils.elapsedMs(next.cartVerifiedAt, observedAt);
         next.status = "checkout-ready";
