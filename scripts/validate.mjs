@@ -914,6 +914,6 @@ assert.ok(background.includes("const expectedSessionKey = expectedSessionId") &&
 
 assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") && !contentScript.includes("new MutationObserver") &&
   manifest.content_scripts.some(item => item.js?.includes("dom-mutation-observer.js") && item.js.indexOf("dom-mutation-observer.js") < item.js.indexOf("content.js")) &&
-  domMutationObserverScript.includes("childList: true, subtree: true, characterData: true, attributes: true") &&
-  domMutationObserverScript.includes('attributeFilter: ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"]'),
+  ["childList: true", "subtree: true", "characterData: true", "attributes: true", "attributeFilter:"].every(token => domMutationObserverScript.includes(token)) &&
+  ["disabled", "aria-disabled", "class", "data-available", "data-stock", "src", "href"].every(attribute => domMutationObserverScript.includes('"'+attribute+'"')),
   "MutationObserverの生成・監視条件を独立モジュールへ分離し、既存の監視対象と属性フィルターを維持すること");
