@@ -423,7 +423,7 @@ const scanEnd = contentScript.indexOf("async function startPurchase", scanStart)
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
-assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record)") && domMutationObserverScript.includes("productAncestor") && domMutationObserverScript.includes("form[action*=\"/cart/add\"]"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
+assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record, locationRef") && domMutationObserverScript.includes("productAncestor") && domMutationObserverScript.includes("form[action*=") && domMutationObserverScript.includes("[data-product-form]"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
 assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") && domMutationObserverScript.includes("records.some(record => isRelevantMutation(record, locationRef))"), "MutationObserverで関連DOMの変化を検知すること");
 assert.ok(contentScript.includes("pollOfficialPage();") && contentScript.includes("}, 1000);"), "トップページHTMLの定期確認を毎秒行うこと");
 assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います"), "ポップアップの監視・検知説明が実装と一致すること");
