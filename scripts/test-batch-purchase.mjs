@@ -6,6 +6,7 @@ const background = fs.readFileSync("extension/background.js", "utf8");
 const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightSource = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
+const preflightSource = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 function extract(source, startText, endText, label) {
   const start = source.indexOf(startText);
   const end = source.indexOf(endText, start);
