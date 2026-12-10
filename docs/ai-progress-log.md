@@ -249,3 +249,35 @@ PR #181最終head: `dba2ad4da0c718aad0e791cd79ea41ac8207d671`
 - PR #183のCIは未確認。Draft / Open / 未マージ。
 - ローカルでのNodeテスト実行は未実施。GitHub Actionsで検証予定。
 - A041の公式Product JSONにおける実Variant IDは未確認。カタログIDの変更は行っていない。
+
+
+
+## 2026-12-10 — P0-1 Variant ID不一致フォールバック禁止・Run #1257確認
+
+担当: ChatGPT  
+PR: [#183](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/183)（Draft / Open / 未マージ）  
+対象head: `b1d93dc31725a36d7d7a8b728f0da2fa4c12ca4c`  
+GitHub Actions: Run #1257 / run ID `48536558563`
+
+### 実装・テスト変更
+- `extension/product-identity-utils.js`: 学習済みVariant ID不一致時にID条件を外して再照合する経路を削除。失敗理由 `variant-id-mismatch` を維持し、古い学習mappingの診断フラグのみ保持。
+- `extension/product-json-collection-utils.js`: カタログ監査でも学習ID不一致後のSKU／単一Variantフォールバックを削除。
+- `scripts/validate.mjs`: 学習ID不一致、SKU欠落の単一Variant、購入可能判定前の停止を検証する回帰assertionを追加。
+- `scripts/test-product-json-collection.mjs`: A040の学習ID不一致とA041の単一Variant fixtureで停止・理由・別ID非採用を検証するassertionを追加。
+
+### CI結果
+- Validate: **success**（全62 steps success）
+- Chromium E2E: **success**（全11 steps success）
+- Package Extension: **skipped**（成功ではない）
+- Run #1257は対象head SHAと一致。CIリンク: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48536558563
+
+### A041公式情報の確認状況
+- 公式商品ページの検索結果にA041「オー！ドーナツー」が掲載され、ページURLのvariant queryは `50556280537328`。
+- ただしProduct JSON endpointのVariant配列を独立取得できていない。ページURLのqueryだけで公式Product JSONとの一致を確定せず、カタログVariant IDは変更していない。
+- 公式ページ参照: https://www.mellojoyjapan.com/en/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%82%AA%E3%83%BC-%E3%83%89%E3%83%BC%E3%83%8A%E3%83%84%E3%83%BCa041-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50556280537328
+
+### 未検証・未変更
+- 専用Markdown rendererによる描画確認は未実施。
+- ローカルNodeテストは未実施。Validate / Chromium E2EはGitHub Actionsで実行。
+- 商品カタログ、Variant ID、画像、Storage schema、ローカルログ、既存追跡データは変更していない。
+- 実店舗のカート・Checkout・注文・決済通信は行っていない。
