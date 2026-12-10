@@ -950,52 +950,33 @@ async function markDiscoveryRegistered(discoveries, item, resolution) {
   await chrome.storage.local.set({ discoveredProducts: updated, deletedDiscoveries: tombstones });
 }
 function renderProductSeries(series, candidates) {
-  const host = $("#seriesList");
-  if (!host) return;
-  host.replaceChildren();
-  const entries = buildProductSeriesEntries(series, candidates);
-  if (!entries.length) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = "親シリーズはまだ登録されていません。新商品取得時に「親シリーズとして登録」または派生商品登録から作成できます。";
-    host.append(empty);
-    return;
-  }
-  for (const entry of entries) {
-    const row = document.createElement("div");
-    row.className = "series-row";
-    const label = document.createElement("span");
-    const children = candidates.filter(item => item.parentCode === entry.code);
-    label.textContent = entry.code + " · " + entry.name + "（派生商品 " + children.length + "件）";
-    const rename = document.createElement("button");
-    rename.type = "button";
-    rename.textContent = "名前変更";
-    rename.addEventListener("click", async () => {
-      const name = prompt("親シリーズ名を入力してください", entry.name);
-      if (name === null) return;
-      if (!name.trim()) { alert("シリーズ名を空欄にはできません。"); return; }
+  MellojoyPopupSeriesUI.renderProductSeries({
+    document,
+    dialogs: {
+      prompt: (...args) => window.prompt(...args),
+      alert: (...args) => window.alert(...args),
+      confirm: (...args) => window.confirm(...args)
+    },
+    series,
+    candidates,
+    buildEntries: buildProductSeriesEntries,
+    onRename: async (entry, name) => {
       const latest = await chrome.storage.local.get("productSeries");
       const current = latest.productSeries || [];
       const updated = current.some(item => item.code === entry.code)
-        ? current.map(item => item.code === entry.code ? { ...item, name: name.trim(), updatedAt: Date.now() } : item)
-        : [...current, { code: entry.code, name: name.trim(), updatedAt: Date.now() }];
+        ? current.map(item => item.code === entry.code ? { ...item, name, updatedAt: Date.now() } : item)
+        : [...current, { code: entry.code, name, updatedAt: Date.now() }];
       await chrome.storage.local.set({ productSeries: updated });
       await refreshPopup();
-    });
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "削除";
-    remove.disabled = children.length > 0;
-    remove.title = children.length ? "派生商品があるシリーズは削除できません" : "親シリーズを削除";
-    remove.addEventListener("click", async () => {
-      if (children.length || !confirm(entry.code + " の親シリーズ情報を削除しますか？")) return;
+    },
+    onRemove: async entry => {
       const latest = await chrome.storage.local.get("productSeries");
-      await chrome.storage.local.set({ productSeries: (latest.productSeries || []).filter(item => item.code !== entry.code) });
+      await chrome.storage.local.set({
+        productSeries: (latest.productSeries || []).filter(item => item.code !== entry.code)
+      });
       await refreshPopup();
-    });
-    row.append(label, rename, remove);
-    host.append(row);
-  }
+    }
+  });
 }
 async function updateDiscoveryResolution(item, resolution) {
   const latest = await chrome.storage.local.get("discoveredProducts");
