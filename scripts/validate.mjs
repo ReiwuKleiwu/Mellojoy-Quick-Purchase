@@ -53,6 +53,7 @@ const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
+const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
