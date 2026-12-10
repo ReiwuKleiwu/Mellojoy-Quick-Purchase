@@ -53,6 +53,7 @@ const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
+const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -62,6 +63,12 @@ const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+assert.ok(popupScript.includes("MellojoyPopupCommunicationUI.renderCommunication") &&
+  popupHtml.includes('<script src="popup-communication-ui.js"></script>'),
+  "通信ログUIをpopup.jsから独立モジュールとして読み込むこと");
+assert.ok(popupCommunicationUI.includes("function renderCommunication") &&
+  popupCommunicationUI.includes("slice(-30).reverse()"),
+  "通信ログUIは最新30件を降順で描画すること");
 assert.ok(popupHtml.includes('src="catalog-migration-utils.js"') && popupHtml.indexOf('src="catalog-migration-utils.js"') < popupHtml.indexOf('src="popup.js"'), "商品コード移行ユーティリティをポップアップより先に読み込むこと");
 assert.ok(popupHtml.includes('src="official-thumbnail-collector.js"') && popupHtml.indexOf('src="official-thumbnail-collector.js"') < popupHtml.indexOf('src="popup.js"') && popupScript.includes("MellojoyOfficialThumbnailCollector.fetchOfficialThumbnails"), "公式画像収集モジュールをポップアップより先に読み込み、委譲すること");
 assert.ok(catalogMigration.includes("migrateLegacyZ089") && popupScript.includes("MellojoyCatalogMigrationUtils.migrateLegacyZ089"), "旧A089からZ089への移行を共通ユーティリティで実行すること");
