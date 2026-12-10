@@ -434,8 +434,9 @@ const scanEnd = contentScript.indexOf("async function startPurchase", scanStart)
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
-assert.ok(contentScript.includes("function relevantMutation(record)"), "商品カード・商品フォームに関係するDOM変化だけをスキャン対象にすること");
-assert.ok(contentScript.includes("records.some(relevantMutation)"), "MutationObserverで関連DOMの変化を検知すること");
+assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record, locationRef") &&
+  domMutationObserverScript.includes("records.some(record => isRelevantMutation(record, locationRef))"),
+  "商品カード・商品フォームに関係するDOM変化だけを独立Observerで検知すること");
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
