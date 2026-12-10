@@ -124,6 +124,62 @@ function updatePurchaseCandidateResults(existing, predicate, patch) {
     predicate(item) ? { ...item, ...patch, updatedAt: Date.now() } : item
   );
 }
+function buildManualBatchCancellationSession(purchaseSession, message, updatedAt = Date.now()) {
+  if (!purchaseSession || purchaseSession.mode !== "batch" || purchaseSession.status !== "adding-to-cart" ||
+      Number(message?.tabId) !== Number(purchaseSession.tabId) ||
+      String(message?.sessionId || "") !== String(purchaseSession.sessionId || "") ||
+      Number(message?.sessionStartedAt) !== Number(purchaseSession.startedAt)) return null;
+  const reason = "手動キャンセル：バッチ購入を中止しました。既に送信開始したリクエストがある場合はカートを確認してください。";
+  const candidateResults = updatePurchaseCandidateResults(
+    purchaseSession.candidateResults,
+    item => !["stopped", "cart-verification-failed"].includes(item.status),
+    { status: "stopped", stage: "manual-cancel", reason }
+  );
+  return { ...purchaseSession, status: "stopped", reason, candidateResults, updatedAt };
+}
+function isPurchaseResultApplicable(purchaseSession, message, senderTabId, senderUrl = "") {
+  if (!purchaseSession || purchaseSession.tabId !== senderTabId) return false;
+  if (message?.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return false;
+  if (message?.status === "stopped" && purchaseSession.status === "stopped") return false;
+  if (message?.status === "checkout-ready" &&
+      !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return false;
+  if (message?.status === "checkout-ready" && senderUrl &&
+      !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderUrl)) return false;
+  if ((purchaseSession.sessionId && message?.sessionId !== purchaseSession.sessionId) ||
+      (Number(purchaseSession.startedAt) > 0 && Number(message?.sessionStartedAt) !== Number(purchaseSession.startedAt))) return false;
+  return true;
+}
+function handleManualBatchPurchaseCancellation(message, sendResponse) {
+  const task = purchaseQueue.enqueue(async () => {
+    const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+    const cancelled = buildManualBatchCancellationSession(purchaseSession, message);
+    if (!cancelled) return { ok: false, reason: "キャンセル対象のバッチ購入セッションが見つからないか、すでに終了しています。" };
+    let contentResponse;
+    try {
+      contentResponse = await chrome.tabs.sendMessage(purchaseSession.tabId, {
+        type: "CANCEL_PURCHASE",
+        sessionId: purchaseSession.sessionId,
+        sessionStartedAt: purchaseSession.startedAt
+      });
+    } catch {
+      return { ok: false, reason: "購入ページへキャンセルを伝えられませんでした。状態を再確認してください。" };
+    }
+    if (!contentResponse?.ok) {
+      return { ok: false, reason: "購入ページに実行中のバッチ処理がありません。状態を再確認してください。" };
+    }
+    const saved = await purchaseSessionStore.update(() => cancelled, {
+      inQueue: true, expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession),
+      expectedTabId: purchaseSession.tabId, expectedStatuses: ["adding-to-cart"],
+      extraState: { status: "バッチ購入を手動キャンセル" }
+    });
+    return saved.ok ? { ok: true } : { ok: false, reason: "購入状態が変わったためキャンセル結果を保存できませんでした。" };
+  });
+  task.then(sendResponse).catch(error => {
+    console.error("Mellojoy manual batch cancellation failed", error);
+    sendResponse({ ok: false, reason: "手動キャンセルの処理に失敗しました。" });
+  });
+  return true;
+}
 function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
   if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
   let url;
@@ -1189,17 +1245,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "CANCEL_PURCHASE") {
+    return handleManualBatchPurchaseCancellation(message, sendResponse);
+  }
   if (message?.type === "PURCHASE_RESULT") {
     const task = purchaseQueue.enqueue(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-      if (!purchaseSession || purchaseSession.tabId !== sender.tab?.id) return;
-      if (message.status === "cart-added" && purchaseSession.status !== "adding-to-cart") return;
-      if (message.status === "checkout-ready" &&
-          !["checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"].includes(purchaseSession.status)) return;
-      if (message.status === "checkout-ready" && sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(sender.tab.url)) return;
+      if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
-      if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
-          (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) return;
       if (message.status === "cart-added") {
         const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
           .filter(item => item?.status === "cart-added" && item.available === true &&
