@@ -602,7 +602,7 @@ assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同�
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message?.status === "cart-added" && purchaseSession.status !== "adding-to-cart"') && background.includes('message?.status === "stopped" && purchaseSession.status === "stopped"'), "重複したカート追加結果と停止後の遅延結果を無視すること");
 assert.ok(background.includes("createSerialQueue()") && background.includes("purchaseQueue.enqueue"), "カートと購入結果の状態遷移を共通直列キューで処理すること");
-assert.ok(background.includes('message.status === "checkout-ready" &&') &&
+assert.ok(background.includes('message?.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
 assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
