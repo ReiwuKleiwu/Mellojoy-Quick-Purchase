@@ -98,7 +98,7 @@
 - [ ] Variant照合、Product JSON 404／通信失敗、在庫なし・不明・鮮度切れを確認する。
 - [ ] カート不一致・余計な明細・数量違いでCheckoutへ進まないことを確認する。
 - [ ] 二重起動・キャンセル・監視generation変更・古い応答・POST応答不明時の再送禁止を確認する。
-- [ ] 関連ユニットテストとChromium E2Eをローカル実行する。
+- [x] 関連ユニットテストとChromium E2Eをローカル実行する。
 - [ ] GitHub Actions復旧後にValidate・Chromium E2E・Package Extensionを確認する。
 
 **完了条件:** ローカル重点テスト・E2E・差分レビューが成功し、Actions復旧後のPR CIも成功するまでマージしない。

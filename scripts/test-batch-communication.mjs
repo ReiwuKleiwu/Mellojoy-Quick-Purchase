@@ -246,6 +246,8 @@ assert.equal(success.postCount, 1, "成功時は一括追加POSTを1回だけ送
 assert.equal(success.maxActiveProducts, 2, "商品JSONを並列取得する");
 assert.ok(success.firstProductStartedAt < success.cartResolvedAt, "商品JSON取得はカート事前確認の完了を待たずに開始する");
 assert.equal(success.productsResolved, 2, "商品JSON照合がすべて完了している");
+assert.equal(success.result.metrics.productJsonRequestCount, 2, "購入結果で事前確認が取得した商品JSON件数を記録する");
+assert.equal(prefetchedSuccess.result.metrics.productJsonRequestCount, 2, "prefetch再利用時も商品JSON照合件数を記録する");
 assert.ok(success.postStartedAt >= success.cartResolvedAt, "カート事前確認の完了前にPOSTしない");
 assert.equal(success.postStartedAt >= success.cartResolvedAt && success.productsResolved === 2, true, "カート確認と全商品照合の両方が完了してからPOSTする");
 const addCall = success.calls.find(call => call.url.endsWith("/cart/add.js"));

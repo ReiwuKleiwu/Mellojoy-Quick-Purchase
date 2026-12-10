@@ -274,7 +274,18 @@ phaseMetrics.productJsonWallMs = productJsonWallStartedAt !== null && productJso
   ? productJsonWallEndedAt - productJsonWallStartedAt : 0;
 phaseMetrics.productJsonTotalMs = [...productRequestDurations.values()].reduce((sum, value) => sum + value, 0);
 phaseMetrics.productJsonMaxMs = productRequestDurations.size ? Math.max(...productRequestDurations.values()) : 0;
+phaseMetrics.productJsonRequestCount = productRequestDurations.size;
 phaseMetrics.variantValidationMs = variantValidationTotalMs;
+phaseMetrics.detectionToJsonStartMs = detectionObservedAt && productJsonStartedAt
+  ? productJsonStartedAt - detectionObservedAt : null;
+phaseMetrics.pageStateToJsonStartMs = Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
+  ? productJsonStartedAt - Number(detectionTiming.pageStateObservedAt) : null;
+phaseMetrics.mergeDispatchToJsonStartMs = detectionSentAt && productJsonStartedAt
+  ? productJsonStartedAt - detectionSentAt : null;
+phaseMetrics.backgroundQueueMs = backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt)
+  ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null;
+phaseMetrics.backgroundHandlingMs = Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
+  ? backgroundMatchedAt - Number(detectionTiming.backgroundHandlingStartedAt) : null;
 const rejectedCandidates = checks
   .map((result, index) => result.status === "rejected"
     ? buildRejectedCandidateRecord(candidates[index], result)
