@@ -13,12 +13,18 @@ assert.equal(utils.quoteCsvCell(null), '""');
 const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
-    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0 }
+    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
+    domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
+    domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5 }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
+  performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
+  performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
+  "DOM収集時間・キャッシュhit/missの根拠・検知件数をCSVへ出力する");
 function parseCsvRow(line) {
   const values = [];
   let value = "";
@@ -46,6 +52,12 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchM
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domCollectMs")], "3.25", "DOM収集時間をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkAnalysisCount")], "12", "DOMカードリンク解析回数をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkCacheHits")], "8", "DOMカードリンクcache hit数をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataBuildCount")], "4", "DOMカード情報生成回数をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataCacheHits")], "6", "DOMカード情報cache hit数をCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("domDetectedItemCount")], "5", "DOM検知件数をCSVに出力する");
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
 assert.ok(performanceRows[1].includes('"say ""hello"""'));
 assert.ok(performanceRows[1].includes(',"2",'));
