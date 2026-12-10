@@ -103,7 +103,7 @@
     const message = {
       type: "CHECKOUT_PROGRESS", state, indicator, errorCode,
       eventId: ++progressEventSequence,
-      ...diagnostics, observedAt: Date.now(), pageUrl: location.href
+      ...diagnostics, observedAt: Date.now()
     };
     progressSendQueue = progressSendQueue.then(async () => {
       const sessionSnapshot = await purchaseSessionSnapshotPromise;
