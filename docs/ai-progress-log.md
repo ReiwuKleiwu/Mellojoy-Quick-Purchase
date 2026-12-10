@@ -47,3 +47,42 @@
 
 ### 次の確認
 - PR #181の更新後差分とCIを確認し、ユーザーがレビュー・マージ可否を判断する。
+
+
+## 2026-12-10 — PR #181 ドキュメント監査不整合の修正
+
+担当: Codex  
+状態: 文書更新をPR #181へ反映。PRはDraft / Open / 未マージ。
+
+### 作業前の基準・確認済み状態
+- 最新main SHA: `a7cafca06a00032f7123de87cf833031a353a0de`。
+- PR #181開始時head: `b081df0e3f4eb8bff97f0f4aef328d8043bcc430`。Draft / Open / 未マージ。変更対象は共有文書4ファイル。
+- PR #181開始時CI run 48527262327: Validate success、Chromium E2E success、Package Extension skipped。
+- 関連Open PRの確認結果:
+  - #182 Draft/Open、Validate・Chromium E2E success、Package Extension skipped（run 48527924618）。
+  - #180 Draft/Open、Validate・Chromium E2E success、Package Extension skipped（run 48522129526）。
+  - #179 Open/非Draft、Validate・Chromium E2E success、Package Extension skipped（run 48502683616）。未マージのためmainのロードマップを置き換えない。
+  - #156 Open/非Draft、Validate success、Chromium E2E failure、Package Extension skipped（run 48315605153）。base SHAは現mainと異なり、P0-1完了とは確認できない。
+  - #174 Open/非Draft、Validate・Chromium E2E・Package Extension queued（run 48486753517）。base SHAは現mainと異なり、P0-4は未検証。
+  - #178 Draft/Open、Validate・Chromium E2E failure、Package Extension skipped（run 48490614304）。base SHAは現mainと異なる。
+- main SHAのrun 48494280077ではValidate、Chromium E2E、Package Extensionがfailure。今回、失敗ログ原因は再調査しておらず原因未確定のまま。
+- mainの正式ロードマップではP0順にA041 Variant照合、Checkout計測null/0、Checkout URL等のログ保管、PR #174検証。優先順位は変更していない。
+
+### 実施済み
+- `AGENTS.md`: 「次の承認済みタスク」を読む表現を、次タスク候補を読み、ChatGPTの独立監査後にユーザーから明示されたタスクだけを開始する表現へ変更。
+- `docs/ai-handoff.md`: 非標準の `<badge>` タグを除去。mainの正式ロードマップ順に未完了P0を記載し、PR #156/#174/#178等の状態・CI・base差を反映。Codexの次作業は未承認の提案として記録。
+- ロードマップは変更していない。PR #179は未マージの提案として区別。
+- `docs/ai-progress-log.md`: この作業記録を末尾へ追記。既存履歴は削除・上書きしていない。
+
+### 検証済み / 未検証
+- GitHubのPR/APIからmain SHA、PR状態、base/head SHA、CI check結果を確認。
+- 共有5文書を確認し、不要なHTML風特殊タグはai-handoff.mdの `<badge>` のみと確認。今回除去。
+- PR #181の差分対象は `AGENTS.md` と共有文書のみ。ロードマップの優先順位は変更していない。
+- Markdown見出し・リスト・コード表記はソース上で確認。専用Markdown rendererによる表示確認は未実施。
+- アプリケーションテストは文書のみの変更のため実行していない。アプリケーションコード、購入ロジック、Storage schema、商品台帳、画像、既存テスト、ログデータも変更していない。
+- この記録時点では、今回の更新後headに対するCIは未確認。既存headの成功結果を今回の更新後成功として扱わない。
+
+### 次の作業候補（提案・未承認）
+- ChatGPTが正式ロードマップ最上位のP0-1について、現行mainのVariant照合経路とPR #156の差分・Chromium E2E失敗を独立監査し、未解決範囲と次に安全に着手できる作業を選定する。
+- PR #156のE2E失敗原因と古いbaseを未確認のまま、P0-1を完了扱いにしない。カタログIDは公式情報確認前に変更しない。
+- ChatGPT監査とユーザーの具体的な次指示があるまで、新しい実装には着手しない。
