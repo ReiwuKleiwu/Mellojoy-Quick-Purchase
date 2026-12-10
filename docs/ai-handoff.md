@@ -8,7 +8,7 @@
 ## 最新main・CI
 
 - 最新main（PR #185 Squash Merge後）: `c8ce1b0d11e20d1a349baaf4078ff7b504f8fa2f`
-- main Run #1269 / run ID `48540273221`: Validate success（63? main時点のworkflow 62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。
+- main Run #1269 / run ID `48540273221`: Validate success（62/62 steps）、Chromium E2E success（11 steps）、Package Extension success（6 steps）。
 - Artifact `Mellojoy-Quick-Purchase-0.1.5` を生成。PR #186で拡張バージョンを0.1.6へ上げる予定。
 - PR #181・#183・#184・#185はSquash Merge済み。PR #183/#184でP0-1のコード安全対策と実購入経路モックテストがmainへ反映された。
 - 共有handoffの過去記録はmain SHAが古いまま残っていたため、本PRで現在状態へ同期している。
