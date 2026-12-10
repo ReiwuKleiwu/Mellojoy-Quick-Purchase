@@ -7,9 +7,9 @@
 
 ## 監査基準と現在位置
 
-- 最新main: `a7cafca06a00032f7123de87cf833031a353a0de`（確認時点）。
-- 共有文書はPR #181のheadブランチで更新中。PR #181はDraft / Open / 未マージのため、これらの文書はmainには未反映。
-- PR #181の確認済みCI: head `175b100cd6655465f365ba03b2bec75ddfac0d2b` のActions Run #1254（run ID `48535259097`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。Run #1254はこのheadに対する確認結果。
+- 最新main: `844b29159a99c8bb17b31873221ed5b8b9653cd5`（PR #181 Squash Merge後）。
+- 共有文書はPR #181でmainへ統合済み。PR #181は2026-12-10にSquash Merge済み（merge commit `844b29159a99c8bb17b31873221ed5b8b9653cd5`）。
+- PR #181の最終head `dba2ad4da0c718aad0e791cd79ea41ac8207d671` のActions Run #1255（run ID `48536074129`）はValidate success、Chromium E2E success、Package Extension skipped。skipは成功として数えない。PR #181はこのCI確認後にSquash Merge済み。
 - PR #182（バッチ購入手動キャンセル）はDraft / Open / 未マージ。ValidateとChromium E2E成功、Package Extensionはスキップ（head `4e7b77652dfb770b0faa5714b6f5adb297b6be16`, run 48527924618）。これはPRブランチ上の結果であり、main反映済みではない。
 - PR #180（AUD-005 A5-1調査）はDraft / Open / 未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48522129526）。
 - PR #179（ロードマップ台帳更新）はOpen・非Draft・未マージ。Validate・Chromium E2E成功、Package Extensionはスキップ（run 48502683616）。マージされるまではmainのロードマップを正本として扱う。
@@ -29,11 +29,14 @@
 
 P1以下の順序・完了条件は正式ロードマップを参照する。PR #179の未マージ提案でmain上の優先順位を置き換えない。
 
-## 次の作業候補（Codex提案・未承認）
+## 現在進行中の作業
 
-- ChatGPTの独立監査候補: 正式ロードマップ先頭のP0-1について、最新mainのVariant照合経路とPR #156の実差分・Chromium E2E失敗を照合し、未完了項目と安全に着手できる範囲を判断する。
-- PR #156が古いbaseで失敗中のため、P0-1を「テスト追加済み」「完了」とは扱わない。公式の商品情報未確認のままカタログIDを変更する作業も候補にしない。
-- これはCodexの提案に限る。ChatGPTがロードマップ・依存関係・差分・CIを独立監査し、ユーザーが具体的な指示をCodexへ渡すまで、次の実装タスクは承認済みではない。
+- **P0-1 A041 Variant ID不一致時のフォールバック禁止**：PR #183（Draft / Open / 未マージ）で実装・回帰テストを進行中。
+- 対象ブランチ: `fix/strict-learned-variant-id`
+- 対象: `extension/product-identity-utils.js`、`extension/product-json-collection-utils.js`、関連テスト。
+- 登録済み／学習済みVariant IDが公式Product JSONに存在しない場合は、SKU・option・単一Variantへ再照合せず `variant-id-mismatch` で停止する。
+- 公式情報を確認するまでA041を含む商品カタログのVariant IDは変更しない。PR #156は古いbaseかつChromium E2E失敗のため、完了根拠として扱わない。
+- 次の段階はPR #183のCI・差分監査。失敗・未検証が残る場合は修正して再検証する。
 
 ## 作業・変更のガードレール
 
