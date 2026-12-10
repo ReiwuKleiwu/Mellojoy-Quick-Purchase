@@ -46,7 +46,9 @@ let diagnosticPopup;
 let diagnosticPage;
 try {
   context = await chromium.launchPersistentContext(profileDir, {
-    headless: false,
+    headless: process.env.PLAYWRIGHT_HEADLESS === "1",
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    ignoreDefaultArgs: ["--disable-extensions"],
     args: [
       `--disable-extensions-except=${extensionDir}`,
       `--load-extension=${extensionDir}`,
