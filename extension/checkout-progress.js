@@ -46,7 +46,12 @@
   }
   function extractCheckoutNavigationTiming() {
     const entry = performance.getEntriesByType("navigation")[0];
-    const finite = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : null;
+    const finite = value => {
+      if (value === null || value === undefined || (typeof value === "string" && !value.trim())) return null;
+      if (typeof value !== "number" && typeof value !== "string") return null;
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 ? number : null;
+    };
     const pathname = String(location.pathname || "").toLocaleLowerCase("en");
     return {
       checkoutPageRoute: /checkout/.test(pathname) ? "checkout" :

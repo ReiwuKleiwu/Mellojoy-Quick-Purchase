@@ -8,6 +8,11 @@
     "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
     "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
+    "checkoutPreparationMs", "checkoutNavigationDispatchMs", "checkoutRequestToArrivalMs",
+    "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
+    "navigationRedirectDurationMs", "navigationRequestStartMs", "navigationResponseStartMs",
+    "navigationTtfbMs", "navigationFirstContentfulPaintMs", "navigationDomInteractiveMs",
+    "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
     "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
     "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
     "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
@@ -33,6 +38,10 @@
     });
     return "\uFEFF" + [PERFORMANCE_COLUMNS.join(","), ...rows].join("\r\n");
   }
+  function buildPerformanceJson(performanceMetrics, exportedAt = new Date().toISOString()) {
+    const records = Array.isArray(performanceMetrics) ? performanceMetrics : [];
+    return JSON.stringify({ exportedAt, recordCount: records.length, records }, null, 2);
+  }
   function buildProductJsonAuditCsv(results) {
     const rows = (Array.isArray(results) ? results : []).map(row =>
       PRODUCT_JSON_AUDIT_COLUMNS.map(column => quoteCsvCell(row?.[column])).join(",")
@@ -40,6 +49,6 @@
     return "\uFEFF" + [PRODUCT_JSON_AUDIT_COLUMNS.join(","), ...rows].join("\r\n");
   }
   globalThis.MellojoyPopupExportUtils = Object.freeze({
-    quoteCsvCell, buildPerformanceCsv, buildProductJsonAuditCsv
+    quoteCsvCell, buildPerformanceCsv, buildPerformanceJson, buildProductJsonAuditCsv
   });
 })();

@@ -41,6 +41,15 @@ function makeProduct(candidate, index) {
 }
 
 async function runScenario(name, options = {}) {
+  const scenarioCandidates = candidates.map(candidate => {
+    if (candidate.code !== options.learnedVariantMismatchFor) return candidate;
+    const { variantId, ...withoutRegisteredId } = candidate;
+    return {
+      ...withoutRegisteredId,
+      url: String(candidate.url).replace(/\?variant=\d+$/, ""),
+      learnedVariantId: 8888
+    };
+  });
   const calls = [];
   const messages = [];
   const navigationCalls = [];
@@ -220,11 +229,11 @@ async function runScenario(name, options = {}) {
   };
   if (options.concurrentStart) {
     await Promise.all([
-      context.__runBatch(candidates, detectionTiming),
-      context.__runBatch(candidates, detectionTiming)
+      context.__runBatch(scenarioCandidates, detectionTiming),
+      context.__runBatch(scenarioCandidates, detectionTiming)
     ]);
   } else {
-    await context.__runBatch(candidates, detectionTiming);
+    await context.__runBatch(scenarioCandidates, detectionTiming);
   }
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
@@ -287,6 +296,9 @@ assert.equal(variantMismatch.postCount, 0, "Variant ID不一致時は他候補�
 assert.equal(variantMismatch.result.candidateResults.every(item => item.status === "stopped"), true,
   "一括停止時はすべての商品を停止状態にする");
 assert.match(variantMismatch.result.reason, /登録情報または公式URLのvariant IDが商品JSONにありません/, "Variant ID不一致を停止理由に含める");
+const learnedVariantMismatch = await runScenario("learned Variant ID mismatch", { learnedVariantMismatchFor: "A035" });
+assert.equal(learnedVariantMismatch.result.status, "stopped", "学習済みVariant ID不一致で購入全体を停止する");
+assert.equal(learnedVariantMismatch.postCount, 0, "学習済みVariant ID不一致時はカート追加POSTへ進まない");
 
 const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
 assert.equal(nonHomepage.result.status, "stopped", "商品ページ上からの一括API購入開始を拒否する");

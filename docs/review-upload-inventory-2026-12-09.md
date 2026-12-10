@@ -1,5 +1,12 @@
 # review-upload 既存追跡ファイル棚卸し（2026-12-09）
 
+## Checkout診断ログの追跡確認（2026-12-10）
+
+- 現在の `review-upload/` データファイル9件を読み取り専用でパターンスキャンした。Checkout pathnameを含む値は、`mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` の `data.checkoutProgressDiagnostics[1].senderRoute` と `[2].senderRoute` の2件だけで検出した。
+- 旧値はCheckout pathnameを含むため、アクセスセッション識別情報である可能性がある。生値はこの文書にも転記していない。query、fragment、明示的なtoken/session queryは検出されなかった。
+- 旧バックアップ・ログは削除・書換え・再出力していない。更新コードではCheckout診断にhost/route分類だけを保存し、pathnameを保持しない。
+- このスキャンは現在の作業コピーの9ファイルだけが対象。Git履歴、Chrome Storageの稼働プロファイル、別PCコピーは確認していない。削除・追跡解除・履歴変更の可否は、PC別バックアップと復元確認後に判断する。
+
 ## 目的と保全方針
 
 AUD-002に伴い、Gitで既に追跡されている `review-upload/` の現状を調査した記録。これは**ファイルの削除・追跡解除・Git履歴変更を許可するものではない**。

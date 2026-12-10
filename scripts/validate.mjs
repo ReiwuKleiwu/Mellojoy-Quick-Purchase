@@ -590,8 +590,8 @@ assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variant
 assert.equal(resolverBundle.resolveProductVariant(dynamicCandidate, ambiguousProduct, null, "mellojoy-souffle").status, "ambiguous", "option名が一件に一致しても複数variantからは選ばず停止すること");
 assert.equal(resolverBundle.resolveProductVariant({ ...dynamicCandidate, variantName: "" }, { ...ambiguousProduct, variants: ambiguousProduct.variants.map(v => ({ ...v, sku: "" })) }, null, "mellojoy-souffle").status, "ambiguous", "SKU・optionがなく複数variantがある場合は停止すること");
 const staleMapping = resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, null, 600000000099, "mellojoy-souffle");
-assert.equal(staleMapping.status, "matched", "古い学習IDはSKU・バリエーション名で再照合できること");
-assert.equal(staleMapping.learnedMappingStale, true, "古い学習IDを更新対象として識別すること");
+assert.equal(staleMapping.status, "failed", "古い学習IDの不一致ではSKU・単一Variantにフォールバックせず停止すること");
+assert.equal(staleMapping.reasonCode, "variant-id-mismatch", "古い学習IDの不一致理由を保持すること");
 assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致は自動上書きしないこと");
 
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");

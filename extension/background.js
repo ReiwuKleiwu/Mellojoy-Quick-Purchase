@@ -20,11 +20,11 @@ function recordCheckoutNavigationEvent(tabId, event) {
     const result = await purchaseSessionStore.update(current => {
       const trace = event.type === "navigation-start" ? [] :
         (Array.isArray(current.checkoutNavigationTrace) ? current.checkoutNavigationTrace : []);
-      const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, {
+      const safeEvent = checkoutTraceUtils.sanitizeNavigationTraceEvent({
         ...event, observedAt,
-        elapsedFromRequestMs: Number(current.checkoutNavigationRequestedAt)
-          ? Math.max(0, observedAt - Number(current.checkoutNavigationRequestedAt)) : null
+        elapsedFromRequestMs: checkoutTraceUtils.elapsedBetween(current.checkoutNavigationRequestedAt, observedAt)
       });
+      const nextTrace = checkoutTraceUtils.appendNavigationTrace(trace, safeEvent);
       const next = { ...current, checkoutNavigationTrace: nextTrace };
       if (event.type === "navigation-start") {
         next.checkoutNavigationStartedAt = observedAt;
@@ -34,13 +34,13 @@ function recordCheckoutNavigationEvent(tabId, event) {
         next.checkoutNavigationCompletedAt = null;
         next.checkoutNavigationError = "";
       }
-      if (event.type === "http-response-headers" && !next.checkoutNavigationFirstResponseMs) {
-        next.checkoutNavigationFirstResponseMs = Number(event.responseMs) || null;
-        next.checkoutNavigationFirstResponseStatus = Number(event.statusCode) || null;
+      if (event.type === "http-response-headers" && next.checkoutNavigationFirstResponseMs == null) {
+        next.checkoutNavigationFirstResponseMs = checkoutTraceUtils.nullableFiniteNumber(event.responseMs);
+        next.checkoutNavigationFirstResponseStatus = checkoutTraceUtils.nullableFiniteNumber(event.statusCode);
       }
       if (event.type === "navigation-committed" && !next.checkoutNavigationCommittedAt) next.checkoutNavigationCommittedAt = observedAt;
       if (event.type === "navigation-completed") next.checkoutNavigationCompletedAt = observedAt;
-      if (event.type === "navigation-error") next.checkoutNavigationError = String(event.error || "").slice(0, 120);
+      if (event.type === "navigation-error") next.checkoutNavigationError = safeEvent.error || "navigation-error";
       next.checkoutNavigationRedirectCount = nextTrace.filter(item => item.type === "redirect").length;
       return next;
     }, {
@@ -50,9 +50,8 @@ function recordCheckoutNavigationEvent(tabId, event) {
     if (!result.ok) return;
     const next = result.session;
     addPerformanceMetric({
-      source: "checkout-navigation-trace", ...event, observedAt,
-      elapsedFromRequestMs: Number(purchaseSession.checkoutNavigationRequestedAt)
-        ? Math.max(0, observedAt - Number(purchaseSession.checkoutNavigationRequestedAt)) : null,
+      source: "checkout-navigation-trace", ...safeEvent,
+      elapsedFromRequestMs: checkoutTraceUtils.elapsedBetween(purchaseSession.checkoutNavigationRequestedAt, observedAt),
       redirectCount: next.checkoutNavigationRedirectCount || 0
     }).catch(() => {});
   });
@@ -930,7 +929,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const checkoutNavigationRequestedAt = Date.now();
       const checkoutSession = {
         ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
-        checkoutPreparationStartedAt, checkoutPreparationMs: checkoutNavigationRequestedAt - checkoutPreparationStartedAt,
+        checkoutPreparationStartedAt,
+        checkoutPreparationMs: checkoutTraceUtils.elapsedBetween(checkoutPreparationStartedAt, checkoutNavigationRequestedAt),
         checkoutNavigationRequestedAt,
         cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
       };
@@ -954,7 +954,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await purchaseSessionStore.update(current => ({
             ...current, checkoutNavigationDispatchedAt: dispatchedAt,
             checkoutNavigationMethod: "tabs-update-fallback",
-            checkoutNavigationDispatchMs: dispatchedAt - checkoutNavigationRequestedAt
+            checkoutNavigationDispatchMs: checkoutTraceUtils.elapsedBetween(checkoutNavigationRequestedAt, dispatchedAt)
           }), {
             inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
             expectedStatuses: ["checkout-opening"]
@@ -985,16 +985,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const state = String(message.state || "");
       const observedAt = Number(message.observedAt) || Date.now();
       const senderPageUrl = String(sender.url || sender.tab?.url || "");
-      const senderRoute = (() => {
-        try { const url = new URL(senderPageUrl); return url.origin + url.pathname; }
-        catch { return ""; }
-      })();
+      const senderRoute = checkoutTraceUtils.classifyNavigationUrl(senderPageUrl);
       const recordDiagnostic = async (result, reason = "") => {
         const { checkoutProgressDiagnostics = [] } = await chrome.storage.local.get("checkoutProgressDiagnostics");
         const entry = {
           eventId: Number(message.eventId) || null, state, result, reason: String(reason).slice(0, 120),
           receivedAt: Date.now(), observedAt, senderTabId: Number.isInteger(sender.tab?.id) ? sender.tab.id : null,
-          senderRoute
+          senderHostClass: senderRoute.hostClass,
+          senderRouteClass: senderRoute.routeClass
         };
         await chrome.storage.local.set({
           checkoutProgressDiagnostics: [...(Array.isArray(checkoutProgressDiagnostics) ? checkoutProgressDiagnostics : []), entry].slice(-40)
@@ -1043,7 +1041,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
       ]) {
         const value = message[field];
-        if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
+        const normalized = checkoutTraceUtils.nullableFiniteNumber(value);
+        if (normalized !== null) next[field] = normalized;
       }
       if (errorStates.includes(state)) {
         const reason = state === "queue-error"
@@ -1078,8 +1077,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (!next.checkoutNavigationDispatchedAt) {
           next.checkoutNavigationDispatchedAt = observedAt;
           next.checkoutNavigationMethod = String(message.method || "unknown");
-          next.checkoutNavigationDispatchMs = next.checkoutNavigationRequestedAt
-            ? observedAt - next.checkoutNavigationRequestedAt : null;
+          next.checkoutNavigationDispatchMs = checkoutTraceUtils.elapsedBetween(next.checkoutNavigationRequestedAt, observedAt);
           const preArmedAt = Number(message.checkoutButtonPreArmedAt) || 0;
           next.checkoutButtonPreArmedAt = preArmedAt || null;
           next.checkoutButtonPreArmAgeMs = preArmedAt && observedAt >= preArmedAt
@@ -1093,8 +1091,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "checkout-arrived|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
-        next.checkoutRequestToArrivalMs = next.checkoutNavigationRequestedAt
-          ? observedAt - next.checkoutNavigationRequestedAt : null;
+        next.checkoutRequestToArrivalMs = checkoutTraceUtils.elapsedBetween(next.checkoutNavigationRequestedAt, observedAt);
         next.status = "checkout-arrived";
       } else if (state === "queue-waiting") {
         if (!next.queueStartedAt) {
@@ -1115,8 +1112,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
             "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
-          ? next.queuePassedAt - next.queueStartedAt : null;
+        next.queueWaitMs = checkoutTraceUtils.elapsedBetween(next.queueStartedAt, next.queuePassedAt);
         next.status = "checkout-opening";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => item.status === "queue-waiting",
@@ -1124,12 +1120,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "checkout-ready") {
         if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
         if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
-        next.queueWaitMs = next.queueStartedAt && next.queuePassedAt
-          ? next.queuePassedAt - next.queueStartedAt : null;
-        next.checkoutReadyAfterQueueMs = next.queuePassedAt
-          ? observedAt - next.queuePassedAt : null;
-        next.cartVerifiedToCheckoutReadyMs = next.cartVerifiedAt
-          ? observedAt - next.cartVerifiedAt : null;
+        next.queueWaitMs = checkoutTraceUtils.elapsedBetween(next.queueStartedAt, next.queuePassedAt);
+        next.checkoutReadyAfterQueueMs = checkoutTraceUtils.elapsedBetween(next.queuePassedAt, observedAt);
+        next.cartVerifiedToCheckoutReadyMs = checkoutTraceUtils.elapsedBetween(next.cartVerifiedAt, observedAt);
         next.status = "checkout-ready";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
@@ -1153,33 +1146,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
-        checkoutPreparationMs: Number(next.checkoutPreparationMs) || null,
-        checkoutNavigationDispatchMs: Number(next.checkoutNavigationDispatchMs) || null,
-        checkoutRequestToArrivalMs: Number(next.checkoutRequestToArrivalMs) || null,
-        queueWaitMs: Number(next.queueWaitMs) || null,
-        checkoutReadyAfterQueueMs: Number(next.checkoutReadyAfterQueueMs) || null,
-        cartVerifiedToCheckoutReadyMs: Number(next.cartVerifiedToCheckoutReadyMs) || null,
+        checkoutPreparationMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutPreparationMs),
+        checkoutNavigationDispatchMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutNavigationDispatchMs),
+        checkoutRequestToArrivalMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs),
+        queueWaitMs: checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs),
+        checkoutReadyAfterQueueMs: checkoutTraceUtils.nullableFiniteNumber(next.checkoutReadyAfterQueueMs),
+        cartVerifiedToCheckoutReadyMs: checkoutTraceUtils.nullableFiniteNumber(next.cartVerifiedToCheckoutReadyMs),
         queueIndicator: next.queueIndicator || "",
         queueEstimateText: next.queueEstimateText || "",
         accessChallengeIndicator: next.accessChallengeIndicator || "",
         checkoutPageTitle: next.checkoutPageTitle || "",
         checkoutPageRoute: next.checkoutPageRoute || "",
         navigationRedirectCount: Number(next.navigationRedirectCount) || 0,
-        navigationRedirectDurationMs: Number(next.navigationRedirectDurationMs) || null,
-        navigationRequestStartMs: Number(next.navigationRequestStartMs) || null,
-        navigationResponseStartMs: Number(next.navigationResponseStartMs) || null,
-        navigationTtfbMs: Number(next.navigationTtfbMs) || null,
-        navigationResponseStatus: Number(next.navigationResponseStatus) || null,
-        navigationFirstContentfulPaintMs: Number(next.navigationFirstContentfulPaintMs) || null,
-        navigationDomInteractiveMs: Number(next.navigationDomInteractiveMs) || null,
-        navigationDomContentLoadedMs: Number(next.navigationDomContentLoadedMs) || null,
-        navigationLoadEventEndMs: Number(next.navigationLoadEventEndMs) || null
+        navigationRedirectDurationMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationRedirectDurationMs),
+        navigationRequestStartMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationRequestStartMs),
+        navigationResponseStartMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationResponseStartMs),
+        navigationTtfbMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationTtfbMs),
+        navigationResponseStatus: checkoutTraceUtils.nullableFiniteNumber(next.navigationResponseStatus),
+        navigationFirstContentfulPaintMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationFirstContentfulPaintMs),
+        navigationDomInteractiveMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationDomInteractiveMs),
+        navigationDomContentLoadedMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationDomContentLoadedMs),
+        navigationLoadEventEndMs: checkoutTraceUtils.nullableFiniteNumber(next.navigationLoadEventEndMs)
       }).catch(() => {});
       addCommunicationLog({
         direction: "計測",
         message: "Checkout進行 " + state +
-          (Number.isFinite(Number(next.checkoutRequestToArrivalMs)) ? " / 遷移要求→画面到達 " + Number(next.checkoutRequestToArrivalMs).toFixed(0) + "ms" : "") +
-          (Number.isFinite(Number(next.queueWaitMs)) ? " / 順番待ち " + Number(next.queueWaitMs).toFixed(0) + "ms" : "")
+          (checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs) !== null ? " / 遷移要求→画面到達 " + checkoutTraceUtils.nullableFiniteNumber(next.checkoutRequestToArrivalMs).toFixed(0) + "ms" : "") +
+          (checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs) !== null ? " / 順番待ち " + checkoutTraceUtils.nullableFiniteNumber(next.queueWaitMs).toFixed(0) + "ms" : "")
       }).catch(() => {});
     });
     // Shared serial queue preserves order and recovers after an individual task failure.
