@@ -19,8 +19,29 @@ assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
-const checkoutColumns = performanceRows[0].split(",");
-const checkoutValues = performanceRows[1].split(",");
+function parseCsvRow(line) {
+  const values = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"' && quoted && line[index + 1] === '"') {
+      value += '"';
+      index += 1;
+    } else if (character === '"') {
+      quoted = !quoted;
+    } else if (character === "," && !quoted) {
+      values.push(value);
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  values.push(value);
+  return values;
+}
+const checkoutColumns = parseCsvRow(performanceRows[0]);
+const checkoutValues = parseCsvRow(performanceRows[1]);
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchMs")], '"0"', "実測0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], '""', "未計測nullをCSVの空欄にする");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], '"0"', "実測待機0msをCSVに出力する");
