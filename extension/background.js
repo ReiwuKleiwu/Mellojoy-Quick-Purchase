@@ -439,13 +439,6 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   await startMonitoringForToday();
 });
 
-function normalizeMatchText(value) {
-  return String(value || "").normalize("NFKC")
-    .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
-    .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
-    .replace(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
-    .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
-}
 async function handleDetections(message, sender, backgroundReceivedAt = Date.now()) {
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
@@ -463,210 +456,124 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
   const items = Array.isArray(message.items) ? message.items : [];
-  const selectedCodes = prioritySlots
-    .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
-    .filter(Boolean);
-  const parentOf = item => item.parentCode || "";
-  const priorityCandidates = selectedCodes
-    .map(code => candidates.find(item => item.code === code))
-    .filter(item => item && item.status !== "コード不一致" &&
-      !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
-    .map(item => {
-      // parentCodeが古いユーザーデータにない場合も、子コード形式から親コードを補完する。
-      // 親コードに一致する登録済み候補が存在するときだけ、親商品名を照合aliasとして採用する。
-      const inferredParentCode = parentOf(item) ||
-        (String(item.code || "").match(/^((?:A|D|Z)\d{3})-\d{1,2}$/)?.[1] || "");
-      const parentCandidate = inferredParentCode
-        ? candidates.find(other => other.code === inferredParentCode)
-        : null;
-      return {
-        ...item,
-        parentCode: inferredParentCode,
-        parentName: parentCandidate?.name || "",
-        // カタログ登録URLを検知URLとは別に保持し、購入時にHandleを照合する。
-        registeredProductUrl: String(item.productUrl || item.registeredProductUrl || item.url || ""),
-        // 子商品の表示名にバリエーション名が付く場合、登録済みの親商品名も厳密照合用の別名として使う。
-        // 類似度だけの照合は行わず、variant ID・SKU・optionの既存検証を維持する。
-        productTitleAliases: parentCandidate?.name ? [parentCandidate.name] : [],
-        // カタログにIDがない商品だけ、公式JSONとカートで確認済みのIDを補助情報として渡す。
-        learnedVariantId: Number(item.variantId) ? null : (Number(variantMappings?.[item.code]?.variantId) || null)
-      };
-    });
-  const matchesCandidate = (page, candidate) => {
-    const detectedVariantId = Number(page.variantId) || null;
-    const registeredVariantId = Number(candidate.variantId) || null;
-    // URLでvariant IDを検出できた場合、登録IDと異なる商品はコード・名称が似ていても除外する。
-    if (detectedVariantId && registeredVariantId) return detectedVariantId === registeredVariantId;
-    // SKUが検出できた場合はSKUを優先し、別バリエーションを商品名だけで誤認しない。
-    if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);
-    // SKUが表示されない商品一覧に限り、商品名で候補を補完する。
-    const wantedNames = [candidate.name, candidate.parentName,
-      ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
-      .map(normalizeMatchText).filter(value => value.length >= 4);
-    const seen = normalizeMatchText(page.name);
-    // 一覧名が正式名の一部だけでも候補化する。ただし短すぎる断片は誤検知防止のため使わない。
-    return seen.length >= 5 && wantedNames.some(wanted =>
-      seen.includes(wanted) || wanted.includes(seen));
-  };
+  const decision = globalThis.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
+    items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
+    senderTabId: sender.tab.id
+  });
 
-  // 旧バージョンから引き継いだ進行中セッションは、従来の単品フローで安全に完了させる。
-  if (!detectionOnlyMode && purchaseSession.status === "opening-product" && purchaseSession.tabId === sender.tab.id) {
-    const candidate = candidates.find(item => item.code === purchaseSession.code);
-    if (!candidate || candidate.status === "コード不一致") return;
-    const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
-    if (productPage) {
-      const readyCandidate = {
-        ...candidate,
-        parentCode: parentOf(candidate),
-        registeredProductUrl: String(candidate.productUrl || candidate.registeredProductUrl || candidate.url || ""),
-        variantName: candidate.variantName || productPage.variantName || ""
-      };
-      const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
-      const sessionSaved = await purchaseSessionStore.update(() => session, {
-        expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedTabId: sender.tab.id,
-        expectedStatuses: ["opening-product"], extraState: { status: "購入処理中" }
+  if (decision.kind === "legacy-start") {
+    const productPage = decision.productPage;
+    const readyCandidate = decision.readyCandidate;
+    const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
+    const sessionSaved = await purchaseSessionStore.update(() => session, {
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedTabId: sender.tab.id,
+      expectedStatuses: ["opening-product"], extraState: { status: "購入処理中" }
+    });
+    if (!sessionSaved.ok) return;
+    try {
+      await chrome.tabs.sendMessage(sender.tab.id, {
+        type: "START_PURCHASE", candidate: readyCandidate, detected: productPage,
+        sessionStartedAt: Number(session.startedAt) || null,
+        sessionId: session.sessionId || null
       });
-      if (!sessionSaved.ok) return;
-      try {
-        await chrome.tabs.sendMessage(sender.tab.id, {
-          type: "START_PURCHASE", candidate: readyCandidate, detected: productPage,
-          sessionStartedAt: Number(session.startedAt) || null,
-          sessionId: session.sessionId || null
-        });
-      } catch {
-        await purchaseSessionStore.update(current => ({ ...current, status: "error", reason: "商品ページとの通信に失敗" }), {
-          expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedTabId: sender.tab.id,
-          expectedStatuses: ["adding-to-cart"], extraState: { status: "要確認" }
-        });
-        await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
-      }
+    } catch {
+      await purchaseSessionStore.update(current => ({ ...current, status: "error", reason: "商品ページとの通信に失敗" }), {
+        expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedTabId: sender.tab.id,
+        expectedStatuses: ["adding-to-cart"], extraState: { status: "要確認" }
+      });
+      await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
     }
-  } else if (purchaseSession.status === "idle" && priorityCandidates.length) {
-    const candidateMatchingStartedAt = Date.now();
-    const matches = [];
-    for (let index = 0; index < priorityCandidates.length; index++) {
-      const candidate = priorityCandidates[index];
-      const page = items.find(item =>
-        item.isProductPage !== true &&
-        /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(item.url || "")) &&
-        matchesCandidate(item, candidate)
-      );
-      if (page) matches.push({
-        candidate: {
-          ...candidate,
-          parentCode: parentOf(candidate),
-          detectedProductCode: String(page.code || ""),
-          variantName: candidate.variantName || page.variantName || "",
-          variantId: Number(candidate.variantId || page.variantId) || null
-        },
-        page,
-        priorityIndex: index
+  } else if (decision.kind === "detection-only") {
+    const batchCandidates = decision.batchCandidates;
+    const testRun = {
+      at: Date.now(),
+      source: message.metrics?.source || "unknown",
+      sourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+      sourceSnapshotCount: Number(message.metrics?.sourceSnapshotCount) || 0,
+      sourceSnapshotAgeMs: Number.isFinite(message.metrics?.sourceSnapshotAgeMs) ? message.metrics.sourceSnapshotAgeMs : null,
+      mergeWindowMs: Number(message.metrics?.mergeWindowMs) || 0,
+      initialMergeFallback: message.metrics?.initialMergeFallback === true,
+      candidates: batchCandidates.map(item => ({
+        code: item.code, name: item.name, variantName: item.variantName || "",
+        url: item.url, variantId: item.variantId || null, detectedState: item.detectedState
+      }))
+    };
+    const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
+    await chrome.storage.local.set({
+      detectionTestRuns: [...detectionTestRuns, testRun].slice(-100),
+      status: "検知統合テスト：候補を記録（購入処理なし）"
+    });
+    addCommunicationLog({
+      direction: "検知テスト",
+      message: "統合候補 " + batchCandidates.length + "件：" +
+        (batchCandidates.map(item => item.code).join(" / ") || "希望商品との一致なし") +
+        " ／ source " + testRun.sourcePages.join("+")
+    }).catch(() => {});
+    addPerformanceMetric({
+      source: "detection-only-test",
+      candidateCount: batchCandidates.length,
+      candidateCodes: batchCandidates.map(item => item.code),
+      candidateVariantIds: batchCandidates.map(item => item.variantId || null),
+      sourcePages: testRun.sourcePages,
+      sourceSnapshotCount: testRun.sourceSnapshotCount,
+      sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
+      mergeWindowMs: testRun.mergeWindowMs,
+      initialMergeFallback: testRun.initialMergeFallback
+    }).catch(() => {});
+  } else if (decision.kind === "batch-start") {
+    const batchCandidates = decision.batchCandidates;
+    const uniqueMatches = decision.matches;
+    const candidateMatchingMs = decision.candidateMatchingMs;
+    const startedAt = Date.now();
+    const session = {
+      sessionId: crypto.randomUUID(),
+      status: "adding-to-cart",
+      mode: "batch",
+      code: batchCandidates[0].code,
+      name: "一括購入（" + batchCandidates.length + "商品）",
+      batchCandidates,
+      batchSize: batchCandidates.length,
+      candidateResults: batchCandidates.map(item => ({
+        code: item.code, name: item.name, variantName: item.variantName || "",
+        variantId: Number(item.variantId) || null,
+        status: "verifying", stage: "variant-check", updatedAt: startedAt
+      })),
+      sourceUrl: sender.tab.url || "",
+      tabId: sender.tab.id,
+      startedAt
+    };
+    const sessionSaved = await purchaseSessionStore.update(() => session, {
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
+      extraState: { status: "複数商品を一括確認中" }
+    });
+    if (!sessionSaved.ok) return;
+    try {
+      await chrome.tabs.sendMessage(sender.tab.id, {
+        type: "START_BATCH_PURCHASE",
+        candidates: batchCandidates,
+        sessionStartedAt: Number(session.startedAt) || null,
+        sessionId: session.sessionId || null,
+        detectionTiming: {
+          detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
+          sentAt: Number(message.sentAt) || 0,
+          backgroundReceivedAt,
+          backgroundHandlingStartedAt,
+          candidateMatchingMs,
+          candidateMatchedAt: Date.now(),
+          detectionSourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
+          pageStateObservedAt: Number(message.metrics?.pageStateObservedAt) || 0
+        }
       });
-    }
-    matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
-    const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
-    const candidateMatchingMs = Date.now() - candidateMatchingStartedAt;
-    if (detectionOnlyMode) {
-      const batchCandidates = uniqueMatches.map(match => ({
-        ...match.candidate,
-        url: match.page.url,
-        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
-        detectedState: match.page.state,
-        inventoryGate: "not-checked"
-      }));
-      const testRun = {
-        at: Date.now(),
-        source: message.metrics?.source || "unknown",
-        sourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
-        sourceSnapshotCount: Number(message.metrics?.sourceSnapshotCount) || 0,
-        sourceSnapshotAgeMs: Number.isFinite(message.metrics?.sourceSnapshotAgeMs) ? message.metrics.sourceSnapshotAgeMs : null,
-        mergeWindowMs: Number(message.metrics?.mergeWindowMs) || 0,
-        initialMergeFallback: message.metrics?.initialMergeFallback === true,
-        candidates: batchCandidates.map(item => ({
-          code: item.code, name: item.name, variantName: item.variantName || "",
-          url: item.url, variantId: item.variantId || null, detectedState: item.detectedState
-        }))
-      };
-      const { detectionTestRuns = [] } = await chrome.storage.local.get("detectionTestRuns");
-      await chrome.storage.local.set({
-        detectionTestRuns: [...detectionTestRuns, testRun].slice(-100),
-        status: "検知統合テスト：候補を記録（購入処理なし）"
+    } catch {
+      await purchaseSessionStore.update(current => ({
+        ...current, status: "error", reason: "一括購入処理を開始できませんでした",
+        candidateResults: mergePurchaseCandidateResults(current.candidateResults,
+          batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" })))
+      }), {
+        expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedStatuses: ["adding-to-cart"],
+        extraState: { status: "要確認" }
       });
-      addCommunicationLog({
-        direction: "検知テスト",
-        message: "統合候補 " + batchCandidates.length + "件：" +
-          (batchCandidates.map(item => item.code).join(" / ") || "希望商品との一致なし") +
-          " ／ source " + testRun.sourcePages.join("+")
-      }).catch(() => {});
-      addPerformanceMetric({
-        source: "detection-only-test",
-        candidateCount: batchCandidates.length,
-        candidateCodes: batchCandidates.map(item => item.code),
-        candidateVariantIds: batchCandidates.map(item => item.variantId || null),
-        sourcePages: testRun.sourcePages,
-        sourceSnapshotCount: testRun.sourceSnapshotCount,
-        sourceSnapshotAgeMs: testRun.sourceSnapshotAgeMs,
-        mergeWindowMs: testRun.mergeWindowMs,
-        initialMergeFallback: testRun.initialMergeFallback
-      }).catch(() => {});
-    } else if (uniqueMatches.length) {
-      const batchCandidates = uniqueMatches.map(match => ({
-        ...match.candidate,
-        url: match.page.url,
-        variantId: Number(match.candidate.variantId || match.page.variantId) || null,
-        detectedState: match.page.state
-      }));
-      const startedAt = Date.now();
-      const session = {
-        sessionId: crypto.randomUUID(),
-        status: "adding-to-cart",
-        mode: "batch",
-        code: batchCandidates[0].code,
-        name: "一括購入（" + batchCandidates.length + "商品）",
-        batchCandidates,
-        batchSize: batchCandidates.length,
-        candidateResults: batchCandidates.map(item => ({
-          code: item.code, name: item.name, variantName: item.variantName || "",
-          variantId: Number(item.variantId) || null,
-          status: "verifying", stage: "variant-check", updatedAt: startedAt
-        })),
-        sourceUrl: sender.tab.url || "",
-        tabId: sender.tab.id,
-        startedAt
-      };
-      const sessionSaved = await purchaseSessionStore.update(() => session, {
-        expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
-        extraState: { status: "複数商品を一括確認中" }
-      });
-      if (!sessionSaved.ok) return;
-      try {
-        await chrome.tabs.sendMessage(sender.tab.id, {
-          type: "START_BATCH_PURCHASE",
-          candidates: batchCandidates,
-          sessionStartedAt: Number(session.startedAt) || null,
-          sessionId: session.sessionId || null,
-          detectionTiming: {
-            detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
-            sentAt: Number(message.sentAt) || 0,
-            backgroundReceivedAt,
-            backgroundHandlingStartedAt,
-            candidateMatchingMs,
-            candidateMatchedAt: Date.now(),
-            detectionSourcePages: Array.isArray(message.metrics?.sourcePages) ? message.metrics.sourcePages : [],
-            pageStateObservedAt: Number(message.metrics?.pageStateObservedAt) || 0
-          }
-        });
-      } catch {
-        await purchaseSessionStore.update(current => ({
-          ...current, status: "error", reason: "一括購入処理を開始できませんでした",
-          candidateResults: mergePurchaseCandidateResults(current.candidateResults,
-            batchCandidates.map(item => ({ code: item.code, status: "error", stage: "start", reason: "商品ページとの通信に失敗" })))
-        }), {
-          expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedStatuses: ["adding-to-cart"],
-          extraState: { status: "要確認" }
-        });
-        await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
-      }
+      await notify("一括購入を開始できません", "公式トップページとの通信を確認してください。");
     }
   }
 
