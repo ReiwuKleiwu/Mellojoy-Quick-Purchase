@@ -33,7 +33,7 @@ function makeCard({ paths, text, title = "商品タイトル", recognized = true
 function makeLink(path) {
   return {
     href: new URL(path, "https://www.mellojoyjapan.com").href,
-    getAttribute: () => path,
+    getAttribute: name => name === "href" ? path : null,
     innerText: "商品タイトル",
     textContent: "商品タイトル",
     parentElement: null
