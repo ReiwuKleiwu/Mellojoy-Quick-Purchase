@@ -597,6 +597,7 @@
         source: "purchase-flow",
         status: "stopped",
         reason,
+        diagnosticError: String(error?.message || error).slice(0, 200),
         cartProcessMs: performance.now() - purchaseStartedAt,
         ...phaseMetrics,
         batchCount: verifiedCandidates.length,
