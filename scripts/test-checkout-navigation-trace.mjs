@@ -23,6 +23,14 @@ assert.deepEqual(
   JSON.parse(JSON.stringify(utils.classifyNavigationUrl("https://www.mellojoyjapan.com/cart"))),
   { hostClass: "official", routeClass: "other" }
 );
+const formattedNavigationEvent = utils.buildNavigationTraceEvent(
+  "redirect",
+  { url: "https://www.mellojoyjapan.com/checkout?token=private", timeStamp: 123 },
+  { statusCode: 302 }
+);
+assert.deepEqual(JSON.parse(JSON.stringify(formattedNavigationEvent)), {
+  type: "redirect", hostClass: "official", routeClass: "checkout", observedAt: 123, statusCode: 302
+}, "navigation event formatting is pure and stores only URL classification, not the URL");
 const events = Array.from({ length: 45 }, (_, i) => ({ type: "event", index: i }));
 assert.equal(utils.appendNavigationTrace(events, { type: "latest" }, 40).length, 40);
 assert.equal(utils.appendNavigationTrace(events, { type: "latest" }, 40).at(-1).type, "latest");
@@ -31,6 +39,9 @@ const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 assert.ok(manifest.permissions.includes("webNavigation"), "遷移イベントの観測権限を含む");
 
 const background = fs.readFileSync("extension/background.js", "utf8");
+assert.ok(background.includes("checkoutTraceUtils.buildNavigationTraceEvent") &&
+  !background.includes("function navigationTraceEvent("),
+  "Backgroundは共有utilityへ純粋なnavigation event整形を委譲する");
 for (const eventName of ["onBeforeNavigate", "onBeforeRedirect", "onCommitted", "onCompleted", "onErrorOccurred"]) {
   assert.ok(background.includes('registerCheckoutTraceListener(chrome.webNavigation, "' + eventName + '"'), eventName + "を記録する");
 }
