@@ -30,7 +30,7 @@
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | 当該Content Script境界分離は完了。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
-| P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測main反映済み。12/11実利用でimage audit 10件を取得 | raw images 6〜11件（配列・要素string）に対しnormalized / sanitized / storedは全件0。raw→normalized境界を重点調査。URL hostは記録なし |
+| P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測に続き、PR #223で相対URL正規化と形式分類を実装（v0.1.9候補） | 実際のraw URL形式は12/11ログから未確定。次回ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221 main反映（v0.1.8）。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
