@@ -311,6 +311,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### 監視・実行制御
 - [x] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する（Popupの明示ボタンがCONFIRM_DAILY_RUN / CANCEL_DAILY_RUNを送り、Backgroundは当日dailyConfirmedDateが一致しない限り監視しない。`test-monitor-control-utils.mjs`で11:55境界・12:10終了、`test-monitor-ownership.mjs`で当日確認済み条件を検証）。
+- [x] 商品検知・トップ/一覧ページの定期通信は11:55〜12:10で終了する一方、12:10時点で購入セッションが進行中ならCheckout/キュー/準備完了/結果のセッション追跡だけは購入完了・失敗・手動停止まで継続する。`test-monitor-control-utils.mjs`で各進行状態とterminal状態を検証。
 - [x] 監視所有者タブを一つに保ち、複数タブによる通信重複を避ける（`test-monitor-ownership.mjs`で複数タブ選択・古いイベント・購入中の所有者固定・直列化を検証）。
 - [x] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける（`test-monitor-control-utils.mjs` / `test-dom-mutation-scheduler.mjs`で1秒間隔・Observer・フレーム重複抑止を検証）。
 - [x] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない（`test-monitor-network-cancellation.mjs` / Product JSON retry・handoff testsでAbort・旧応答破棄・再開後の世代分離を検証）。
