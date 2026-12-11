@@ -32,7 +32,7 @@ assert.equal(retag(invalidWindow, 1, 2, 10, -1), 0, "不正な鮮度windowでは
 const invalidateStart = content.indexOf("function invalidateMonitorRequests(options = {})");
 const invalidateEnd = content.indexOf("\n  function visible(", invalidateStart);
 const invalidateBody = content.slice(invalidateStart, invalidateEnd);
-assert.ok(invalidateBody.includes("monitorRequestGate.invalidate()") &&
+assert.ok(invalidateBody.includes("monitorRequestGate.invalidate(options.preserveFreshProductJson === true") &&
   invalidateBody.includes("retagFreshEntries") &&
   invalidateBody.includes("INVENTORY_FRESHNESS_WINDOW_MS"),
   "request generationを更新した後、明示指定時だけ鮮度条件付きでcacheを引き継ぐ");
