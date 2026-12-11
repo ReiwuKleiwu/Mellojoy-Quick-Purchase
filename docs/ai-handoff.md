@@ -7,12 +7,16 @@
 
 ## 最新main・CI
 
-- 最新main: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`（PR #204 Shopify URL utility分離後）。
-- PR #191〜#204はSquash Merge済み。#200・#202は重複差分として未マージでクローズ。
+- 最新main: `6c80d0324406dedb116621cae1a1846586abb803`（PR #215のロードマップ更新後）。
+- PR #206〜#215はSquash Merge済み。PR #214でB002登録、PR #215でP1-2完了とP1-3残課題をロードマップへ反映。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。
 - PR #204 Shopify URL utility merge commit: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。
+- PR #214 B002 catalog merge commit: `2c4c9c42c7594cf7873ef947f632721e2c0d7f36`。catalog 113件。B002は `enabledForPurchase: false` / `status: 未確認`。Variant ID `51331910271216` はユーザー提供URL由来で、公式Product JSONとの独立照合は未確認。
+- PR #215 roadmap status merge commit: `6c80d0324406dedb116621cae1a1846586abb803`。docs-only。
 - main Run #1538 / run ID `48685827550`: Validate success、Chromium E2E success、Package Extension success。
+- PR #214 merge後 main Run #1691 / run ID `48698382641`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- 同じmain commitに対するRun #1692 / run ID `48699453301`: 3ジョブすべてsuccess。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、146,314 bytes、artifact ID `16473363041`、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP整合性検査成功、Manifest 0.1.7、`shopify-url-utils.js`同梱を確認。
 - main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、145,800 bytes、artifact ID `16473601545`、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`。ZIP整合性・manifest version・popup-discovery-ui.js同梱を確認。
@@ -47,16 +51,22 @@
 - PR #199でシリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離しmain反映済み。新規Candidateの `enabledForPurchase: false` を維持。
 - PR #201で候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離。UI moduleはStorage / Runtimeへ直接アクセスせず、hold / ignore / delete / link / register操作をcallback経由でpopup.jsへ返す。
 - 候補の登録・統合・削除、tombstone、画像ライブラリ更新、Storage書き込み、登録時再照合はpopup.js側に維持。購入判定、prioritySlots、purchaseSession、cart / Checkout flowに変更なし。
-- PR #204で `shopify-url-utils.js` をmain分離済み。`parseOfficialProductHandle` / `shopifyAjaxPath` を純粋関数化し、Content ScriptとPreflightの両方から利用。Manifest依存順・A035 URL fixture・batch communication / manual cancel fixtureを更新。main CI Run #1538の3ジョブ成功。次はContent Script監視制御とDOM collector呼び出し境界を調査する。
+- PR #204で `shopify-url-utils.js` をmain分離済み。`parseOfficialProductHandle` / `shopifyAjaxPath` を純粋関数化。
+- PR #206 / #207 / #208でmonitorable page判定、polling state machine、DOM collector adapterを分離。P1-2のContent Script監視制御・DOM collector呼び出し境界は完了。owner / generation / Abort / fetch / dispatch ownershipはContent Script側に維持。
+- PR #214でB002をカタログ登録。113件。B002は未確認・購入対象外のまま維持。
 - 古いPR #180（A5-1静的調査）は調査基準が古いため一括マージしない。最新mainとの差分を確認し、必要な知見だけ反映する。
 
 ### HTML重複取得・キャッシュ計測
 - batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
 - first-seen Product JSON snapshot queueは独立経路。`START_BATCH_PURCHASE`受信時にmonitor request gateをinvalidateして先読みGETをAbortし、その後preflightが新世代で同じhandleをGETする構造。先読みGETがdispatch済みなら、Abortされても同一URLへの2回のGET dispatchとなる。`scripts/test-product-json-overlap.mjs`で本番request gate / retry utilityを使って再現し、PR #193 / Run #1339でValidate・Chromium E2E・Package Extension success。重複抑止の実装変更はまだ行っていない。
-- DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVの6列追加はPR #192でmain反映済み。実ログで0になる条件の切り分けは未完了。
+- DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。PR #192でCSV列追加済み。
+- 12/9 performance JSON: 2,598 cache metric records、link/metadata cache hitsはいずれも0、cardLinkAnalysisCount / cardMetadataBuildCountは各35,009。
+- 12/10 performance JSON: 2,561 records、hitsはいずれも0、analysis/buildは各35,374。分析数と生成数が一致しており、同一カードの複数対象リンクが観測されていない条件と整合。現時点でcache不具合の根拠なし。
+- 同時期CSVはPR #192 merge前のexportでcache columnsなし。PR #192後の新CSVで再確認が必要。
 
 ### Product JSON画像情報
-- 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。raw responseは保存されていないため、過去23件の欠落段階は確定できない。
+- 2026-12-10 snapshot exportは23商品・36 versions。全versionの `images` は空配列、`featuredImage` は空。raw responseは保存されていないため、過去分の欠落段階は確定できない。
+- 同日のperformance JSONには14件の `product-json-snapshot` 失敗（HTTP 404）と0件の `product-json-image-audit` が記録されている。exportはPR #194 merge前のため、raw監査がないことは原因を示さない。
 - PR #194で取得直後のraw field type / count / value type / host、normalized count、Background sanitize後・保存payloadのcountを同じperformance metricへ記録する監査をmain反映済み。
 - Performance CSVにもraw → normalized → sanitized → storedの監査列を追加。画像URL本体は保存せず、host名のみ記録。
 - PR #194 fixtureでstring URL / object URL / empty / missing fieldを検証。現行normalizerは文字列URLを保持し、object型は除外する挙動を確認したが、実際のMellojoy Product JSONがobject型かは未確認。
@@ -65,10 +75,10 @@
 
 ## 次の作業順
 
-1. P1-3: PR #193でin-flight先読みGETのAbort後に同一URLのpreflight GETが再dispatchされる条件をmock再現済み。PR #210で保存完了済み・5秒以内のprefetch JSONをbatch開始時に新generationへ引き継ぐ部分改善をmain反映済み。in-flight requestの共有・Abort所有権移管は未実装で、別途安全性を監査する。
-2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
-3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
-4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
+1. P1-3: PR #193の `scripts/test-product-json-overlap.mjs` は先読みGET dispatch後のAbortと新generation preflight GETの再dispatchを確認（同一URL 2回）。PR #210は保存完了済み・5秒以内のfresh prefetchのみ引継ぎ。in-flight共有・Abort所有権移管は未実装。安全なrequest handoff設計とfixtureが次の作業。
+2. P1-5: PR #194のraw → normalized → sanitized → stored監査はmain反映済み。ただし既存12/10ログはPR #194前で、snapshot GETは14件404、audit metricは0件。次回の成功Product JSON取得を含む新ログが必要。
+3. P1-4: 12/9・12/10 JSONログのcache hitは両カウンター0。analysis数とmetadata build数は一致し、単一リンク/カード条件と整合。PR #192後の新CSVで列・値を再確認。
+4. P1-2 AUD-005: PR #206 / #207 / #208で監視ページ判定・polling state machine・DOM collector adapterの分離完了。今回のP1-2対象は完了。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
 7. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
