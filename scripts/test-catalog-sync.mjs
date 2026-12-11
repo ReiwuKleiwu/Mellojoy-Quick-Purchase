@@ -119,16 +119,17 @@ assert.ok(!catalog.some(item => ["Z001-10", "Z001-13", "Z001-14"].includes(item.
   "unmapped large-size Z001 variants remain unregistered rather than being inferred");
 
 const officialImageCodes = [
-  "A028", "A032", "A036", "A038", "Z001", "Z001-1", "Z001-2", "Z001-3",
-  "Z001-4", "Z001-5", "Z001-6", "Z002", "Z048-8", "Z078-1", "Z078-2",
-  "Z078-3", "Z079", "Z079-3", "Z079-4", "Z087-1", "Z087-2"
+  "A028", "A032", "A036", "A037", "A038", "A039", "A040", "A042", "A043", "B002", "D002",
+  "Z001", "Z001-1", "Z001-2", "Z001-3", "Z001-4", "Z001-5", "Z001-6", "Z002", "Z048-8",
+  "Z072-2", "Z072-12", "Z078-1", "Z078-2", "Z078-3", "Z079", "Z079-3", "Z079-4",
+  "Z087-1", "Z087-2", "Z094", "Z095-1", "Z095-2"
 ];
 for (const code of officialImageCodes) {
   const item = catalog.find(candidate => candidate.code === code);
   assert.ok(item?.imageUrl?.startsWith("https://www.mellojoyjapan.com/cdn/shop/files/"),
     code + " official image URL is persisted in the canonical catalog");
 }
-for (const code of ["A032", "Z078-1"]) {
+for (const code of ["A032", "A042", "D002", "Z078-1"]) {
   const item = catalog.find(candidate => candidate.code === code);
   assert.equal(item.manualImageUrl, item.imageUrl, code + " manual image assignment is preserved");
   assert.equal(item.thumbnailSource, "manual-library", code + " remains protected from automatic overwrite");
@@ -144,5 +145,6 @@ const refreshedManual = mergeCatalogCandidates([
 ], catalog).find(item => item.code === "A032");
 assert.equal(refreshedManual.imageUrl, localManualImage, "catalog refresh must not overwrite an existing local manual image");
 assert.equal(refreshedManual.manualImageUrl, localManualImage, "catalog refresh must retain an existing local manual image");
+assert.equal(catalog.find(item => item.code === "A041")?.imageUrl, undefined, "A041 image remains untouched while its official verification is held");
 
 console.log("Canonical catalog/local merge: PASS (official identity precedence, user settings preservation, custom candidates, stale field removal, idempotency)");
