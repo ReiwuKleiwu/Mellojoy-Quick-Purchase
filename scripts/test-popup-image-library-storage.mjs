@@ -3,9 +3,12 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync("extension/popup-image-library-storage-utils.js", "utf8");
+const thumbnailSource = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const context = vm.createContext({});
+vm.runInContext(thumbnailSource, context, { timeout: 1000 });
 vm.runInContext(source, context, { timeout: 1000 });
 const storageUtils = context.MellojoyPopupImageLibraryStorageUtils;
+const thumbnailUtils = context.MellojoyThumbnailUtils;
 
 const assignedImage = { url: "https://cdn.shopify.com/s/files/1/official-a.png", title: "A画像" };
 const otherImage = { url: "https://cdn.shopify.com/s/files/1/official-b.png", title: "B画像" };
@@ -13,6 +16,8 @@ const state = {
   candidates: [{ code: "A001", name: "商品A" }, { code: "A002", name: "商品B" }],
   imageLibrary: [assignedImage, otherImage]
 };
+// Simulate a user edit made after the last popup render but before clicking Assign.
+state.candidates.push({ code: "A003", name: "後から追加された商品" });
 const writes = [];
 let refreshCount = 0;
 const storage = {
@@ -28,13 +33,6 @@ const storage = {
     Object.assign(state, value);
   }
 };
-const thumbnailUtils = {
-  isOfficialImageUrl: url => url.startsWith("https://cdn.shopify.com/"),
-  applyManual: (candidate, image) => ({ ...candidate, manualImageUrl: image.url, imageUrl: image.url }),
-  pruneAssignedImages: (images, candidates) => images.filter(image =>
-    !candidates.some(candidate => candidate.manualImageUrl === image.url || candidate.imageUrl === image.url))
-};
-
 const result = await storageUtils.assignImage({
   storage, image: assignedImage, code: "A001", thumbnailUtils,
   onMissingTarget: () => assert.fail("存在する割当先でmissing callbackを呼ばない"),
@@ -43,6 +41,9 @@ const result = await storageUtils.assignImage({
 assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true });
 assert.equal(writes.length, 1, "候補更新と画像ライブラリ整理を1回のStorage writeにまとめる");
 assert.equal(state.candidates[0].manualImageUrl, assignedImage.url);
+assert.equal(state.candidates[0].thumbnailSource, "manual-library");
+assert.equal(state.candidates.some(candidate => candidate.code === "A003"), true,
+  "popup描画後に追加された最新の候補を上書きしない");
 assert.deepEqual(state.imageLibrary.map(image => image.url), [otherImage.url]);
 assert.equal(refreshCount, 1);
 
