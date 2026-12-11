@@ -43,8 +43,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
-const performanceRows = performanceCsv.slice(1).split("\r
-");
+const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
   performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
