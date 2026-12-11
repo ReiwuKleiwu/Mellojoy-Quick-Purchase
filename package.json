@@ -32,7 +32,8 @@
     "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs",
     "test:popup-image-library-storage": "node scripts/test-popup-image-library-storage.mjs",
     "test:popup-discovery-storage": "node scripts/test-popup-discovery-storage.mjs",
-    "test:popup-series-storage": "node scripts/test-popup-series-storage.mjs"
+    "test:popup-series-storage": "node scripts/test-popup-series-storage.mjs",
+    "test:background-monitor-ownership": "node scripts/test-background-monitor-ownership.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
