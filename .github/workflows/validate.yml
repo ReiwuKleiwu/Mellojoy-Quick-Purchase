@@ -121,6 +121,8 @@ jobs:
         run: npm run test:dom-scan-executor
       - name: Test monitoring page selection
         run: node scripts/test-monitor-pages.mjs
+      - name: Test Background monitor ownership utility
+        run: npm run test:background-monitor-ownership
       - name: Test single monitor ownership and detection sender gate
         run: node scripts/test-monitor-ownership.mjs
       - name: Test homepage and collection comparison

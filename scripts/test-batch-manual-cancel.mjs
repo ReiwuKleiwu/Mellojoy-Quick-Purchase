@@ -27,7 +27,7 @@ function between(source, start, end, label) {
 const updateCandidateResults = between(background, "function updatePurchaseCandidateResults(", "function buildManualBatchCancellationSession(", "候補状態更新関数");
 const cancellationBuilder = between(background, "function buildManualBatchCancellationSession(", "function isPurchaseResultApplicable(", "手動キャンセル状態生成");
 const resultGuard = between(background, "function isPurchaseResultApplicable(", "function handleManualBatchPurchaseCancellation(", "遅延結果ガード");
-const backgroundHandler = between(background, "function handleManualBatchPurchaseCancellation(", "function isAllowedDetectionSender(", "Backgroundキャンセルハンドラ");
+const backgroundHandler = between(background, "function handleManualBatchPurchaseCancellation(", "function japanDate(", "Backgroundキャンセルハンドラ");
 const contentCancel = between(contentScript, "function cancelActiveBatchPurchase(message)", "const shopifyAjaxPath =", "Content Scriptキャンセル関数");
 const activeSession = {
   mode: "batch", status: "adding-to-cart", sessionId: "session-123", startedAt: 123456,

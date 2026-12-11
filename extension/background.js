@@ -1,5 +1,7 @@
-importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
+importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
+const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
+const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
@@ -184,15 +186,6 @@ function handleManualBatchPurchaseCancellation(message, sendResponse) {
   });
   return true;
 }
-function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSession = { status: "idle" }) {
-  if (!Number.isInteger(senderTabId) || senderTabId < 0 || senderTabId !== ownerTabId) return false;
-  let url;
-  try { url = new URL(senderUrl); } catch { return false; }
-  if (url.origin !== "https://www.mellojoyjapan.com") return false;
-  if (url.pathname === "/") return true;
-  return /^\/products\//.test(url.pathname) &&
-    purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
-}
 function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
 let pageComparisonMetricWriteQueue = Promise.resolve();
 const STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS = 5000;
@@ -326,16 +319,6 @@ function createSerialExecutor() {
 }
 const runMonitorOwnerTransition = createSerialExecutor();
 
-function selectMonitorOwnerTab(tabs, excludedTabId = null) {
-  return (Array.isArray(tabs) ? [...tabs] : [])
-    .filter(tab => Number.isInteger(tab?.id) && tab.id >= 0 && tab.id !== excludedTabId)
-    .sort((a, b) => (Number.isInteger(a.index) ? a.index : Number.MAX_SAFE_INTEGER) -
-      (Number.isInteger(b.index) ? b.index : Number.MAX_SAFE_INTEGER) || a.id - b.id)[0] || null;
-}
-function canTransferMonitorOwner({ enabled, dailyConfirmedDate, today, purchaseStatus, ownerTabId, excludedTabId }) {
-  if (!enabled || dailyConfirmedDate !== today || ownerTabId !== excludedTabId) return false;
-  return !["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"].includes(purchaseStatus);
-}
 async function applyMonitorOwner(tabId, { reload = false } = {}) {
   const ownerId = Number.isInteger(tabId) ? tabId : null;
   await chrome.storage.local.set({ monitorOwnerTabId: ownerId });
