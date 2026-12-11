@@ -8,12 +8,10 @@ utilityContext.globalThis = utilityContext;
 vm.runInNewContext(utilitySource, utilityContext);
 const { isAllowedDetectionSender: gate, selectMonitorOwnerTab: choose, canTransferMonitorOwner: canTransfer } =
   utilityContext.MellojoyBackgroundMonitorOwnershipUtils;
-function extract(startText, endText, label) {
-  const start = backgroundSource.indexOf(startText), end = backgroundSource.indexOf(endText, start);
-  assert.ok(start >= 0 && end > start, label + "を本番コードから取得できる");
-  return backgroundSource.slice(start, end).trim();
-}
-const makeSerial = vm.runInNewContext("(" + extract("function createSerialExecutor()", "\\nconst runMonitorOwnerTransition", "直列実行器") + ")", { Promise });
+const serialStart = backgroundSource.indexOf("function createSerialExecutor()");
+const serialEnd = backgroundSource.indexOf("\nconst runMonitorOwnerTransition", serialStart);
+assert.ok(serialStart >= 0 && serialEnd > serialStart, "所有者遷移の直列実行器を取得できる");
+const makeSerial = vm.runInNewContext("(" + backgroundSource.slice(serialStart, serialEnd).trim() + ")", { Promise });
 const idle = { status: "idle" }, opening = { status: "opening-product", tabId: 11 };
 const cases = [
   ["所有者トップ", "https://www.mellojoyjapan.com/", 11, 11, idle, true],
