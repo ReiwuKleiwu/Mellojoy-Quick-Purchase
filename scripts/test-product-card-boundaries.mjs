@@ -47,7 +47,7 @@ function makeRoot(links) {
   };
 }
 const options = {
-  codeRegex: /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g,
+  codeRegex: /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g,
   soldOutRegex: /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i,
   addLabelRegex: /カートに追加|add\s*to\s*cart|購入する/i,
   visible: () => true,
