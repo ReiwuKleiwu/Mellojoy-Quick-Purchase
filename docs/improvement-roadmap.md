@@ -262,7 +262,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 - [x] HTML polling / collection polling / AJAX Product JSONのrequest回数（性能行数から集計可能）、HTTP状態、失敗理由、応答サイズをperformance logへ記録する（既存実装）。Product JSON snapshot保存もPR #235で各処理時間を追加。
 - [x] detection/page-state/merge-dispatchからProduct JSON開始までのper-session遅延を `detectionToJsonStartMs` / `pageStateToJsonStartMs` / `mergeDispatchToJsonStartMs` として記録済み。first-seen起点の厳密なp50/p95集計は引き続き未完了。
-- [x] Product JSONのfetch・body read/parse・snapshot build・image audit・Runtime save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数を分解してperformance log / CSVへ出力する（PR #235、本PR）。
+- [x] Product JSONのfetch・body read/parse・snapshot build・image audit・Runtime save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数を分解してperformance log / CSVへ出力する（PR #237）。
 - [x] Chrome拡張から信頼できるCPU使用率%は取得できないため、DOM collect / JSON parse / snapshot build / Storage / inspectの処理時間をmain-thread work costの代理指標として計測する（CPU%とは区別）。
 - [x] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
 - [ ] 実利用ログのp50/p95・失敗率・検知遅延を比較し、速度と安定性の両方が改善した場合だけ最適化を採用する。
