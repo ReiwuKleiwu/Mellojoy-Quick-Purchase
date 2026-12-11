@@ -404,11 +404,11 @@ assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && ba
 assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 3 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
 assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
 
-assert.ok(productJsonDiagnostics.includes("MAX_BODY_PREVIEW_CHARS") && productJsonDiagnostics.includes("responseBodyTruncated"), "Product JSON診断のレスポンス本文を上限付きで保存すること");
+assert.ok(productJsonDiagnostics.includes("classifyResponseBody") && productJsonDiagnostics.includes("classifyProductJsonUrl") && productJsonDiagnostics.includes("responseBodyClass") && productJsonDiagnostics.includes("responseBodyTruncated") && !productJsonDiagnostics.includes("responseBodyPreview"), "Product JSON診断は本文を保存せず分類・長さ・切り詰め状態だけを保存すること");
 assert.ok(preflightScript.includes("MellojoyProductJsonDiagnostics.createFailureMetric") && contentScript.includes('source: "product-json-fetch"') === false, "Product JSON失敗時に独立診断ユーティリティを呼び出すこと");
 assert.ok(preflightScript.includes("requestUrl = new URL(requestPath, location.origin).href"), "Product JSONの実際の要求URLを記録すること");
 assert.ok(preflightScript.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
-assert.ok(popupExportUtils.includes('"requestUrl"') && popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSONの要求URLと本文プレビューを含めること");
+assert.ok(popupExportUtils.includes('"requestHostClass"') && popupExportUtils.includes('"responseBodyClass"') && popupExportUtils.includes('"responseBodyLength"') && !popupExportUtils.includes('"requestUrl"') && !popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSON診断の安全な分類値だけを含めること");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
 assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.includes("invalidateMonitorRequests()"), "監視リクエストを世代単位で開始・中断すること");
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
