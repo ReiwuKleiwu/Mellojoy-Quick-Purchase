@@ -157,10 +157,7 @@
       if (checkoutReadySent) checkoutReadySent = false;
       if (!queueObserved) queueStartedMonotonicAt = performance.now();
       queueObserved = true;
-      sendProgress("queue-waiting", indicator, "", {
-        ...diagnostics,
-        queueStartedMonotonicMs: queueStartedMonotonicAt
-      });
+      sendProgress("queue-waiting", indicator, "", diagnostics);
       return;
     }
     if (queueObserved) {
