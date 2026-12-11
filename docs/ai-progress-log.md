@@ -849,3 +849,15 @@ Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
 - Product JSONの取得内容・Variant照合ロジック・在庫判定・cart POST・Checkout・注文・決済は変更しない。
 - 商品カタログ、画像、Variant ID、既存backup、ユーザーデータは変更しない。
 - テストはoffline mock / fixtureのみ。
+
+
+## 2026-12-11 — P1-3 PR #210 main反映・CI確認
+
+- PR #210: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/210 — Squash Merge済み。
+- Merge commit / main SHA: `919e93bfa55301eb092d6e85ea3285727230dcea`。
+- main Run #1648 / run ID `48696140256`: Validate success / Chromium E2E success / Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 148,370 bytes、artifact ID `16478876262`、GitHub digest `sha256:23b542a5913e0222b2c847fe6b415fa4393b30621e0ddb1b2ed35d7a647ee1ae`。
+- snapshot保存確認済み・5秒鮮度内・旧generation一致のcompleted Product JSONだけをbatch開始時に新generationへ引き継ぐ。START_PURCHASEやowner変更など通常invalidationsはcacheを破棄。
+- in-flight GETはmonitor側のAbort ownerに残し、generation invalidation時にAbort。dispatch済みGETの重複は残るため、Abort ownership移管を伴う共有は未実装。PR #193のin-flight overlap mockは継続。
+- P1-5は実利用のraw → normalized → sanitized → storedログ待ち。P1-4はDOM cache hit実測待ち。
+- 同一目的のPR #211はPR #210が先にmain反映されたため、重複として未マージでクローズ。PR #211の差分はmainへ取り込んでいない。
