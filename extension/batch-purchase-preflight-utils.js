@@ -64,6 +64,9 @@ const loadProductJson = (handle, productCode) => {
         error.code = "product-json-handoff-invalid";
         throw error;
       }
+      const abortHandoff = () => inFlight.request.controller.abort();
+      if (preflightController.signal.aborted) abortHandoff();
+      else preflightController.signal.addEventListener("abort", abortHandoff, { once: true });
       productRequests.set(handle, inFlight.promise.then(result => {
         assertPurchaseGeneration();
         const now = Date.now();
@@ -84,6 +87,8 @@ const loadProductJson = (handle, productCode) => {
         phaseMetrics.productJsonPrefetchHitCount += 1;
         phaseMetrics.productJsonInFlightHandoffCount = (phaseMetrics.productJsonInFlightHandoffCount || 0) + 1;
         return result.product;
+      }).finally(() => {
+        preflightController.signal.removeEventListener("abort", abortHandoff);
       }));
     }
   }
