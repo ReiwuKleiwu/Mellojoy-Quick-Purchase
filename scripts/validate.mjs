@@ -21,6 +21,7 @@ const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const domProductCollectorAdapterScript = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
 const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
@@ -362,6 +363,11 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-pol
   contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
   "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
+  script.js.indexOf("dom-product-collector-adapter.js") < script.js.indexOf("content.js")) &&
+  domProductCollectorAdapterScript.includes("function createCollector") &&
+  contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
+  "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
