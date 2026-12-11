@@ -7,11 +7,12 @@
 
 ## 最新main・CI
 
-- 最新main: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`（PR #204 Shopify URL utility分離後）。
-- PR #191〜#204はSquash Merge済み。#200・#202は重複差分として未マージでクローズ。
+- 最新main: `919e93bfa55301eb092d6e85ea3285727230dcea`（PR #210 P1-3 completed prefetch handoff後）。
+- PR #191〜#210はSquash Merge済み。#200・#202は重複差分として未マージでクローズ。PR #211はPR #210と重複のため未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。
 - PR #204 Shopify URL utility merge commit: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。
+- main Run #1648 / run ID `48696140256`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR #210 main反映を確認。Artifact `Mellojoy-Quick-Purchase-0.1.7`、148,370 bytes、artifact ID `16478876262`、GitHub digest `sha256:23b542a5913e0222b2c847fe6b415fa4393b30621e0ddb1b2ed35d7a647ee1ae`。
 - main Run #1538 / run ID `48685827550`: Validate success、Chromium E2E success、Package Extension success。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、146,314 bytes、artifact ID `16473363041`、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP整合性検査成功、Manifest 0.1.7、`shopify-url-utils.js`同梱を確認。
 - main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
@@ -65,9 +66,9 @@
 
 ## 次の作業順
 
-1. P1-3: PR #193でin-flight先読みGETのAbort後に同一URLのpreflight GETが再dispatchされる条件をmock再現済み。PR #210で保存完了済み・5秒以内のprefetch JSONをbatch開始時に新generationへ引き継ぐ部分改善を実装中。in-flight requestの共有・Abort所有権移管は未実装で、別途安全性を監査する。
+1. P1-3: PR #210 main反映済み。snapshot保存確認済み・5秒鮮度内・旧generation一致の完了済みProduct JSONだけをbatch開始時に新generationへ引き継ぐ。in-flight GETはAbort ownershipを維持してAbortするため、dispatch済み先読みGETと新generation preflight GETの重複は残る。実利用の取得回数・p50/p95・失敗率はログ待ち。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
-3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
+3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
@@ -116,7 +117,7 @@
 
 ## 次の優先作業
 
-- P1-3: PR #193のmock再現を再確認し、既存GETのgeneration / Abort / freshness ownershipを監査。追加の重複抑止は実通信回数・在庫鮮度・キャンセル順序の契約をfixtureで証明できる範囲だけ実施。
+- P1-3: PR #210 main反映済み。completed fresh prefetchだけ再利用し、in-flight GETはAbort ownershipを保ってAbort。in-flight duplicateを減らすには別途所有権設計が必要。取得削減量は実利用ログで確認。
 - P1-5: 次回実利用ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落原因を確定。raw応答がない過去ログから原因を推測しない。
 - P1-4: 実利用ログのDOM cache hit値を確認し、0を即不具合と断定しない。
 
