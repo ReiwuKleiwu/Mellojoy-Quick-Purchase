@@ -174,7 +174,8 @@
 - [x] 12/10 performance JSON: 2,561件、cache hitsは両方0、cardLinkAnalysisCount 35,374 / cardMetadataBuildCount 35,374。全記録で分析数と生成数が一致し、同一カードの複数対象リンクが観測されていない条件と整合。
 - [x] JSONログにはcache counterがあるが、同時期CSVはPR #192 merge前（2026-12-10 23:49Z）にexportされておりcache columnsなし。
 - [x] 12/11 CSV（Performance JSON/CSVとも03:03Z出力）で124列・3,757行と新DOM計測列を確認。DOM collector計測1,265件、link分析数・metadata生成数は中央値12、cache hitは両方0。`collectMs`中央値1ms / p95 2ms / 最大7ms、`domCollectMs`中央値1ms / 最大5ms。
-- [ ] cache hit 0は直ちに不具合としない。同一カード複数リンクの実測条件を確認し、必要ならfixtureでWeakMap再利用条件を検証する。
+- [x] `scripts/test-product-card-boundaries.mjs` の同一カード3リンクfixtureで、リンク解析1回・link cache hit 2回・metadata生成1回・metadata cache hit 2回を明示検証する（本PR）。
+- [ ] 実利用ログのcache hit 0は直ちに不具合としない。同一カード複数リンクの実測機会・実際の再利用率を次回ログで確認する。
 
 ### P1-5. Product JSON画像情報の欠落
 
