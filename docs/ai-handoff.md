@@ -7,9 +7,10 @@
 
 ## 最新main・CI
 
-- 最新main: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`（PR #194 Squash Merge後）。
+- 最新main: `0c9599cc16336791b6e93d80212bce2993151a37`（PR #195 docs-only Squash Merge後）。
 - PR #191（購入前照合の責務分離）、#192（DOMキャッシュCSV列）、#193（Product JSON重複GET mock）、#194（Product JSON画像監査）はすべてSquash Merge済み。
 - PR #194 merge commit: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`。
+- PR #195: PR #194のmain Run #1371 / ZIP artifactとP1-5進捗をroadmap / handoff / progress logへ反映するdocs-only PR。merge commit `0c9599cc16336791b6e93d80212bce2993151a37`。
 - PR #194最新head Run #1370: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
 - main Run #1371 / run ID `48678549808`: Validate success、Chromium E2E success、Package Extension success。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,250 bytes、artifact ID `16471625267`、SHA-256 `b8c2969cb0000be55bbed89673f98c97451c137256b1eab01acf62e01f75652f`。
@@ -37,7 +38,7 @@
 - 完了前に既存追跡データの削除・追跡解除・Git履歴変更を行わない。
 
 ### AUD-005 責務分離
-- Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。
+- Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。PR #197候補でPopup discovery ViewModel / candidate準備の純粋処理を分離中。
 - MutationObserver・DOM scan scheduler/executorは専用モジュール化済み。残るContent Script orchestration、Background通知・ログ整形、Popup UI/Storage orchestration、Validate検査群は依存関係を調べ、小さな差分で進める。
 
 ### HTML重複取得・キャッシュ計測
@@ -55,14 +56,11 @@
 
 ## 次の作業順
 
-1. P1-5: 次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
-2. P1-2 AUD-005: Content Script orchestration、Background通知・ログ整形、Popup UI / Storage orchestration、Validate検査群を責務マップに沿って小さなPRへ分割する。状態所有権・メッセージ契約・Storage schema・監視間隔・購入安全性を維持する。
-3. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
-4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
-5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
-6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
-7. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
-
+1. P1-2 PR #197のPopup discovery utility差分を確認し、最新headのValidate / Chromium E2E / Package Extensionが成功したらSquash Mergeする。
+2. P1-2の次候補としてContent Scriptの状態を持たないURL解析・監視補助処理を調査し、MutationObserver / 1秒監視 / generation / 中断条件を維持した小さな分離を進める。
+3. P1-5はPR #194で計測機能をmain反映済み。次回Product JSON取得ログでraw → normalized → sanitized → stored件数を比較し、欠落段階を特定する。
+4. P1-3はPR #193でmock再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
+5. P1-4: 新CSV列を使える実ログでcache hit値を確認し、0を不具合と断定しない。
 ## ガードレール
 
 - 商品台帳・Variant ID・画像・既存追跡データ・ローカルデータを保護する。明示的な作業範囲外の削除・上書き・再生成は禁止。
