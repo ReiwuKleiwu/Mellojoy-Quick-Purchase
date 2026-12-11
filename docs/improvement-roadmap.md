@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-11  
+更新日: 2026-12-12  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -30,7 +30,7 @@
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
-| P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
+| P1 | Product JSON画像・商品情報の回復 | 12/12：保存済み公式JSONから18購入対象レコードのURL・正式タイトル・Variant ID・Variant名を回復。公式画像URLを21レコードに正本保存 | 画像未取得のZ072-13・Z089-1/-2は公式商品ページからの手動画像取得待ち。raw imagesの型・件数は確認済みだがURL形式列が既存CSVに出ていないため、追加したraw format列を次回ログで確認 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
@@ -459,10 +459,10 @@ npm run test:e2e
 **残るオフライン候補:** 発見候補UIはURL完全一致・商品コード衝突・名称一致の識別根拠とリスク表示をすでに実装している。一方、複数の既存候補が並ぶ場合の根拠別優先順位表示は未確認・未実装の余地がある。実装する場合も表示専用の順位付けに限定し、自動統合・自動登録・購入対象への追加は行わない。購入・監視・通信・Variant照合のコア経路を変更する根拠は、現時点のオフライン証拠からは見つかっていない。
 
 
-## 12. 直近の実行順（2026-12-11更新）
+## 12. 直近の実行順（2026-12-12更新）
 
-1. **P1-7 Checkout順番待ちの分解・改善。** 12/11実測の20分56秒／24分42秒をベースラインとして、queue entered / releasedとCheckout準備時間を分離する。5分以内を目標とするが、正規キューの回避やサイト制御の迂回はしない。
-2. **P1-5 画像正規化の原因特定。** raw imagesがarray/stringで存在する一方normalized以降0件。raw string形式とnormalizerの条件を照合し、根拠を得てから最小修正する。
+1. **P1-5 商品情報・画像データの回復。** 12/9〜12/11の保存済みProduct JSONから公式URL・正式タイトル・Variant ID・Variant名を回復し、購入OFFを維持したままcatalog.jsonへ反映。親コードと子Variantを区別し、A041保留・Z072-5廃止を維持する。画像URLはバックアップで根拠が確認できたものだけ正本へ保存し、未取得のZ072-13・Z089-1/-2は公式画像収集で補完する。raw URL format CSV列を次回実測で確認してからnormalizer修正を判断する。
+2. **P1-7 Checkout順番待ちの分解・改善。** 12/11実測の20分56秒／24分42秒をベースラインとして、queue entered / releasedとCheckout準備時間を分離する。5分以内を目標とするが、正規キューの回避やサイト制御の迂回はしない。
 3. **P1-3 PR #218の実利用効果確認。** 12/11ログはmerge前なので、次回のPR #218反映済みログでhandoff counter・Product JSON GET dispatch数・失敗率を確認する。
 4. **P1-4 CSV計測の継続確認。** 12/11 CSVで124列・3,757行・新DOM計測列を確認済み。cache hit 0は再利用機会の有無を調べるまで不具合と断定しない。
 5. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
@@ -553,3 +553,14 @@ npm run test:e2e
 - `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
 - `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証済み（PR #255）。
 - `validate.mjs`の検査グループ分割は評価済み。現状の検証入口・CI条件を維持する方が安全と判断し、不要な分割は行わない。
+
+
+### P1-5 商品情報・画像回復の進捗（2026-12-12）
+
+- 12/9〜12/11のProduct JSONスナップショットを統合し、公式URL・正式タイトル・Variant ID・Variant名が一致する18レコード（A028 / A032 / A036 / A038 / Z002 / Z048-8 / Z072-13 / Z001-1〜6 / Z078-1〜3 / Z079-3〜4）をcatalog.jsonへ反映。すべて `enabledForPurchase: false` を維持。
+- Z072-13を親Z072の子コードとして追加。Z072-5は廃止コードとして再登録しない。Z001親商品のラージサイズ側にある未登録Variant（注文後未開封・Z001-10・Z001-13・Z001-14）は既存子コードへ割り当てず、未登録のまま保持。
+- A041はP0の公式照合保留指示を優先し、Variant ID・URL・正式タイトル・画像を変更しない。
+- 12/11 Full Backupの候補113件中34件に画像URLがあり、imageLibraryには未割当1件（Z087）が保存されていた。保存根拠のある公式画像URLを21 catalog entriesへ追加し、A032・Z078-1の手動画像割当を `manualImageUrl` / `thumbnailSource: manual-library` として保護。新規PCはcanonical catalogから画像を初期化できる。
+- Z072-13とZ089-1/-2はバックアップに割当画像がなく、画像未取得として残す。Z089は既存の公式URLから、Z072-13は今回回復した公式URLから、監視中ではない時に手動の公式画像取得を行う。
+- 12/11性能ログはraw `images` がarray（6〜11件）、value typeがstring、raw hostが空、normalized / sanitized / storedが0件。raw URL formatは既存CSV列に出力されていなかったため、`productJsonRawImageUrlFormats` / `productJsonRawFeaturedImageFormat` をCSVへ追加。次回の実測ログで形式を確認するまでnormalizerの許可条件は変更しない。
+- 商品情報回復は保存済みデータに基づく静的catalog更新であり、現在の在庫・購入可否を示さない。A041を含め、購入ONへの変更は一切行わない。
