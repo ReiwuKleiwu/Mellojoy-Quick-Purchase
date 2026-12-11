@@ -7,11 +7,12 @@
 
 ## 最新main・CI
 
-- 最新main: `0c9599cc16336791b6e93d80212bce2993151a37`（PR #195のroadmap / handoff / progress更新後）。
-- PR #191〜#195はSquash Merge済み。PR #194はProduct JSON画像監査、PR #195はそのマージ結果と進捗の文書更新。
-- main Run #1398 / run ID `48679308424`: Validate success、Chromium E2E success、Package Extension success。
-- main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,250 bytes、artifact ID `16471686254`、SHA-256 `b79e07912534cbdc1daea11961f614664750d44a573a7a7f5cea52e6724f1ea3`。
-- PR #197「Popup discovery candidate ViewModel分離」はOpen。表示文言・照合リスク分類のみを純粋utilityへ抽出し、Storage / DOM / 購入処理は移動していない。初回head Run #1416でValidate / Chromium E2E success、Package Extension skipped（PR event条件）。docs更新後の最新head CIを再確認する。
+- 最新main: `c74e91272f058419e05068a8670bcec12bdb2ecb`（PR #197 Popup discovery ViewModel分離後）。
+- PR #191〜#197はSquash Merge済み。PR #194はProduct JSON画像監査、PR #195はそのマージ結果と進捗の文書更新、PR #197はPopup discovery card ViewModel分離。
+- PR #197 merge commit: `c74e91272f058419e05068a8670bcec12bdb2ecb`。
+- Run #1438 / run ID `48680899161`: Validate / Chromium E2E / Package Extension success。
+- Run #1438 ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,966 bytes、artifact ID `16470574726`、SHA-256 `9270e4b39e190e669a802ab846a594239872fb05bfe4016113a3915e6b787496`。artifact headはPR #197 merge commitと同一tree。
+- PR #199候補：PR #197のViewModelを維持したまま、シリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を別utilityへ分離。DOM描画・Storage更新はpopup.jsに保持。CI確認待ち。
 
 ## P0の現在状態
 
@@ -37,7 +38,8 @@
 
 ### AUD-005 責務分離
 - Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。
-- PR #197で発見候補カードの表示文言・照合リスク分類を、Storage / DOM / 購入処理を持たないViewModel utilityへ抽出する変更を進行中。
+- PR #197で発見候補カードの表示文言・照合リスク分類を、Storage / DOM / 購入処理を持たないViewModel utilityへ抽出しmain反映済み。
+- PR #199候補でシリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離中。DOM描画・Storage更新・登録時再照合はpopup.js側に保持。
 - 次はカードDOM描画のみをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
 - 古いPR #180（A5-1静的調査）は調査基準が古いため一括マージしない。最新mainとの差分を確認し、必要な知見だけ反映する。
 - 残るContent Script orchestration、Background通知・ログ整形、Popup UI/Storage orchestration、Validate検査群は依存関係を調べ、小さなPRで進める。
