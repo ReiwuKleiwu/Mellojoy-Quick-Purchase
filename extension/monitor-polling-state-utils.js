@@ -20,6 +20,7 @@
         nextAt = decision?.stop ? Number.MAX_SAFE_INTEGER : Number(now) + (Number(decision?.delayMs) || 0);
         return decision;
       },
+      stop() { nextAt = Number.MAX_SAFE_INTEGER; return nextAt; },
       finish() { const wasInFlight = inFlight; inFlight = false; return wasInFlight; },
       isInFlight() { return inFlight; },
       getNextAt() { return nextAt; },
