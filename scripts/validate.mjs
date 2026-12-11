@@ -415,6 +415,11 @@ assert.equal(d002?.enabledForPurchase, false, "D002は初期状態で購入OFF�
 assert.equal(d002?.imageUrl, "https://www.mellojoyjapan.com/cdn/shop/files/img_v3_02182_ebcb3c95-a4a5-4441-80b5-a7bbe4f4fdfg.png?v=1796433115&width=900", "D002の公式サムネイルURLを保持すること");
 assert.equal(d002?.manualImageUrl, d002?.imageUrl, "D002の手動サムネイル割り当てを自動取得から保護すること");
 assert.equal(d002?.thumbnailSource, "manual-library", "D002のサムネイル取得元を記録すること");
+const b002 = catalog.find(item => item.code === "B002");
+assert.equal(b002?.name, "誕生石ぬいぐるみマスコットシリーズ", "B002の登録名を保持すること");
+assert.equal(b002?.variantId, 51331910271216, "B002のURL観測Variant IDを保持すること");
+assert.equal(b002?.enabledForPurchase, false, "B002は初期状態で購入OFFにすること");
+assert.equal(b002?.status, "未確認", "B002の公式JSON照合前ステータスを維持すること");
 
 const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
