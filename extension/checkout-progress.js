@@ -80,6 +80,8 @@
     return rect.width > 0 && rect.height > 0;
   }
   let queueObserved = false;
+  let queueStartedMonotonicAt = null;
+  let queuePassedMonotonicAt = null;
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
@@ -153,16 +155,34 @@
     }
     if (indicator) {
       if (checkoutReadySent) checkoutReadySent = false;
+      if (!queueObserved) queueStartedMonotonicAt = performance.now();
       queueObserved = true;
-      sendProgress("queue-waiting", indicator, "", diagnostics);
+      sendProgress("queue-waiting", indicator, "", {
+        ...diagnostics,
+        queueStartedMonotonicMs: queueStartedMonotonicAt
+      });
       return;
     }
     if (queueObserved) {
       queueObserved = false;
-      sendProgress("queue-passed", "", "", diagnostics);
+      queuePassedMonotonicAt = performance.now();
+      const queueWaitMonotonicMs = queueStartedMonotonicAt === null
+        ? null : queuePassedMonotonicAt - queueStartedMonotonicAt;
+      sendProgress("queue-passed", "", "", {
+        ...diagnostics,
+        queueWaitMonotonicMs: Number.isFinite(queueWaitMonotonicMs) && queueWaitMonotonicMs >= 0
+          ? queueWaitMonotonicMs : null
+      });
     }
     if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
-      sendProgress("checkout-ready", "", "", diagnostics);
+      const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null
+        ? null : performance.now() - queuePassedMonotonicAt;
+      sendProgress("checkout-ready", "", "", {
+        ...diagnostics,
+        checkoutReadyAfterQueueMonotonicMs:
+          Number.isFinite(checkoutReadyAfterQueueMonotonicMs) && checkoutReadyAfterQueueMonotonicMs >= 0
+            ? checkoutReadyAfterQueueMonotonicMs : null
+      });
       checkoutReadySent = true;
     }
   };
