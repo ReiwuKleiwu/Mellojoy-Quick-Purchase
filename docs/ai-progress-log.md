@@ -825,3 +825,27 @@ main SHA: `264899375f1456dacb344987154dc44170685647`
 - P1-3: PR #193のmock再現を再確認し、GET deduplicationに関わるgeneration / Abort / freshness ownershipを監査。証明可能な範囲だけ別PR化。
 - P1-5: 次回実利用ログでraw → normalized → sanitized → storedを比較し、画像欠落原因を確定。過去23件はraw response未保存のため未確定。
 - P1-4: DOM cache hitの実利用値を確認し、0を即不具合と断定しない。
+
+
+## 2026-12-11 — P1-3 Product JSON prefetch cache handoff（PR準備中）
+
+Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
+
+### 調査結果
+- PR #193のmockで、snapshot queueのGETがdispatchされた後にmonitor request gateがinvalidate / Abortされ、新generationのbatch preflightが同じURLを再GETする条件を確認済み。
+- Content ScriptはSTART_BATCH_PURCHASE時にrequest gateをinvalidateし、recentProductJsonByHandleもclearしていたため、取得完了済みの5秒以内データも再利用できなかった。
+
+### 実装
+- `product-json-prefetch-cache-utils.js` を追加。旧generation一致・fetchedAtが未来でない・鮮度window以内・Product JSON objectありのentryだけ新generationへretagし、それ以外は削除。
+- START_BATCH_PURCHASEのみfresh prefetchの引継ぎを明示指定。通常購入・owner変更・access blockなどは従来どおりcache破棄。
+- snapshot保存確認後かつrequest currentを確認した後にcache登録。snapshot保存中にgenerationが変わった場合、遅延callbackからcacheを再登録しない。
+- 既存のpreflight generation / 5秒在庫鮮度guard、batch内同一handle Promise共有、in-flight GETのAbort ownershipは維持。
+
+### 未解決範囲
+- 取得中のsnapshot GETは引き続きAbortされる。dispatch済みの先読みGETと新generation preflight GETが2回dispatchされるin-flight overlapは未解消。
+- requestを購入側へhandoffする共有方式は、手動cancel・monitor owner変更・generation invalidation・retry / timeout・5秒freshnessの各所有権を設計してから別PRで判断する。
+
+### 安全境界
+- Product JSONの取得内容・Variant照合ロジック・在庫判定・cart POST・Checkout・注文・決済は変更しない。
+- 商品カタログ、画像、Variant ID、既存backup、ユーザーデータは変更しない。
+- テストはoffline mock / fixtureのみ。

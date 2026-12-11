@@ -37,6 +37,8 @@ jobs:
         run: node scripts/test-product-json-retry.mjs
       - name: Reproduce overlapping Product JSON prefetch and purchase preflight GETs
         run: node scripts/test-product-json-overlap.mjs
+      - name: Test fresh Product JSON prefetch cache handoff
+        run: npm run test:product-json-prefetch-cache
       - name: Test bounded Product JSON failure diagnostics
         run: node scripts/test-product-json-diagnostics.mjs
       - name: Test bounded Product JSON snapshot storage

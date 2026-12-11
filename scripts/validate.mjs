@@ -75,6 +75,7 @@ assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
   "監視状態・所有権・1秒タイマーを先行ロードする制御モジュールへ委譲すること");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
 const monitorPollingStateUtils = fs.readFileSync("extension/monitor-polling-state-utils.js", "utf8");
+const productJsonPrefetchCacheUtils = fs.readFileSync("extension/product-json-prefetch-cache-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
   purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
@@ -370,6 +371,10 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product
   "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-prefetch-cache-utils.js") < script.js.indexOf("content.js")) &&
+  productJsonPrefetchCacheUtils.includes("function retagFreshEntries") &&
+  contentScript.includes("MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries"),
+  "Product JSON prefetch cache utilityをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(background.includes('"purchase-session-queue-utils.js"') && background.includes('"product-json-snapshot-utils.js"') && background.includes('"discord-webhook-utils.js"'), "Service Workerで購入セッション・Product JSON保存・Discord通知ユーティリティを読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
