@@ -33,6 +33,7 @@
   // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
   // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
   const recentProductJsonByHandle = new Map();
+  const inFlightProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   function isMonitorRequestCurrent(request) {
@@ -46,7 +47,8 @@
   }
   function invalidateMonitorRequests(options = {}) {
     const previousGeneration = monitorRequestGate.getGeneration();
-    const nextGeneration = monitorRequestGate.invalidate();
+    const nextGeneration = monitorRequestGate.invalidate(options.preserveFreshProductJson === true
+      ? { preserveKinds: ["product-json-snapshot"] } : {});
     if (options.preserveFreshProductJson === true) {
       globalThis.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries(
         recentProductJsonByHandle, previousGeneration, nextGeneration,
@@ -127,7 +129,7 @@
       snapshotCaptureActive += 1;
       snapshotCaptureCount += 1;
       void (async () => {
-        const request = monitorRequestGate.begin(task.generation);
+        const request = monitorRequestGate.begin(task.generation, { kind: "product-json-snapshot" });
         if (!request || !isMonitorRequestCurrent(request)) {
           request?.finish(); snapshotCaptureQueued.delete(task.handle); snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue(); return;
         }
@@ -136,6 +138,30 @@
         let response = null;
         let retryCount = 0;
         let imageAudit = null;
+        let settleSharedProduct;
+        let rejectSharedProduct;
+        let sharedProductSettled = false;
+        const sharedProductPromise = new Promise((resolve, reject) => {
+          settleSharedProduct = resolve;
+          rejectSharedProduct = reject;
+        });
+        // A batch may adopt this promise; the sink prevents an unobserved rejection
+        // when no batch is waiting for the snapshot.
+        sharedProductPromise.catch(() => {});
+        const sharedEntry = {
+          promise: sharedProductPromise, request, startedAt: requestStartedAt
+        };
+        inFlightProductJsonByHandle.set(task.handle, sharedEntry);
+        const resolveSharedProduct = value => {
+          if (sharedProductSettled) return;
+          sharedProductSettled = true;
+          settleSharedProduct(value);
+        };
+        const rejectSharedProduct = error => {
+          if (sharedProductSettled) return;
+          sharedProductSettled = true;
+          rejectSharedProduct(error);
+        };
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
           const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
@@ -147,31 +173,32 @@
           });
           response = fetched.response;
           retryCount = fetched.retryCount;
-          if (!isMonitorRequestCurrent(request)) return;
+          if (!isMonitorRequestCurrent(request)) throw Object.assign(new Error("Product JSON先読みは世代変更で中断されました"), { name: "AbortError" });
           if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
             const httpError = new Error("Product JSON取得失敗（HTTP " + response.status + "）");
             httpError.httpStatus = response.status;
             throw httpError;
           }
           const product = await response.json();
-          if (!isMonitorRequestCurrent(request)) return;
+          if (!isMonitorRequestCurrent(request)) throw Object.assign(new Error("Product JSON先読みは世代変更で中断されました"), { name: "AbortError" });
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product);
           const fetchedAt = Date.now();
           const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
-            handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
+            handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt
           });
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product, snapshot);
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
-          if (!isMonitorRequestCurrent(request)) return;
-          // 完了・保存確認済みのJSONだけを購入開始後も短時間再利用できるようにする。
+          if (!isMonitorRequestCurrent(request)) throw Object.assign(new Error("Product JSON先読みは世代変更で中断されました"), { name: "AbortError" });
+          const durationMs = performance.now() - requestStartedPerfAt;
+          // Only snapshot-save-confirmed JSON can be handed to purchase preflight.
           recentProductJsonByHandle.set(task.handle, {
-            product, generation: task.generation, startedAt: requestStartedAt, fetchedAt,
-            durationMs: performance.now() - requestStartedPerfAt
+            product, generation: request.generation, startedAt: requestStartedAt, fetchedAt, durationMs
           });
           while (recentProductJsonByHandle.size > 20) {
             recentProductJsonByHandle.delete(recentProductJsonByHandle.keys().next().value);
           }
+          resolveSharedProduct({ product, fetchedAt, startedAt: requestStartedAt, durationMs });
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
             source: "product-json-image-audit", productHandle: task.handle,
             ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
@@ -183,6 +210,7 @@
           snapshotCaptureFailedAt.delete(task.handle);
           snapshotCaptureSaved.add(task.handle);
         } catch (error) {
+          rejectSharedProduct(error);
           recentProductJsonByHandle.delete(task.handle);
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
@@ -198,6 +226,8 @@
             }).catch(() => {});
           }
         } finally {
+          if (!sharedProductSettled) rejectSharedProduct(Object.assign(new Error("Product JSON先読みを完了できませんでした"), { name: "AbortError" }));
+          if (inFlightProductJsonByHandle.get(task.handle) === sharedEntry) inFlightProductJsonByHandle.delete(task.handle);
           request.finish(); snapshotCaptureQueued.delete(task.handle);
           snapshotCaptureActive -= 1; pumpProductJsonSnapshotQueue();
         }
@@ -517,7 +547,7 @@
       };
       const preflight = await globalThis.MellojoyBatchPurchasePreflight.prepare({
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-        assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle,
+        assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
         INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
         shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
