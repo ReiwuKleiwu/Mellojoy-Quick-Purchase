@@ -37,6 +37,7 @@ const completedQueueIntervals = utils.deriveCheckoutIntervals({
   checkoutReadyAt: 28000, checkoutReadyAfterQueueMonotonicMs: 5000
 });
 assert.equal(completedQueueIntervals.queueMeasurementStatus, "complete");
+assert.equal(completedQueueIntervals.queueTimingClock, "performance.now");
 assert.equal(completedQueueIntervals.queueWaitMs, 20000);
 assert.equal(completedQueueIntervals.checkoutReadyAfterQueueMs, 5000);
 const zeroQueueIntervals = utils.deriveCheckoutIntervals({
