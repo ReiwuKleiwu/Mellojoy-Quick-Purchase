@@ -25,6 +25,8 @@
     let hasSentInitialDetectionSnapshot = false;
     let pendingDetectionForce = false;
     let pendingDetectionMetrics = {};
+    let pendingDetectionDispatchAttemptCount = 0;
+    let pendingDuplicateSuppressedCount = 0;
 
     function sendDetectionItems(items, metrics = {}, force = false) {
       const changed = [];
@@ -34,18 +36,28 @@
         if (force || lastItemSignatures.get(key) !== signature) changed.push(item);
         lastItemSignatures.set(key, signature);
       }
+      pendingDetectionDispatchAttemptCount += 1;
+      pendingDuplicateSuppressedCount += Math.max(0, items.length - changed.length);
       if (!changed.length) return;
+      const dispatchMetrics = {
+        ...metrics,
+        changedCount: changed.length,
+        totalCount: items.length,
+        duplicateSuppressedCount: pendingDuplicateSuppressedCount,
+        detectionDispatchAttemptCount: pendingDetectionDispatchAttemptCount
+      };
+      pendingDuplicateSuppressedCount = 0;
+      pendingDetectionDispatchAttemptCount = 0;
       const sentAt = now();
       Promise.resolve(sendMessage({
         type: "PRODUCT_DETECTIONS", items: changed, sentAt,
-        metrics: { ...metrics, changedCount: changed.length, totalCount: items.length }
+        metrics: dispatchMetrics
       })).then(response => {
         if (!response?.ok) return;
         const roundTripMs = now() - sentAt;
         return sendMessage({
           type: "PERFORMANCE_METRICS",
-          metrics: { ...metrics, changedCount: changed.length, totalCount: items.length,
-            backgroundMs: response.ms, roundTripMs }
+          metrics: { ...dispatchMetrics, backgroundMs: response.ms, roundTripMs }
         });
       }).catch(() => {});
     }
@@ -160,6 +172,8 @@
       latestDetectionSnapshots.clear();
       pendingDetectionMetrics = {};
       pendingDetectionForce = false;
+      pendingDetectionDispatchAttemptCount = 0;
+      pendingDuplicateSuppressedCount = 0;
       hasSentInitialDetectionSnapshot = false;
     }
 
