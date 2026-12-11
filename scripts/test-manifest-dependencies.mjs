@@ -30,6 +30,7 @@ const purchaseContent = (manifest.content_scripts || []).find(entry => entry.js.
 assert.ok(purchaseContent && purchaseContent.run_at === "document_idle" && purchaseContent.world !== "MAIN",
   "購入Content ScriptはISOLATED world相当のdocument_idleで実行すること");
 const requiredBeforeContent = [
+  "shopify-url-utils.js",
   "purchase-network-utils.js",
   "monitor-network-utils.js",
   "dom-product-collector.js",
