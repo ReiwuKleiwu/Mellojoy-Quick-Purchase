@@ -578,8 +578,9 @@ assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, prod
   "シリーズを明示された親コード単位でグループ化すること");
 assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
   "シリーズ名・商品名・SKU・手触りを共通検索対象にすること");
-assert.ok(popupScript.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
-  "検索結果を件数上限で切り捨てず全一致を表示すること");
+const popupPrioritySlotsUI = fs.readFileSync("extension/popup-priority-slots-ui.js", "utf8");
+assert.ok(popupPrioritySlotsUI.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
+  "優先枠UIが検索結果を件数上限で切り捨てず全一致を表示すること");
 const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
