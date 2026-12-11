@@ -227,7 +227,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] no queue / complete queue / incomplete queue / invalid monotonic value / 実測0msの単体テストを追加。
 - [x] PR #221のValidate・Chromium E2E・差分監査を確認する（PR run #1795成功）。
 - [x] mainのValidate / Package Extensionとv0.1.8 artifactを確認する（main run #1796、Artifact ZIP integrity PASS、Manifest V3 / version 0.1.8）。
-- [ ] main run #1796のChromium E2E完了を確認する。
+- [x] main run #1796のChromium E2E完了を確認する（Validate / Chromium E2E / Package Extensionすべて成功）。
 - [ ] ユーザーPCでv0.1.8を読み込み、次回の実利用ログでqueue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
 - [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
 - [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
