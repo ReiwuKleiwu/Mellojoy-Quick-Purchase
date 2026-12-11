@@ -127,6 +127,8 @@
 
 待機時間はCheckout専用Content Script内の `performance.now()` 差分で計測する。`queueMeasurementStatus` は `complete`（queue enter/releaseの両方と単調時計差分あり） / `incomplete`（開始または単調時計差分が欠落） / `not-observed`（待機表示を検知しなかった）を示す。壁時計の `queueEnteredAt` / `queueReleasedAt` はイベント照合用で、待機時間の算出には使わない。`checkout-ready` を待機終了イベントの代わりにせず、通過イベントが欠けた場合の `queueWaitMs` はnullのままにする。`checkoutReadyAfterQueueMs` は待機通過から準備完了までの同一document内の単調時計差分。`checkoutRequestToReadyMs` と `cartVerifiedToCheckoutReadyMs` はセッションをまたぐ壁時計の総区間であり、キューのみの時間とは解釈しない。`purchaseSessionStartedAt` は同一セッションのログ行を関連付けるための時刻キーで、sessionIdやCheckout URLは保存しない。CSVには `cartItemCount`、`cartSku`、`cartQuantity`、`cartVerified`、`expectedBatchCount`、`batchCount`、`batchSkus`、`skippedCandidates`、`cartAddStatus` に加え、`detectionToCartMs`（検知からカート確認まで）と `cartProcessMs`（並列商品照合から一括追加要求まで）を保存する。これらは購入フロー段階の実測候補であり、チェックアウト表示・通信待ちなどを含む総時間とは区別する。
 
+**P1-7のCSV分析:** `purchaseSessionStartedAt` をキーに同一購入セッションの行をまとめ、`stage` ごとに `navigation-dispatched` → `checkout-arrived` → `queue-waiting` → `queue-passed` → `checkout-ready` の順で確認する。`queueMeasurementStatus` が `complete` の場合のみ `queueWaitMs` をキュー滞在時間として扱う。`incomplete` / `not-observed` はキュー時間不明として残し、`checkoutReadyAfterQueueMs` もqueue releaseが確認できた場合だけ評価する。Navigation traceの `type` / `elapsedFromRequestMs` と `checkoutNavigationDispatchMs` を合わせ、要求からdispatch・navigation start・response・commit・arrivalのどこで時間が経過したかを分ける。
+
 ## 6. 明日の実測手順
 
 1. 拡張機能を最新版に更新してChromeで再読み込みする。
