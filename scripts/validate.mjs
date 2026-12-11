@@ -95,6 +95,7 @@ const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf
 const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
 const popupSeriesUI = fs.readFileSync("extension/popup-series-ui.js", "utf8");
 const popupImageLibraryUI = fs.readFileSync("extension/popup-image-library-ui.js", "utf8");
+const popupImageLibraryStorageUtils = fs.readFileSync("extension/popup-image-library-storage-utils.js", "utf8");
 const popupDiscoveryViewUtils = fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8");
 const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
 const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
@@ -115,6 +116,11 @@ assert.ok(popupScript.includes("MellojoyPopupImageLibraryUI.renderImageLibrary")
   popupHtml.includes('<script src="popup-image-library-ui.js"></script>') &&
   popupImageLibraryUI.includes("function renderImageLibrary"),
   "画像ライブラリのDOM描画を独立Popup UIモジュールへ委譲すること");
+assert.ok(popupScript.includes("MellojoyPopupImageLibraryStorageUtils.assignImage") &&
+  popupHtml.includes('<script src="popup-image-library-storage-utils.js"></script>') &&
+  popupImageLibraryStorageUtils.includes("async function assignImage") &&
+  !popupScript.slice(popupScript.indexOf("function renderImageLibrary("), popupScript.indexOf("function renderCommunication(")).includes("chrome.storage.local.set"),
+  "画像ライブラリの描画時にStorageを書き換えず、割当処理は最新状態を読み込む専用Storage utilityへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupSeriesUI.renderProductSeries") &&
   popupHtml.includes('<script src="popup-series-ui.js"></script>') &&
   popupSeriesUI.includes("function renderProductSeries"),

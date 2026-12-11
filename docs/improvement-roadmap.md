@@ -143,6 +143,7 @@
 - [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
+- [ ] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離する（本PR）。
 - [ ] シリーズ・画像割当・発見候補のStorage orchestration、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。

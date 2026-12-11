@@ -69,6 +69,8 @@ jobs:
         run: npm run test:popup-series-ui
       - name: Test popup image library UI
         run: npm run test:popup-image-library
+      - name: Test popup image library Storage orchestration
+        run: npm run test:popup-image-library-storage
       - name: Test thumbnail assignment scenarios
         run: node scripts/test-thumbnails.mjs
       - name: Test official thumbnail collector
