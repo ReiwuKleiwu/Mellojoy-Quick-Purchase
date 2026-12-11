@@ -28,7 +28,7 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate preparation・PR #201 DOM描画UIをmain反映済み | Storage更新・候補登録/統合handlerはpopup.js側に維持。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | PR #193で同一URLへの重複GETをmock再現・Squash Merge済み | 重複抑止はAbort ownership / 在庫鮮度 / generation guardを維持できる設計に限定して評価 |
+| P1 | HTML取得・重複取得の原因分析 | PR #193のin-flight重複を再現済み。PR #211でfreshな完了済みJSONの引継ぎを実装・PR CI成功 | main反映後のCIと実利用ログで取得回数・p50/p95・失敗率を確認 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログで段階を確定し、object形式が確認された場合のみ正規化修正を検討 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#201 main反映済み。main Run #1512でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（145,800 bytes、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`）を取得・検証済み |
