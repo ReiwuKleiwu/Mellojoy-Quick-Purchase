@@ -611,10 +611,10 @@ assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[f
 assert.ok(popupStateUtils.includes('const parentCode = candidate.parentCode || "";') &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
   "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
-assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
+assert.ok(popupPrioritySlotsUI.includes("priority-variant"), "希望枠UI module内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
-assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
+assert.ok(popupPrioritySlotsUI.includes("priority-search") && popupPrioritySlotsUI.includes("priority-group"), "優先枠UI moduleにシリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(backgroundDetectionDecisionUtils.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(backgroundDetectionDecisionUtils.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
 assert.ok(backgroundDetectionDecisionUtils.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
