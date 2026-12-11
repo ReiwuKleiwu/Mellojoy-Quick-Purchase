@@ -4,7 +4,7 @@
     return String(value || "").normalize("NFKC")
       .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
       .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
-      .replace(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
+      .replace(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
       .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
   function decideDetectionAction({
@@ -51,7 +51,7 @@
         !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
       .map(item => {
         const inferredParentCode = parentOf(item) ||
-          (String(item.code || "").match(/^((?:A|D|Z)\d{3})-\d{1,2}$/)?.[1] || "");
+          (String(item.code || "").match(/^((?:A|B|D|Z)\d{3})-\d{1,2}$/)?.[1] || "");
         const parentCandidate = inferredParentCode
           ? candidates.find(other => other.code === inferredParentCode)
           : null;
