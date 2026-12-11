@@ -71,7 +71,7 @@
       productJsonRawFeaturedImagePresent: Boolean(featured),
       productJsonRawFeaturedImageHost: imageHost(featured),
       productJsonNormalizedImagesCount: Array.isArray(snapshot?.images) ? snapshot.images.length : null,
-      productJsonNormalizedFeaturedImagePresent: Boolean(snapshot?.featuredImage)
+      productJsonNormalizedFeaturedImagePresent: snapshot ? Boolean(snapshot.featuredImage) : null
     };
   }
   const latestAt = item => Math.max(0, ...(Array.isArray(item?.versions) ? item.versions.map(v => Number(v?.fetchedAt) || 0) : []));
