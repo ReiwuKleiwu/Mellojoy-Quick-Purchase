@@ -7,7 +7,7 @@
 
 ## 最新main・CI
 
-- 最新main: `1f06606427fee4fb527df3f0782af11caa2f7eab`（PR #218 P1-3 in-flight Product JSON handoff Squash Merge後）。
+- 最新main: `5ae5a89665ea8db01d737becd391e87537174b1f`（PR #240 P2-3計測分解 Squash Merge後）。
 - PR #206〜#215はSquash Merge済み。PR #214でB002登録、PR #215でP1-2完了とP1-3残課題をロードマップへ反映。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。
@@ -158,3 +158,37 @@
 - 初回Push Run #1729はtest-batch-communication fixtureに新しいinFlight map / cancel helperが不足して失敗。fixture依存を追加した最新headでRun #1740が全成功。
 - 商品カタログ、画像、Variant ID、既存backup、Storage schemaは変更していない。テストはoffline mockのみ。
 - `productJsonInFlightHandoffCount`を性能CSVにも出力。PR #218はCI成功・Squash Merge待ち。Merge後はmainのValidate / Chromium E2E / Package ExtensionとZIP artifactを確認する。
+
+
+## 2026-12-11 PR #240 / latest main update
+
+- 最新main: `5ae5a89665ea8db01d737becd391e87537174b1f`。PR #240 `perf: measure Product JSON and duplicate dispatch costs` をSquash Merge済み。
+- PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/240 。head `7c4e737e830829e8daca1fb026437c984a318bbd`、merge commit `5ae5a89665ea8db01d737becd391e87537174b1f`。
+- 旧PR #237はclosed / unmerged / CI未実行だったため、旧差分をそのままmergeせず、最新mainから新branchを作成して9ファイルを再適用・再監査した。
+- Product JSON fetch/retry、body read + JSON parse、snapshot build、image audit、Content→Background save round-trip、Background queue wait、Storage read/write、sanitize/merge、Background processing時間を性能ログ・CSVへ追加。
+- duplicate detectionの抑止候補数・dispatch試行数を、次の実送信に集約して計測。新しいmessage typeやネットワーク要求は追加していない。
+- 本文・商品URL・フォーム値は新規メトリクスへ保存しない。Chrome拡張APIから信頼できるCPU%は取得できないため、各処理時間をwork-cost proxyとして扱う。first-seenからProduct JSON開始までのp50/p95は実利用ログ待ち。
+- PR Run #1989 / run ID `48737235802`: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。Push Run #1988 / run ID `48737227385`: Validate / Chromium E2E / Package Extension success。
+- main Run #1990 / run ID `48737528139`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- main artifact `Mellojoy-Quick-Purchase-0.1.9`: artifact ID `16497661002`、153,711 bytes、SHA-256 `99d28e6b87e0f53e2e04ebd8e9053f8566223192bf0a19702a9bf6def1e69e24`。ZIP integrity PASS、54 files、Manifest V3 / version 0.1.9。`detection-dispatch-utils.js` / `popup-export-utils.js` / `content.js` / `background.js`に新しい計測列が含まれることをartifact内で確認。
+
+### AUD-005 Popup UI boundary re-audit
+
+- `popup-series-ui.js` / `popup-image-library-ui.js` はDOM描画専用moduleとして既に分離済み。両moduleにChrome Storage / Runtime / fetchへの直接アクセスがないことを確認。
+- `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップ成功。
+- 残作業はシリーズ・画像割当・発見候補のStorage orchestrationと編集順序・競合の検証。UI DOM moduleを重複して分割しない。
+- `validate.mjs`の検査グループ分割は未着手。検査条件・CI入口を維持した独立PRとして評価する。
+
+### 次に進める作業（ユーザー待ちを除く）
+
+1. AUD-005: PopupのStorage orchestrationを読み取り・書き込み・refresh順序の単位で調査し、純粋変換またはcallback境界をテスト可能な範囲だけ分離。
+2. AUD-005: `validate.mjs`の独立検査グループを抽出できるか静的調査。検査条件を弱めず、既存CI順序を維持。
+3. P2-2: Observer coalesce fixtureはPR #236で完了。実利用coalesce率・inspect回数・検知遅延の比較は実機ログ待ち。
+4. P2-3: 処理コストの計測列はPR #240で完了。first-seen p50/p95・失敗率・検知遅延の比較は実機ログ待ち。
+5. P1-3 / P1-4 / P1-5 / P1-7: handoff・DOM cache・画像形式・Checkout queue区間の実利用効果は次回ログ待ち。
+
+### 明示的な保留
+
+- A041公式Variant照合: 公式データ待ち。未確認・購入対象外を維持。
+- AUD-002既存ログ保全: PC別バックアップ・SHA-256・復元確認のユーザーPC作業待ち。既存データは削除・追跡解除しない。
+- 実機利用ログが必要な性能・Checkout・画像・handoff効果判定: ユーザーPCの最新0.1.9 build利用後まで保留。

@@ -142,7 +142,8 @@
 - [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
 - [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
-- [ ] シリーズ編集UI・画像割当UI・発見候補Storage orchestrationの残りを責務単位で評価し、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
+- [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
+- [ ] シリーズ・画像割当・発見候補のStorage orchestration、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
 
@@ -501,3 +502,11 @@ npm run test:e2e
 - PR #218のPush Run #1740: Validate / Chromium E2E / Package Extension success。PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
 - `productJsonInFlightHandoffCount`を性能CSVにも追加。PR #218 Squash Merge済み（merge commit `1f06606427fee4fb527df3f0782af11caa2f7eab`）。main Run #1750のValidate / Chromium E2E / Package Extension成功。artifact `Mellojoy-Quick-Purchase-0.1.7`（149,777 bytes、SHA-256 `79fe211b15ae851062fb0b2e5612d5174119f7b3b76a46ec9c9f99881bd1aa53`）を取得しZIP integrity・Manifest・handoff filesを確認。
 - 12/11 Performance JSON/CSVは03:03Z出力でPR #218 merge（03:40Z）より前。CSVにhandoff列がないため、同日のログでは新実装の実利用ヒットを評価できない。
+
+
+### 2026-12-11 AUD-005 Popup UI境界の再監査
+
+- `popup-series-ui.js` と `popup-image-library-ui.js` はDOM描画・イベントUIを専用moduleへ分離済み。両moduleにChrome Storage / Runtime / fetchへの直接アクセスがないことを確認。
+- `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
+- `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。今後はUI再分離ではなくStorage orchestrationの競合・順序をテスト可能にする。
+- `validate.mjs`の検査グループ分割は別作業として継続評価。検査条件とCI入口を維持し、今回のPRでは変更しない。

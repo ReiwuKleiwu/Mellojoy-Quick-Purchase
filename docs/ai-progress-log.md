@@ -980,3 +980,47 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 ### 次の作業
 1. P1-5: PR #194後の成功Product JSON取得を含む実利用ログでraw → normalized → sanitized → storedを比較し、画像欠落段階を確定。
 2. P1-4: PR #192後にexportした新CSVでDOM cache counterを再確認。
+
+
+## 2026-12-11 — PR #240 P2-3 Product JSON / dispatch cost telemetry
+
+担当: ChatGPT  
+状態: Squash Merge済み・main CI / artifact検証済み
+
+### 背景・ブランチ再構成
+- 旧PR #237はclosed / unmergedで、mainから2 commits behind・diverged、CI runなし。旧PRはmergeせず、main `c77fd8a4780e44a60b00b50ec9708c008dd46487`から新branch `perf/p2-3-monitor-cost-metrics-mainline-20261211` を作成して変更を再適用。
+- PR #240: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/240 。head `7c4e737e830829e8daca1fb026437c984a318bbd`、merge commit `5ae5a89665ea8db01d737becd391e87537174b1f`。
+
+### 実装
+- `content.js`: Product JSON fetch/retry、body read/parse、snapshot build、image audit、snapshot save round-tripを計測。
+- `background.js`: snapshot queue wait、Storage read/write、sanitize、merge、Background processingを計測。
+- `detection-dispatch-utils.js`: 実送信の間に抑止した重複候補数とdispatch試行回数を蓄積し、次の実送信metricsへ付与。追加message typeなし。
+- `popup-export-utils.js`: 新規metricsを性能CSV列へ追加。
+- `test-product-json-snapshots.mjs` / `test-popup-export-utils.mjs` / `test-dom-scan-executor.mjs`: telemetry propagation、CSV値、duplicate suppressionをfixture検証。
+- `docs/performance-measurement.md` と `docs/improvement-roadmap.md` を更新。first-seen起点p50/p95は実利用ログ待ちとして残した。
+
+### テスト・CI
+- 初回PR Run #1985でDOM scan fixtureが失敗。テストのfake timerがsetTimeoutを同期実行し、runtimeの非同期timer semanticsと異なっていた。実際のtimer queueを模擬するfixtureへ修正。
+- 次のPush Run #1986でcross-realm arrayをassert.deepEqualしたことによるfixture失敗を確認。`Array.from`でNode側Arrayへ正規化して比較。
+- 最新Push Run #1988 / `48737227385`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- 最新PR Run #1989 / `48737235802`: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- main Run #1990 / `48737528139`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- main artifact `Mellojoy-Quick-Purchase-0.1.9`: artifact ID `16497661002`、153,711 bytes、SHA-256 `99d28e6b87e0f53e2e04ebd8e9053f8566223192bf0a19702a9bf6def1e69e24`。ZIP testzip PASS、54 files、Manifest V3 / version 0.1.9。計測列の同梱を確認。
+
+### 非変更・安全境界
+- 追加のnetwork request / polling / retry / message typeなし。
+- Product JSON retry limit、5秒timeout、generation / cancellation ownership、Storage schema、snapshot retention、purchase gateは変更していない。
+- 本文・商品URL・フォーム値・個人データを新しい性能metricsに保存しない。
+- カタログ、Variant ID、画像割当、既存backup、注文・決済フローは変更なし。実ショップ・カート・Checkout・注文・決済通信なし。
+- CPU%は計測せず、処理時間をwork-cost proxyとして区別。
+
+### AUD-005 Popup UI再監査
+- `popup-series-ui.js` / `popup-image-library-ui.js`のDOM描画は既に分離済み。Chrome Storage / Runtime / fetchアクセスがないことをソース確認。
+- 専用fixture `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` がmain CIで成功。
+- `popup.js`に残るのはStorage read/write、候補更新、割当済み画像prune、refresh orchestration。次の分離はこのStorage側の順序・競合fixtureを先に設計する。
+
+### 次の作業
+- AUD-005 Popup Storage orchestrationの依存・順序調査。
+- AUD-005 validate.mjs検査グループ分割の静的調査。
+- P2-2 / P2-3 / P1-3 / P1-4 / P1-5 / P1-7の実利用効果はユーザーPCの次回ログ待ち。
+- A041公式Variantデータ、AUD-002 PC別バックアップ作業はユーザー待ち。
