@@ -293,12 +293,13 @@ try {
     }, resolve);
   }), { tabId, expectedCandidate });
   checkoutQueueScenario = "queue";
-  await popup.evaluate(({ tabId, expectedCandidate }) =>
+  const detectionObservedAt = Date.now();
+  await popup.evaluate(({ tabId, expectedCandidate, detectionObservedAt }) =>
     chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [expectedCandidate],
-      detectionTiming: { detectionObservedAt: Date.now() }
-    }), { tabId, expectedCandidate });
+      detectionTiming: { detectionObservedAt }
+    }), { tabId, expectedCandidate, detectionObservedAt });
 
   await page.waitForURL("**/checkout", { timeout: 10000 });
   let successfulCheckoutState = null;
@@ -314,7 +315,8 @@ try {
 
   // Verify that the production detection-to-Product-JSON instrumentation is persisted
   // as a critical performance metric for this exact offline fixture flow.
-  const detectionObservedAt = Number(successfulCheckoutState.purchaseSession.startedAt) || Date.now();
+  assert.ok(Number.isFinite(detectionObservedAt) && detectionObservedAt > 0,
+    "The fixture detection observation timestamp must be captured before dispatch");
   let purchaseFlowMetric = null;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const metricState = await popup.evaluate(() =>
