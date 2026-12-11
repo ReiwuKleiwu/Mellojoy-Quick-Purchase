@@ -580,3 +580,24 @@ P1-5 branch: `feat/p1-5-product-json-image-audit`
 ### 次
 - P1-5の差分レビューとCIを実行し、必要ならテスト修正。merge後に実利用ログのraw / normalized / stored件数を比較する。
 - raw imagesが0なら公式応答側、raw>0かつnormalized=0なら正規化、normalized>0かつstored=0ならBackground sanitize / storage mergeの段階を原因候補として切り分ける。
+## 2026-12-11 — PR #194作成・画像監査の保存確認ラベル調整
+
+担当: ChatGPT  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/194  
+ブランチ: `feat/p1-5-product-json-image-audit`
+
+### PR作成・追加確認
+- PR #194をmain `c4cfec98dce7bb5f62e44c2d81f7cd2db01eb86a` 基準で作成。9 files changed。変更はProduct JSON画像診断、CSV列、fixture tests、roadmap/handoff/progress docsのみ。
+- fixtureを追加し、`images: []` / `featured_image: null` と、field自体が未提供の状態を区別できることを検証対象にした。
+- 正規化後のfeatured image診断は、snapshotが未生成なら `null`、生成済みで画像なしなら `false` を返すようにした。
+- `productJsonSnapshotSaveSucceeded` は、storage writeが実際に失敗したことと応答未確認を混同するため、`productJsonSnapshotSaveConfirmed` に変更。成功応答が確認できた場合のみtrue、例外・応答未確認時はfalseとして記録する。
+- Performance CSVはraw / normalized / sanitized / storedの画像件数、featured image有無、host、field/value type、save confirmationを出力。画像URL本体は記録しない。
+
+### CI状況（この記録時点）
+- 初回PR headのRun #1354ではProduct JSON snapshot testとPopup CSV export testがsuccess、Package Extension success。Chromium E2Eは進行中だったため、最新headの結果とは扱わない。
+- 最新headのpush Run #1367 / run ID `48678129033` とPR Run #1368 / run ID `48678134362` は実行中。完了後に最新headの結果を確認する。
+
+### 安全性
+- 既存23商品スナップショット、カタログ画像、手動割当、登録URL、Variant ID、既存バックアップは変更していない。
+- Storage schema、購入判定、監視間隔、cart / Checkout flowも変更していない。
+- 実ショップ・実カート・Checkout・注文・決済通信なし。
