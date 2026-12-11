@@ -63,4 +63,58 @@ assert.equal(ordered.totalCount, 4);
 assert.equal(ordered.items[0].viewModel.priorityLabel, "要確認：商品コード衝突");
 assert.equal(ordered.items[1].viewModel.priorityLabel, "要確認：名称一致");
 
-console.log("Popup discovery view model tests passed.");
+
+function buildBaselineList(discoveryItems, catalogItems) {
+  const rank = { "code-conflict": 0, "possible-duplicate": 1, new: 2 };
+  const items = discoveryItems.map((item, originalIndex) => ({
+    item, originalIndex, viewModel: view.buildDiscoveryCardViewModel(item, catalogItems, utils)
+  }));
+  items.sort((a, b) =>
+    (rank[a.viewModel.evidenceRisk] ?? 2) - (rank[b.viewModel.evidenceRisk] ?? 2) ||
+    a.originalIndex - b.originalIndex
+  );
+  const counts = { codeConflict: 0, possibleDuplicate: 0, noExistingMatch: 0 };
+  for (const entry of items) {
+    if (entry.viewModel.evidenceRisk === "code-conflict") counts.codeConflict += 1;
+    else if (entry.viewModel.evidenceRisk === "possible-duplicate") counts.possibleDuplicate += 1;
+    else counts.noExistingMatch += 1;
+  }
+  return { items, counts, totalCount: items.length };
+}
+const benchmarkCandidates = Array.from({ length: 200 }, (_, i) => ({
+  code: "A" + String(i).padStart(3, "0"),
+  name: "商品 " + i,
+  productUrl: "https://www.mellojoyjapan.com/products/catalog-" + i
+}));
+const benchmarkDiscoveries = Array.from({ length: 200 }, (_, i) => ({
+  code: i % 3 === 0 ? benchmarkCandidates[i].code : "N" + String(i).padStart(3, "0"),
+  name: i % 3 === 1 ? benchmarkCandidates[i].name : "新規候補 " + i,
+  url: "https://www.mellojoyjapan.com/products/discovery-" + i
+}));
+for (const count of [0, 1, 40, 41, 200]) {
+  const subset = benchmarkDiscoveries.slice(0, count);
+  const indexed = view.buildDiscoveryListViewModel(subset, benchmarkCandidates, utils);
+  const baseline = buildBaselineList(subset, benchmarkCandidates);
+  assert.deepEqual(indexed.items.map(entry => [entry.item.code, entry.viewModel.evidenceRisk]),
+    baseline.items.map(entry => [entry.item.code, entry.viewModel.evidenceRisk]),
+    count + " candidates: indexed ranking must match the original full-scan ranking");
+  assert.deepEqual(JSON.parse(JSON.stringify(indexed.counts)), JSON.parse(JSON.stringify(baseline.counts)),
+    count + " candidates: summary counts must match the original full-scan counts");
+  assert.equal(indexed.totalCount, count, count + " candidates: total count must be exact");
+}
+const rounds = 12;
+for (let i = 0; i < 2; i++) {
+  view.buildDiscoveryListViewModel(benchmarkDiscoveries, benchmarkCandidates, utils);
+  buildBaselineList(benchmarkDiscoveries, benchmarkCandidates);
+}
+const indexedStart = performance.now();
+for (let i = 0; i < rounds; i++) view.buildDiscoveryListViewModel(benchmarkDiscoveries, benchmarkCandidates, utils);
+const indexedMs = performance.now() - indexedStart;
+const baselineStart = performance.now();
+for (let i = 0; i < rounds; i++) buildBaselineList(benchmarkDiscoveries, benchmarkCandidates);
+const baselineMs = performance.now() - baselineStart;
+console.log("200候補×200カタログ照合 benchmark: indexed=" + indexedMs.toFixed(2) +
+  "ms / full-scan=" + baselineMs.toFixed(2) + "ms / rounds=" + rounds +
+  " / speedup=" + (indexedMs > 0 ? (baselineMs / indexedMs).toFixed(2) + "x" : "n/a"));
+
+console.log("Popup discovery view model and indexed-boundary tests passed.");
