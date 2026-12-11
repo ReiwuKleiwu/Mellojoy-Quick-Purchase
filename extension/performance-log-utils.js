@@ -38,7 +38,7 @@
     let text = String(value ?? "");
     text = text.replace(/\bhttps?:\/\/[^\s<>"']+/gi, sanitizeUrlText);
     text = text.replace(/\b(cookie|set-cookie)\s*[:=]\s*[^;\r\n]*/gi, "$1=[redacted]");
-    text = text.replace(/\b(authorization)\s*[:=]\s*(?:bearer|basic)\s+[^\s,;]+/gi, "$1=[redacted]");
+    text = text.replace(/\b(authorization)\s*[:=]\s*(?:(?:bearer|basic)\s+)?[^\s,;]+/gi, "$1=[redacted]");
     text = text.replace(/\b(access[_-]?token|refresh[_-]?token|token|session(?:[_-]?id)?|checkout[_-]?token|api[_-]?key|password|secret|webhook[_-]?url)\s*([=:])\s*["']?[^&\s,"'<>;]+/gi, "$1$2[redacted]");
     text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]");
     return text.slice(0, 4000);
