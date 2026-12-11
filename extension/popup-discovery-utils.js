@@ -45,7 +45,7 @@
   }
   function resolveSeriesImage(code, candidates) {
     const list = Array.isArray(candidates) ? candidates : [];
-    const parentCandidate = list.find(candidate => candidate.code === code);
+    const parentCandidate = new Map(list.map(candidate => [candidate.code, candidate])).get(code);
     if (parentCandidate?.imageUrl) return parentCandidate.imageUrl;
     return list.find(candidate => candidate.parentCode === code && candidate.imageUrl)?.imageUrl || "";
   }
