@@ -95,8 +95,8 @@ const backupNormal = api.trimBucket(
 const backupCritical = api.trimBucket(
   Array.from({ length: api.CRITICAL_LIMIT }, (_, i) => metric(i, {
     source: "product-json-fetch", productCode: "A035", status: 404,
-    requestUrl: "https://www.mellojoyjapan.com/products/a035.js",
-    responseBodyPreview: "x".repeat(512), responseBodyTruncated: true, errorName: "Error"
+    requestHostClass: "official", requestRouteClass: "product-json",
+    responseBodyClass: "html", responseBodyLength: 512, responseBodyTruncated: true, errorClass: "http-error"
   })),
   api.CRITICAL_LIMIT, api.CRITICAL_BYTE_LIMIT
 ).records;
