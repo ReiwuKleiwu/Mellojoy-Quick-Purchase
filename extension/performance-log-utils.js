@@ -13,17 +13,17 @@
   const BODY_FIELD_RE = /^(?:responseBodyPreview|rawBody|responseText|bodyText|cookieHeader)$/i;
 
   function sanitizeUrlText(value) {
-    const trailing = String(value).match(/[)\\].,;!?]+$/)?.[0] || "";
+    const trailing = String(value).match(/[),.;!?]+$/)?.[0] || "";
     const raw = trailing ? String(value).slice(0, -trailing.length) : String(value);
     try {
       const url = new URL(raw);
       const path = url.pathname || "/";
       let safe;
-      if (url.hostname.toLowerCase() === "discord.com" && /^\\/api\\/webhooks\\//i.test(path)) {
+      if (url.hostname.toLowerCase() === "discord.com" && /^\/api\/webhooks\//i.test(path)) {
         safe = "[redacted-webhook-url]";
-      } else if (/^\\/checkouts?(?:\\/|$)/i.test(path)) {
+      } else if (/^\/checkouts?(?:\/|$)/i.test(path)) {
         safe = url.origin + "/checkouts/[redacted]";
-      } else if (/^\\/(?:sessions?|oauth|auth|tokens?)(?:\\/|$)/i.test(path)) {
+      } else if (/^\/(?:sessions?|oauth|auth|tokens?)(?:\/|$)/i.test(path)) {
         safe = url.origin + path.split("/").slice(0, 2).join("/") + "/[redacted]";
       } else {
         safe = url.origin + path;
@@ -36,11 +36,11 @@
 
   function sanitizeDiagnosticText(value) {
     let text = String(value ?? "");
-    text = text.replace(/\\bhttps?:\\/\\/[^\\s<>"']+/gi, sanitizeUrlText);
-    text = text.replace(/\\b(cookie|set-cookie)\\s*[:=]\\s*[^;\\r\\n]*/gi, "$1=[redacted]");
-    text = text.replace(/\\b(authorization)\\s*[:=]\\s*(?:bearer|basic)\\s+[^\\s,;]+/gi, "$1=[redacted]");
-    text = text.replace(/\\b(access[_-]?token|refresh[_-]?token|token|session(?:[_-]?id)?|checkout[_-]?token|api[_-]?key|password|secret|webhook[_-]?url)\\s*([=:])\\s*["']?[^&\\s,"'<>;]+/gi, "$1$2[redacted]");
-    text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[redacted-email]");
+    text = text.replace(/\bhttps?:\/\/[^\s<>"']+/gi, sanitizeUrlText);
+    text = text.replace(/\b(cookie|set-cookie)\s*[:=]\s*[^;\r\n]*/gi, "$1=[redacted]");
+    text = text.replace(/\b(authorization)\s*[:=]\s*(?:bearer|basic)\s+[^\s,;]+/gi, "$1=[redacted]");
+    text = text.replace(/\b(access[_-]?token|refresh[_-]?token|token|session(?:[_-]?id)?|checkout[_-]?token|api[_-]?key|password|secret|webhook[_-]?url)\s*([=:])\s*["']?[^&\s,"'<>;]+/gi, "$1$2[redacted]");
+    text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]");
     return text.slice(0, 4000);
   }
 
