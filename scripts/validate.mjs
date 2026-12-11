@@ -93,6 +93,7 @@ const popupSeriesUI = fs.readFileSync("extension/popup-series-ui.js", "utf8");
 const popupImageLibraryUI = fs.readFileSync("extension/popup-image-library-ui.js", "utf8");
 const popupDiscoveryViewUtils = fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8");
 const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
+const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -190,12 +191,20 @@ assert.ok(popupHtml.includes('id="scheduleProductJsonCollection"') &&
   popupHtml.includes('id="exportProductJsonAudit"') &&
   popupScript.includes("MellojoyProductJsonCollectionUtils.auditCatalog"), "ポップアップから収集予約・候補照合・結果出力ができること");
 assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('src="discovery-utils.js"') < popupHtml.indexOf('src="popup-discovery-view-utils.js"') &&
-  popupHtml.includes('src="popup-discovery-view-utils.js"') && popupHtml.indexOf('src="popup-discovery-view-utils.js"') < popupHtml.indexOf('src="popup.js"'),
+  popupHtml.includes('src="popup-discovery-view-utils.js"') && popupHtml.indexOf('src="popup-discovery-view-utils.js"') < popupHtml.indexOf('src="popup-discovery-utils.js"') &&
+  popupHtml.includes('src="popup-discovery-ui.js"') && popupHtml.indexOf('src="popup-discovery-utils.js"') < popupHtml.indexOf('src="popup-discovery-ui.js"') &&
+  popupHtml.indexOf('src="popup-discovery-ui.js"') < popupHtml.indexOf('src="popup.js"'),
   "ポップアップで発見商品照合・ViewModelユーティリティを依存順に先に読み込むこと");
-assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && popupScript.includes("MellojoyPopupDiscoveryViewUtils.buildDiscoveryCardViewModel"),
+assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && popupDiscoveryUI.includes("viewUtils.buildDiscoveryCardViewModel"),
   "発見候補カードの表示文言・照合リスクを専用ViewModel utilityから取得すること");
+assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.includes("MellojoyPopupDiscoveryUI.renderDiscoveredProducts") &&
+  popupDiscoveryUI.includes("preparationUtils.buildSeriesEntries") && popupDiscoveryUI.includes("preparationUtils.buildBranchOptions") &&
+  popupDiscoveryUI.includes("preparationUtils.findCandidateMatches"),
+  "発見候補DOM描画を専用UIへ委譲し、candidate preparation utilityを利用すること");
+assert.ok(!popupDiscoveryUI.includes("chrome.storage") && !popupDiscoveryUI.includes("chrome.runtime"),
+  "発見候補UI moduleがStorage / Runtimeへ直接アクセスしないこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
-assert.ok(popupScript.includes("① 既存商品に統合") && popupScript.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
+assert.ok(popupDiscoveryUI.includes("① 既存商品に統合") && popupDiscoveryUI.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
 assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.includes("codeConflicts") && discoveryUtils.includes("nameMatches"), "カタログ未登録候補のURL・コード・名称一致を分類できること");
 assert.ok(discoveryUtils.includes("URL完全一致だけを既存商品として除外する"), "名称一致だけで新商品候補を自動除外しないこと");
@@ -951,19 +960,19 @@ assert.ok(background.includes("for (const item of items) {") && background.inclu
 assert.ok(background.includes("if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;"), "コード未確認のキーワード候補は一致キーワードと日本公式商品URLを必須にすること");
 assert.ok(popupHtml.includes('id="discoveryKeywords"') && popupHtml.includes('id="saveDiscoveryKeywords"'), "自由な新商品検知キーワードを設定・保存できること");
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
-assert.ok(popupScript.includes("選択した既存商品に統合"), "検出商品を選択した既存商品へ統合できること");
-assert.ok(popupScript.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
+assert.ok(popupDiscoveryUI.includes("選択した既存商品に統合"), "検出商品を選択した既存商品へ統合できること");
+assert.ok(popupDiscoveryUI.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品への統合後に検出候補一覧から除外すること");
 assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
-assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
-assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
+assert.ok(popupScript.includes('onHold: item => updateDiscoveryResolution(item, "hold")'), "検出商品を保留できること");
+assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item, "ignored")'), "検出商品を対象外にできること");
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
 assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
-assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
-assert.ok(popupScript.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
+assert.ok(popupDiscoveryUI.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
+assert.ok(popupDiscoveryUI.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
 assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ管理欄を表示すること");
 assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
@@ -971,7 +980,7 @@ assert.ok(popupScript.includes("buildProductGroups(candidates, productSeries)"),
 assert.ok(popupScript.includes("state.productSeries || []"), "ローカル親シリーズ一覧を検索UIへ渡すこと");
 assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
 assert.ok(popupScript.includes('商品カタログから削除'), "登録済み商品を確認付きで削除できること");
-assert.ok(popupScript.includes('履歴から削除'), "新商品検出履歴を削除できること");
+assert.ok(popupDiscoveryUI.includes('履歴から削除'), "新商品検出履歴を削除できること");
 assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 
@@ -979,12 +988,12 @@ assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts |
 assert.ok(popupScript.includes('const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key)'), "新規登録・親シリーズ登録済み候補を一覧から除去すること");
 assert.ok(popupScript.includes('const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500)'), "解決済み候補を再検出しても一覧に復活させないこと");
 
-assert.ok(popupScript.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
-assert.ok(popupScript.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
-assert.ok(popupScript.includes("const seriesImage = code =>"), "親シリーズ候補に子商品のサムネイルを表示すること");
-assert.ok(popupScript.includes("const manualBranch = document.createElement(\"input\")"), "枝番を手入力できること");
-assert.ok(popupScript.includes("const branchSelect = document.createElement(\"select\")"), "枝番をプルダウンから選択できること");
-assert.ok(popupScript.includes("const textureChoices ="), "種類・手触りを候補から選べること");
+assert.ok(popupDiscoveryUI.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
+assert.ok(popupDiscoveryUI.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
+assert.ok(popupDiscoveryUI.includes("const seriesImage = code =>"), "親シリーズ候補に子商品のサムネイルを表示すること");
+assert.ok(popupDiscoveryUI.includes("const manualBranch = document.createElement(\"input\")"), "枝番を手入力できること");
+assert.ok(popupDiscoveryUI.includes("const branchSelect = document.createElement(\"select\")"), "枝番をプルダウンから選択できること");
+assert.ok(popupDiscoveryUI.includes("const textureChoices ="), "種類・手触りを候補から選べること");
 assert.ok(popupScript.includes("markDiscoveryRegistered(latest.discoveredProducts || [], item, \"registered\")"), "新規登録後に検出商品を一覧から除外すること");
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
