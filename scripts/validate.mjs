@@ -994,9 +994,9 @@ assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動�
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
 assert.ok(thumbnailCollector.includes("if (enabled && dailyConfirmedDate === today)") && thumbnailCollector.includes("productUrl.hostname !== \"www.mellojoyjapan.com\""), "公式画像収集は監視中を避け、日本公式URLだけを取得すること");
 assert.ok(!thumbnailCollector.includes("isWithinOfficialWindow"), "手動の公式画像取得に時間帯制限を設けないこと");
-assert.ok(thumbnailCollector.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
-assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
-assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
+assert.ok(thumbnailCollector.includes("if (item.imageUrl || current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;"), "既存画像のある商品ページを再取得しないこと");
+assert.ok(thumbnailCollector.includes("const codeAlreadyHasImage = Boolean(catalogItem?.imageUrl || currentCandidate?.imageUrl ||") && thumbnailCollector.includes("if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;"), "既存画像がある商品コードは一覧画像からの再取得・上書きをスキップすること");
+assert.ok(thumbnailCollector.includes("if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;"), "既存の自動画像・手動画像を再取得結果で上書きしないこと");
 assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
 assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
