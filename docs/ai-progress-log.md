@@ -911,3 +911,41 @@ Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
 1. P1-3: in-flight snapshot GETを購入側へ引き継ぐrequest ownership設計と、owner loss / manual cancel / timeout / retry / 5秒freshness / generation invalidationを検証するmockを先に作る。
 2. P1-5: PR #194反映後の成功Product JSON取得を含む新performance logを取得し、raw → normalized → sanitized → storedを比較する。
 3. P1-4: PR #192反映後の新CSVでDOM cache counter列を確認する。必要なら検知のみモードでユーザー操作によるログ再exportを依頼する。
+
+
+## 2026-12-11 — P1-3 in-flight Product JSON request handoff（PR #218）
+
+担当: ChatGPT  
+Branch: `p1-3/inflight-product-json-handoff`  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218  
+Head: `3ebdb47515d597dbf3b930788593170c52c3a61e`
+
+### 調査・実装
+- PR #193の重複GET mockを、Abort ownership / generation / freshnessの観点で再確認。
+- `monitor-network-utils.js` のrequest gateに選択request tokenのみを新generationへretagする機能を追加。tokenのgenerationは動的参照とし、通常invalidateでは従来どおり全監視通信をAbort。
+- `content.js` にHandle単位のin-flight Product JSON mapを追加。START_BATCH_PURCHASE時に候補Handleと完全一致するpending snapshot GETだけをhandoff対象にする。
+- handoff requestはsessionId / startedAtを照合し、fetch応答後・Product JSON snapshot保存確認後にもactive purchase sessionの所有権を再確認。
+- batch preflightは既存のin-flight Promiseを共有し、同じHandleへの2回目のProduct JSON GETを送信しない。保存確認済みのProduct JSONのみを受け取り、取得時刻から5秒以内であることを再検証。
+- manual cancel / preflight controller abortを元request controllerへ伝播。owner loss / generation invalidation / timeout / network failure / ownership mismatch / freshness expiryでは停止し、代替Product JSON GETを発行しない。
+- `productJsonInFlightHandoffCount`をpurchase phase metricsに追加。
+
+### テスト・CI
+- `scripts/test-product-json-overlap.mjs`: 選択requestのgeneration移管、選択外request Abort、Promise共有、1 GET dispatch、manual cancellation後に代替GETがないことをmock検証。
+- `scripts/test-product-json-prefetch-cache.mjs`: completed cache handoffとin-flight ownership guardを確認。
+- `scripts/test-product-json-retry.mjs`: first-seen GETのretryがhandoff ownershipを守ることを確認。
+- `scripts/test-batch-communication.mjs`: harnessへin-flight map / cancel helperを追加し、本番Content Scriptの依存境界を一致。
+- 初回Push Run #1729: Validateのbatch communication fixtureがinFlight map / cancel helperを欠いて失敗。Validateの他のProduct JSON handoffテストとChromium E2E / Package Extensionは成功。
+- fixtureを修正した最新headでPush Run #1731: Validate success / Chromium E2E success / Package Extension success。
+- PR Run #1732: Validate success / Chromium E2E success / Package Extension skipped（PR event条件）。
+
+### 非変更・安全境界
+- 既存Product/Variant availability判定、Variant ID照合、5秒在庫鮮度、cart baseline、cart/add.js POSTの再送禁止、カート検証、Checkout navigationは変更しない。
+- 商品カタログ、画像、Variant ID、既存backup、Storage schemaは変更なし。
+- テストはoffline mock / fixtureのみ。実ショップ・実カート・Checkout・注文・決済への通信なし。
+- 自動化はCheckout画面への遷移まで。注文確定・本人認証・決済は手動のまま。
+
+### 次の手順
+1. PR #218の最新差分を再監査し、CI成功・mergeableを確認してSquash Merge。
+2. main Push CIのValidate / Chromium E2E / Package Extensionを確認。
+3. main ZIP artifactを取得し、ZIP integrity / manifest / handoff関連utilityを検証。
+4. その後P1-5（実利用ログでraw → normalized → sanitized → storedの画像欠落段階を確定）、P1-4（PR #192後の新CSVでDOM cache counterを確認）の順に進め。
