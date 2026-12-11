@@ -48,14 +48,18 @@ let context;
 let diagnosticPopup;
 let diagnosticPage;
 try {
-  context = await chromium.launchPersistentContext(profileDir, {
+  const launchOptions = {
     headless: false,
     args: [
       `--disable-extensions-except=${extensionDir}`,
       `--load-extension=${extensionDir}`,
       "--disable-dev-shm-usage"
     ]
-  });
+  };
+  // The normal CI path uses Playwright's pinned Chromium. The manual Windows
+  // runner path can opt into the machine's installed Google Chrome stable.
+  if (process.env.PLAYWRIGHT_CHANNEL) launchOptions.channel = process.env.PLAYWRIGHT_CHANNEL;
+  context = await chromium.launchPersistentContext(profileDir, launchOptions);
 
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   traceStarted = true;
