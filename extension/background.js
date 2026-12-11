@@ -194,25 +194,49 @@ function isAllowedDetectionSender(senderUrl, senderTabId, ownerTabId, purchaseSe
     purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
 }
 function japanDate() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
-async function shouldRecordPageComparisonMetric(metrics) {
-  if (metrics?.source !== "page-comparison" || metrics?.event !== "first-seen") return true;
+let pageComparisonMetricWriteQueue = Promise.resolve();
+const STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS = 5000;
+function shouldRecordPageComparisonMetric(metrics) {
+  const task = pageComparisonMetricWriteQueue.then(() => evaluatePageComparisonMetric(metrics));
+  pageComparisonMetricWriteQueue = task.catch(() => {});
+  return task;
+}
+async function evaluatePageComparisonMetric(metrics) {
+  if (metrics?.source !== "page-comparison") return true;
+  const event = String(metrics.event || "");
+  const isFirstSeen = event === "first-seen";
+  const isStockStateChange = event === "stock-state-change";
+  if (!isFirstSeen && !isStockStateChange) return true;
   const pageType = String(metrics.pageType || "");
   if (!["homepage", "collection"].includes(pageType)) return true;
   let identity = String(metrics.productCode || "").trim().toUpperCase();
   if (!identity) {
     try { identity = new URL(String(metrics.productUrl || "")).pathname; } catch { return true; }
   }
+  const stockState = String(metrics.stockState || "");
+  if (isStockStateChange && !["available", "sold-out"].includes(stockState)) return true;
   const today = japanDate();
-  const key = today + "|" + pageType + "|" + identity;
-  const stored = await chrome.storage.session.get("pageComparisonMetricKeys");
-  const keys = { ...(stored.pageComparisonMetricKeys || {}) };
-  if (keys[key]) return false;
+  const storageKey = isFirstSeen ? "pageComparisonMetricKeys" : "pageComparisonStockChangeKeys";
+  const stored = await chrome.storage.session.get(storageKey);
+  const keys = { ...(stored[storageKey] || {}) };
+  const key = isFirstSeen
+    ? today + "|" + pageType + "|" + identity
+    : today + "|" + pageType + "|" + identity + "|" + stockState;
+  const previousAt = Number(keys[key]);
+  if (isFirstSeen && previousAt) return false;
+  const observedAtValue = Number(metrics.observedAt);
+  const observedAt = Number.isFinite(observedAtValue) && observedAtValue > 0
+    ? observedAtValue : Date.now();
+  if (isStockStateChange && Number.isFinite(previousAt) && previousAt > 0) {
+    if (observedAt <= previousAt ||
+        observedAt - previousAt <= STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS) return false;
+  }
   for (const existingKey of Object.keys(keys)) {
     if (!existingKey.startsWith(today + "|")) delete keys[existingKey];
   }
-  keys[key] = Date.now();
+  keys[key] = isFirstSeen ? Date.now() : observedAt;
   const entries = Object.entries(keys).sort((a, b) => a[1] - b[1]).slice(-1000);
-  await chrome.storage.session.set({ pageComparisonMetricKeys: Object.fromEntries(entries) });
+  await chrome.storage.session.set({ [storageKey]: Object.fromEntries(entries) });
   return true;
 }
 async function buildPageComparisonDeltaMetric(metrics) {

@@ -306,6 +306,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] トップページと一覧ページの候補を統合する（`test-cross-page-aggregation.mjs` / `test-collection-detection.mjs`でTTL・重複排除・在庫矛盾時unknownを検証）。
 - [x] first-seenの再送はBackgroundのsession storageで日本時間当日・ページ種別・商品単位に重複抑止する（`test-page-comparison.mjs`でcontent script再生成9回→永続記録1件を確認）。
 - [x] stock-state-changeは既知状態の連続2回確認を要求し、unknown・単発揺れ・元状態への復帰を無視する（`test-page-comparison.mjs`）。
+- [ ] Backgroundのpage-comparison metric check/writeを直列化し、同一商品・同一ページ・同一stockStateの5秒以内の重複だけを抑止する（本PR）。異なる状態・別ページのイベントは保持する。
 - [ ] 実利用で報告されたstock-state-change重複の発生経路をログから特定し、同一遷移の再送か別ページ由来の正当な変化かを区別する。
 - [ ] サーバー時刻同期・PC時刻との差・発売時刻カウントダウンを検証する。
 
