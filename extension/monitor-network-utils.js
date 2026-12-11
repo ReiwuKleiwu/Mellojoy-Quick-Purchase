@@ -3,14 +3,14 @@
   function createRequestGate() {
     let generation = 0;
     const active = new Set();
+    const requestEntries = new WeakMap();
     function begin(expectedGeneration) {
       if (expectedGeneration !== undefined && expectedGeneration !== generation) return null;
       const entry = { generation, controller: new AbortController(), invalidated: false, finished: false };
-      active.add(entry);
-      return Object.freeze({
-        generation: entry.generation,
+      const request = Object.freeze({
+        get generation() { return entry.generation; },
         controller: entry.controller,
-        isCurrent: () => !entry.invalidated && entry.generation === generation,
+        isCurrent: () => !entry.invalidated && entry.generation === generation && !entry.finished,
         isInvalidated: () => entry.invalidated || entry.generation !== generation,
         finish() {
           if (entry.finished) return;
@@ -18,14 +18,24 @@
           active.delete(entry);
         }
       });
+      requestEntries.set(request, entry);
+      active.add(entry);
+      return request;
     }
-    function invalidate() {
+    function invalidate(options = {}) {
       generation += 1;
+      const preserve = new Set((Array.isArray(options.preserveRequests) ? options.preserveRequests : [])
+        .map(request => requestEntries.get(request)).filter(Boolean));
       for (const entry of active) {
+        if (preserve.has(entry) && !entry.finished && !entry.controller.signal.aborted) {
+          entry.generation = generation;
+          entry.invalidated = false;
+          continue;
+        }
         entry.invalidated = true;
         entry.controller.abort();
+        active.delete(entry);
       }
-      active.clear();
       return generation;
     }
     return Object.freeze({ begin, invalidate, getGeneration: () => generation, getActiveCount: () => active.size });

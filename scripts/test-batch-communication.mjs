@@ -22,7 +22,12 @@ const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message
 const cancelEnd = source.indexOf("\n  const shopifyAjaxPath", cancelStart);
 assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");
 const cancellationHelper = source.slice(cancelStart, cancelEnd).trim();
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
+const handoffCancelStart = source.indexOf("  function cancelProductJsonHandoffs(");
+const handoffCancelEnd = source.indexOf("\n  function visible(", handoffCancelStart);
+assert.ok(handoffCancelStart >= 0 && handoffCancelEnd > handoffCancelStart,
+  "Product JSON handoff cancellation helperを本番コードから抽出できる");
+const handoffCancellationHelper = source.slice(handoffCancelStart, handoffCancelEnd).trim();
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + handoffCancellationHelper + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -91,6 +96,7 @@ async function runScenario(name, options = {}) {
   const context = vm.createContext({
     monitorControl: { getState: () => monitorState },
     recentProductJsonByHandle: new Map(),
+    inFlightProductJsonByHandle: new Map(),
     monitorRequestGate: {
       getGeneration: () => 1,
       begin: expectedGeneration => ({
@@ -250,6 +256,26 @@ async function runScenario(name, options = {}) {
     backgroundHandlingStartedAt: Date.now() - 35,
     candidateMatchedAt: Date.now() - 20
   };
+  let inFlightSessionStartedAt = null;
+  let inFlightSessionId = "";
+  for (const code of options.inFlightCodes || []) {
+    const candidate = scenarioCandidates.find(item => item.code === code);
+    if (!candidate) throw new Error("unknown in-flight test candidate: " + code);
+    inFlightSessionStartedAt = inFlightSessionStartedAt || Date.now();
+    inFlightSessionId = inFlightSessionId || "batch-inflight-handoff-test";
+    const handle = decodeURIComponent(new URL(candidate.url).pathname.split("/").filter(Boolean).pop());
+    const request = context.monitorRequestGate.begin(1);
+    context.inFlightProductJsonByHandle.set(handle, {
+      handle, state: "pending", handoffRequested: true,
+      handoffSessionId: inFlightSessionId,
+      handoffSessionStartedAt: inFlightSessionStartedAt,
+      request,
+      promise: Promise.resolve({
+        product: makeProduct(candidate, scenarioCandidates.indexOf(candidate)),
+        fetchedAt: Date.now() - 5, startedAt: Date.now() - 20, durationMs: 15
+      })
+    });
+  }
   if (options.concurrentStart) {
     await Promise.all([
       context.__runBatch(scenarioCandidates, detectionTiming),
@@ -263,6 +289,8 @@ async function runScenario(name, options = {}) {
     manualCancelAccepted = context.__cancelActiveBatchPurchase({ sessionStartedAt, sessionId });
     for (const resolveProduct of manualProductResolvers) resolveProduct();
     await runningBatch;
+  } else if (options.inFlightCodes?.length) {
+    await context.__runBatch(scenarioCandidates, detectionTiming, inFlightSessionStartedAt, inFlightSessionId);
   } else {
     await context.__runBatch(scenarioCandidates, detectionTiming);
   }
@@ -277,6 +305,15 @@ assert.equal(prefetchedSuccess.postCount, 1, "fresh prefetch reuseでも一括�
 assert.equal(prefetchedSuccess.productsResolved, 0, "fresh prefetch reuse時はProduct JSONを再取得しない");
 assert.equal(prefetchedSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 0, "fresh prefetch reuse時はProduct JSONの重複GETを発生させない");
 assert.equal(prefetchedSuccess.result.metrics.productJsonPrefetchHitCount, 2, "再利用件数を記録する");
+
+const inFlightSuccess = await runScenario("in-flight Product JSON handoff", { inFlightCodes: ["Z071-6"] });
+assert.equal(inFlightSuccess.postCount, 1, "in-flight handoff後も購入前照合完了時だけPOSTを1回送る");
+assert.equal(inFlightSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 1,
+  "引き継いだZ071-6は再GETせず、A035だけを新規取得する");
+assert.equal(inFlightSuccess.result.metrics.productJsonInFlightHandoffCount, 1,
+  "in-flight handoff件数をpurchase metricsへ記録する");
+assert.equal(inFlightSuccess.result.metrics.productJsonPrefetchHitCount, 1,
+  "in-flight handoffもProduct JSON再利用件数へ含める");
 
 const manualCancel = await runScenario("manual cancellation during two pending Product JSON requests", {
   manualCancelDuringBatch: true, deferProductUntilManualCancel: true

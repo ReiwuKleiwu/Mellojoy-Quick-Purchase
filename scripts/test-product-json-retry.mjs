@@ -89,8 +89,8 @@ const snapshotStart = contentSource.indexOf("const fetched = await MellojoyPurch
 const jsonStart = preflightSource.indexOf("const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 const htmlStart = preflightSource.indexOf("const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 assert.ok(snapshotStart >= 0, "first-seen Product JSON snapshot取得にも同じ再試行制御を使う");
-assert.ok(contentSource.slice(snapshotStart).includes("isMonitorRequestCurrent(request)"),
-  "first-seenの再試行も監視世代が変わったら中止する");
+assert.ok(contentSource.slice(snapshotStart).includes("isProductJsonSnapshotRequestCurrent(entry)"),
+  "first-seenの再試行は監視世代または購入引継ぎ所有権が失われたら中止する");
 const cartPostStart = contentSource.indexOf('fetch(shopifyAjaxPath("cart/add.js")');
 assert.ok(jsonStart >= 0 && htmlStart > jsonStart, "Product JSONとHTML代替GETに再試行関数を使う");
 assert.ok(preflightSource.indexOf("response.status === 404", jsonStart) > jsonStart,

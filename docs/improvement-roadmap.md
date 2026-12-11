@@ -154,8 +154,8 @@
 - [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
 - [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334・#1339でValidate / Chromium E2E success。Run #1339はPackage Extensionもsuccess。PR #193 Squash Merge済み。
 - [x] PR #210でSTART_BATCH_PURCHASE時にsnapshot保存確認済み・5秒鮮度内・旧generation一致のProduct JSONだけを新generationへ引き継ぐ。snapshot保存前のcache登録を禁止し、generation無効化後の遅延callbackから再登録しない。
-- [x] `scripts/test-product-json-overlap.mjs` で先読みGET dispatch後のgeneration invalidation / Abortと、新generation preflight GETが同一URLへ再dispatchされることを確認（合計2 dispatch）。
-- [ ] in-flight snapshot GETとpreflight GETの共有・所有権移管は未実装。Abort ownership / 在庫鮮度 / generation guardを保つ設計と、PR #193のin-flight重複mockを解消できるか別途判断する。
+- [x] `scripts/test-product-json-overlap.mjs` を更新し、選択Handleの先読みGETだけを新generationへ移管、同じPromiseをpreflightと共有して同一URLのGETを1 dispatchに抑止することを確認。選択外通信はAbort。
+- [x] in-flight snapshot GETとpreflight GETの共有・所有権移管を実装（PR #218）。選択Handle・sessionId・startedAtを照合し、購入前照合のAbortを元GETへ伝播。owner/generation変更、手動キャンセル、通信失敗・timeout、5秒鮮度切れでは停止し、代替Product JSON GETを送らない。
 - PR #210 Squash Merge: `919e93bfa55301eb092d6e85ea3285727230dcea`。Push Run #1640とPR Run #1641のValidate / Chromium E2E / Package Extension（PR eventはskip）成功。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
@@ -445,3 +445,15 @@ npm run test:e2e
 - Merge commit: `919e93bfa55301eb092d6e85ea3285727230dcea`。
 - START_BATCH_PURCHASEのみ、保存完了済み・5秒以内・旧generation一致のProduct JSONを新generationへretagして購入前照合に再利用。
 - in-flight snapshot GETは引き続きAbortされるため、dispatch済みGETと新generationのpreflight GETが重複するケースは未解決。request handoff / shared Abort ownershipは別途設計が必要。
+
+
+### P1-3 in-flight Product JSON request handoff（PR #218・CI確認済み）
+
+- Branch: `p1-3/inflight-product-json-handoff`。
+- 選択batch candidateのHandleと一致するsnapshot GETだけをrequest gateの新generationへretag。選択外の監視通信は従来どおりAbort。
+- snapshot GETのPromiseをin-flight mapで共有し、batch preflightが同一GETの結果を利用。snapshot保存確認後のJSONのみ引き継ぐ。
+- request ownershipはpurchase sessionのsessionId / startedAtと照合。手動キャンセル・preflight abort・owner change / generation invalidationは元GETへ伝播する。
+- 完了時に5秒鮮度を再検証。Abort / timeout / network failure / ownership mismatch / stale resultでは代替GETを発行せず停止する。
+- 既存のVariant照合・Product/Variant availability・5秒在庫鮮度・cart/add.js POST・カート照合・Checkout処理は変更しない。
+- PR #218のPush Run #1740: Validate / Chromium E2E / Package Extension success。PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- `productJsonInFlightHandoffCount`を性能CSVにも追加。PRはCI確認済み・未マージ。Squash Merge後にmain CIとZIP artifactを確認する。

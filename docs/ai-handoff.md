@@ -58,7 +58,7 @@
 
 ### HTML重複取得・キャッシュ計測
 - batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
-- first-seen Product JSON snapshot queueは独立経路。`START_BATCH_PURCHASE`受信時にmonitor request gateをinvalidateして先読みGETをAbortし、その後preflightが新世代で同じhandleをGETする構造。先読みGETがdispatch済みなら、Abortされても同一URLへの2回のGET dispatchとなる。`scripts/test-product-json-overlap.mjs`で本番request gate / retry utilityを使って再現し、PR #193 / Run #1339でValidate・Chromium E2E・Package Extension success。重複抑止の実装変更はまだ行っていない。
+- first-seen Product JSON snapshot queueとbatch preflightのin-flight重複GETはPR #218で修正。選択Handleのrequest tokenだけを新generationへ移管し、同じPromiseをpreflightと共有。選択外監視通信はAbort。sessionId / startedAt、generation、manual cancel、preflight abort、timeout、5秒freshnessをガードし、失敗時に代替GETを送らず停止する。PR #218はPush Run #1731でValidate / Chromium E2E / Package Extension success、PR Run #1732でValidate / Chromium E2E success（Package ExtensionはPR event条件でskip）。Squash Merge後のmain CI・ZIP確認待ち。
 - DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。PR #192でCSV列追加済み。
 - 12/9 performance JSON: 2,598 cache metric records、link/metadata cache hitsはいずれも0、cardLinkAnalysisCount / cardMetadataBuildCountは各35,009。
 - 12/10 performance JSON: 2,561 records、hitsはいずれも0、analysis/buildは各35,374。分析数と生成数が一致しており、同一カードの複数対象リンクが観測されていない条件と整合。現時点でcache不具合の根拠なし。
@@ -138,3 +138,20 @@
 - START_PURCHASE、owner変更、access block等の通常invalidationsは従来どおりcacheを破棄。
 - snapshot保存確認後かつrequestがcurrentの場合だけprefetch cacheへ登録。保存待ち中にgenerationが変わった場合、遅延callbackはcacheを再登録しない。
 - in-flight GETは引き続きAbortされるため、PR #193で再現した「dispatch済み先読みGET + 新generation preflight GET」の重複はまだ解消しない。今回は完了済みデータの再利用だけを安全に改善する。
+
+
+## 2026-12-11 P1-3 in-flight Product JSON handoff（PR #218 CI確認済み・未マージ）
+
+- Branch: `p1-3/inflight-product-json-handoff`。
+- PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218
+- Head: `5251e57f03b2f690444757989ac7eeb655971bc5`。
+- Push Run #1740: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- 選択batch candidateのHandleだけrequest gateの新generationへretag。選択外monitor requestはAbort。
+- snapshot GETのin-flight Promiseをpreflightが共有し、同一HandleのProduct JSON GETを重複dispatchしない。
+- sessionId / startedAtを照合し、requestの応答・snapshot保存完了時にもhandoff ownerを再確認。
+- 手動キャンセルとpreflight abortを元request controllerへ伝播。owner loss / generation invalidation / timeout / failure / 5秒鮮度切れでは停止し、代替Product JSON GETを発行しない。
+- 既存のVariant照合、在庫判定、5秒freshness、cart/add.js POST、cart verification、Checkout navigation、注文・決済の境界は変更なし。
+- 初回Push Run #1729はtest-batch-communication fixtureに新しいinFlight map / cancel helperが不足して失敗。fixture依存を追加した最新headでRun #1740が全成功。
+- 商品カタログ、画像、Variant ID、既存backup、Storage schemaは変更していない。テストはoffline mockのみ。
+- `productJsonInFlightHandoffCount`を性能CSVにも出力。PR #218はCI成功・Squash Merge待ち。Merge後はmainのValidate / Chromium E2E / Package ExtensionとZIP artifactを確認する。

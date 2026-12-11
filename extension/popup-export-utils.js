@@ -22,7 +22,7 @@
     "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
     "navigationFirstContentfulPaintMs", "navigationDomInteractiveMs",
     "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
-    "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount",
+    "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
     "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
     "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
