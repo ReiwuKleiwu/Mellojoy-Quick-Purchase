@@ -349,7 +349,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 | AUD-002 | 既存追跡データの保全 | 一部完了 | PR #135で新規ログのGit混入防止。既存4ファイルのPC別バックアップ・SHA-256・復元確認待ち |
 | AUD-003 | 仕様・テスト計画と実装の整合 | 完了 | PR #137・#138 |
 | AUD-004 | package.json / package-lock.json整備 | 完了 | Node.js 24 / Playwright固定、npm ci |
-| AUD-005 | 大型ファイル責務分離 | 進行中 | Content Script監視ページ判定・polling state・DOM collector adapterはPR #206〜#208でmain反映済み。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
+| AUD-005 | 大型ファイル責務分離 | 完了 | Content Script監視・DOM collector・Background監視所有者・Popup UI／Storage orchestrationの責務境界を分離・テスト済み。旧PR #174/#165を監査し、Validate入口は現状維持と判断 |
 | AUD-006 | JS構文・Manifest自動検証 | 完了 | 構文検査・依存関係検査 |
 | AUD-007 | Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | PR #226でcallback／record／inspect／text読取時間を計測、PR #234でinspect内の本文再読取を抑止、PR #236でcallback集約をfixture検証。実利用ログでcoalesce率・CPU代理指標・検知遅延を比較 |
 | AUD-008 | 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・DOM／JSON／Storage／Observer処理時間の計測列を実装済み。実利用ログのp50/p95・失敗率・検知遅延を比較してから最適化 |
@@ -502,7 +502,7 @@ npm run test:e2e
 - PR #249: Background monitor ownershipの純粋判定を専用utilityへ分離。Merge commit `73747b8cab333a9e1c17305cb29fbf0e00586147`。PR Validate / Chromium E2E、main Run #48750412136のValidate / Chromium E2E / Package Extension成功。
 - main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
 - PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183 Validate / Chromium E2E / Package Extension成功。main ZIP `0.1.9`（159,061 bytes、SHA-256 `f8099de05bd416e68cdda885d7bd4382ca48f042ece6002a0395ef37254fb1ba`）artifactを生成。
-- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。Popup Storage orchestrationはPR #255で画像割当・シリーズ編集・発見候補更新のread-modify-writeを直列化し、同時更新fixtureを追加。残作業は旧PR #174/#165の差分監査。
+- P1-2 / AUD-005の現行main責務分離は完了。Content Script監視制御・polling state・DOM collector・Background監視所有者・Popup Storage orchestrationを独立テスト付きで分離済み。旧PR #174/#165の残差分監査も完了し、追加取り込みは不要。
 
 
 ### P1-3 fresh Product JSON prefetch引継ぎ（PR #210 main反映済み・2026-12-11）
@@ -530,4 +530,4 @@ npm run test:e2e
 - `popup-series-ui.js` と `popup-image-library-ui.js` はDOM描画・イベントUIを専用moduleへ分離済み。両moduleにChrome Storage / Runtime / fetchへの直接アクセスがないことを確認。
 - `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
 - `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証済み（PR #255）。
-- `validate.mjs`の検査グループ分割は別作業として継続評価。検査条件とCI入口を維持し、今回のPRでは変更しない。
+- `validate.mjs`の検査グループ分割は評価済み。現状の検証入口・CI条件を維持する方が安全と判断し、不要な分割は行わない。
