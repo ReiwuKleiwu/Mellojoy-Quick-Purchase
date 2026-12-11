@@ -26,7 +26,7 @@
     return {
       queueMeasurementStatus,
       queueWaitMs: queueMeasurementStatus === "complete" ? queueWaitMonotonicMs : null,
-      checkoutReadyAfterQueueMs: queueMeasurementStatus === "complete"
+      checkoutReadyAfterQueueMs: queueReleasedAt !== null
         ? checkoutReadyAfterQueueMonotonicMs : null,
       checkoutRequestToReadyMs: elapsedMs(session.checkoutNavigationRequestedAt, checkoutReadyAt),
       cartVerifiedToCheckoutReadyMs: elapsedMs(session.cartVerifiedAt, checkoutReadyAt)
