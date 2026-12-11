@@ -71,7 +71,7 @@ const truncated = await api.createFailureMetric({
   response: { ...response, clone: () => ({ text: async () => longBody }) }
 });
 assert.equal(truncated.responseBodyLength, longBody.length);
-assert.equal(truncated.responseBodyClass, "html");
+assert.equal(truncated.responseBodyClass, "text");
 assert.equal(truncated.responseBodyTruncated, true);
 
 let streamCancelled = false;
