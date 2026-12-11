@@ -532,7 +532,7 @@
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
       productJsonMaxMs: null, productJsonRetryCount: 0, variantValidationMs: null, cartAddRequestMs: null,
-      preCartAddReadyMs: null, productJsonPrefetchHitCount: 0
+      preCartAddReadyMs: null, productJsonPrefetchHitCount: 0, productJsonInFlightHandoffCount: 0
     };
     try {
       if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
@@ -576,6 +576,7 @@
       const preflight = await globalThis.MellojoyBatchPurchasePreflight.prepare({
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
         assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
+        purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
         INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
         shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
