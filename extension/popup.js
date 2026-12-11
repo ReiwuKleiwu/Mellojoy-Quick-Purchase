@@ -572,9 +572,6 @@ async function updateDiscoveryResolution(item, resolution) {
 
 function renderImageLibrary(images, candidates) {
   const unassignedImages = MellojoyThumbnailUtils.pruneAssignedImages(images, candidates);
-  if (JSON.stringify(unassignedImages) !== JSON.stringify(images)) {
-    chrome.storage.local.set({ imageLibrary: unassignedImages }).catch(() => {});
-  }
   MellojoyPopupImageLibraryUI.renderImageLibrary({
     document,
     dialogs: { alert: message => window.alert(message) },
@@ -582,20 +579,14 @@ function renderImageLibrary(images, candidates) {
     candidates,
     isOfficialImageUrl: MellojoyThumbnailUtils.isOfficialImageUrl,
     onAssign: async (image, code) => {
-      const latest = await chrome.storage.local.get(["candidates", "imageLibrary"]);
-      const target = (latest.candidates || []).find(candidate => candidate.code === code);
-      if (!target) {
-        window.alert("割り当て先の商品が見つかりません。");
-        return;
-      }
-      const updated = latest.candidates.map(candidate =>
-        candidate.code === code ? MellojoyThumbnailUtils.applyManual(candidate, image) : candidate
-      );
-      await chrome.storage.local.set({
-        candidates: updated,
-        imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updated)
+      return MellojoyPopupImageLibraryStorageUtils.assignImage({
+        storage: chrome.storage.local,
+        image,
+        code,
+        thumbnailUtils: MellojoyThumbnailUtils,
+        onMissingTarget: () => window.alert("割り当て先の商品が見つかりません。"),
+        refreshPopup
       });
-      await refreshPopup();
     }
   });
 }
