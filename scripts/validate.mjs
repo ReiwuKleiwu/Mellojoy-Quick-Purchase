@@ -971,8 +971,8 @@ assert.ok(popupScript.includes("同じ商品コードが別商品または別URL
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
 assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
-assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
-assert.ok(popupScript.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
+assert.ok(popupDiscoveryUI.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
+assert.ok(popupDiscoveryUI.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
 assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ管理欄を表示すること");
 assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
