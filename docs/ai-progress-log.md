@@ -765,3 +765,29 @@ Base main: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`
 - P1-3重複GET抑止実装は未着手。PR #193のmock再現は維持。
 - P1-5過去23商品の画像欠落原因は未確定。raw responseがないため次回の実利用監査ログ待ち。
 - A041公式Product JSON全Variant照合はユーザー指示により一時保留。
+
+
+## 2026-12-11 — PR #204 Shopify URL utility分離 main反映・ZIP検証
+
+状態: Squash Merge済み・main CI成功・ZIP取得／検証済み  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/204  
+Merge commit / main SHA: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`
+
+### 変更・検証
+- `extension/shopify-url-utils.js`へ商品Handle解析とShopify Ajax path生成を分離。Content Scriptは互換wrapperを維持し、Preflightへ同じwrapperを注入。
+- Manifest先行ロード順、Validate、Manifest dependency test、A035 HTTP 404 fixture、batch communication fixture、manual cancellation fixtureを更新。
+- PR Run #1537: Validate success、Chromium E2E success、Package Extension skipped（PR event）。Push Run #1536: 3ジョブすべてsuccess。
+- main Run #1538 / run ID `48685827550`: Validate success、Chromium E2E success、Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 146,314 bytes、artifact ID `16473363041`。
+- SHA-256: `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`（GitHub artifact digestと一致）。ZIP整合性検査成功、Manifest 0.1.7、`shopify-url-utils.js`同梱確認。
+- 初回PR CIでは手動キャンセルfixtureが旧関数名を参照して失敗。marker修正後の最新headでValidate / Chromium E2E成功。
+
+### 非変更
+- Product JSON通信・retry・Abort・generation、監視周期、MutationObserver、在庫鮮度、Variant照合、cart/add.js POST、Checkout遷移、Storage schema、カタログ・画像・Variant ID・既存backupに変更なし。
+- 実ショップ・実カート・Checkout・注文・決済通信なし。
+
+### 次の作業
+- P1-2: Content Script監視制御／DOM collector呼び出し境界を調査し、状態を持たない処理から分離。
+- P1-3: 重複GET抑止実装は未着手。Abort ownership・在庫鮮度・generation guardを維持する設計が必要。
+- P1-5: 過去23商品の画像欠落原因は未確定。次回の実利用監査ログ待ち。
+- A041公式Product JSON全Variant照合はユーザー指示により一時保留。
