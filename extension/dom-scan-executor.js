@@ -23,17 +23,27 @@
 
         const mutationObservedAt = Number(input.pendingMutationObservedAt) || 0;
         const mutationRecordCount = Number(input.pendingMutationRecordCount) || 0;
+        const mutationTargetCount = Number(input.pendingMutationTargetCount) || 0;
+        const mutationAddedNodeCount = Number(input.pendingMutationAddedNodeCount) || 0;
         if (typeof input.resetMutationState === "function") input.resetMutationState();
 
+        const scanStartedAt = now();
         const collectStartedAt = performanceRef.now();
         const collectMetrics = {};
         const items = collect(documentRef, String(locationRef?.href || ""), collectMetrics);
         const collectMs = performanceRef.now() - collectStartedAt;
+        const scanCompletedAt = now();
         const force = typeof input.consumeForce === "function" ? input.consumeForce() === true : false;
         const domMutationMetrics = mutationObservedAt ? {
           domMutationObservedAt: mutationObservedAt,
-          domMutationToScanMs: Math.max(0, now() - mutationObservedAt),
-          mutationRecordCount
+          domScanStartedAt: scanStartedAt,
+          domScanCompletedAt: scanCompletedAt,
+          domMutationToScanStartMs: Math.max(0, scanStartedAt - mutationObservedAt),
+          domMutationToScanCompleteMs: Math.max(0, scanCompletedAt - mutationObservedAt),
+          domMutationToScanMs: Math.max(0, scanCompletedAt - mutationObservedAt),
+          mutationRecordCount,
+          mutationTargetCount,
+          mutationAddedNodeCount
         } : null;
 
         return {
