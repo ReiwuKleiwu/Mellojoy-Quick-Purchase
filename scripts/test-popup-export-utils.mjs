@@ -13,7 +13,13 @@ assert.equal(utils.quoteCsvCell(null), '""');
 const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
-    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, stage: "queue-waiting",\n    queueMeasurementStatus: "complete", queueTimingClock: "performance.now", queueEnteredAt: 10, queueReleasedAt: 20,\n    checkoutPageArrivedAt: 5, checkoutReadyAt: 30, purchaseSessionStartedAt: 1,\n    queueWaitMonotonicMs: 10, checkoutReadyAfterQueueMonotonicMs: 10, queueWaitMs: 10,\n    checkoutReadyAfterQueueMs: 10, queueIndicator: "queue-ja", queueEstimateText: "約1分",\n    accessChallengeIndicator: "", checkoutPageTitle: "Checkout", checkoutPageRoute: "waiting-room",\n    type: "navigation-start", hostClass: "official", routeClass: "checkout", navigationTtfbMs: 0,
+    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, stage: "queue-waiting",
+    queueMeasurementStatus: "complete", queueTimingClock: "performance.now", queueEnteredAt: 10, queueReleasedAt: 20,
+    checkoutPageArrivedAt: 5, checkoutReadyAt: 30, purchaseSessionStartedAt: 1,
+    queueWaitMonotonicMs: 10, checkoutReadyAfterQueueMonotonicMs: 10, queueWaitMs: 10,
+    checkoutReadyAfterQueueMs: 10, queueIndicator: "queue-ja", queueEstimateText: "約1分",
+    accessChallengeIndicator: "", checkoutPageTitle: "Checkout", checkoutPageRoute: "waiting-room",
+    type: "navigation-start", hostClass: "official", routeClass: "checkout", navigationTtfbMs: 0,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
     domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
     domMutationObservedAt: 4900, domScanStartedAt: 5010, domScanCompletedAt: 5020,
@@ -37,7 +43,8 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
-const performanceRows = performanceCsv.slice(1).split("\r\n");
+const performanceRows = performanceCsv.slice(1).split("\r
+");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
   performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
@@ -166,9 +173,11 @@ const auditCsv = utils.buildProductJsonAuditCsv([{
   productTitle: "Product", handle: "product-handle", variantId: 123, sku: "A001", variantTitle: "Blue"
 }, { code: "A002" }]);
 assert.ok(auditCsv.startsWith("\uFEFF"));
-const auditRows = auditCsv.slice(1).split("\r\n");
+const auditRows = auditCsv.slice(1).split("\r
+");
 assert.equal(auditRows[0], "code,name,classification,reason,availability,matchMode,productTitle,handle,variantId,sku,variantTitle");
 assert.equal(auditRows[1], '"A001","Name, with comma","proceedable","reason ""quoted""","available","variant-id","Product","product-handle","123","A001","Blue"');
 assert.equal(auditRows[2], '"A002","","","","","","","","","",""');
 assert.equal(utils.buildProductJsonAuditCsv([]), "\uFEFF" + auditRows[0]);
-process.stdout.write("Popup CSV export utility tests passed\n");
+process.stdout.write("Popup CSV export utility tests passed
+");
