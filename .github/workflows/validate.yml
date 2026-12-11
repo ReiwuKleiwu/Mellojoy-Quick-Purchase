@@ -35,7 +35,7 @@ jobs:
         run: node scripts/test-a035-product-json-404.mjs
       - name: Test bounded Product JSON retries and generation cancellation
         run: node scripts/test-product-json-retry.mjs
-      - name: Reproduce overlapping Product JSON prefetch and purchase preflight GETs
+      - name: Verify selective in-flight Product JSON handoff and cancellation
         run: node scripts/test-product-json-overlap.mjs
       - name: Test fresh Product JSON prefetch cache handoff
         run: npm run test:product-json-prefetch-cache
