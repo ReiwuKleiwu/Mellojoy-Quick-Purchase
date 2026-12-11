@@ -101,6 +101,16 @@
         domMutationToScanMs: domMetricsFresh && Number.isFinite(Number(domMetrics.domMutationToScanMs))
           ? Number(domMetrics.domMutationToScanMs) : null,
         mutationRecordCount: domMetricsFresh ? Number(domMetrics.mutationRecordCount) || 0 : 0,
+        mutationTargetCount: domMetricsFresh ? Number(domMetrics.mutationTargetCount) || 0 : 0,
+        mutationAddedNodeCount: domMetricsFresh ? Number(domMetrics.mutationAddedNodeCount) || 0 : 0,
+        domScanStartedAt: domMetricsFresh ? Number(domMetrics.domScanStartedAt) || null : null,
+        domScanCompletedAt: domMetricsFresh ? Number(domMetrics.domScanCompletedAt) || null : null,
+        domMutationToScanStartMs: domMetricsFresh && Number.isFinite(Number(domMetrics.domMutationToScanStartMs))
+          ? Number(domMetrics.domMutationToScanStartMs) : null,
+        domMutationToScanCompleteMs: domMetricsFresh && Number.isFinite(Number(domMetrics.domMutationToScanCompleteMs))
+          ? Number(domMetrics.domMutationToScanCompleteMs) : null,
+        domMutationToDetectionDispatchMs: domMetricsFresh
+          ? Math.max(0, flushAt - Number(domMetrics.domMutationObservedAt)) : null,
         sourceSnapshotCount: freshSnapshots.length,
         sourceSnapshotAgeMs: newestSnapshotAt ? flushAt - newestSnapshotAt : null,
         detectionObservedAt: newestSnapshotAt || null,
