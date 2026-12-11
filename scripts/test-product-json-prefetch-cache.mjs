@@ -32,12 +32,15 @@ assert.equal(retag(invalidWindow, 1, 2, 10, -1), 0, "不正な鮮度windowでは
 const invalidateStart = content.indexOf("function invalidateMonitorRequests(options = {})");
 const invalidateEnd = content.indexOf("\n  function visible(", invalidateStart);
 const invalidateBody = content.slice(invalidateStart, invalidateEnd);
-assert.ok(invalidateBody.includes("monitorRequestGate.invalidate()") &&
+assert.ok(invalidateBody.includes("monitorRequestGate.invalidate({ preserveRequests })") &&
+  invalidateBody.includes("preserveInFlightProductJsonHandles") &&
   invalidateBody.includes("retagFreshEntries") &&
   invalidateBody.includes("INVENTORY_FRESHNESS_WINDOW_MS"),
   "request generationを更新した後、明示指定時だけ鮮度条件付きでcacheを引き継ぐ");
-assert.ok(content.includes('invalidateMonitorRequests({ preserveFreshProductJson: true })'),
-  "一括購入開始だけfresh prefetchを引き継ぐ");
+assert.ok(content.includes("preserveFreshProductJson: true") &&
+  content.includes("preserveInFlightProductJsonHandles: handles") &&
+  content.includes("purchaseSession: { sessionId: message.sessionId, startedAt: message.sessionStartedAt }"),
+  "一括購入開始ではfresh cacheと選択Handleのin-flight requestだけを購入セッションへ引き継ぐ");
 assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
   content.includes('if (message?.type === "START_BATCH_PURCHASE"'),
   "通常購入と一括購入の開始経路を確認");
