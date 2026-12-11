@@ -20,6 +20,7 @@
     "test:popup-communication": "node scripts/test-popup-communication-ui.mjs",
     "test:popup-series-ui": "node scripts/test-popup-series-ui.mjs",
     "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
+    "test:popup-discovery-view": "node scripts/test-popup-discovery-view-utils.mjs",
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
     "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
