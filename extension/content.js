@@ -178,6 +178,11 @@
         let response = null;
         let retryCount = 0;
         let imageAudit = null;
+        let productJsonFetchMs = null;
+        let productJsonBodyReadParseMs = null;
+        let productJsonSnapshotBuildMs = null;
+        let productJsonImageAuditMs = 0;
+        let productJsonSnapshotSaveRoundTripMs = null;
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
           const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
@@ -189,6 +194,7 @@
           });
           response = fetched.response;
           retryCount = fetched.retryCount;
+          productJsonFetchMs = performance.now() - requestStartedPerfAt;
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
             throw MellojoyPurchaseNetwork.abortError
               ? MellojoyPurchaseNetwork.abortError("Product JSON先読みの所有権が失われました")
@@ -199,17 +205,27 @@
             httpError.httpStatus = response.status;
             throw httpError;
           }
+          const bodyReadParseStartedAt = performance.now();
           const product = await response.json();
+          productJsonBodyReadParseMs = performance.now() - bodyReadParseStartedAt;
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
             throw Object.assign(new Error("Product JSON先読みの所有権が失われました"), { name: "AbortError" });
           }
+          const firstImageAuditStartedAt = performance.now();
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product);
+          productJsonImageAuditMs += performance.now() - firstImageAuditStartedAt;
           const fetchedAt = Date.now();
+          const snapshotBuildStartedAt = performance.now();
           const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
             handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt
           });
+          productJsonSnapshotBuildMs = performance.now() - snapshotBuildStartedAt;
+          const finalImageAuditStartedAt = performance.now();
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product, snapshot);
+          productJsonImageAuditMs += performance.now() - finalImageAuditStartedAt;
+          const snapshotSaveStartedAt = performance.now();
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
+          productJsonSnapshotSaveRoundTripMs = performance.now() - snapshotSaveStartedAt;
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
             throw Object.assign(new Error("Product JSON先読みの所有権が失われました"), { name: "AbortError" });
@@ -225,6 +241,11 @@
           }
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
             source: "product-json-image-audit", productHandle: task.handle,
+            productJsonRequestCount: 1, productJsonRetryCount: retryCount,
+            productJsonHttpStatus: Number(response?.status) || null,
+            productJsonFetchMs, productJsonBodyReadParseMs, productJsonSnapshotBuildMs,
+            productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
+            productJsonTotalMs: durationMs,
             ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
           } }).catch(() => {});
           if (retryCount > 0) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
@@ -245,9 +266,14 @@
               productJsonSnapshotSaveErrorName: String(error?.name || "Error").slice(0, 40)
             } }).catch(() => {});
             chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
-              metrics: { source: "product-json-snapshot", productHandle: task.handle,
+              metrics: {
+                source: "product-json-snapshot", productHandle: task.handle,
                 httpStatus: Number(response?.status) || null, retryCount,
-                error: String(error?.message || error).slice(0, 180) }
+                productJsonRequestCount: 1, productJsonFetchMs, productJsonBodyReadParseMs,
+                productJsonSnapshotBuildMs, productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
+                productJsonTotalMs: performance.now() - requestStartedPerfAt,
+                error: String(error?.message || error).slice(0, 180)
+              }
             }).catch(() => {});
           }
           entry.state = "failed";
