@@ -41,9 +41,19 @@ assert.equal(objectImageAudit.productJsonRawFeaturedImageType, "object");
 assert.equal(objectImageAudit.productJsonNormalizedImagesCount, 0,
   "raw imagesがobject形式なら現行snapshot normalizerが除外することを診断で識別する");
 assert.equal(objectImageAudit.productJsonNormalizedFeaturedImagePresent, false);
+const emptyImageProduct = { ...product, images: [], featured_image: null };
+const emptyImageSnapshot = api.buildSnapshot(emptyImageProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1002
+});
+const emptyImageAudit = api.inspectImageFields(emptyImageProduct, emptyImageSnapshot);
+assert.equal(emptyImageAudit.productJsonRawImagesFieldType, "array");
+assert.equal(emptyImageAudit.productJsonRawImagesCount, 0, "空配列と未提供fieldを区別する");
+assert.equal(emptyImageAudit.productJsonRawFeaturedImageType, "null");
+assert.equal(emptyImageAudit.productJsonRawFeaturedImagePresent, false);
+assert.equal(emptyImageAudit.productJsonNormalizedImagesCount, 0);
 const missingImageProduct = { ...product, images: undefined, featured_image: undefined };
 const missingImageSnapshot = api.buildSnapshot(missingImageProduct, {
-  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1002
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1003
 });
 const missingImageAudit = api.inspectImageFields(missingImageProduct, missingImageSnapshot);
 assert.equal(missingImageAudit.productJsonRawImagesFieldType, "undefined");
