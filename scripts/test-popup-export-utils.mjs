@@ -16,7 +16,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, stage: "queue-waiting",
     queueMeasurementStatus: "complete", queueTimingClock: "performance.now", queueEnteredAt: 10, queueReleasedAt: 20,
     checkoutPageArrivedAt: 5, checkoutReadyAt: 30, purchaseSessionStartedAt: 1,
-    queueWaitMonotonicMs: 10, checkoutReadyAfterQueueMonotonicMs: 10, queueWaitMs: 10,
+    queueWaitMonotonicMs: 0, checkoutReadyAfterQueueMonotonicMs: 10, queueWaitMs: 0,
     checkoutReadyAfterQueueMs: 10, queueIndicator: "queue-ja", queueEstimateText: "約1分",
     accessChallengeIndicator: "", checkoutPageTitle: "Checkout", checkoutPageRoute: "waiting-room",
     type: "navigation-start", hostClass: "official", routeClass: "checkout", navigationTtfbMs: 0,
