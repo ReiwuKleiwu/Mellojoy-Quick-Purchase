@@ -147,4 +147,26 @@ assert.equal(refreshedManual.imageUrl, localManualImage, "catalog refresh must n
 assert.equal(refreshedManual.manualImageUrl, localManualImage, "catalog refresh must retain an existing local manual image");
 assert.equal(catalog.find(item => item.code === "A041")?.imageUrl, undefined, "A041 image remains untouched while its official verification is held");
 
+
+const emptyLocalImage = mergeCatalogCandidates([
+  { code: "A028", imageUrl: "", autoImageUrl: "" }
+], catalog).find(item => item.code === "A028");
+assert.equal(emptyLocalImage.imageUrl, catalog.find(item => item.code === "A028").imageUrl,
+  "canonical official image fills an empty image slot on an existing local candidate");
+
+const existingLocalAuto = "https://cdn.shopify.com/existing-local-auto.jpg";
+const localAutoImage = mergeCatalogCandidates([
+  { code: "A037", imageUrl: existingLocalAuto, autoImageUrl: existingLocalAuto }
+], catalog).find(item => item.code === "A037");
+assert.equal(localAutoImage.imageUrl, existingLocalAuto, "existing local auto-image must not be overwritten by canonical image data");
+
+const staleLocalAuto = "https://cdn.shopify.com/stale-a042-auto.jpg";
+const canonicalManualA042 = mergeCatalogCandidates([
+  { code: "A042", imageUrl: staleLocalAuto, autoImageUrl: staleLocalAuto }
+], catalog).find(item => item.code === "A042");
+assert.equal(canonicalManualA042.imageUrl, catalog.find(item => item.code === "A042").manualImageUrl,
+  "canonical manual assignment must replace a stale local automatic image");
+assert.equal(canonicalManualA042.manualImageUrl, catalog.find(item => item.code === "A042").manualImageUrl,
+  "canonical manual assignment must be seeded into an existing local candidate");
+
 console.log("Canonical catalog/local merge: PASS (official identity precedence, user settings preservation, custom candidates, stale field removal, idempotency)");
