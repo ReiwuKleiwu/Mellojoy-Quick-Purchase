@@ -647,3 +647,31 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/197
 ### 次
 - 最新head CIと差分を再確認し、問題がなければSquash Merge。
 - 次の小PRではカードDOM描画だけを専用Popup UI moduleへ抽出し、操作callback・Storage更新・商品登録処理はpopup.js側に残す。
+
+
+## 2026-12-11 — PR #197 Popup discovery ViewModel分離 main反映
+
+担当: ChatGPT  
+PR #197: Squash Merge済み  
+Merge commit: `c74e91272f058419e05068a8670bcec12bdb2ecb`
+
+### 検証
+- PR最新head `836df78c23c244182513c6a357d1ede5f0bf31ff` のRun #1426: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- Push Run #1424: Validate success、Chromium E2E success、Package Extension success。
+- main Run #1433 / run ID `48680617381`: Validate success、Chromium E2E success、Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 143,966 bytes、artifact ID `16472297148`、SHA-256 `8e052ed35306c7675c858effe89d02cf69f368b9b590e2bf2501ad4d25037a67`。
+
+### 変更
+- 発見候補カードのコード/商品名、在庫状態・キーワード、URL確認、コード衝突・名称一致警告のViewModel生成を `popup-discovery-view-utils.js` へ分離。
+- Popupの表示文言とrisk分類をfixture testで確認。
+- Storage / DOM / 操作handler / 購入処理は移動せず、表示用データ生成のみ。
+
+## 2026-12-11 — PR #198 Popup discovery DOM描画分離（進行中）
+
+担当: ChatGPT  
+PR: `refactor/popup-discovery-dom-ui`  
+- DOM card rendering、商品/シリーズ選択UI、入力欄、確認dialog接続を `popup-discovery-ui.js` へ分離。
+- UI moduleはChrome Storage / Runtimeへ直接アクセスせず、hold / ignore / delete / link / registerをcallbackとしてpopup.jsへ委譲。
+- Storage read/write、カタログ登録/統合、画像ライブラリ更新、tombstone、商品データ、購入判定・カート・Checkout flowはpopup.js側に維持。
+- UI fixtureで描画、空一覧、明示的な統合先選択、確認キャンセル、操作callback境界をテスト。
+- PR #198最新headのValidate / Chromium E2E / Package Extensionを確認後、Squash Merge判断。
