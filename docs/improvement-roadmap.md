@@ -27,7 +27,7 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | 当該Content Script境界分離は完了。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
+| P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage境界はPR #206〜#208・#232〜#244でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
@@ -139,13 +139,13 @@
 - [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
-- [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
-- [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
+- [x] Product JSON取得・購入進行オーケストレーションの追加分離要否を評価。Content Scriptの通信generation / in-flight handoffとBackgroundのpurchaseSession queueは状態所有者が異なるため、現行境界を維持する。中断・旧応答破棄・handoff・stale sessionは独立テスト済み（`test-monitor-network-cancellation.mjs`、Product JSON retry / handoff、purchase queue tests）。
+- [x] Backgroundの通知・通信ログ整形境界を評価。Discord payload構築・イベント重複抑止は `discord-webhook-utils.js`、navigation traceの分類・整形・sanitizationは `checkout-navigation-trace-utils.js` へ分離済み（PR #232）。残る `notifyDiscordEvent` / `addCommunicationLog` / `addPerformanceMetric` はStorage・Runtime・送信の副作用を持つためBackgroundに維持し、純粋関数の追加抽出は不要と判断。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
 - [x] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離（PR #242 Squash Merge済み。Validate / Chromium E2E / main Package Extension成功）。
-- [ ] 発見候補の削除・登録済み処理・保留／無視状態のStorage mutationを、最新Storage読み込みの専用utilityへ分離する（本PR）。
-- [ ] シリーズ名変更・削除のStorage mutationを最新状態読み込みの専用utilityへ分離する（本PR）。
+- [x] 発見候補の削除・登録済み処理・保留／無視状態のStorage mutationを、最新Storage読み込みの専用utilityへ分離（PR #243 Squash Merge済み。Validate / Chromium E2E成功）。
+- [x] シリーズ名変更・削除のStorage mutationを最新状態読み込みの専用utilityへ分離（PR #244 Squash Merge済み。Validate / Chromium E2E成功）。
 - [x] validate.mjsの分割要否を評価。現状はManifest・script load order・cross-module contractの静的統合検査で、実行動作テストはCI workflowの個別stepへ既に分離済み。共通fixtureを重複させる分割は現時点では行わず、検査責務が増えた時点で再評価する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
 
@@ -299,11 +299,11 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じpurchase sessionで記録する。
 
 ### 監視・実行制御
-- [ ] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する。
-- [ ] 監視所有者タブを一つに保ち、複数タブによる通信重複を避ける。
-- [ ] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける。
-- [ ] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない。
-- [ ] トップページと一覧ページの候補を統合する。
+- [x] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する（Popupの明示ボタンがCONFIRM_DAILY_RUN / CANCEL_DAILY_RUNを送り、Backgroundは当日dailyConfirmedDateが一致しない限り監視しない。`test-monitor-control-utils.mjs`で11:55境界・12:10終了、`test-monitor-ownership.mjs`で当日確認済み条件を検証）。
+- [x] 監視所有者タブを一つに保ち、複数タブによる通信重複を避ける（`test-monitor-ownership.mjs`で複数タブ選択・古いイベント・購入中の所有者固定・直列化を検証）。
+- [x] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける（`test-monitor-control-utils.mjs` / `test-dom-mutation-scheduler.mjs`で1秒間隔・Observer・フレーム重複抑止を検証）。
+- [x] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない（`test-monitor-network-cancellation.mjs` / Product JSON retry・handoff testsでAbort・旧応答破棄・再開後の世代分離を検証）。
+- [x] トップページと一覧ページの候補を統合する（`test-cross-page-aggregation.mjs` / `test-collection-detection.mjs`でTTL・重複排除・在庫矛盾時unknownを検証）。
 - [ ] first-seen重複発火・stock-state-change重複を抑止する。
 - [ ] サーバー時刻同期・PC時刻との差・発売時刻カウントダウンを検証する。
 
@@ -317,15 +317,15 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### ログ・診断・カタログ・画像
 - [ ] first-seenからCheckout到達／待機列通過／画面到達までの区間を計測する。Checkout区間はP1-7のキュー滞在・Checkout準備時間の分離定義を共用する。
-- [ ] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する。
-- [ ] 重要診断ログと通常性能ログを分離する。
-- [ ] 20,000件規模のログ保持・JSON/CSV出力を確認する。
+- [x] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する（`test-monitor-timing.mjs` / `test-product-json-diagnostics.mjs`でHTML通信状態・responseBytes・HTTP metadata・network failure・bounded response previewを検証）。
+- [x] 重要診断ログと通常性能ログを分離する（`test-performance-log-utils.mjs`で通常／重要枠の独立保持・統合exportを検証）。
+- [x] 20,000件規模のログ保持・JSON/CSV出力を確認する（`test-performance-log-utils.mjs` / `test-popup-export-utils.mjs`で20,000件上限・byte上限・JSON/CSV列を検証）。
 - [ ] 生のCheckout URL・Webhook秘密情報・Cookie・セッション識別子をログへ保存しない。
-- [ ] extension/catalog.jsonを商品カタログ正本として維持し、docs/product-catalog.mdと同期する。
+- [x] extension/catalog.jsonを商品カタログ正本として維持し、docs/product-catalog.mdと同期する（catalog sync・Markdown generatorのValidate testを維持）。
 - [ ] 商品コード順・親子シリーズ・枝番・公式名・Handle・URL・Variant IDの対応を維持する。
 - [ ] 未確認情報を推測で補完せず、未確認として扱う。
-- [ ] 既存画像・手動割当・登録済みURLを保護し、誤上書き・無駄な再取得をしない。
-- [ ] PC移行時にカタログ・画像・希望枠・学習済み情報・設定を保持する。
+- [x] 既存画像・手動割当・登録済みURLを保護し、誤上書き・無駄な再取得をしない（`test-thumbnails.mjs` / `test-thumbnail-collector.mjs`で手動画像保護・手動画像商品の再取得抑止・割当済み画像除外を検証）。
+- [x] PC移行時にカタログ・画像・希望枠・学習済み情報・設定を保持する（`test-backup-utils.mjs`でbackup envelope・複数PC候補統合・画像・Product JSON／HTML履歴・希望枠・設定保持を検証。AUD-002既存追跡ログの独立PC保全は別項目で継続）。
 
 ## 7. AUD監査一覧
 
