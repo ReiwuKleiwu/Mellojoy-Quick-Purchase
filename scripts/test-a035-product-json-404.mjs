@@ -2,38 +2,11 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const origin = "https://www.mellojoyjapan.com";
-const contentScript = fs.readFileSync("extension/content.js", "utf8");
+const shopifyUrlUtilsSource = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
-
-function extractFunction(source, startMarker, endMarker, label) {
-  const start = source.indexOf(startMarker);
-  const end = source.indexOf(endMarker, start);
-  assert.ok(start >= 0 && end > start, label + "を本番コードから抽出できる");
-  return source.slice(start, end).trim();
-}
-
-// 本番Content ScriptのURL解析関数をそのまま実行する。
-const handleParserSource = extractFunction(
-  contentScript,
-  "function parseOfficialProductHandle(",
-  "\n  function parseOfficialVariantId",
-  "商品ハンドル解析関数"
-);
-const parseOfficialProductHandle = new Function(
-  "location",
-  handleParserSource + "\nreturn parseOfficialProductHandle;"
-)({ origin });
-
-const ajaxPathSource = extractFunction(
-  contentScript,
-  "function shopifyAjaxPath(",
-  "\n  async function startBatchPurchase",
-  "Shopify Ajax URL生成関数"
-);
-const shopifyAjaxPath = new Function(
-  "window",
-  ajaxPathSource + "\nreturn shopifyAjaxPath;"
-)({ Shopify: { routes: { root: "/" } } });
+const shopifyUrlSandbox = {};
+new Function("globalThis", shopifyUrlUtilsSource)(shopifyUrlSandbox);
+const { parseOfficialProductHandle, shopifyAjaxPath } = shopifyUrlSandbox.MellojoyShopifyUrlUtils;
 
 const a035 = catalog.find(item => item.code === "A035");
 assert.ok(a035, "A035が商品台帳に存在する");
