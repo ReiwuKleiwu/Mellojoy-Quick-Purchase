@@ -27,7 +27,7 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage境界はPR #206〜#208・#232〜#244でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
+| P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
@@ -140,7 +140,8 @@
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
 - [x] Product JSON取得・購入進行オーケストレーションの追加分離要否を評価。Content Scriptの通信generation / in-flight handoffとBackgroundのpurchaseSession queueは状態所有者が異なるため、現行境界を維持する。中断・旧応答破棄・handoff・stale sessionは独立テスト済み（`test-monitor-network-cancellation.mjs`、Product JSON retry / handoff、purchase queue tests）。
-- [x] Backgroundの通知・通信ログ整形境界を評価。Discord payload構築・イベント重複抑止は `discord-webhook-utils.js`、navigation traceの分類・整形・sanitizationは `checkout-navigation-trace-utils.js` へ分離済み（PR #232）。残る `notifyDiscordEvent` / `addCommunicationLog` / `addPerformanceMetric` はStorage・Runtime・送信の副作用を持つためBackgroundに維持し、純粋関数の追加抽出は不要と判断。
+- [x] Backgroundの通知・通信ログ整形境界を評価。Discord payload構築・イベント重複抑止は `discord-webhook-utils.js`、navigation traceの分類・整形・sanitizationは `checkout-navigation-trace-utils.js` へ分離済み（PR #232）。残る `notifyDiscordEvent` / `addCommunicationLog` / `addPerformanceMetric` はStorage・Runtime・送信の副作用を持つためBackgroundに維持。
+- [x] Background監視所有者の純粋判定（検知送信元URL・tab ownership・owner transfer eligibility）を `background-monitor-ownership-utils.js` へ分離（PR #249）。Storage・Chrome tabs API・所有者遷移の直列化はBackground側に維持し、既存条件のfixture testを追加。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
 - [x] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離（PR #242 Squash Merge済み。Validate / Chromium E2E / main Package Extension成功）。
@@ -306,7 +307,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] トップページと一覧ページの候補を統合する（`test-cross-page-aggregation.mjs` / `test-collection-detection.mjs`でTTL・重複排除・在庫矛盾時unknownを検証）。
 - [x] first-seenの再送はBackgroundのsession storageで日本時間当日・ページ種別・商品単位に重複抑止する（`test-page-comparison.mjs`でcontent script再生成9回→永続記録1件を確認）。
 - [x] stock-state-changeは既知状態の連続2回確認を要求し、unknown・単発揺れ・元状態への復帰を無視する（`test-page-comparison.mjs`）。
-- [ ] Backgroundのpage-comparison metric check/writeを直列化し、同一商品・同一ページ・同一stockStateの5秒以内の重複だけを抑止する（本PR）。異なる状態・別ページのイベントは保持する。
+- [x] Backgroundのpage-comparison metric check/writeを直列化し、同一商品・同一ページ・同一stockStateの5秒以内の重複だけを抑止する（PR #248）。異なる状態・別ページのイベントは保持し、状態反転と5秒経過後の再イベントは許可する。
 - [ ] 実利用で報告されたstock-state-change重複の発生経路をログから特定し、同一遷移の再送か別ページ由来の正当な変化かを区別する。
 - [ ] サーバー時刻同期・PC時刻との差・発売時刻カウントダウンを検証する。
 
@@ -393,9 +394,9 @@ npm run test:e2e
 - [ ] A039の `.js?variant=...` URLがHTTP 404となった件。
 - [ ] A040の登録コードとSKU不一致時の扱い。
 - [ ] Z072-2の登録名と公式タイトル不一致時の扱い。
-- [ ] first-seenが約30秒おきに繰り返された事象。
+- [ ] PR #248後の実利用ログでfirst-seenが約30秒おきに繰り返される事象が解消しているか確認する。Backgroundのsession storage日次抑止はfixtureで検証済みだが、実機での再発有無は未確認。
 - [ ] 約4分10秒の監視中に通信エラーが2回発生した事象。
-- [ ] stock-state-changeの重複発生。
+- [ ] PR #248後の実利用ログで5秒以内の同一商品・同一ページ・同一stockState重複が再発しないか確認する。異なる状態・別ページのイベントは抑止対象外。
 - [ ] 12/11実利用で2セッション・計5商品のカート検証成功を確認。Checkout準備完了まで20分56秒／24分42秒を要し、5分目標に未達。
 - [ ] 12/11 image audit 10件でraw images 6〜11件からnormalized / stored 0件となった原因。
 - [ ] 12/11 CSVでDOM cache hitは0。対象カード内の再利用機会が存在したかを確認。
@@ -486,8 +487,10 @@ npm run test:e2e
 - PR #206: monitorable page gateをmonitor-control-utilsへ集約。Merge commit `6ff2cb53038aac7f435e9b17db1531b9f835f458`。PR Validate / Chromium E2E成功、Push Package Extension成功。main Run #1558の3ジョブ成功。
 - PR #207: polling state machineを分離。Merge commit `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。1秒間隔・既存backoff・3回連続失敗停止・cross-channel stopを維持。
 - PR #208: DOM collector adapterを分離。Merge commit `264899375f1456dacb344987154dc44170685647`。official image allowlist、visible / buttonText共有、Variant ID parser、collector cache / metrics契約を維持。
+- PR #248: Background page-comparison metric persistenceを直列化し、5秒以内の同一商品・ページ・stockState重複を抑止。状態反転・別ページ・window経過後のイベントは保持（merge commit `647e275ebd105c9b8a0790627f30447515a7dfa9`）。
+- PR #249: Background monitor ownershipの純粋判定を専用utilityへ分離。Merge commit `73747b8cab333a9e1c17305cb29fbf0e00586147`。PR Validate / Chromium E2E、main Run #48750412136のValidate / Chromium E2E / Package Extension成功。
 - main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
-- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。残作業は旧PR #174/#165の差分監査とBackground / Popup / Validateの独立候補評価。
+- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。残作業は旧PR #174/#165の差分監査とPopup Storage orchestrationの競合・順序の評価。
 
 
 ### P1-3 fresh Product JSON prefetch引継ぎ（PR #210 main反映済み・2026-12-11）
