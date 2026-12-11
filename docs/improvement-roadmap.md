@@ -27,8 +27,8 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate preparation・PR #201 DOM描画UIをmain反映済み | Storage更新・候補登録/統合handlerはpopup.js側に維持。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | PR #193 mock再現済み。PR #210で保存完了済みfresh prefetchの引継ぎをmain反映済み | 完了・5秒鮮度内のJSONだけ新generationへretag。in-flight GETは従来どおりAbortし、共有・所有権移管は別途評価 |
+| P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | P1-2の当該境界分離は完了。旧PR #174/#165の残差分とBackground / Popup / Validateの独立候補は別途評価 |
+| P1 | HTML取得・Product JSON重複GET抑止 | PR #193で重複再現、PR #210で保存済みfresh prefetch引継ぎをmain反映済み | in-flight snapshot GETとpreflight GETの共有・所有権移管は未実装。Abort ownership / 5秒鮮度 / generation guardを保つ設計を先に検証 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログで段階を確定し、object形式が確認された場合のみ正規化修正を検討 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#201 main反映済み。main Run #1512でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（145,800 bytes、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`）を取得・検証済み |
@@ -135,7 +135,7 @@
 - [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
 - [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（本PR）。
-- [ ] Content Scriptのpolling state machine・Product JSON取得・購入進行オーケストレーションの状態所有者を整理する。
+- [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。\n- [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。\n- [x] DOM collector環境adapterを分離（PR #208）。\n- [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
 - [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
 - [ ] Popupの残るUI／Storage orchestrationを責務単位で評価する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
