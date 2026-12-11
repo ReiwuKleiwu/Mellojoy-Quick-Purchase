@@ -20,7 +20,7 @@
     const link = document.createElement("a");
     link.className = "discovery-link";
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    const viewModel = viewUtils.buildDiscoveryCardViewModel(item, candidates, MellojoyDiscoveryUtils);
+    const viewModel = viewUtils.buildDiscoveryCardViewModel(item, candidates, discoveryUtils);
     link.textContent = viewModel.linkText;
     const detail = document.createElement("small");
     detail.className = "discovery-state";
