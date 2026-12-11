@@ -36,9 +36,15 @@
       throw new TypeError("MutationObserverのtarget・callback・constructorが必要です");
     }
     const observer = new MutationObserverCtor(records => {
-      if (records.some(record => isRelevantMutation(record, locationRef))) {
-        onRelevantMutations(records);
-      }
+      if (!records.some(record => isRelevantMutation(record, locationRef))) return;
+      const targetCount = new Set(records.map(record => record.target).filter(Boolean)).size;
+      const addedNodeCount = records.reduce((count, record) => count + (record.addedNodes?.length || 0), 0);
+      onRelevantMutations(records, {
+        observedAt: Date.now(),
+        recordCount: records.length,
+        targetCount,
+        addedNodeCount
+      });
     });
     observer.observe(target, OBSERVER_OPTIONS);
     return observer;
