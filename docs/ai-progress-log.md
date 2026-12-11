@@ -918,7 +918,7 @@ Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
 担当: ChatGPT  
 Branch: `p1-3/inflight-product-json-handoff`  
 PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218  
-Head: `3ebdb47515d597dbf3b930788593170c52c3a61e`
+Head: `5251e57f03b2f690444757989ac7eeb655971bc5`
 
 ### 調査・実装
 - PR #193の重複GET mockを、Abort ownership / generation / freshnessの観点で再確認。
@@ -927,7 +927,7 @@ Head: `3ebdb47515d597dbf3b930788593170c52c3a61e`
 - handoff requestはsessionId / startedAtを照合し、fetch応答後・Product JSON snapshot保存確認後にもactive purchase sessionの所有権を再確認。
 - batch preflightは既存のin-flight Promiseを共有し、同じHandleへの2回目のProduct JSON GETを送信しない。保存確認済みのProduct JSONのみを受け取り、取得時刻から5秒以内であることを再検証。
 - manual cancel / preflight controller abortを元request controllerへ伝播。owner loss / generation invalidation / timeout / network failure / ownership mismatch / freshness expiryでは停止し、代替Product JSON GETを発行しない。
-- `productJsonInFlightHandoffCount`をpurchase phase metricsに追加。
+- `productJsonInFlightHandoffCount`をpurchase phase metricsに追加し、性能CSVにも出力。
 
 ### テスト・CI
 - `scripts/test-product-json-overlap.mjs`: 選択requestのgeneration移管、選択外request Abort、Promise共有、1 GET dispatch、manual cancellation後に代替GETがないことをmock検証。
@@ -935,8 +935,8 @@ Head: `3ebdb47515d597dbf3b930788593170c52c3a61e`
 - `scripts/test-product-json-retry.mjs`: first-seen GETのretryがhandoff ownershipを守ることを確認。
 - `scripts/test-batch-communication.mjs`: harnessへin-flight map / cancel helperを追加し、本番Content Scriptの依存境界を一致。
 - 初回Push Run #1729: Validateのbatch communication fixtureがinFlight map / cancel helperを欠いて失敗。Validateの他のProduct JSON handoffテストとChromium E2E / Package Extensionは成功。
-- fixtureを修正した最新headでPush Run #1731: Validate success / Chromium E2E success / Package Extension success。
-- PR Run #1732: Validate success / Chromium E2E success / Package Extension skipped（PR event条件）。
+- fixtureを修正した最新headでPush Run #1740: Validate success / Chromium E2E success / Package Extension success。
+- PR Run #1741: Validate success / Chromium E2E success / Package Extension skipped（PR event条件）。
 
 ### 非変更・安全境界
 - 既存Product/Variant availability判定、Variant ID照合、5秒在庫鮮度、cart baseline、cart/add.js POSTの再送禁止、カート検証、Checkout navigationは変更しない。
