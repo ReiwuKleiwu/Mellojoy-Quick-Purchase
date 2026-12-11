@@ -22,7 +22,12 @@ const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message
 const cancelEnd = source.indexOf("\n  const shopifyAjaxPath", cancelStart);
 assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");
 const cancellationHelper = source.slice(cancelStart, cancelEnd).trim();
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
+const handoffCancelStart = source.indexOf("  function cancelProductJsonHandoffs(");
+const handoffCancelEnd = source.indexOf("\n  function visible(", handoffCancelStart);
+assert.ok(handoffCancelStart >= 0 && handoffCancelEnd > handoffCancelStart,
+  "Product JSON handoff cancellation helperを本番コードから抽出できる");
+const handoffCancellationHelper = source.slice(handoffCancelStart, handoffCancelEnd).trim();
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + handoffCancellationHelper + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
@@ -91,6 +96,7 @@ async function runScenario(name, options = {}) {
   const context = vm.createContext({
     monitorControl: { getState: () => monitorState },
     recentProductJsonByHandle: new Map(),
+    inFlightProductJsonByHandle: new Map(),
     monitorRequestGate: {
       getGeneration: () => 1,
       begin: expectedGeneration => ({
