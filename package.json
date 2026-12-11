@@ -24,6 +24,7 @@
     "test:popup-discovery-ui": "node scripts/test-popup-discovery-ui.mjs",
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
+    "test:polling-state": "node scripts/test-monitor-polling-state.mjs",
     "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
     "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs"
   },
