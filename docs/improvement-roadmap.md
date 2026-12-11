@@ -139,8 +139,8 @@
 - [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
-- [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
-- [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
+- [x] Product JSON取得・購入進行オーケストレーションの追加分離要否を評価。Content Scriptの通信generation / in-flight handoffとBackgroundのpurchaseSession queueは状態所有者が異なるため、現行境界を維持する。中断・旧応答破棄・handoff・stale sessionは独立テスト済み（`test-monitor-network-cancellation.mjs`、Product JSON retry / handoff、purchase queue tests）。
+- [x] Backgroundの通知・通信ログ整形境界を評価。Discord payload構築・イベント重複抑止は `discord-webhook-utils.js`、navigation traceの分類・整形・sanitizationは `checkout-navigation-trace-utils.js` へ分離済み（PR #232）。残る `notifyDiscordEvent` / `addCommunicationLog` / `addPerformanceMetric` はStorage・Runtime・送信の副作用を持つためBackgroundに維持し、純粋関数の追加抽出は不要と判断。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
 - [x] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離（PR #242 Squash Merge済み。Validate / Chromium E2E / main Package Extension成功）。
