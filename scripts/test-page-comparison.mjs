@@ -85,7 +85,7 @@ const japanDate = vm.runInNewContext(
   { Date, Intl }
 );
 const shouldRecord = vm.runInNewContext(
-  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
+  backgroundSource.slice(helperStart, helperEnd).trim() + "\nglobalThis.shouldRecordPageComparisonMetric",
   { chrome: { storage }, URL, Date, Object, String, Number, Intl, Promise, japanDate,
     pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 }
 );
@@ -122,7 +122,7 @@ const repeatedStorage = {
   }
 };
 const shouldRecordRepeated = vm.runInNewContext(
-  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
+  backgroundSource.slice(helperStart, helperEnd).trim() + "\nglobalThis.shouldRecordPageComparisonMetric",
   { chrome: { storage: repeatedStorage }, URL, Date, Object, String, Number, Intl, Promise, japanDate,
     pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 }
 );
@@ -157,7 +157,7 @@ const deltaStorage = {
 const deltaContext = { chrome: { storage: deltaStorage }, URL, Date, Object, String, Number, Math, Intl, Promise, japanDate,
   pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 };
 const shouldRecordDelta = vm.runInNewContext(
-  "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")", deltaContext
+  backgroundSource.slice(helperStart, helperEnd).trim() + "\nglobalThis.shouldRecordPageComparisonMetric", deltaContext
 );
 const deltaStart = backgroundSource.indexOf("async function buildPageComparisonDeltaMetric(");
 const deltaEnd = backgroundSource.indexOf("\nfunction japanClock(", deltaStart);
