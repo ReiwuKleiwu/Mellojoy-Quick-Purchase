@@ -313,7 +313,12 @@ try {
   assert.ok(Number.isFinite(checkoutTiming.checkoutRequestToArrivalMs), "遷移要求から画面到達までを測定する");
   assert.ok(Number.isFinite(checkoutTiming.queueStartedAt) && Number.isFinite(checkoutTiming.queuePassedAt),
     "順番待ちの開始・通過時刻を記録する");
+  assert.equal(checkoutTiming.queueMeasurementStatus, "complete",
+    "待機開始・通過の単調時計計測が揃った場合だけcompleteとする");
+  assert.equal(checkoutTiming.queueTimingClock, "performance.now");
   assert.ok(checkoutTiming.queueWaitMs >= 1000, "順番待ち経過時間を独立して測定する");
+  assert.ok(Number.isFinite(checkoutTiming.checkoutRequestToReadyMs),
+    "Checkout遷移要求から準備完了までの総区間を測定する");
   assert.ok(Number.isFinite(checkoutTiming.checkoutReadyAt) &&
     Number.isFinite(checkoutTiming.checkoutReadyAfterQueueMs) &&
     Number.isFinite(checkoutTiming.cartVerifiedToCheckoutReadyMs),
