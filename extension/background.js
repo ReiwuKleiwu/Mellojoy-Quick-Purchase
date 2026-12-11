@@ -724,15 +724,27 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_JSON_SNAPSHOT") {
+    const messageReceivedAt = performance.now();
     const task = productJsonSnapshotQueue.then(async () => {
+      const backgroundStartedAt = performance.now();
+      const productJsonSnapshotQueueWaitMs = Math.max(0, backgroundStartedAt - messageReceivedAt);
+      const storageReadStartedAt = performance.now();
       const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "monitorOwnerTabId", "productJsonSnapshots"]);
+      const productJsonSnapshotStorageReadMs = performance.now() - storageReadStartedAt;
       let senderUrl;
       try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
       if (!state.enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
           sender.tab?.id !== state.monitorOwnerTabId || senderUrl.origin !== "https://www.mellojoyjapan.com" || senderUrl.pathname !== "/") return { ok: false };
+      const snapshotSanitizeStartedAt = performance.now();
       const snapshot = MellojoyProductJsonSnapshotUtils.sanitizeSnapshotRecord(message.snapshot);
+      const productJsonSnapshotSanitizeMs = performance.now() - snapshotSanitizeStartedAt;
+      const snapshotMergeStartedAt = performance.now();
       const merged = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(state.productJsonSnapshots || [], snapshot);
+      const productJsonSnapshotMergeMs = performance.now() - snapshotMergeStartedAt;
+      const storageWriteStartedAt = performance.now();
       await chrome.storage.local.set({ productJsonSnapshots: merged.records });
+      const productJsonSnapshotStorageWriteMs = performance.now() - storageWriteStartedAt;
+      const productJsonSnapshotBackgroundMs = performance.now() - backgroundStartedAt;
       const storedEntry = merged.records.find(record => record?.handle === snapshot.handle);
       const storedVersion = storedEntry?.versions?.find(version => version?.fingerprint === snapshot.fingerprint);
       if (merged.changed) addCommunicationLog({ direction: "保存", message: "Product JSON保存 " + snapshot.title.slice(0, 64) + " / Variant " + snapshot.variants.length + "件" }).catch(() => {});
@@ -741,7 +753,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           productJsonSanitizedImagesCount: Array.isArray(snapshot.images) ? snapshot.images.length : null,
           productJsonSanitizedFeaturedImagePresent: Boolean(snapshot.featuredImage),
           productJsonStoredImagesCount: Array.isArray(storedVersion?.images) ? storedVersion.images.length : null,
-          productJsonStoredFeaturedImagePresent: Boolean(storedVersion?.featuredImage)
+          productJsonStoredFeaturedImagePresent: Boolean(storedVersion?.featuredImage),
+          productJsonSnapshotQueueWaitMs,
+          productJsonSnapshotStorageReadMs,
+          productJsonSnapshotSanitizeMs,
+          productJsonSnapshotMergeMs,
+          productJsonSnapshotStorageWriteMs,
+          productJsonSnapshotBackgroundMs
         }
       };
     });
