@@ -162,4 +162,22 @@ const oversizedVariants = Array.from({ length: 50 }, (_, index) => ({
   sku: "S".repeat(64), available: true, price: 299900
 }));
 assert.throws(() => api.sanitizeSnapshotRecord({ ...first, variants: oversizedVariants }), /保存上限/);
-console.log("Product JSON snapshot tests passed: image source / normalization audit and snapshot retention assertions.");
+
+const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+for (const field of [
+  "productJsonFetchMs", "productJsonBodyReadParseMs", "productJsonSnapshotBuildMs",
+  "productJsonImageAuditMs", "productJsonSnapshotSaveRoundTripMs", "productJsonTotalMs"
+]) {
+  assert.ok(contentSource.includes(field), field + "をProduct JSON収集側で計測する");
+}
+for (const field of [
+  "productJsonSnapshotQueueWaitMs", "productJsonSnapshotStorageReadMs",
+  "productJsonSnapshotSanitizeMs", "productJsonSnapshotMergeMs",
+  "productJsonSnapshotStorageWriteMs", "productJsonSnapshotBackgroundMs"
+]) {
+  assert.ok(backgroundSource.includes(field), field + "をBackgroundの保存処理で計測する");
+}
+assert.ok(contentSource.includes("...(saved.imageAudit || {})"),
+  "Background Storageの処理時間をContent Script側の性能ログへ引き継ぐ");
+console.log("Product JSON snapshot tests passed: image audit, retention, and processing-cost telemetry.");
