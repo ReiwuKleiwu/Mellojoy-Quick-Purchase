@@ -62,6 +62,65 @@
         : nameMatches.length ? "possible-duplicate" : "new"
     };
   }
+
+  const catalogMatchIndexInternals = new WeakMap();
+  function addIndexEntry(index, key, record) {
+    if (!key) return;
+    let entries = index.get(key);
+    if (!entries) index.set(key, entries = []);
+    entries.push(record);
+  }
+  function createCatalogMatchIndex(candidates) {
+    const records = (Array.isArray(candidates) ? candidates : []).map((candidate, order) => ({
+      candidate,
+      order,
+      urls: [...new Set([candidate?.productUrl, candidate?.url, candidate?.officialUrl].map(normalizeProductUrl).filter(Boolean))],
+      code: String(candidate?.code || "").trim().toLocaleUpperCase("en"),
+      names: [...new Set([candidate?.productTitle, candidate?.title, candidate?.name].map(normalizeName).filter(Boolean))]
+    }));
+    const byUrl = new Map(), byCode = new Map(), byName = new Map();
+    for (const record of records) {
+      for (const url of record.urls) addIndexEntry(byUrl, url, record);
+      addIndexEntry(byCode, record.code, record);
+      for (const name of record.names) addIndexEntry(byName, name, record);
+    }
+    const index = Object.freeze({ size: records.length });
+    catalogMatchIndexInternals.set(index, { byUrl, byCode, byName });
+    return index;
+  }
+  function assessCatalogCandidateWithIndex(item, index) {
+    const internals = index && catalogMatchIndexInternals.get(index);
+    if (!internals) throw new TypeError("カタログ照合インデックスが不正です");
+    const incomingUrl = normalizeProductUrl(item?.url || item?.productUrl);
+    const incomingCode = String(item?.code || "").trim().toLocaleUpperCase("en");
+    const incomingNames = [...new Set([item?.productTitle, item?.title, item?.name].map(normalizeName).filter(Boolean))];
+    const relevant = new Set();
+    const collect = (entries) => { for (const record of entries || []) relevant.add(record); };
+    collect(internals.byUrl.get(incomingUrl));
+    collect(internals.byCode.get(incomingCode));
+    for (const name of incomingNames) collect(internals.byName.get(name));
+    const matches = [];
+    for (const record of [...relevant].sort((a, b) => a.order - b.order)) {
+      const urlMatch = Boolean(incomingUrl && record.urls.includes(incomingUrl));
+      const codeMatch = Boolean(incomingCode && record.code === incomingCode);
+      const nameMatch = incomingNames.some(name => record.names.includes(name));
+      const reasons = [];
+      if (urlMatch) reasons.push("url");
+      if (codeMatch) reasons.push("code");
+      if (nameMatch) reasons.push("name");
+      if (reasons.length) matches.push({ candidate: record.candidate, reasons, urlMatch, codeMatch, nameMatch });
+    }
+    const urlMatches = matches.filter(match => match.urlMatch);
+    const codeConflicts = matches.filter(match => match.codeMatch && !match.urlMatch);
+    const nameMatches = matches.filter(match => match.nameMatch && !match.urlMatch);
+    return {
+      matches, urlMatches, codeConflicts, nameMatches,
+      status: urlMatches.length ? "already-registered"
+        : codeConflicts.length ? "code-conflict"
+        : nameMatches.length ? "possible-duplicate" : "new"
+    };
+  }
+
   function findCatalogDuplicate(item, candidates) {
     const match = findCatalogMatches(item, candidates).find(entry => entry.urlMatch);
     return match ? { ...match, reason: "url" } : null;
@@ -72,6 +131,6 @@
   }
   root.MellojoyDiscoveryUtils = {
     normalizeName, normalizeKeyword, matchKeywords, normalizeProductUrl,
-    findCatalogMatches, assessCatalogCandidate, findCatalogDuplicate, removeCatalogDuplicates
+    findCatalogMatches, assessCatalogCandidate, createCatalogMatchIndex, assessCatalogCandidateWithIndex, findCatalogDuplicate, removeCatalogDuplicates
   };
 })(typeof self !== "undefined" ? self : globalThis);
