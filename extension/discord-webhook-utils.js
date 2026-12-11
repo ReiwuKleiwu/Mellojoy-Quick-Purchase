@@ -53,7 +53,7 @@
     const label = String(event?.label || "Mellojoy通知").replace(/[\r\n]+/g, " ").slice(0, 80);
     const title = String(event?.title || "").replace(/[\r\n]+/g, " ").slice(0, 120);
     const message = String(event?.message || "").replace(/\r/g, "").slice(0, 1500);
-    const resultHeading = label === "購入完了" ? "# 脱法成功" : label === "購入失敗" ? "# 脱法失敗" : "";
+    const resultHeading = label === "購入完了" ? "# 購入成功" : label === "購入失敗" ? "# 購入失敗" : "";
     const content = ["【" + label + "】", title, message, resultHeading].filter(Boolean).join("\n").slice(0, 1900);
     return { content, allowed_mentions: { parse: [] } };
   }
