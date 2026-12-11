@@ -496,9 +496,11 @@ assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript
   "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
 assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います"), "ポップアップの監視・検知説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
-assert.ok(contentScript.includes("function isMonitorablePage(pathname, sessionStatus)"), "トップページ・商品一覧・購入対象の商品ページを監視対象として判定すること");
-assert.ok(contentScript.includes('pathname === "/"'), "公式トップページを監視対象に含めること");
-assert.ok(contentScript.includes('sessionStatus === "opening-product"'), "購入対象の商品ページは購入可能状態になるまで再確認すること");
+assert.ok(monitorControlUtils.includes("function isMonitorablePage(pathname, sessionStatus)") &&
+  contentScript.includes("MellojoyMonitorControlUtils.isMonitorablePage"),
+  "監視対象ページの判定を独立monitor-control utilityへ委譲すること");
+assert.ok(monitorControlUtils.includes('pathname === "/"'), "公式トップページを監視対象に含めること");
+assert.ok(monitorControlUtils.includes('sessionStatus === "opening-product"'), "購入対象の商品ページは購入可能状態になるまで再確認すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/"'), "監視開始時に公式トップページを開くこと");
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
