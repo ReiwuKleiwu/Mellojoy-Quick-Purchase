@@ -66,12 +66,12 @@
 
 ## 次の小分け順
 
-1. Popup発見候補カードのViewModelはPR #197で分離済み。シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199候補で分離中。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
-2. 次はカードDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
-3. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
-3. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
-4. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
-
+1. Popup発見候補カードのViewModelはPR #197で分離済み。
+2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離中。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
+3. 次はカードDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
+4. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
+5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
+6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
 ## 2026-12-10 Content Script DOM収集分離（PR #164）
 
 - `dom-product-collector.js`へ商品カード特定、商品コード・名称・在庫状態・公式画像URL・Variant ID抽出を移動。
