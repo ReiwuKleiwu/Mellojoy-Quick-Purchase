@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const utility = fs.readFileSync("extension/product-json-prefetch-cache-utils.js", "utf8");
+const content = fs.readFileSync("extension/content.js", "utf8");
+const context = vm.createContext({ Map, Number, Object });
+vm.runInContext(utility, context, { timeout: 1000 });
+const retag = context.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries;
+const product = { handle: "fresh-product", variants: [{ id: 123, available: true }] };
+const cache = new Map([
+  ["fresh", { product, generation: 7, startedAt: 1000, fetchedAt: 6000, durationMs: 20 }],
+  ["stale", { product: { handle: "stale" }, generation: 7, fetchedAt: 4999 }],
+  ["wrong-generation", { product: { handle: "old" }, generation: 6, fetchedAt: 6000 }],
+  ["future", { product: { handle: "future" }, generation: 7, fetchedAt: 7001 }],
+  ["missing-product", { generation: 7, fetchedAt: 6000 }]
+]);
+const retained = retag(cache, 7, 8, 7000, 5000);
+assert.equal(retained, 1, "鮮度5秒以内・同一旧generation・完全な商品JSONだけを保持");
+assert.equal(cache.size, 1, "古い・世代不一致・未来時刻・商品欠落entryを削除");
+assert.equal(cache.get("fresh").generation, 8, "保持entryを新generationへ引き継ぐ");
+assert.equal(cache.get("fresh").product, product, "Product JSON object自体は複製・変更しない");
+assert.equal(cache.get("fresh").fetchedAt, 6000, "在庫確認時刻を更新せず保持");
+
+const staleOnly = new Map([["old", { product: {}, generation: 8, fetchedAt: 1000 }]]);
+assert.equal(retag(staleOnly, 8, 9, 7000, 5000), 0, "5秒を超えたデータは再利用しない");
+assert.equal(staleOnly.size, 0);
+const invalidWindow = new Map([["x", { product: {}, generation: 1, fetchedAt: 10 }]]);
+assert.equal(retag(invalidWindow, 1, 2, 10, -1), 0, "不正な鮮度windowでは全件破棄");
+
+const invalidateStart = content.indexOf("function invalidateMonitorRequests(options = {})");
+const invalidateEnd = content.indexOf("\n  function visible(", invalidateStart);
+const invalidateBody = content.slice(invalidateStart, invalidateEnd);
+assert.ok(invalidateBody.includes("monitorRequestGate.invalidate()") &&
+  invalidateBody.includes("retagFreshEntries") &&
+  invalidateBody.includes("INVENTORY_FRESHNESS_WINDOW_MS"),
+  "request generationを更新した後、明示指定時だけ鮮度条件付きでcacheを引き継ぐ");
+assert.ok(content.includes('invalidateMonitorRequests({ preserveFreshProductJson: true })'),
+  "一括購入開始だけfresh prefetchを引き継ぐ");
+assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
+  content.includes('if (message?.type === "START_BATCH_PURCHASE"'),
+  "通常購入と一括購入の開始経路を確認");
+const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
+const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
+assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
+assert.ok(content.indexOf("if (!isMonitorRequestCurrent(request)) return;", saveAt) < cacheAt,
+  "generation無効化後にsnapshot完了callbackがcacheを再登録しない");
+console.log("Product JSON prefetch cache handoff tests: PASS");
+console.log("freshness / generation / completed-save gate / default invalidation verified offline.");
