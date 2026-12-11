@@ -64,7 +64,7 @@ assert.equal(external.responseHostClass, "external");
 assert.equal(external.responseRouteClass, "other");
 assert.ok(!JSON.stringify(external).includes("external-secret"));
 
-const longBody = "x".repeat(api.MAX_BODY_PREVIEW_CHARS + 100);
+const longBody = "x".repeat(api.MAX_BODY_CLASSIFY_CHARS + 100);
 const truncated = await api.createFailureMetric({
   productCode: "A035",
   requestUrl: response.url,
