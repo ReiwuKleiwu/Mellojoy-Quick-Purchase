@@ -7,15 +7,18 @@
 
 ## 最新main・CI
 
-- 最新main: `6c80d0324406dedb116621cae1a1846586abb803`（PR #215のロードマップ更新後）。
+- 最新main: `1f06606427fee4fb527df3f0782af11caa2f7eab`（PR #218 P1-3 in-flight Product JSON handoff Squash Merge後）。
 - PR #206〜#215はSquash Merge済み。PR #214でB002登録、PR #215でP1-2完了とP1-3残課題をロードマップへ反映。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。
 - PR #204 Shopify URL utility merge commit: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。
 - PR #214 B002 catalog merge commit: `2c4c9c42c7594cf7873ef947f632721e2c0d7f36`。catalog 113件。B002は `enabledForPurchase: false` / `status: 未確認`。Variant ID `51331910271216` はユーザー提供URL由来で、公式Product JSONとの独立照合は未確認。
 - PR #215 roadmap status merge commit: `6c80d0324406dedb116621cae1a1846586abb803`。docs-only。
+- PR #218 P1-3 in-flight Product JSON handoff merge commit: `1f06606427fee4fb527df3f0782af11caa2f7eab`。選択Handleだけを新generationへ移管し、in-flight Promise共有・session-bound cancel・5秒freshness guardを実装。
 - main Run #1538 / run ID `48685827550`: Validate success、Chromium E2E success、Package Extension success。
 - PR #214 merge後 main Run #1691 / run ID `48698382641`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR #218 merge後 main Run #1750 / run ID `48707604776`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- main ZIP artifact `Mellojoy-Quick-Purchase-0.1.7`: 149,777 bytes、artifact ID `16484376315`、SHA-256 `79fe211b15ae851062fb0b2e5612d5174119f7b3b76a46ec9c9f99881bd1aa53`。ZIP整合性検査成功、Manifest 0.1.7、`content.js` / `batch-purchase-preflight-utils.js` / `monitor-network-utils.js` / `popup-export-utils.js`同梱を確認。
 - 同じmain commitに対するRun #1692 / run ID `48699453301`: 3ジョブすべてsuccess。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、146,314 bytes、artifact ID `16473363041`、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP整合性検査成功、Manifest 0.1.7、`shopify-url-utils.js`同梱を確認。
 - main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
@@ -140,11 +143,11 @@
 - in-flight GETは引き続きAbortされるため、PR #193で再現した「dispatch済み先読みGET + 新generation preflight GET」の重複はまだ解消しない。今回は完了済みデータの再利用だけを安全に改善する。
 
 
-## 2026-12-11 P1-3 in-flight Product JSON handoff（PR #218 CI確認済み・未マージ）
+## 2026-12-11 P1-3 in-flight Product JSON handoff（PR #218 Squash Merge済み・main CI / ZIP確認済み）
 
 - Branch: `p1-3/inflight-product-json-handoff`。
 - PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218
-- Head: `5251e57f03b2f690444757989ac7eeb655971bc5`。
+- Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`。Merge commit: `1f06606427fee4fb527df3f0782af11caa2f7eab`。
 - Push Run #1740: Validate / Chromium E2E / Package Extensionすべてsuccess。
 - PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
 - 選択batch candidateのHandleだけrequest gateの新generationへretag。選択外monitor requestはAbort。
