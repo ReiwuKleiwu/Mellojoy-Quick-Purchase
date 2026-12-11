@@ -79,6 +79,14 @@
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   }
+  function readMonotonicNow() {
+    try {
+      const value = globalThis.performance?.now?.();
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    } catch {
+      return null;
+    }
+  }
   let queueObserved = false;
   let queueStartedMonotonicAt = null;
   let queuePassedMonotonicAt = null;
@@ -155,15 +163,15 @@
     }
     if (indicator) {
       if (checkoutReadySent) checkoutReadySent = false;
-      if (!queueObserved) queueStartedMonotonicAt = performance.now();
+      if (!queueObserved) queueStartedMonotonicAt = readMonotonicNow();
       queueObserved = true;
       sendProgress("queue-waiting", indicator, "", diagnostics);
       return;
     }
     if (queueObserved) {
       queueObserved = false;
-      queuePassedMonotonicAt = performance.now();
-      const queueWaitMonotonicMs = queueStartedMonotonicAt === null
+      queuePassedMonotonicAt = readMonotonicNow();
+      const queueWaitMonotonicMs = queueStartedMonotonicAt === null || queuePassedMonotonicAt === null
         ? null : queuePassedMonotonicAt - queueStartedMonotonicAt;
       sendProgress("queue-passed", "", "", {
         ...diagnostics,
@@ -172,8 +180,9 @@
       });
     }
     if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
-      const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null
-        ? null : performance.now() - queuePassedMonotonicAt;
+      const checkoutReadyMonotonicAt = readMonotonicNow();
+      const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
+        ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;
       sendProgress("checkout-ready", "", "", {
         ...diagnostics,
         checkoutReadyAfterQueueMonotonicMs:
