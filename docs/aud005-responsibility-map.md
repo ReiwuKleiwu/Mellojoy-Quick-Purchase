@@ -68,7 +68,7 @@
 ## 次の小分け順
 
 1. Popup発見候補カードのViewModelはPR #197で分離済み。
-2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離中。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
+2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
 3. 発見候補DOM描画はPR #201でPopup専用UI moduleへ分離。操作callback・Storage更新はpopup.js側に残す。
 4. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
 5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
