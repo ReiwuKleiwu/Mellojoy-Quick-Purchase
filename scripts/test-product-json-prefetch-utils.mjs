@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const context = vm.createContext({ Map, Number, Object, Array, String, Number });
+const context = vm.createContext({ Map, Number, Object, Array, String });
 vm.runInContext(fs.readFileSync("extension/product-json-prefetch-utils.js", "utf8"), context);
 const adopt = context.MellojoyProductJsonPrefetchUtils.adoptFreshCompletedPrefetches;
 const product = { handle: "mellojoy-sample", variants: [{ id: 123, available: true }] };
@@ -26,8 +26,12 @@ assert.equal(adopt(source, 5, 4, now, 5_000).size, 0, "generation must advance")
 assert.equal(adopt([], 4, 5, now, 5_000).size, 0, "invalid cache input safely returns empty map");
 
 const content = fs.readFileSync("extension/content.js", "utf8");
+const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 assert.ok(content.includes("monitorRequestGate.invalidate()"), "monitor request gate still invalidates and aborts old requests");
 assert.ok(content.includes("adoptFreshCompletedPrefetches("), "batch invalidation adopts only completed fresh prefetches");
 assert.ok(content.includes("preserveFreshPrefetches: true"), "only START_BATCH_PURCHASE opts into completed prefetch adoption");
 assert.ok(content.includes("cachedPrefetch?.generation === task.generation"), "late old-generation snapshot failure cannot delete an adopted new-generation cache entry");
+assert.ok(preflight.includes("prefetched.generation === currentGeneration") &&
+  preflight.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"),
+  "purchase preflight reuses only current-generation Product JSON inside the existing freshness window");
 console.log("Product JSON prefetch adoption tests passed: freshness / generation / immutable source / production wiring.");
