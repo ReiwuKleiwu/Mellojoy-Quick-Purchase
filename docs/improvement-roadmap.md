@@ -98,7 +98,7 @@
 - [x] カート追加POSTはContent Script側に残し、preflightにPOST・Checkout遷移を持たせないことを確認。
 - [x] Variant・在庫・通信失敗・キャンセル・generation guardの既存条件を維持。
 - [x] PR #191のValidate・Chromium E2Eとmain Run #1309のValidate・Chromium E2E・Package Extensionが成功。
-- [ ] 古いPR #174はpreflight以外の変更（workflow、B002対応、カタログ等）を含むため、最新mainとの差分を別途監査し、必要な変更だけ判断する。PR #174を一括でマージしない。
+- [x] 古いPR #174の残差分を最新mainと監査し、重複コードは取り込まずクローズ。B002カタログ登録はmainに存在し、個別記録のみPR #227で追加済み。workflow等の旧差分を一括マージしていない。
 
 **状態:** preflight分離自体はmain反映済み。古いPR #174の残差分確認は別作業であり、PR #191の完了を取り消すものではない。
 
@@ -133,17 +133,18 @@
 - [x] Popup発見候補カードの表示文言・照合リスク生成を、Storage / DOM / 購入処理を持たないViewModel utilityへ分離（PR #197 main反映済み）。
 - [x] シリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離（PR #199 main反映済み）。新規Candidateは `enabledForPurchase: false`。
 - [x] 候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離（PR #201）。操作callback・Storage更新・登録時再照合はpopup.js側に残す。
-- [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
-- [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
+- [x] 古いPR #174のpreflight以外の残差分を監査。B002カタログ登録はmainに存在し、個別記録のみPR #227で追加。旧コード・workflow差分は後続mainと重複するためクローズ。
+- [x] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較。`dom-mutation-observer.js` は現行mainに存在し、Manifest・CI・専用テストにも接続済みのため、旧PRの再取り込みは不要。
 - [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（本PR）。
 - [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
 - [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
-- [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
-- [ ] Popupの残るUI／Storage orchestrationを責務単位で評価する。
+- [ ] Backgroundのnavigation event formatterをpurchaseSession非依存utilityへ分離する（PR #232でCI確認中）。残る通知・通信ログの純粋整形候補は別途評価。
+- [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（本PR）。
+- [ ] シリーズ編集UI・画像割当UI・発見候補Storage orchestrationの残りを責務単位で評価し、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
-- [ ] 古いOpen PRは最新mainとの差分・重複・取り込み漏れを確認し、未確認のままマージしない。
+- [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
 
 **共通受け入れ条件:** Manifest読み込み順、状態所有権、メッセージ契約、Storage schema、監視間隔、購入フローを変えず、専用テスト・Validate・Chromium E2Eが成功する。
 
