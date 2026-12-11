@@ -1023,7 +1023,9 @@ assert.ok(popupDiscoveryUI.includes("選択した既存商品に統合"), "検�
 assert.ok(popupDiscoveryUI.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品への統合後に検出候補一覧から除外すること");
-assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
+assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
+  popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery"),
+  "新規登録結果を最新Storageへ記録し、再検出を抑止すること");
 assert.ok(popupScript.includes('onHold: item => updateDiscoveryResolution(item, "hold")'), "検出商品を保留できること");
 assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item, "ignored")'), "検出商品を対象外にできること");
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
