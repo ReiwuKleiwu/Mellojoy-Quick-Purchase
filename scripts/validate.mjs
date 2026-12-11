@@ -99,6 +99,7 @@ const popupImageLibraryStorageUtils = fs.readFileSync("extension/popup-image-lib
 const popupDiscoveryViewUtils = fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8");
 const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
 const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
+const popupDiscoveryStorageUtils = fs.readFileSync("extension/popup-discovery-storage-utils.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -207,6 +208,12 @@ assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('s
   "ポップアップで発見商品照合・ViewModelユーティリティを依存順に先に読み込むこと");
 assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && popupDiscoveryUI.includes("viewUtils.buildDiscoveryCardViewModel"),
   "発見候補カードの表示文言・照合リスクを専用ViewModel utilityから取得すること");
+assert.ok(popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery") &&
+  popupScript.includes("MellojoyPopupDiscoveryStorageUtils.updateResolution") &&
+  popupHtml.includes('<script src="popup-discovery-storage-utils.js"></script>') &&
+  popupDiscoveryStorageUtils.includes("async function removeDiscovery") &&
+  popupDiscoveryStorageUtils.includes("async function updateResolution"),
+  "発見候補の削除・登録済み処理・保留状態更新を最新Storage読み込みの専用utilityへ委譲すること");
 assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.includes("MellojoyPopupDiscoveryUI.renderDiscoveredProducts") &&
   popupDiscoveryUI.includes("preparationUtils.buildSeriesEntries") && popupDiscoveryUI.includes("preparationUtils.buildBranchOptions") &&
   popupDiscoveryUI.includes("preparationUtils.findCandidateMatches"),
