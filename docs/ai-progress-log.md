@@ -601,3 +601,25 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/194
 - 既存23商品スナップショット、カタログ画像、手動割当、登録URL、Variant ID、既存バックアップは変更していない。
 - Storage schema、購入判定、監視間隔、cart / Checkout flowも変更していない。
 - 実ショップ・実カート・Checkout・注文・決済通信なし。
+## 2026-12-11 — P1-2 Popup discovery ViewModel / candidate preparation separation
+
+担当: ChatGPT  
+ブランチ: `refactor/p1-2-content-script-orchestration`  
+状態: 実装・helper smoke test完了。PR作成前、Node 24 CI待ち。
+
+### 分離内容
+- `extension/popup-discovery-utils.js` を追加。発見候補カードViewModel、シリーズ元候補、シリーズ画像解決、枝番候補、既存候補検索、新規Candidate payload生成を副作用なしの純粋関数として集約。
+- `popup.js` はhelperを呼び出すだけにし、DOM生成・イベント結線・Storage更新・登録時の再照合／コード衝突停止は引き続きpopup.js側に保持。
+- 既存のコード衝突停止、名称重複警告、公式URL確認、シリーズ／枝番選択、公式画像URL許可判定、購入対象外の初期値を維持。
+- `popup.html` のscript orderは `discovery-utils.js` → `popup-discovery-utils.js` → `popup.js`。
+- `scripts/test-manifest-dependencies.mjs` にload order検査を追加し、`scripts/test-popup-discovery-utils.mjs` でViewModel、code conflict、name duplicate、series, branch options, matching, candidate payload, image allowlistを検証。
+- `.github/workflows/validate.yml` に専用helper test stepを追加。
+
+### 検証・非変更
+- helper smoke testはNode 22の一時検証環境でPASS。GitHub ActionsのNode 24 Validate / Chromium E2E / Package ExtensionはPR作成後に確認する。
+- Storage schema、catalog data、purchase session state、message contract、monitor interval、MutationObserver、purchase flowは変更していない。
+- 既存カタログ画像・Variant ID・バックアップは変更していない。
+
+### 次
+- PR #195を作成し、差分レビュー・Validate・Chromium E2E・Package Extensionを確認。安全が確認できればSquash Merge。
+- 次のAUD-005候補はContent Scriptの監視オーケストレーションから状態を持たない処理を分離。MutationObserver・1秒監視・generation・Abort条件は維持する。
