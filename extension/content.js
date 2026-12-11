@@ -75,34 +75,26 @@
     }
   }
   preArmCheckoutButton();
-  function officialImageUrl(image, baseUrl = location.href) {
-    const raw = image?.currentSrc || image?.src || image?.getAttribute("data-src") || "";
-    if (!raw) return "";
-    try {
-      const url = new URL(raw, baseUrl);
-      return url.protocol === "https:" &&
-        (url.hostname === "www.mellojoyjapan.com" || url.hostname.endsWith(".shopify.com"))
-        ? url.href : "";
-    } catch { return ""; }
-  }
   const parseOfficialProductHandle = (rawUrl, expectedOrigin = location.origin) =>
     globalThis.MellojoyShopifyUrlUtils.parseOfficialProductHandle(rawUrl, expectedOrigin);
   const domProductCollector = globalThis.MellojoyDomProductCollector;
+  const domProductCollectorAdapter = globalThis.MellojoyDomProductCollectorAdapter.createCollector({
+    collector: domProductCollector,
+    codeRegex: CODE_RE,
+    soldOutRegex: SOLD_OUT,
+    addLabelRegex: ADD_LABEL,
+    visible,
+    buttonText,
+    expectedOrigin: location.origin,
+    documentRef: document,
+    locationRef: location,
+    cssEscape: value => CSS.escape(value)
+  });
   function parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) {
     return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin);
   }
   function collect(root = document, pageUrl = location.href, metrics = null) {
-    return domProductCollector.collect(root, pageUrl, metrics, {
-      codeRegex: CODE_RE,
-      soldOutRegex: SOLD_OUT,
-      addLabelRegex: ADD_LABEL,
-      visible,
-      buttonText,
-      officialImageUrl,
-      expectedOrigin: location.origin,
-      documentRef: document,
-      cssEscape: value => CSS.escape(value)
-    });
+    return domProductCollectorAdapter.collect(root, pageUrl, metrics);
   }
   const { buildPageComparisonEvents } = globalThis.MellojoyPageComparisonUtils;
   const comparisonSeen = new Map();
