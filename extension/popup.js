@@ -539,22 +539,17 @@ function renderProductSeries(series, candidates) {
     series,
     candidates,
     buildEntries: buildProductSeriesEntries,
-    onRename: async (entry, name) => {
-      const latest = await chrome.storage.local.get("productSeries");
-      const current = latest.productSeries || [];
-      const updated = current.some(item => item.code === entry.code)
-        ? current.map(item => item.code === entry.code ? { ...item, name, updatedAt: Date.now() } : item)
-        : [...current, { code: entry.code, name, updatedAt: Date.now() }];
-      await chrome.storage.local.set({ productSeries: updated });
-      await refreshPopup();
-    },
-    onRemove: async entry => {
-      const latest = await chrome.storage.local.get("productSeries");
-      await chrome.storage.local.set({
-        productSeries: (latest.productSeries || []).filter(item => item.code !== entry.code)
-      });
-      await refreshPopup();
-    }
+    onRename: (entry, name) => MellojoyPopupSeriesStorageUtils.renameSeries({
+      storage: chrome.storage.local,
+      entry,
+      name,
+      refreshPopup
+    }),
+    onRemove: entry => MellojoyPopupSeriesStorageUtils.removeSeries({
+      storage: chrome.storage.local,
+      entry,
+      refreshPopup
+    })
   });
 }
 async function updateDiscoveryResolution(item, resolution) {
