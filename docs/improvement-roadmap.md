@@ -455,5 +455,5 @@ npm run test:e2e
 - request ownershipはpurchase sessionのsessionId / startedAtと照合。手動キャンセル・preflight abort・owner change / generation invalidationは元GETへ伝播する。
 - 完了時に5秒鮮度を再検証。Abort / timeout / network failure / ownership mismatch / stale resultでは代替GETを発行せず停止する。
 - 既存のVariant照合・Product/Variant availability・5秒在庫鮮度・cart/add.js POST・カート照合・Checkout処理は変更しない。
-- PR #218のPush Run #1731: Validate / Chromium E2E / Package Extension success。PR Run #1732: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
-- PRはCI確認済み・未マージ。Squash Merge後にmain CIとZIP artifactを確認する。
+- PR #218のPush Run #1740: Validate / Chromium E2E / Package Extension success。PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- `productJsonInFlightHandoffCount`を性能CSVにも追加。PRはCI確認済み・未マージ。Squash Merge後にmain CIとZIP artifactを確認する。
