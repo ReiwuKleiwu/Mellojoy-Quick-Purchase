@@ -549,30 +549,15 @@ async function refreshPopup() {
     const link = document.createElement("a");
     link.className = "discovery-link";
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    link.textContent = (item.code || "SKU未確認") + " · " + (item.name || "商品名未確認");
+    const viewModel = MellojoyPopupDiscoveryViewUtils.buildDiscoveryCardViewModel(item, candidates, MellojoyDiscoveryUtils);
+    link.textContent = viewModel.linkText;
     const detail = document.createElement("small");
     detail.className = "discovery-state";
-    const keywordNote = Array.isArray(item.matchedKeywords) && item.matchedKeywords.length
-      ? " ／ 一致キーワード：" + item.matchedKeywords.join("・") : "";
-    detail.textContent = (item.state === "available" ? "在庫あり表示を検知" : item.state === "sold-out" ? "売り切れ表示を検知" : "在庫状態は未判定") + keywordNote + " ／ 登録前の照合候補";
-    const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate(item, candidates);
+    detail.textContent = viewModel.detailText;
     const evidence = document.createElement("small");
     evidence.className = "discovery-state";
-    if (assessment.codeConflicts.length) {
-      evidence.textContent = "要確認：同じ商品コードが別URLで登録済み（" +
-        assessment.codeConflicts.map(match => match.candidate.code + " · " + match.candidate.name).join(" / ") +
-        "）。コードを確認するまで新規登録できません。";
-      evidence.dataset.risk = "code-conflict";
-    } else if (assessment.nameMatches.length) {
-      evidence.textContent = "名称一致の既存商品あり（" +
-        assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join(" / ") +
-        "）。公式URLが異なるため、同一商品か確認してください。";
-      evidence.dataset.risk = "possible-duplicate";
-    } else {
-      evidence.textContent = (item.code ? "商品コード取得済み" : "商品コード未確認") +
-        (MellojoyDiscoveryUtils.normalizeProductUrl(item.url) ? " ／ 日本公式商品URL確認済み" : " ／ 公式商品URL未確認");
-      evidence.dataset.risk = "new";
-    }
+    evidence.textContent = viewModel.evidenceText;
+    evidence.dataset.risk = viewModel.evidenceRisk;
     body.append(link, detail, evidence);
 
     const controls = document.createElement("div");
