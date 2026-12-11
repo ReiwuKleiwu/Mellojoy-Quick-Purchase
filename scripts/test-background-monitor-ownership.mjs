@@ -3,11 +3,11 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
 const utilitySource = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
-const context = { URL, Number, Array, Object, String, globalThis: null };
-context.globalThis = context;
-vm.runInNewContext(utilitySource, context);
+const utilityContext = { URL, Number, Array, Object, String, globalThis: null };
+utilityContext.globalThis = utilityContext;
+vm.runInNewContext(utilitySource, utilityContext);
 const { isAllowedDetectionSender: gate, selectMonitorOwnerTab: choose, canTransferMonitorOwner: canTransfer } =
-  context.MellojoyBackgroundMonitorOwnershipUtils;
+  utilityContext.MellojoyBackgroundMonitorOwnershipUtils;
 const idle = { status: "idle" }, opening = { status: "opening-product", tabId: 11 };
 const cases = [
   ["所有者トップ", "https://www.mellojoyjapan.com/", 11, 11, idle, true],
