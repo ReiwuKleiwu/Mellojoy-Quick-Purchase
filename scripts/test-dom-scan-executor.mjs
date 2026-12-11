@@ -158,8 +158,8 @@ const afterDuplicateMessage = dispatchMessages.filter(message => message.type ==
 assert.deepEqual(afterDuplicateMessage.items.map(item => item.code), ["A036"]);
 assert.equal(afterDuplicateMessage.metrics.duplicateSuppressedCount, 1,
   "前回送信以降に抑止した重複候補数を次の実送信へ集約する");
-assert.equal(afterDuplicateMessage.metrics.detectionDispatchAttemptCount, 3,
-  "実送信までのdispatch試行回数を集約する");
+assert.equal(afterDuplicateMessage.metrics.detectionDispatchAttemptCount, 2,
+  "前回実送信以降のdispatch試行回数を集約する");
 for (const [field, expected] of Object.entries({
   domMutationObservedAt: 4900,
   domScanStartedAt: 5010,
