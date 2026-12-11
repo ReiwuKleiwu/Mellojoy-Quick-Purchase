@@ -126,3 +126,10 @@
 - owner、generation、Abort、fetch、response policy、DOMParser、dispatchはcontent.js側に維持する。
 - dom-scan-executor.jsのページ適格性判定をmonitor-control-utilsへ注入し、判定ロジックの二重化を解消する。
 - 次の独立PR候補はDOM collector adapter。visible / buttonTextの購入側利用とVariant ID parserの共有契約を維持する。
+
+
+## 2026-12-11 DOM collector adapter調査
+
+- dom-product-collector.jsは商品カード・商品ページからの抽出、Variant ID解析、WeakMap cache / metricsを所有する。
+- dom-product-collector-adapter.jsはregex、可視性・ボタン文言関数、公式画像URL allowlist、origin、document、CSS.escapeを束ねる。
+- visible / buttonTextはCheckout・購入handlerの共通依存なのでContent Scriptに残し、adapterへ注入する。Variant ID parserのcollector exportも維持する。

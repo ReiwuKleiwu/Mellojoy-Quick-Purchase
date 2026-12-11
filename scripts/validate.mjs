@@ -21,6 +21,7 @@ const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const domProductCollectorAdapterScript = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
 const domScanSchedulerScript = fs.readFileSync("extension/dom-scan-scheduler.js", "utf8");
@@ -362,6 +363,11 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-pol
   contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
   "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
+  script.js.indexOf("dom-product-collector-adapter.js") < script.js.indexOf("content.js")) &&
+  domProductCollectorAdapterScript.includes("function createCollector") &&
+  contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
+  "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
@@ -781,7 +787,10 @@ assert.ok(contentScript.includes('pollingResponsePolicy(response.status, respons
 assert.ok(background.includes('message?.type === "MONITOR_ACCESS_BLOCKED"'), "通信条件による監視停止をバックグラウンドへ反映すること");
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
 
-assert.ok(contentScript.includes("officialImageUrl"), "公式ストア画像URLのみをサムネイルに保存すること");
+assert.ok(domProductCollectorAdapterScript.includes("function officialImageUrl") &&
+  domProductCollectorAdapterScript.includes("url.protocol === \"https:\"") &&
+  contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
+  "公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
 assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
 assert.ok(thumbnailUtils.includes("(?:A|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
