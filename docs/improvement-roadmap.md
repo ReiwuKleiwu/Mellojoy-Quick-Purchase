@@ -334,7 +334,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 重要診断ログと通常性能ログを分離する（`test-performance-log-utils.mjs`で通常／重要枠の独立保持・統合exportを検証）。
 - [x] 20,000件規模のログ保持・JSON/CSV出力を確認する（`test-performance-log-utils.mjs` / `test-popup-export-utils.mjs`で20,000件上限・byte上限・JSON/CSV列を検証）。
 - [x] 新規Checkout診断・navigation trace・backup exportでは生Checkout URL／pathname・session識別情報を保存せず、host／route classへredactする（PR #187、`test-checkout-privacy.mjs` / `test-checkout-navigation-trace.mjs`）。
-- [x] Webhook URL・Cookie・Authorization・token/session・メールアドレス・Checkout/auth URL・request/response body系フィールドが通常／重要ログ保存とJSON／CSV exportへ混入しないことを専用テストで確認（PR #252、追加edge caseは本PR）。
+- [x] Webhook URL・Cookie・Authorization（Bearer/Basic以外も含む）・token/session・メールアドレス・Checkout/auth URL・request/response body系フィールドが通常／重要ログ保存とJSON／CSV exportへ混入しないことを専用テストで確認（PR #252・#253）。
 - [x] extension/catalog.jsonを商品カタログ正本として維持し、docs/product-catalog.mdと同期する（catalog sync・Markdown generatorのValidate testを維持）。
 - [ ] 商品コード順・親子シリーズ・枝番・公式名・Handle・URL・Variant IDの対応を維持する。
 - [ ] 未確認情報を推測で補完せず、未確認として扱う。
@@ -498,8 +498,8 @@ npm run test:e2e
 - PR #208: DOM collector adapterを分離。Merge commit `264899375f1456dacb344987154dc44170685647`。official image allowlist、visible / buttonText共有、Variant ID parser、collector cache / metrics契約を維持。
 - PR #248: Background page-comparison metric persistenceを直列化し、5秒以内の同一商品・ページ・stockState重複を抑止。状態反転・別ページ・window経過後のイベントは保持（merge commit `647e275ebd105c9b8a0790627f30447515a7dfa9`）。
 - PR #249: Background monitor ownershipの純粋判定を専用utilityへ分離。Merge commit `73747b8cab333a9e1c17305cb29fbf0e00586147`。PR Validate / Chromium E2E、main Run #48750412136のValidate / Chromium E2E / Package Extension成功。
-- main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
-- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。残作業は旧PR #174/#165の差分監査とPopup Storage orchestrationの競合・順序の評価。
+- main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。\n- PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183は確認待ち。
+- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。Popup Storage orchestrationはPR #255で画像割当・シリーズ編集・発見候補更新のread-modify-writeを直列化し、同時更新fixtureを追加。残作業は旧PR #174/#165の差分監査。
 
 
 ### P1-3 fresh Product JSON prefetch引継ぎ（PR #210 main反映済み・2026-12-11）
@@ -526,5 +526,5 @@ npm run test:e2e
 
 - `popup-series-ui.js` と `popup-image-library-ui.js` はDOM描画・イベントUIを専用moduleへ分離済み。両moduleにChrome Storage / Runtime / fetchへの直接アクセスがないことを確認。
 - `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
-- `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証する（本PR）。
+- `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証済み（PR #255）。
 - `validate.mjs`の検査グループ分割は別作業として継続評価。検査条件とCI入口を維持し、今回のPRでは変更しない。
