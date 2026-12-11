@@ -100,6 +100,8 @@ assert.equal(await shouldRecord({ ...stockChange, observedAt:13000 }), false,
   "同じ商品・ページ・在庫状態の5秒以内の重複を抑止する");
 assert.equal(await shouldRecord({ ...stockChange, stockState:"sold-out", observedAt:14000 }), true,
   "別の在庫状態への正当な遷移は記録する");
+assert.equal(await shouldRecord({ ...stockChange, pageType:"collection", observedAt:11000 }), true,
+  "同じ商品でも別ページ由来の観測は独立して記録する");
 assert.equal(await shouldRecord({ ...stockChange, observedAt:15001 }), true,
   "5秒を超えた同じ状態への再遷移は記録できる");
 const concurrentStock = { ...metric, productCode:"A036", event:"stock-state-change", stockState:"available", observedAt:20000 };
@@ -107,7 +109,7 @@ const concurrentResults = await Promise.all([shouldRecord(concurrentStock), shou
 assert.equal(concurrentResults.filter(Boolean).length, 1, "同時到着した同一イベントも直列化して1件だけ記録する");
 assert.equal(await shouldRecord({ ...metric, productCode:"A040" }), true, "別商品コードは初回記録する");
 assert.equal(Object.keys(sessionState.pageComparisonMetricKeys).length, 3, "first-seenキーは同日分だけ保持する");
-assert.equal(Object.keys(sessionState.pageComparisonStockChangeKeys).length, 3,
+assert.equal(Object.keys(sessionState.pageComparisonStockChangeKeys).length, 4,
   "在庫状態変化キーは商品・ページ・状態別に保持する");
 
 // Simulate a 4m10s monitoring window with a content-script reload every 30 seconds.
