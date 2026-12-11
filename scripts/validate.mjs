@@ -121,7 +121,7 @@ assert.ok(popupScript.includes("MellojoyPopupImageLibraryUI.renderImageLibrary")
   "画像ライブラリのDOM描画を独立Popup UIモジュールへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupImageLibraryStorageUtils.assignImage") &&
   popupHtml.includes('<script src="popup-image-library-storage-utils.js"></script>') &&
-  popupImageLibraryStorageUtils.includes("async function assignImage") &&
+  popupImageLibraryStorageUtils.includes("function assignImage(args)") && popupImageLibraryStorageUtils.includes("function enqueueMutation") &&
   !popupScript.slice(popupScript.indexOf("function renderImageLibrary("), popupScript.indexOf("function renderCommunication(")).includes("chrome.storage.local.set"),
   "画像ライブラリの描画時にStorageを書き換えず、割当処理は最新状態を読み込む専用Storage utilityへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupSeriesUI.renderProductSeries") &&
@@ -131,8 +131,8 @@ assert.ok(popupScript.includes("MellojoyPopupSeriesUI.renderProductSeries") &&
 assert.ok(popupScript.includes("MellojoyPopupSeriesStorageUtils.renameSeries") &&
   popupScript.includes("MellojoyPopupSeriesStorageUtils.removeSeries") &&
   popupHtml.includes('<script src="popup-series-storage-utils.js"></script>') &&
-  popupSeriesStorageUtils.includes("async function renameSeries") &&
-  popupSeriesStorageUtils.includes("async function removeSeries"),
+  popupSeriesStorageUtils.includes("function renameSeries(args)") &&
+  popupSeriesStorageUtils.includes("function removeSeries(args)") && popupSeriesStorageUtils.includes("function enqueueMutation"),
   "シリーズ名変更・削除のStorage mutationを最新状態読み込みの専用utilityへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupCommunicationUI.renderCommunication") &&
   popupHtml.includes('<script src="popup-communication-ui.js"></script>'),
@@ -219,8 +219,8 @@ assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && pop
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery") &&
   popupScript.includes("MellojoyPopupDiscoveryStorageUtils.updateResolution") &&
   popupHtml.includes('<script src="popup-discovery-storage-utils.js"></script>') &&
-  popupDiscoveryStorageUtils.includes("async function removeDiscovery") &&
-  popupDiscoveryStorageUtils.includes("async function updateResolution"),
+  popupDiscoveryStorageUtils.includes("function removeDiscovery(args)") &&
+  popupDiscoveryStorageUtils.includes("function updateResolution(args)") && popupDiscoveryStorageUtils.includes("function enqueueMutation"),
   "発見候補の削除・登録済み処理・保留状態更新を最新Storage読み込みの専用utilityへ委譲すること");
 assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.includes("MellojoyPopupDiscoveryUI.renderDiscoveredProducts") &&
   popupDiscoveryUI.includes("preparationUtils.buildSeriesEntries") && popupDiscoveryUI.includes("preparationUtils.buildBranchOptions") &&
