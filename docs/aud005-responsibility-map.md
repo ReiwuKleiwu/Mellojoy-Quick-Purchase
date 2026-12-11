@@ -22,9 +22,10 @@
 - `popup-export-utils.js`：CSV/監査データの純粋な整形。Storage読込、Blob、ダウンロードはPopup側。
 - `popup-communication-ui.js`：通信ログのDOM描画。ログ配列とdocumentを受け取り、最新30件を降順で描画する。
 - `popup-discovery-view-utils.js`（PR #197）：発見候補カードの表示文言・照合リスクを生成する純粋ViewModel。DOM・Storage・購入処理を持たない。
-- `popup-discovery-utils.js`（PR #199候補）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
+- `popup-discovery-utils.js`（PR #199）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
+- `popup-discovery-card-ui.js`（PR #200候補）：発見候補カードのarticle / thumbnail / body / link / detail / evidence DOMを生成。document・item・ViewModelを受け取り、event handlerやStorageを持たない。
 - `official-thumbnail-collector.js`：公式画像収集の処理。
-- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補UIのDOM描画・イベント結線・Storage orchestration、画像割当UI、Popup全体のStorage orchestration。ViewModelはPR #197、candidate準備はPR #199候補で分離し、DOM描画とStorage更新は呼び出し元に残す。
+- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補カードの操作controls・イベント結線・Storage orchestration、画像割当UI、Popup全体のStorage orchestration。ViewModelはPR #197、candidate準備はPR #199、card header DOMはPR #200候補で分離し、操作callbackとStorage更新はpopup.jsに残す。
 
 ### Content Script
 
@@ -67,8 +68,9 @@
 ## 次の小分け順
 
 1. Popup発見候補カードのViewModelはPR #197で分離済み。
-2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離中。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
-3. 次はカードDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
+2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。
+3. PR #200候補でcard header DOMを専用UI moduleへ抽出中。操作controls・event handler・Storage更新はpopup.js側に残す。
+4. 次は残るcard controlsのDOM構築を小さく分離し、操作callback・Storage更新はpopup.js側に残す。
 4. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
 5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
 6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
