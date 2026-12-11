@@ -1177,10 +1177,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
         next.queueLastObservedAt = observedAt;
-        const queueStartedMonotonicMs = checkoutTimingUtils.toNonNegativeOrNull(message.queueStartedMonotonicMs);
-        if (queueStartedMonotonicMs !== null && next.queueStartedMonotonicMs == null) {
-          next.queueStartedMonotonicMs = queueStartedMonotonicMs;
-        }
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.queueIndicator = String(message.indicator || "");
         next.status = "queue-waiting";
@@ -1234,10 +1230,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
         checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs),
         queueMeasurementStatus: next.queueMeasurementStatus || "not-observed",
+        queueTimingClock: next.queueMeasurementStatus === "complete" ? "performance.now" : "unavailable",
         queueEnteredAt: checkoutTimingUtils.toFiniteOrNull(next.queueStartedAt),
         queueReleasedAt: checkoutTimingUtils.toFiniteOrNull(next.queuePassedAt),
+        checkoutPageArrivedAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutPageArrivedAt),
         checkoutReadyAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutReadyAt),
         purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+        queueWaitMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMonotonicMs),
+        checkoutReadyAfterQueueMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMonotonicMs),
         queueWaitMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMs),
         checkoutReadyAfterQueueMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMs),
         cartVerifiedToCheckoutReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.cartVerifiedToCheckoutReadyMs),
