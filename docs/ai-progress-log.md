@@ -791,3 +791,37 @@ Merge commit / main SHA: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`
 - P1-3: 重複GET抑止実装は未着手。Abort ownership・在庫鮮度・generation guardを維持する設計が必要。
 - P1-5: 過去23商品の画像欠落原因は未確定。次回の実利用監査ログ待ち。
 - A041公式Product JSON全Variant照合はユーザー指示により一時保留。
+
+
+## 2026-12-11 — P1-2 Content Script監視制御・DOM collector分離完了
+
+状態: PR #206 / #207 / #208 Squash Merge済み。main Run #1607全ジョブ成功。  
+main SHA: `264899375f1456dacb344987154dc44170685647`
+
+### PR #206 — monitorable page gate
+- `isMonitorablePage(pathname, sessionStatus)` を `monitor-control-utils.js` に集約。Content Scriptの監視poll gateとDOM scan executorが同じutilityを利用。
+- Top / opening-product / idle product / collection / checkout境界をテスト。
+- Merge commit: `6ff2cb53038aac7f435e9b17db1531b9f835f458`。PR Validate / Chromium E2E成功、main Run #1558全ジョブ成功。
+
+### PR #207 — polling state machine
+- `monitor-polling-state-utils.js` を追加し、通常pollとcollection pollのin-flight / nextAt / failureCountを別channel化。
+- network policyは `monitor-network-utils.js` に残し、owner / generation / Abort / fetch / DOMParser / dispatchはContent Script側に維持。
+- 1秒成功間隔、既存backoff、3連続失敗時停止、cross-channel stopを維持。
+- Merge commit: `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。PR Run #1584 / Push Run #1583の全ジョブ成功。
+
+### PR #208 — DOM collector adapter
+- `dom-product-collector-adapter.js` を追加し、regex / visibility / buttonText / official image URL allowlist / origin / document / CSS.escapeの環境設定を分離。
+- visible / buttonTextはCheckout・購入handlerの共有依存のためContent Scriptに残して注入。Variant ID parser、collector抽出規則、WeakMap cache / metricsを維持。
+- 既存batch communication fixtureをcollector adapter setupから独立させ、購入通信テストの実行境界を維持。
+- Merge commit: `264899375f1456dacb344987154dc44170685647`。PR Run #1606 success。Push Run #1605は初回Chromium E2EがCheckout arrival-timeout fixtureで失敗したためjob単体rerunしsuccess、Validate / Package Extensionもsuccess。
+- main Run #1607 / run ID `48692802976`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+
+### 安全確認
+- 商品カタログ、画像ライブラリ、Variant ID、既存backupは変更していない。
+- monitor interval、MutationObserver、request generation / Abort、Product JSON fetch / retry、purchaseSession、cart POST、Checkout navigationの動作を変更していない。
+- 実ショップ・実カート・注文・決済への通信なし。最終注文確定・決済は引き続きユーザー操作。
+
+### 次の優先作業
+- P1-3: PR #193のmock再現を再確認し、GET deduplicationに関わるgeneration / Abort / freshness ownershipを監査。証明可能な範囲だけ別PR化。
+- P1-5: 次回実利用ログでraw → normalized → sanitized → storedを比較し、画像欠落原因を確定。過去23件はraw response未保存のため未確定。
+- P1-4: DOM cache hitの実利用値を確認し、0を即不具合と断定しない。
