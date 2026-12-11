@@ -56,7 +56,7 @@ const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
 assert.ok(content.indexOf("if (!isProductJsonSnapshotRequestCurrent(entry))", saveAt) < cacheAt &&
-  content.includes("request.isInvalidated() && !request.controller.signal.aborted"),
+  content.includes("!request.isInvalidated() && !request.controller.signal.aborted"),
   "所有権を失ったcallbackやAbort後のcallbackはcacheを再登録しない");
 console.log("Product JSON prefetch cache handoff tests: PASS");
 console.log("freshness / generation / completed-save gate / default invalidation verified offline.");
