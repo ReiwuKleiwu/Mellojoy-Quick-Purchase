@@ -1,16 +1,19 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-const source = fs.readFileSync("extension/background.js", "utf8");
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+const utilitySource = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
+const utilityContext = { URL, Number, Array, Object, String, globalThis: null };
+utilityContext.globalThis = utilityContext;
+vm.runInNewContext(utilitySource, utilityContext);
+const { isAllowedDetectionSender: gate, selectMonitorOwnerTab: choose, canTransferMonitorOwner: canTransfer } =
+  utilityContext.MellojoyBackgroundMonitorOwnershipUtils;
 function extract(startText, endText, label) {
-  const start = source.indexOf(startText), end = source.indexOf(endText, start);
+  const start = backgroundSource.indexOf(startText), end = backgroundSource.indexOf(endText, start);
   assert.ok(start >= 0 && end > start, label + "を本番コードから取得できる");
-  return source.slice(start, end).trim();
+  return backgroundSource.slice(start, end).trim();
 }
-const gate = vm.runInNewContext("(" + extract("function isAllowedDetectionSender(", "\nfunction japanDate(", "検知送信元ゲート") + ")", { URL });
-const choose = vm.runInNewContext("(" + extract("function selectMonitorOwnerTab(", "\nfunction canTransferMonitorOwner(", "所有者選択") + ")", { Number, Array });
-const canTransfer = vm.runInNewContext("(" + extract("function canTransferMonitorOwner(", "\nasync function applyMonitorOwner(", "所有者引継ぎ条件") + ")", {});
-const makeSerial = vm.runInNewContext("(" + extract("function createSerialExecutor()", "\nconst runMonitorOwnerTransition", "直列実行器") + ")", { Promise });
+const makeSerial = vm.runInNewContext("(" + extract("function createSerialExecutor()", "\\nconst runMonitorOwnerTransition", "直列実行器") + ")", { Promise });
 const idle = { status: "idle" }, opening = { status: "opening-product", tabId: 11 };
 const cases = [
   ["所有者トップ", "https://www.mellojoyjapan.com/", 11, 11, idle, true],
