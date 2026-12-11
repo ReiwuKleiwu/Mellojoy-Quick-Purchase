@@ -38,6 +38,7 @@
   function buildDiscoveryListViewModel(discoveries, candidates, discoveryUtils) {
     const rank = { "code-conflict": 0, "possible-duplicate": 1, new: 2 };
     const source = Array.isArray(discoveries) ? discoveries : [];
+    if (!source.length) return { items: [], counts: { codeConflict: 0, possibleDuplicate: 0, noExistingMatch: 0 }, totalCount: 0 };
     const matchIndex = typeof discoveryUtils.createCatalogMatchIndex === "function" &&
       typeof discoveryUtils.assessCatalogCandidateWithIndex === "function"
       ? discoveryUtils.createCatalogMatchIndex(candidates) : null;
