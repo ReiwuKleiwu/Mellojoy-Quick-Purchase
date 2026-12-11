@@ -65,7 +65,7 @@
 
 ## 次の作業順
 
-1. P1-3: PR #193で同一URLへのGET dispatch 2回を本番request gate／retry utilityのmockで再現済み。重複抑止の実装は未着手。Abort ownership・在庫鮮度・generation guardを保てる設計だけ別PRで検討する。
+1. P1-3: PR #193でin-flight先読みGETのAbort後に同一URLのpreflight GETが再dispatchされる条件をmock再現済み。PR #210で保存完了済み・5秒以内のprefetch JSONをbatch開始時に新generationへ引き継ぐ部分改善を実装中。in-flight requestの共有・Abort所有権移管は未実装で、別途安全性を監査する。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
 3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
@@ -119,3 +119,12 @@
 - P1-3: PR #193のmock再現を再確認し、既存GETのgeneration / Abort / freshness ownershipを監査。追加の重複抑止は実通信回数・在庫鮮度・キャンセル順序の契約をfixtureで証明できる範囲だけ実施。
 - P1-5: 次回実利用ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落原因を確定。raw応答がない過去ログから原因を推測しない。
 - P1-4: 実利用ログのDOM cache hit値を確認し、0を即不具合と断定しない。
+
+
+## 2026-12-11 P1-3 fresh Product JSON prefetch引継ぎ（PR準備中）
+
+- Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`。
+- START_BATCH_PURCHASEだけ `invalidateMonitorRequests({ preserveFreshProductJson: true })` を指定し、旧generationのcache entryから同一旧generation・5秒鮮度内・Product JSON objectありのentryだけを新generationへretagする。
+- START_PURCHASE、owner変更、access block等の通常invalidationsは従来どおりcacheを破棄。
+- snapshot保存確認後かつrequestがcurrentの場合だけprefetch cacheへ登録。保存待ち中にgenerationが変わった場合、遅延callbackはcacheを再登録しない。
+- in-flight GETは引き続きAbortされるため、PR #193で再現した「dispatch済み先読みGET + 新generation preflight GET」の重複はまだ解消しない。今回は完了済みデータの再利用だけを安全に改善する。
