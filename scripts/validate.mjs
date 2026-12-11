@@ -980,7 +980,7 @@ assert.ok(popupScript.includes("buildProductGroups(candidates, productSeries)"),
 assert.ok(popupScript.includes("state.productSeries || []"), "ローカル親シリーズ一覧を検索UIへ渡すこと");
 assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
 assert.ok(popupScript.includes('商品カタログから削除'), "登録済み商品を確認付きで削除できること");
-assert.ok(popupScript.includes('履歴から削除'), "新商品検出履歴を削除できること");
+assert.ok(popupDiscoveryUI.includes('履歴から削除'), "新商品検出履歴を削除できること");
 assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 
@@ -988,12 +988,12 @@ assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts |
 assert.ok(popupScript.includes('const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key)'), "新規登録・親シリーズ登録済み候補を一覧から除去すること");
 assert.ok(popupScript.includes('const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500)'), "解決済み候補を再検出しても一覧に復活させないこと");
 
-assert.ok(popupScript.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
-assert.ok(popupScript.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
-assert.ok(popupScript.includes("const seriesImage = code =>"), "親シリーズ候補に子商品のサムネイルを表示すること");
-assert.ok(popupScript.includes("const manualBranch = document.createElement(\"input\")"), "枝番を手入力できること");
-assert.ok(popupScript.includes("const branchSelect = document.createElement(\"select\")"), "枝番をプルダウンから選択できること");
-assert.ok(popupScript.includes("const textureChoices ="), "種類・手触りを候補から選べること");
+assert.ok(popupDiscoveryUI.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
+assert.ok(popupDiscoveryUI.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
+assert.ok(popupDiscoveryUI.includes("const seriesImage = code =>"), "親シリーズ候補に子商品のサムネイルを表示すること");
+assert.ok(popupDiscoveryUI.includes("const manualBranch = document.createElement(\"input\")"), "枝番を手入力できること");
+assert.ok(popupDiscoveryUI.includes("const branchSelect = document.createElement(\"select\")"), "枝番をプルダウンから選択できること");
+assert.ok(popupDiscoveryUI.includes("const textureChoices ="), "種類・手触りを候補から選べること");
 assert.ok(popupScript.includes("markDiscoveryRegistered(latest.discoveredProducts || [], item, \"registered\")"), "新規登録後に検出商品を一覧から除外すること");
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
