@@ -50,11 +50,11 @@ assert.ok(purchaseContentScript &&
   preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
   "購入前読み取り処理を独立モジュールとしてcontent.jsより先に読み込むこと");
 assert.ok(preflightScript.includes("^(?:A|B|D|Z)\\d{3}") &&
-  !preflightScript.includes("A|B|D|Z") &&
+  !preflightScript.includes("A|D|Z") &&
   !preflightScript.includes("cart/add.js") &&
   !preflightScript.includes('method: "POST"') &&
   contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'),
-  "PreflightはA/D/Zの商品を読み取り専用で照合し、カート追加POSTはContent Scriptに残すこと");
+  "PreflightはA/B/D/Zの商品を読み取り専用で照合し、カート追加POSTはContent Scriptに残すこと");
 assert.ok(contentScript.includes("manualCancelRequested") &&
   contentScript.includes("preflightController.abort()") &&
   contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
@@ -1015,7 +1015,7 @@ assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
-assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
+assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A/B/D/Z系の枝番付き個別商品コードを受け付けること");
 assert.ok(popupDiscoveryUI.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
 assert.ok(popupDiscoveryUI.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
