@@ -41,7 +41,7 @@
     const session = state.purchaseSession || { status: "idle" };
     const clock = japanClock();
     const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
-    return withinWindow && isMonitorablePage(location.pathname, session.status) &&
+    return withinWindow && globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) &&
       !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
   }
   function invalidateMonitorRequests() {
@@ -103,10 +103,6 @@
       documentRef: document,
       cssEscape: value => CSS.escape(value)
     });
-  }
-  function isMonitorablePage(pathname, sessionStatus) {
-    return pathname === "/" ||
-      (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
   const { buildPageComparisonEvents } = globalThis.MellojoyPageComparisonUtils;
   const comparisonSeen = new Map();
@@ -863,7 +859,7 @@
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
-      if (!monitorControl.isOwner() || !withinWindow || !isMonitorablePage(location.pathname, session.status) ||
+      if (!monitorControl.isOwner() || !withinWindow || !globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           pollInFlight || Date.now() < nextPollAt) return;
 

@@ -70,7 +70,7 @@
 1. Popup発見候補カードのViewModelはPR #197で分離済み。
 2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
 3. 発見候補DOM描画はPR #201でPopup専用UI moduleへ分離。操作callback・Storage更新はpopup.js側に残す。
-4. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
+4. Content Scriptの監視対象ページ判定をmonitor-control-utilsへ分離済み。本PRで境界テストを追加。次はpolling state machineとDOM collector adapterの契約を調査し、MutationObserver・1秒監視・generation・Abort・購入状態所有権を維持する。
 5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
 6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
 ## 2026-12-10 Content Script DOM収集分離（PR #164）
@@ -109,3 +109,12 @@
 - PR #204 merge commit `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。PR Validate / Chromium E2E成功、main Run #1538の3ジョブ成功。
 - Artifact `Mellojoy-Quick-Purchase-0.1.7` 146,314 bytes、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`、ZIP test成功。
 - 次の責務分離候補はContent Script監視制御／DOM collector呼び出し境界。monitor interval、MutationObserver、generation、Abort、購入状態所有権は維持。
+
+
+## 2026-12-11 Content Script監視ページ判定の分離（PR準備中）
+
+- `isMonitorablePage(pathname, sessionStatus)` を `monitor-control-utils.js` に集約し、Content Scriptの監視リクエスト判定とpolling gateから参照。
+- Topは監視対象、商品ページは `opening-product` のみ対象。collection / checkout / idleの商品ページは対象外。
+- `test-monitor-control-utils.mjs` に5つの境界条件を追加。
+- timer、MutationObserver、generation / Abort、fetch、dispatch、購入処理、cart POST、Checkout、Storage schemaは変更しない。
+- 静的な依存・副作用調査は `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md` を参照。

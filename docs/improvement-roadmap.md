@@ -134,7 +134,8 @@
 - [x] 候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離（PR #201）。操作callback・Storage更新・登録時再照合はpopup.js側に残す。
 - [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
-- [ ] Content ScriptのMutationObserver・Product JSON取得・購入進行オーケストレーションの状態所有者を整理する。
+- [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（本PR）。
+- [ ] Content Scriptのpolling state machine・Product JSON取得・購入進行オーケストレーションの状態所有者を整理する。
 - [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
 - [ ] Popupの残るUI／Storage orchestrationを責務単位で評価する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
@@ -369,7 +370,7 @@ npm run test:e2e
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
 2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
 3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
-4. **P1-2はPR #197 / #199 / #201 / #204までmain反映済み。** ViewModel・candidate preparation・DOM UIに加え、PR #204でShopify URL純粋utilityを分離。Content Script / Preflightの両方から利用し、Manifest依存順・A035日本語Handle・locale root・batch communication / manual cancel fixtureを検証。main Run #1538のValidate / Chromium E2E / Package Extension成功。次はContent Script監視制御／DOM collector呼び出し境界を小さく調査する。
+4. **P1-2はPR #197 / #199 / #201 / #204までmain反映済み。** ViewModel・candidate preparation・DOM UIに加え、PR #204でShopify URL純粋utilityを分離。Content Script / Preflightの両方から利用し、Manifest依存順・A035日本語Handle・locale root・batch communication / manual cancel fixtureを検証。main Run #1538のValidate / Chromium E2E / Package Extension成功。次は監視対象ページ判定をmonitor-control-utilsへ集約。polling state machineとDOM collector adapterの境界調査を継続する。
 5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
@@ -394,3 +395,11 @@ npm run test:e2e
 - main Run #1538: Validate / Chromium E2E / Package Extension success。
 - Artifact: `Mellojoy-Quick-Purchase-0.1.7`、146,314 bytes、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP test成功。
 - 次のP1-2はContent Script監視制御／DOM collector境界の静的処理を候補にする。監視間隔・generation・Abort・購入状態所有権を変えない。
+
+
+### P1-2 Content Script監視ページ判定の分離（2026-12-11）
+
+- `isMonitorablePage(pathname, sessionStatus)` を `monitor-control-utils.js` へ移動し、content.jsから共通utilityを参照。
+- Top / 商品ページopening-product / 商品ページidle / collection / checkoutの境界テストを追加。
+- MutationObserver、1秒interval、request gate / generation / Abort、Product JSON取得、dispatch、購入handler、cart POST、Checkout、Storage schemaは変更しない。
+- 詳細調査: `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md`。

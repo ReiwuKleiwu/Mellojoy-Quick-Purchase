@@ -18,6 +18,11 @@
       isPurchaseInProgress(state?.purchaseSession);
   }
 
+  function isMonitorablePage(pathname, sessionStatus) {
+    return pathname === "/" ||
+      (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
+  }
+
   function createMonitorControl(options = {}) {
     let state = { ...(options.initialState || {}) };
     const setIntervalFn = options.setIntervalFn || setInterval;
@@ -62,6 +67,7 @@
     createMonitorControl,
     isWithinMonitoringWindow,
     isPurchaseInProgress,
-    isMonitoringActive
+    isMonitoringActive,
+    isMonitorablePage
   });
 })();
