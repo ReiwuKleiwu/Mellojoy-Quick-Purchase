@@ -1048,3 +1048,15 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 1. PR #257のValidate / Chromium E2Eと変更差分を独立確認する。PRイベント条件でskipされたjobはsuccess扱いしない。
 2. CI成功後、表示順がコード衝突・名称一致・その他であり、同一区分内の順序が保持され、登録・購入callback境界が従来どおりであることを再確認する。
 3. ユーザー承認後にSquash Mergeを判断する。実機待ち項目は引き続き保留。
+
+
+## 2026-12-11 — PR #257 CI修正・再検証結果
+
+- PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257。Base main `4689c61dc434103e5872251d1d3c3c993aa283c1`。機能実装commit `578a201ca26b0b13e2498e4dfd72df85048de6d3`。
+- 初回Push Run #2198 / `48787292930` とPR Run #2199 / `48787390087` はValidateの「Validate manifest and product catalog」で失敗。Node.js `v24.22.3` / npm `11.19.1`。ログで `scripts/validate.mjs` が旧 `viewUtils.buildDiscoveryCardViewModel` 直接呼び出しを要求していることを確認。
+- Validate契約を `buildDiscoveryListViewModel` と `priorityLabel` を確認する内容へ更新（commit `dc090f52f55c703f2d8cf94ed41605101a94cf55`）。このheadのPR Run #2201 / `48787944798` ではValidate契約は通過したが、専用UI testが空候補renderでもview utilityを必要とするfixture境界で失敗。ログで `viewUtils.buildDiscoveryListViewModel is not a function` を確認。
+- 空配列の場合はhostをclearした後に早期returnし、空候補描画でViewModel依存を呼ばない従来境界を維持（commit `85b50a3acedfbc75f2dc5660b9f6eef9e6b59fe7`）。
+- 最終機能commitのPush Run #2204 / `48788216648`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2205 / `48788224783`: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。Node.js `v24.22.3` / npm `11.19.1`。
+- Validateは77 stepsすべてsuccess。Popup discovery ViewModelテスト、UI / callback boundaryテスト、既存Discovery utility・Storage orchestrationテストもsuccess。
+- PRはDraft / Open / mergeable。ユーザー承認前のSquash Mergeは行わない。
+- 非変更: 商品カタログ、画像、Variant ID、Storage schema、ログ・バックアップ、monitor/network/purchase flow。実ショップ・カート・Checkout・注文・決済への通信なし。実機表示確認は未実施。

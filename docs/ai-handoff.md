@@ -10,12 +10,13 @@
 - 最新main基準: `4689c61dc434103e5872251d1d3c3c993aa283c1`（PR #256 Squash Merge後）。main Run #2196 / `48777588688` はValidate・Chromium E2E・Package Extensionすべてsuccess。
 - 現在の独立UI作業: 商品発見候補の照合リスク別表示優先順位。実機待ち項目は保留。
 - Branch: `ui/discovery-risk-priority-display-20261211`。
-- PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open、base `main`、base SHA `4689c61dc434103e5872251d1d3c3c993aa283c1`）。
-- 実装commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`。
-- 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用である旨を表示する。
+- PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open / mergeable、base `main`、base SHA `4689c61dc434103e5872251d1d3c3c993aa283c1`）。
+- 機能実装・修正commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`（表示優先順位）、`dc090f52f55c703f2d8cf94ed41605101a94cf55`（Validate静的契約更新）、`85b50a3acedfbc75f2dc5660b9f6eef9e6b59fe7`（空候補描画境界維持）。
+- 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用の注記を表示する。
+- 最終機能commit `85b50a3` のPush Run #2204 / `48788216648`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2205 / `48788224783`: Validate / Chromium E2E success、Package Extension skipped（PRイベント条件）。Node.js `v24.22.3` / npm `11.19.1`。
+- 初回CIの失敗は、旧Validate静的文字列契約と、空候補時にview utilityが不要なfixtureでも呼ばれる点。前者は新しいList ViewModel契約に更新、後者は空配列の早期returnで従来の空描画境界を維持し、最新CIで解消を確認。
 - 受け入れ境界: 自動統合・自動登録・購入対象への追加なし。Storage・監視・通信・Variant照合・購入処理は変更しない。既存カタログ・画像・Variant ID・ログ・バックアップは変更しない。
-- PR #257のPush Run #2198 / `48787292930` とPR Run #2199 / `48787390087` は検証中。Node.js 24を使うworkflowで、専用ViewModel/UIテストを含むValidateとChromium E2Eの完了を待つ。Package ExtensionはPRイベント条件でskipされる可能性があるため、結果を個別に記録する。
-- 次の操作: PR差分・CIを独立確認し、問題がなければユーザー承認後にSquash Mergeを判断する。現時点ではマージしない。
+- 次の操作: PR差分・CIの独立レビュー後、ユーザー承認を得てSquash Mergeを判断する。現時点ではDraftのまま、マージしない。
 
 ## 最新main・CI
 
