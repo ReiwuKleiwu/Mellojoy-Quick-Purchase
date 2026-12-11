@@ -52,7 +52,7 @@ assert.ok(preflight.includes("prefetched.generation === currentGeneration") &&
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
-assert.ok(content.indexOf("if (!isMonitorRequestCurrent(request)) return;", saveAt) < cacheAt,
+assert.ok(content.indexOf("if (!isMonitorRequestCurrent(request)) throw", saveAt) < cacheAt,
   "generation無効化後にsnapshot完了callbackがcacheを再登録しない");
 console.log("Product JSON prefetch cache handoff tests: PASS");
 console.log("freshness / generation / completed-save gate / default invalidation verified offline.");
