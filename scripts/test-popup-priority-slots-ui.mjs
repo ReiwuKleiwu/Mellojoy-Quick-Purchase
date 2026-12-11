@@ -136,20 +136,31 @@ await groupSelect.listeners.change();
 assert.equal(groupSelect.value, "A002", "accepted group selection remains selected");
 assert.equal(groupSelect.validityMessage, "", "successful group selection clears validation");
 
-variant.value = "A001-2";
-await variant.listeners.change();
-assert.equal(variant.value, "A001-1", "rejected Variant selection restores the previous value");
-assert.equal(variant.validityMessage, "duplicate variant");
-assert.equal(variant.reportValidityCount, 1);
-assert.deepEqual(groupCalls.at(-1), {
-  index: 0, groupCode: "A002", variantCode: "A001-2", previousVariantCode: "A001-1"
+const variantDocument = new DocumentFixture();
+const variantCalls = [];
+ui.renderPrioritySlots({
+  ...options,
+  document: variantDocument,
+  host: variantDocument.host,
+  slots: [{ groupCode: "A001", variantCode: "A001-1" }],
+  onGroupChange: async () => ({ ok: true }),
+  onVariantChange: async value => { variantCalls.push(value); return variantResult; }
+});
+const variantControl = findAll(variantDocument.host, node => node.className === "priority-variant")[0];
+variantControl.value = "A001-2";
+await variantControl.listeners.change();
+assert.equal(variantControl.value, "A001-1", "rejected Variant selection restores the previous value");
+assert.equal(variantControl.validityMessage, "duplicate variant");
+assert.equal(variantControl.reportValidityCount, 1);
+assert.deepEqual(variantCalls.at(-1), {
+  index: 0, groupCode: "A001", variantCode: "A001-2", previousVariantCode: "A001-1"
 });
 
 variantResult = { ok: true };
-variant.value = "A001-2";
-await variant.listeners.change();
-assert.equal(variant.value, "A001-2", "accepted Variant selection remains selected");
-assert.equal(variant.validityMessage, "", "successful Variant selection clears validation");
+variantControl.value = "A001-2";
+await variantControl.listeners.change();
+assert.equal(variantControl.value, "A001-2", "accepted Variant selection remains selected");
+assert.equal(variantControl.validityMessage, "", "successful Variant selection clears validation");
 
 assert.throws(() => ui.renderPrioritySlots({}), /dependencies are required/,
   "missing UI dependencies are rejected");
