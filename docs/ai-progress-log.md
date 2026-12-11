@@ -835,4 +835,5 @@ main SHA: `264899375f1456dacb344987154dc44170685647`
 - 同一batch内のhandle Promise共有、5秒の在庫鮮度、購入側request generation / Abort ownership、404時のみHTML fallbackは維持。
 - 専用テストでfresh / stale / future / generation mismatch / invalid record / cache immutability / production wiringを確認。既存PR #193のin-flight重複fixtureは維持し、in-flight時はAbort後に購入側GETがdispatchされることを引き続き検証。
 - 変更対象: Content Scriptのcache引継ぎ境界、Manifest、Validate、専用テスト、CI、ロードマップ・handoff・progress log。商品カタログ、画像、Variant ID、Storage schema、polling interval、cart POST、Checkout、注文・決済は変更なし。
-- 実ショップ・実カート・Checkout・注文・決済への通信なし。CI結果はPR後に追記する。
+- PR #211 Run #1639（head `551680bfab135df7bbaef25bc8c94e3ffb02337d`）: Validate success / Chromium E2E success / Package Extension skipped（PR event条件）。Validate内の新規専用テスト・既存in-flight overlap testを含む全step success。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。main merge後にmain CIとartifactを確認する。
