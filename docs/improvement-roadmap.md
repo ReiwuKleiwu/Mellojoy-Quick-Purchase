@@ -581,3 +581,13 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 - Main Run #2332 / `48899036886`: Validate / Chromium E2E / Package Extension all success.
 - Main v0.1.9 artifact: 159,061 bytes; SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
 - The new integration test verified a genuine PNG screenshot and a non-empty ZIP Trace archive from a local-only page. The failure-only CI upload remains untriggered because all E2E runs passed; no live-store or forced-order failure was used.
+
+
+## Playwright E2E diagnostics roadmap
+
+1. **P0-1 — failure-cause classification:** classify known E2E failures into service-worker / popup / product detection / Product JSON communication / Variant identity / cart verification / Checkout navigation / generic communication. Keep the original assertion, stack, screenshots, Trace, and existing AUD diagnostics as detailed evidence; classification is a compact index, not a replacement.
+2. **P0-2 — detection-to-Product-JSON timing:** extend the offline-fixture E2E to assert stage timestamps and durations from detection observation through Product JSON request / response / resolution. Preserve production timing semantics and avoid duplicate AUD or performance-log records.
+3. **P1-1 — Self-hosted Windows Chrome:** add a separately gated/manual smoke or E2E job only after runner capability and isolation are confirmed. Use local mocked store traffic only.
+4. **P1-2 — Service Worker recovery:** test worker termination/restart and recovery of persisted state, generation ownership, and duplicate-action prevention with isolated fixtures.
+
+Safety: do not change purchase execution, cart / Checkout / order handling, product catalog, Variant mappings, or live-store request behavior as part of test-infrastructure work. Keep mock-only store-origin routing and the zero order-submission assertion. Monitor CI duration and artifact size; use small PRs and Squash Merge only after PR checks and main verification pass.

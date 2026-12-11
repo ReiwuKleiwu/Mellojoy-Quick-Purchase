@@ -182,6 +182,8 @@ jobs:
         run: npm ci
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
+      - name: Test Playwright E2E failure classification
+        run: npm run test:e2e-failure-classifier
       - name: Test Playwright E2E failure diagnostics
         run: node scripts/test-e2e-diagnostics.mjs
       - name: Run Chromium extension E2E
