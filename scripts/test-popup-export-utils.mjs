@@ -16,6 +16,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
     domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
+    productJsonInFlightHandoffCount: 1,
     productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
     productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
     productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true,
@@ -37,6 +38,8 @@ assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonSanitizedImagesCount") &&
   performanceRows[0].includes("productJsonStoredImagesCount"),
   "Product JSONの取得直後・正規化・保存後の画像件数とホストをCSVへ出力する");
+assert.ok(performanceRows[0].includes("productJsonInFlightHandoffCount"),
+  "Product JSONのin-flight handoff件数をCSVへ出力する");
 assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
   performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
   performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
@@ -68,6 +71,8 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchM
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonInFlightHandoffCount")], "1",
+  "Product JSONのin-flight handoff件数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCollectMs")], "3.25", "DOM収集時間をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkAnalysisCount")], "12", "DOMカードリンク解析回数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkCacheHits")], "8", "DOMカードリンクcache hit数をCSVに出力する");
