@@ -356,7 +356,7 @@ JSON scriptの追加・DOMContentLoaded・window loadをきっかけにスナッ
 
 これらは処理時間・回数の代理指標であり、ブラウザ全体のCPU使用率%ではない。Chrome拡張APIから信頼できるCPU使用率を直接取得できないため、DOM collect、JSON body parse、Snapshot build、Storage read/write、Checkout inspect等の処理時間でmain-thread / Background work costを比較する。本文・URL・フォーム値は保存しない。
 
-`detectionToJsonStartMs` / `pageStateToJsonStartMs` / `mergeDispatchToJsonStartMs` は購入セッション単位の遅延であり、first-seen起点のp50/p95集計とは区別する。first-seenからProduct JSON開始までのp50/p95は、十分な実利用ログを得てから別途算出する。
+`detectionToJsonStartMs` / `mergeDispatchToJsonStartMs` は購入セッション単位の遅延であり、homepage / collectionのfirst-seen起点のp50/p95集計とは区別する。first-seenからProduct JSON開始までのp50/p95は、十分な実利用ログを得てから別途算出する。
 
 ## Product JSON画像URLの正規化監査
 
