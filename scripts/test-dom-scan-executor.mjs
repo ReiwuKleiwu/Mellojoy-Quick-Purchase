@@ -118,16 +118,18 @@ assert.ok(contentSource.includes("isMonitorablePage: (pathname, sessionStatus)")
 const dispatchContext = vm.createContext({ setTimeout, clearTimeout });
 vm.runInContext(detectionDispatchSource, dispatchContext, { timeout: 1000 });
 const dispatchMessages = [];
+const scheduledDispatches = new Map();
+let nextDispatchTimerId = 1;
 const dispatchController = dispatchContext.MellojoyDetectionDispatchUtils.createDetectionDispatchController({
   now: () => 6000,
-  setTimeoutFn: callback => { callback(); return 1; },
-  clearTimeoutFn: () => {},
+  setTimeoutFn: callback => { const id = nextDispatchTimerId++; scheduledDispatches.set(id, callback); return id; },
+  clearTimeoutFn: id => { scheduledDispatches.delete(id); },
   sendMessage: message => {
     dispatchMessages.push(message);
     return Promise.resolve({ ok: true, ms: 2 });
   },
   hasFreshDetectionSourcePair: () => true,
-  mergeDetectionSnapshots: () => [{ code: "A035", state: "available" }]
+  mergeDetectionSnapshots: snapshots => snapshots.flatMap(snapshot => snapshot.items)
 });
 dispatchController.dispatch([{ code: "A035", state: "available" }], {
   source: "dom",
@@ -143,6 +145,31 @@ dispatchController.dispatch([{ code: "A035", state: "available" }], {
 }, true);
 const detectionMessage = dispatchMessages.find(message => message.type === "PRODUCT_DETECTIONS");
 assert.ok(detectionMessage, "DOM snapshotをBackgroundへdispatchする");
+assert.equal(detectionMessage.metrics.duplicateSuppressedCount, 0);
+assert.equal(detectionMessage.metrics.detectionDispatchAttemptCount, 1);
+
+dispatchController.dispatch([{ code: "A035", state: "available" }], {
+  source: "dom", domMutationObservedAt: 4900
+}, false);
+assert.equal(scheduledDispatches.size, 1, "同一内容の再dispatchをmerge settleまで保留する");
+const duplicateFlush = scheduledDispatches.values().next().value;
+scheduledDispatches.clear();
+duplicateFlush();
+assert.equal(dispatchMessages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
+  "同一内容の再dispatchは送信を抑止する");
+dispatchController.dispatch([{ code: "A036", state: "available" }], {
+  source: "dom", domMutationObservedAt: 4900
+}, false);
+const changedFlush = scheduledDispatches.values().next().value;
+assert.ok(changedFlush, "変更候補のmerge settleを予約する");
+scheduledDispatches.clear();
+changedFlush();
+const afterDuplicateMessage = dispatchMessages.filter(message => message.type === "PRODUCT_DETECTIONS").at(-1);
+assert.deepEqual(afterDuplicateMessage.items.map(item => item.code), ["A036"]);
+assert.equal(afterDuplicateMessage.metrics.duplicateSuppressedCount, 1,
+  "前回送信以降に抑止した重複候補数を次の実送信へ集約する");
+assert.equal(afterDuplicateMessage.metrics.detectionDispatchAttemptCount, 2,
+  "前回実送信以降のdispatch試行回数を集約する");
 for (const [field, expected] of Object.entries({
   domMutationObservedAt: 4900,
   domScanStartedAt: 5010,
