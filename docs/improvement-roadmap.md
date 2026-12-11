@@ -208,11 +208,11 @@
 ### P1-6. GitHub Actions復旧後の統合確認
 
 - [x] Self-hosted Windows Runnerの手動スモークテスト成功（2026-12-10、run #2）。Node.js 24 / npm ci --ignore-scripts / npm run validate が成功。Windows実機でManifest V3・商品台帳112件・シリーズ／Variant・公式サムネイル・重複コード・初期自動購入OFF・購入フロー安全条件を検証。
-- [ ] PRごとにValidate・Chromium E2E・Package Extensionの結果を確認する。
-- [ ] CI失敗がrunner未起動か、実テスト失敗かを分けて判断する。
-- [ ] 差分レビューとテスト結果の確認後にSquash Mergeする。
-- [ ] mainの3ジョブとZIP成果物を確認する。
-- [ ] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する。
+- [x] PRごとにValidate・Chromium E2E・Package Extensionの結果を確認する（PR #255 Run #2182はValidate / Chromium E2E成功、PRイベント条件によりPackage Extensionはskip。main Run #2183で3ジョブ成功）。
+- [x] CI失敗がrunner未起動か、実テスト失敗かを分けて判断する（Run #2178 / #2179はrunner起動失敗ではなくValidate job内の「Validate manifest and product catalog」stepでfailure。Run #2180以降はsuccess）。
+- [x] 差分レビューとテスト結果の確認後にSquash Mergeする（PR #255はSquash Merge済み）。
+- [x] mainの3ジョブとZIP成果物を確認する（PR #255反映後のmain Run #2183で3ジョブsuccess、v0.1.9 ZIP artifactを確認）。
+- [x] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する（v0.1.9、Validate成功）。
 
 Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。Private repositoryを公開して枠を回避しない。
 
