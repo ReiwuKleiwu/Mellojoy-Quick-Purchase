@@ -27,7 +27,7 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | PR #197で発見候補ViewModel main反映済み、PR #199でcandidate準備を分離中 | 次はカードDOM描画のみをPopup専用UI moduleへ抽出。Storage更新・操作handlerはpopup.js側に維持 |
+| P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate準備をmain反映済み、PR #200でcard header DOMを分離中 | 次はcard controls DOMを段階的に抽出。操作callback・Storage更新はpopup.js側に維持 |
 | P1 | HTML取得・重複取得の原因分析 | PR #193でmock再現・Squash Merge済み | Abort済み先読みGETと新世代preflight GETが同一URLへ2回dispatchされる条件を確認。Abort ownership / 在庫鮮度 / generation guardを維持した抑止方式を評価 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 次回の実利用ログで画像件数を比較し、実データの欠落段階を確定。object形式が確認された場合のみ正規化修正を別PRで検討 |
@@ -130,7 +130,9 @@
 
 **残作業:**
 - [x] Popup発見候補カードの表示文言・照合リスク生成を、Storage / DOM / 購入処理を持たないViewModel utilityへ分離（PR #197 main反映済み）。
-- [ ] シリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離（PR #199 Open、CI実行中）。DOM描画・Storage更新・登録時再照合はpopup.js側に残す。
+- [x] シリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離（PR #199 main反映済み）。DOM描画・Storage更新・登録時再照合はpopup.js側に保持。
+- [ ] 発見候補card header（article / thumbnail / body / link / detail / evidence）のDOM生成を専用UI utilityへ分離（PR #200候補）。event handler・controls・Storage更新はpopup.js側に残す。
+- [ ] 次段階で残るcard controlsのDOM構築を小さく分離し、操作callback・Storage更新はpopup.js側に残す。
 - [ ] 次段階で候補カードのDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
 - [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
@@ -371,7 +373,7 @@ npm run test:e2e
 4. **P1-3はPR #193でmock再現・main反映済み。** Run #1339でValidate / Chromium E2E / Package Extension success。安全な重複抑止方式はAbort ownershipと在庫鮮度を維持できる場合だけ検討する。
 5. **P1-5画像監査計測はPR #194でmain反映済み。** 次回の実利用ログでraw → normalized → sanitized → stored件数を比較し、実際の欠落段階を確定する。その後P1-2の残る責務分離へ進む。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で小さく分離する。** PR #197でViewModel生成を分離。次はDOM描画のみを抽出し、状態所有権・Storage・操作handler・購入フローを維持する。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** PR #197でViewModel、PR #199でcandidate準備を分離済み。PR #200でcard header DOMを抽出し、次は残るcontrols DOMを小さく分離。状態所有権・Storage・操作handler・購入フローは維持する。
 8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 9. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
 10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
