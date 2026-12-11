@@ -141,7 +141,7 @@
 - [x] DOM collector環境adapterを分離（PR #208）。
 - [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
 - [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
-- [ ] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #234 Squash Merge済み）。
+- [ ] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [ ] シリーズ編集UI・画像割当UI・発見候補Storage orchestrationの残りを責務単位で評価し、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
@@ -253,7 +253,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 ### P2-2. AUD-007 Checkout Observer負荷改善
 
 - [x] MutationObserver callback数・受信record数・inspect回数・本文テキスト読取時間・inspect所要時間を個人情報や本文を保存せず計測し、performance log / CSVへ出力する（PR #226 Squash Merge済み）。
-- [x] 各inspectで取得した `document.body.innerText` をCheckout準備判定でも再利用し、同一inspect内の重複した全文読取を1回にする（本PR）。
+- [x] 各inspectで取得した `document.body.innerText` をCheckout準備判定でも再利用し、同一inspect内の重複した全文読取を1回にする（PR #234 Squash Merge済み）。
 - [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画の残りを特定する。
 - [ ] 最小限の改善を行い、検知遅延を増やしていないことを確認する。
 - [ ] 改善前後のCPU負荷・検知遅延を比較する。
@@ -262,7 +262,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 - [x] HTML polling / collection polling / AJAX Product JSONのrequest回数（性能行数から集計可能）、HTTP状態、失敗理由、応答サイズをperformance logへ記録する（既存実装）。Product JSON snapshot保存もPR #235で各処理時間を追加。
 - [x] detection/page-state/merge-dispatchからProduct JSON開始までのper-session遅延を `detectionToJsonStartMs` / `pageStateToJsonStartMs` / `mergeDispatchToJsonStartMs` として記録済み。first-seen起点の厳密なp50/p95集計は引き続き未完了。
-- [x] Product JSONのfetch・body read/parse・snapshot build・image audit・Runtime save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数を分解してperformance log / CSVへ出力する（本PR）。
+- [x] Product JSONのfetch・body read/parse・snapshot build・image audit・Runtime save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数を分解してperformance log / CSVへ出力する（PR #235、本PR）。
 - [x] Chrome拡張から信頼できるCPU使用率%は取得できないため、DOM collect / JSON parse / snapshot build / Storage / inspectの処理時間をmain-thread work costの代理指標として計測する（CPU%とは区別）。
 - [x] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
 - [ ] 実利用ログのp50/p95・失敗率・検知遅延を比較し、速度と安定性の両方が改善した場合だけ最適化を採用する。
