@@ -67,7 +67,7 @@
 
 1. P1-3: PR #193で同一URLへのGET dispatch 2回を本番request gate／retry utilityのmockで再現済み。重複抑止の実装は未着手。Abort ownership・在庫鮮度・generation guardを保てる設計だけ別PRで検討する。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
-3. P1-2 AUD-005: PR #197 / #199 / #201でViewModel・candidate preparation・DOM UIをmain分離済み。次はContent Script監視制御とDOM collectorの境界を調査し、状態を持たない処理から小さく分離する。Background通知payload／性能ログ整形も候補。
+3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
@@ -83,7 +83,7 @@
 - CIのsuccess / failure / skipped / not runを区別し、skipを成功扱いしない。
 
 
-## 2026-12-11 次のP1-2実装（PR準備中）
+## 2026-12-11 PR #204 Shopify URL utility分離（main反映済み）
 
 - Branch: `refactor/p1-2-shopify-url-utils-mainline`（main SHA `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`から作成）。
 - `extension/shopify-url-utils.js`を追加し、Shopify商品Handle解析とAjax path生成をDOM・通信・購入状態から独立。
@@ -103,3 +103,19 @@
 - main artifact `Mellojoy-Quick-Purchase-0.1.7`: 146,314 bytes、artifact ID `16473363041`、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP整合性検査成功、Manifest 0.1.7、helper同梱確認。
 - 初回PR CIで手動キャンセルfixtureが旧関数境界を参照し失敗。fixture抽出markerを新wrapper境界へ修正後、最新headのValidate / E2E成功。
 - 購入・監視・通信・Storage・カタログ・画像・Variant mappingの動作変更なし。実ショップ・カート・Checkout・注文・決済通信なし。
+
+
+## 2026-12-11 P1-2監視制御・DOM collector分離完了
+
+- PR #206 monitorable page gate分離: `6ff2cb53038aac7f435e9b17db1531b9f835f458`。
+- PR #207 polling state machine分離: `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。
+- PR #208 DOM collector adapter分離: `264899375f1456dacb344987154dc44170685647`。
+- PR #207 Push Run #1583 / PR Run #1584、PR #208 Push Run #1605 / PR Run #1606はsuccess。PR #208 Push RunのChromium E2Eは初回にCheckout arrival-timeout fixtureが不安定となり、E2E job単体rerunでsuccessを確認。
+- main Run #1607 / `48692802976`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- P1-2の今回の責務分離で実ショップ通信、cart POST、注文確定、決済は実施していない。
+
+## 次の優先作業
+
+- P1-3: PR #193のmock再現を再確認し、既存GETのgeneration / Abort / freshness ownershipを監査。追加の重複抑止は実通信回数・在庫鮮度・キャンセル順序の契約をfixtureで証明できる範囲だけ実施。
+- P1-5: 次回実利用ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落原因を確定。raw応答がない過去ログから原因を推測しない。
+- P1-4: 実利用ログのDOM cache hit値を確認し、0を即不具合と断定しない。
