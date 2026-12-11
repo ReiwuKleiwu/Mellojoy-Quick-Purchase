@@ -24,7 +24,7 @@
 - `popup-discovery-view-utils.js`（PR #197）：発見候補カードの表示文言・照合リスクを生成する純粋ViewModel。DOM・Storage・購入処理を持たない。
 - `popup-discovery-utils.js`（PR #199）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
 - `popup-discovery-ui.js`（PR #201）：発見候補カードのDOM描画・選択UI。ViewModel / candidate preparation utilityを受け取り、操作はcallbackでpopup.jsへ委譲。Storage / Runtimeを持たない。
-- `popup-priority-slots-ui.js`（本PR）：優先枠の検索・シリーズ／Variant選択・preview DOMを描画し、Storage更新はcallbackでpopup.jsへ委譲。Chrome Storage / Runtimeを持たない。
+- `popup-priority-slots-ui.js`（PR #233）：優先枠の検索・シリーズ／Variant選択・preview DOMを描画し、Storage更新はcallbackでpopup.jsへ委譲。Chrome Storage / Runtimeを持たない。
 - `popup-series-ui.js`：シリーズ一覧・rename/remove UIのDOM描画。`onRename` / `onRemove` callbackを受け取り、Chrome Storage / Runtime / networkを持たない。`test-popup-series-ui.mjs`で確認。
 - `popup-image-library-ui.js`：画像ライブラリ一覧・割当先選択UIのDOM描画。`onAssign` callbackを受け取り、Chrome Storage / Runtime / networkを持たない。`test-popup-image-library-ui.mjs`で確認。
 - `official-thumbnail-collector.js`：公式画像収集の処理。
