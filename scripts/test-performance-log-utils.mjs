@@ -43,6 +43,24 @@ assert.equal(nextCritical.performanceMetrics.length, 2);
 
 const combined = api.mergeForExport(nextCritical);
 assert.deepEqual(Array.from(combined, item => item.at), [1, 2, 3, 4, 5], "JSON/CSV出力用に両枠を時系列統合する");
+const legacySecretMetric = metric(6, {
+  source: "product-json-fetch", error: "HTTP 404",
+  requestUrl: "https://www.mellojoyjapan.com/products/a035.js?token=private-query",
+  responseUrl: "https://www.mellojoyjapan.com/products/a035.js?session=private-session",
+  responseBodyPreview: "Cookie: private-cookie https://discord.com/api/webhooks/private-webhook",
+  errorName: "HttpError", errorMessage: "private-error-message"
+});
+const safeExport = api.mergeForExport({
+  performanceMetricsSchemaVersion: api.SCHEMA_VERSION,
+  performanceMetrics: [legacySecretMetric], criticalPerformanceMetrics: []
+});
+assert.equal(safeExport[0].metrics.requestUrl, undefined, "JSON/CSV export strips legacy raw request URLs");
+assert.equal(safeExport[0].metrics.responseUrl, undefined, "JSON/CSV export strips legacy raw response URLs");
+assert.equal(safeExport[0].metrics.responseBodyPreview, undefined, "JSON/CSV export strips legacy response body");
+assert.equal(safeExport[0].metrics.errorMessage, undefined, "JSON/CSV export strips legacy error messages");
+assert.equal(safeExport[0].metrics.diagnosticPrivacyRedacted, true);
+assert.ok(!JSON.stringify(safeExport).includes("private"), "legacy export no longer contains query/session/body secrets");
+assert.ok(legacySecretMetric.metrics.requestUrl.includes("private-query"), "export sanitization does not mutate the stored source record");
 
 const countFixture = Array.from({ length: api.NORMAL_LIMIT + 1 }, (_, i) => metric(i, { source: "poll-html" }));
 const trimmedCount = api.trimBucket(countFixture, api.NORMAL_LIMIT, api.NORMAL_BYTE_LIMIT);
@@ -105,6 +123,13 @@ const backupEnvelope = backupApi.createBackupEnvelope({
   performanceMetrics: backupNormal,
   criticalPerformanceMetrics: backupCritical
 });
+const backupMetric = backupEnvelope.data.criticalPerformanceMetrics[0].metrics;
+assert.equal(backupMetric.requestUrl, undefined, "バックアップから既存の生要求URLを除去する");
+assert.equal(backupMetric.responseUrl, undefined, "バックアップから既存の生応答URLを除去する");
+assert.equal(backupMetric.responseBodyPreview, undefined, "バックアップから既存の本文プレビューを除去する");
+assert.equal(backupMetric.errorMessage, undefined, "バックアップから既存の例外メッセージを除去する");
+assert.equal(backupMetric.diagnosticPrivacyRedacted, true);
+assert.ok(!JSON.stringify(backupEnvelope).includes("private"), "バックアップに旧診断の秘密値を含めない");
 const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
 assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
 
