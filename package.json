@@ -22,6 +22,7 @@
     "test:popup-image-library": "node scripts/test-popup-image-library-ui.mjs",
     "test:popup-discovery-view": "node scripts/test-popup-discovery-view-utils.mjs",
     "test:popup-discovery-ui": "node scripts/test-popup-discovery-ui.mjs",
+    "test:popup-priority-slots-ui": "node scripts/test-popup-priority-slots-ui.mjs",
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
     "test:dom-collector-adapter": "node scripts/test-dom-product-collector-adapter.mjs",
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
