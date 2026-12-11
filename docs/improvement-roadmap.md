@@ -560,7 +560,7 @@ npm run test:e2e
 - 12/9〜12/11のProduct JSONスナップショットを統合し、公式URL・正式タイトル・Variant ID・Variant名が一致する18レコード（A028 / A032 / A036 / A038 / Z002 / Z048-8 / Z072-13 / Z001-1〜6 / Z078-1〜3 / Z079-3〜4）をcatalog.jsonへ反映。すべて `enabledForPurchase: false` を維持。
 - Z072-13を親Z072の子コードとして追加。Z072-5は廃止コードとして再登録しない。Z001親商品のラージサイズ側にある未登録Variant（注文後未開封・Z001-10・Z001-13・Z001-14）は既存子コードへ割り当てず、未登録のまま保持。
 - A041はP0の公式照合保留指示を優先し、Variant ID・URL・正式タイトル・画像を変更しない。
-- 12/11 Full Backupの候補113件中34件に画像URLがあり、imageLibraryには未割当1件（Z087）が保存されていた。保存根拠のある公式画像URLを33 catalog entriesへ追加し、A032・A042・D002・Z078-1の手動画像割当を `manualImageUrl` / `thumbnailSource: manual-library` として保護。新規PCはcanonical catalogから画像を初期化できる。
+- 12/11 Full Backupの候補113件中34件に画像URLがあり、imageLibraryには未割当1件（Z087）が保存されていた。保存根拠のある公式画像URLを33 catalog entriesへ追加し、A032・A042・D002・Z078-1の手動画像割当を `manualImageUrl` / `thumbnailSource: manual-library` として保護。新規PCおよび画像欄が空の既存ローカル候補はcanonical catalogから画像を初期化できる。既存ローカルの自動画像・手動画像は維持し、catalog側の手動割当だけはローカルに手動指定がない場合に優先する。
 - Z072-13とZ089-1/-2はバックアップに割当画像がなく、画像未取得として残す。Z089は既存の公式URLから、Z072-13は今回回復した公式URLから、監視中ではない時に手動の公式画像取得を行う。既にimageUrl / autoImageUrl / manualImageUrlがある商品は一覧・商品ページとも再取得せず、未取得コードだけを収集する。
 - 12/11性能ログはraw `images` がarray（6〜11件）、value typeがstring、raw hostが空、normalized / sanitized / storedが0件。raw URL formatは既存CSV列に出力されていなかったため、`productJsonRawImageUrlFormats` / `productJsonRawFeaturedImageFormat` をCSVへ追加。次回の実測ログで形式を確認するまでnormalizerの許可条件は変更しない。
 - 商品情報回復は保存済みデータに基づく静的catalog更新であり、現在の在庫・購入可否を示さない。A041を含め、購入ONへの変更は一切行わない。
