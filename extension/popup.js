@@ -701,9 +701,8 @@ async function refreshPopup() {
       for (const number of branchOptions.options) {
         const option = document.createElement("option");
         option.value = String(number);
-        const isUsed = candidates.some(candidate => (candidate.parentCode === code || candidate.code.startsWith(code + "-")) &&
-          Number(candidate.code.split("-").at(-1)) === number);
-        option.textContent = String(number).padStart(2,"0") + (isUsed ? "（入力中）" : "（未使用）");
+        option.textContent = String(number).padStart(2,"0") +
+          (branchOptions.usedNumbers.includes(number) ? "（入力中）" : "（未使用）");
         branchSelect.append(option);
       }
       branchSelect.value = branchOptions.selectedValue;
