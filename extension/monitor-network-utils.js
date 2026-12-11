@@ -3,12 +3,16 @@
   function createRequestGate() {
     let generation = 0;
     const active = new Set();
-    function begin(expectedGeneration) {
+    function begin(expectedGeneration, options = {}) {
       if (expectedGeneration !== undefined && expectedGeneration !== generation) return null;
-      const entry = { generation, controller: new AbortController(), invalidated: false, finished: false };
+      const entry = {
+        generation, kind: String(options.kind || ""),
+        controller: new AbortController(), invalidated: false, finished: false
+      };
       active.add(entry);
       return Object.freeze({
-        generation: entry.generation,
+        get generation() { return entry.generation; },
+        kind: entry.kind,
         controller: entry.controller,
         isCurrent: () => !entry.invalidated && entry.generation === generation,
         isInvalidated: () => entry.invalidated || entry.generation !== generation,
@@ -19,13 +23,18 @@
         }
       });
     }
-    function invalidate() {
+    function invalidate(options = {}) {
       generation += 1;
-      for (const entry of active) {
+      const preserveKinds = new Set(Array.isArray(options.preserveKinds) ? options.preserveKinds.map(String) : []);
+      for (const entry of [...active]) {
+        if (!entry.finished && preserveKinds.has(entry.kind)) {
+          entry.generation = generation;
+          continue;
+        }
         entry.invalidated = true;
         entry.controller.abort();
+        active.delete(entry);
       }
-      active.clear();
       return generation;
     }
     return Object.freeze({ begin, invalidate, getGeneration: () => generation, getActiveCount: () => active.size });
