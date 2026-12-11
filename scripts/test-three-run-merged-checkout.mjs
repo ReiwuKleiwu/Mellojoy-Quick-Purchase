@@ -171,12 +171,12 @@ for (const run of snapshotRuns) {
       snapshotVersionCount += 1;
       for (const variant of version.variants || []) {
         snapshotVariantIds.add(Number(variant.id));
-        const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0];
+        const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/i)?.[0];
         if (variantCode) snapshotCodes.add(variantCode.toUpperCase());
       }
       for (const option of version.options || []) {
         for (const value of option.values || []) {
-          const optionCode = String(value).match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0];
+          const optionCode = String(value).match(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/i)?.[0];
           if (optionCode) snapshotCodes.add(optionCode.toUpperCase());
         }
       }
@@ -208,10 +208,10 @@ for (const entry of latestProducts) {
     handle: entry.handle,
     variants: (entry.version.variants || []).map(variant => ({ ...variant, available: true }))
   };
-  const parentCode = String(product.title || "").match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0]?.toUpperCase();
+  const parentCode = String(product.title || "").match(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/i)?.[0]?.toUpperCase();
   assert.ok(parentCode, "each latest Product JSON title must contain an official product code");
   for (const variant of product.variants) {
-    const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\\d{3}-\\d{1,2}/i)?.[0]?.toUpperCase();
+    const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\d{3}-\d{1,2}/i)?.[0]?.toUpperCase();
     const code = variantCode || parentCode;
     const now = Date.now();
     const candidate = {
