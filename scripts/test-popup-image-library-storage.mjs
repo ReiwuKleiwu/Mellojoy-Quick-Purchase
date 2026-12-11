@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const source = fs.readFileSync("extension/popup-image-library-storage-utils.js", "utf8");
 const thumbnailSource = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
-const context = vm.createContext({});
+const context = vm.createContext({ URL });
 vm.runInContext(thumbnailSource, context, { timeout: 1000 });
 vm.runInContext(source, context, { timeout: 1000 });
 const storageUtils = context.MellojoyPopupImageLibraryStorageUtils;
