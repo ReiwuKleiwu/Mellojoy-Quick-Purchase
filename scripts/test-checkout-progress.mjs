@@ -70,13 +70,13 @@ assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiti
 assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
-observerCallback();
+observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.queueEstimateText === "14分"), "待ち時間更新イベントの送信が完了する");
 assert.equal(sent.at(-1).queueEstimateText, "14分", "待ち時間表示の更新を追跡する");
 
 document.body.innerText = "Checkout";
 monotonicNow = 2100;
-observerCallback();
+observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
 assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
 assert.equal(sent.at(-1).queueWaitMonotonicMs, 2000,
@@ -85,7 +85,7 @@ assert.equal(sent.at(-1).queueWaitMonotonicMs, 2000,
 document.body.innerText = "連絡先";
 document.body.fields = [];
 monotonicNow = 2600;
-observerCallback();
+observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
 assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready"),
   "Checkout入力欄の表示を検知する");
@@ -95,6 +95,22 @@ const checkoutReadyProgress = sent.filter(item =>
   item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready").at(-1);
 assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
   "待機通過からCheckout準備完了までを単調時計で測る");
+assert.equal(checkoutReadyProgress.checkoutObserverCallbackCount, 3,
+  "MutationObserverのcallback回数を累積して状態遷移時に送信する");
+assert.equal(checkoutReadyProgress.checkoutObserverRecordCount, 6,
+  "MutationObserverが受け取ったrecord数を累積する");
+assert.equal(checkoutReadyProgress.checkoutObserverInspectCount, 4,
+  "DOMContentLoadedとObserver後のinspect回数を記録する");
+for (const field of [
+  "checkoutObserverTextReadMs", "checkoutObserverInspectElapsedMs"
+]) {
+  assert.ok(Number.isFinite(checkoutReadyProgress[field]) && checkoutReadyProgress[field] >= 0,
+    field + "を非負の実測値として送信する");
+}
+assert.ok(source.includes("checkoutObserverCallbackCount") &&
+  source.includes("checkoutObserverRecordCount") &&
+  source.includes("checkoutObserverTextReadMs"),
+  "Observer負荷計測は本文ではなく件数・所要時間だけを扱う");
 const sentBeforeNonCheckout = sent.length;
 
 const nonCheckoutContext = {
