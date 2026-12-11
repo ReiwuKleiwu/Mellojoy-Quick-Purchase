@@ -8,11 +8,11 @@
 
 | ファイル | Git tree bytes | 主な責務 | 実行コンテキスト |
 |---|---:|---|---|
-| `extension/background.js` | 101,921 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
-| `extension/content.js` | 82,309 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/background.js` | 104,360 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
+| `extension/content.js` | 63,830 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
 | `extension/dom-product-collector.js` | 8,836 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
-| `extension/popup.js` | 85,207 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
-| `scripts/validate.mjs` | 100,982 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
+| `extension/popup.js` | 58,650 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
+| `scripts/validate.mjs` | 115,671 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
 
 ## 境界一覧
 
@@ -25,8 +25,10 @@
 - `popup-discovery-utils.js`（PR #199）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
 - `popup-discovery-ui.js`（PR #201）：発見候補カードのDOM描画・選択UI。ViewModel / candidate preparation utilityを受け取り、操作はcallbackでpopup.jsへ委譲。Storage / Runtimeを持たない。
 - `popup-priority-slots-ui.js`（本PR）：優先枠の検索・シリーズ／Variant選択・preview DOMを描画し、Storage更新はcallbackでpopup.jsへ委譲。Chrome Storage / Runtimeを持たない。
+- `popup-series-ui.js`：シリーズ一覧・rename/remove UIのDOM描画。`onRename` / `onRemove` callbackを受け取り、Chrome Storage / Runtime / networkを持たない。`test-popup-series-ui.mjs`で確認。
+- `popup-image-library-ui.js`：画像ライブラリ一覧・割当先選択UIのDOM描画。`onAssign` callbackを受け取り、Chrome Storage / Runtime / networkを持たない。`test-popup-image-library-ui.mjs`で確認。
 - `official-thumbnail-collector.js`：公式画像収集の処理。
-- 残る大きな領域：シリーズ編集UI、発見候補UIのStorage orchestration、画像割当UI、Popup全体のStorage orchestration。発見候補ViewModelはPR #197、candidate準備はPR #199、DOM描画はPR #201、優先枠UIは本PRで分離。Storage更新・登録時再照合はpopup.js側に残す。
+- 残る大きな領域：発見候補UIのStorage orchestration、シリーズ／画像割当のStorage callback orchestration、Popup全体のStorage orchestration。シリーズ・画像ライブラリのDOM描画は `popup-series-ui.js` / `popup-image-library-ui.js` へ分離済み。Storage read/write、候補更新、画像prune、登録時再照合はpopup.js側に残す。
 
 ### Content Script
 
@@ -71,7 +73,8 @@
 1. Popup発見候補カードのViewModelはPR #197で分離済み。
 2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
 3. 発見候補DOM描画はPR #201でPopup専用UI moduleへ分離。操作callback・Storage更新はpopup.js側に残す。
-4. 優先枠UIは本PRでDOM描画とStorage callbackを分離。Storage更新・日次確定解除・監視キャンセルはpopup.jsが所有する。
+4. 優先枠UIはPR #233でDOM描画とStorage callbackを分離。Storage更新・日次確定解除・監視キャンセルはpopup.jsが所有する。
+5. シリーズUI / 画像ライブラリUIのDOM描画も専用moduleへ分離済み。残りはStorage callback orchestrationの競合・順序を確認する。
 5. Content Scriptの監視対象ページ判定をmonitor-control-utilsへ分離済み。本PRで境界テストを追加。polling state machineとDOM collector adapterもPR #207/#208で分離済み。
 6. Backgroundのnavigation event整形はPR #232でutilityへ分離済み。残る通知・通信ログの整形はpurchaseSession非依存の純粋処理だけを候補にする。
 7. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
@@ -143,3 +146,10 @@
 - PR #207: poll channelのin-flight / nextAt / failureCountをmonitor-polling-state-utilsへ分離。request gate / Abort / fetch / owner / dispatchはContent Scriptに維持。
 - PR #208: DOM collector環境設定をdom-product-collector-adapterへ分離。DOM抽出・Variant ID parser・WeakMap cache / metricsはcollector本体に維持。
 - main Run #1607のValidate / Chromium E2E / Package Extensionはすべてsuccess。
+
+
+## 2026-12-11 Popup series / image UI boundary re-audit
+
+- `popup-series-ui.js` (2,164 bytes) and `popup-image-library-ui.js` (2,561 bytes) render DOM and delegate mutations through callbacks. Source inspection confirms neither module directly accesses Chrome Storage, Runtime messaging, or network APIs.
+- `popup.js` remains the owner of storage reads/writes, candidate mutation, assigned-image pruning, and popup refresh. Future extraction should isolate this orchestration only with ordering/concurrency fixtures; do not move Storage ownership into UI modules.
+- Current tracked source sizes: background.js 104,360 bytes; content.js 63,830 bytes; popup.js 58,650 bytes; validate.mjs 115,671 bytes. These are Git tree byte sizes at main `5ae5a89665ea8db01d737becd391e87537174b1f`.
