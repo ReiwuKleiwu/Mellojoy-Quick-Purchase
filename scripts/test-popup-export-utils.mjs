@@ -20,7 +20,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
     productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true,
     productJsonRawFeaturedImageHost: "cdn.shopify.com", productJsonNormalizedImagesCount: 2,
-    productJsonNormalizedFeaturedImagePresent: true, productJsonSnapshotSaveSucceeded: true,
+    productJsonNormalizedFeaturedImagePresent: true, productJsonSnapshotSaveConfirmed: true,
     productJsonSanitizedImagesCount: 2, productJsonSanitizedFeaturedImagePresent: true,
     productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true }
 }]);
@@ -33,7 +33,7 @@ assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonRawImageHosts") &&
   performanceRows[0].includes("productJsonRawFeaturedImagePresent") &&
   performanceRows[0].includes("productJsonNormalizedImagesCount") &&
-  performanceRows[0].includes("productJsonSnapshotSaveSucceeded") &&
+  performanceRows[0].includes("productJsonSnapshotSaveConfirmed") &&
   performanceRows[0].includes("productJsonSanitizedImagesCount") &&
   performanceRows[0].includes("productJsonStoredImagesCount"),
   "Product JSONの取得直後・正規化・保存後の画像件数とホストをCSVへ出力する");
@@ -80,7 +80,7 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageValueTyp
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageHosts")], "cdn.shopify.com");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawFeaturedImagePresent")], "true");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonNormalizedImagesCount")], "2");
-assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonSnapshotSaveSucceeded")], "true");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonSnapshotSaveConfirmed")], "true");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonStoredImagesCount")], "2");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonStoredFeaturedImagePresent")], "true");
 assert.ok(performanceRows[1].startsWith('"1970-01-01T00:00:00.000Z","0","page,comparison","ready",'));
