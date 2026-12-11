@@ -145,7 +145,7 @@
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
 - [x] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離（PR #242 Squash Merge済み。Validate / Chromium E2E / main Package Extension成功）。
 - [ ] 発見候補の削除・登録済み処理・保留／無視状態のStorage mutationを、最新Storage読み込みの専用utilityへ分離する（本PR）。
-- [ ] シリーズ名変更・削除のStorage mutationを専用utilityへ分離する。
+- [ ] シリーズ名変更・削除のStorage mutationを最新状態読み込みの専用utilityへ分離する（本PR）。
 - [x] validate.mjsの分割要否を評価。現状はManifest・script load order・cross-module contractの静的統合検査で、実行動作テストはCI workflowの個別stepへ既に分離済み。共通fixtureを重複させる分割は現時点では行わず、検査責務が増えた時点で再評価する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
 
