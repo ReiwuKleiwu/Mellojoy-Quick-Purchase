@@ -15,6 +15,7 @@ const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
+const backgroundMonitorOwnershipUtils = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
@@ -163,7 +164,7 @@ assert.ok(!/chrome\.storage\.local\.set\(\s*\{\s*purchaseSession/.test(backgroun
 assert.ok(popupScript.includes('type: "RESET_PURCHASE_SESSION"') &&
   background.includes('message?.type === "RESET_PURCHASE_SESSION"'),
   "Popupの購入セッション解除をbackgroundの共通キュー経由で実行すること");
-assert.ok(background.startsWith("importScripts(") && background.includes('"purchase-session-queue-utils.js"') && background.includes('"cart-validation-utils.js"') && background.includes('"discord-webhook-utils.js"') && background.includes("globalThis.MellojoyCartValidationUtils") && background.includes("globalThis.MellojoyDiscordWebhookUtils"), "Service Workerで購入セッション・カート検証・Discord通知ユーティリティを先に読み込むこと");
+assert.ok(background.startsWith("importScripts(") && background.includes('"background-monitor-ownership-utils.js"') && background.includes("globalThis.MellojoyBackgroundMonitorOwnershipUtils") && background.includes("backgroundMonitorOwnershipUtils") && background.includes('"purchase-session-queue-utils.js"') && background.includes('"cart-validation-utils.js"') && background.includes('"discord-webhook-utils.js"') && background.includes("globalThis.MellojoyCartValidationUtils") && background.includes("globalThis.MellojoyDiscordWebhookUtils"), "Service Workerで購入セッション・カート検証・Discord通知ユーティリティを先に読み込むこと");
 assert.ok(background.includes('"product-page-html-utils.js"') &&
   manifest.content_scripts.some(script => script.js.includes("product-page-html-utils.js") && script.js.indexOf("product-page-html-utils.js") < script.js.indexOf("content.js")),
   "商品ページHTML解析ユーティリティをService Worker・Content Scriptより先に読み込むこと");
