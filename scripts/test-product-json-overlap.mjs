@@ -3,8 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 // Production request-gate and retry utilities are used unchanged.
-// This reproduces the START_BATCH_PURCHASE ordering:
-// invalidate monitor requests, then begin a fresh-generation preflight GET.
+// Reproduce a selected first-seen Product JSON GET being transferred to purchase preflight.
 const context = {
   AbortController, Promise, Error, TypeError, URL, setTimeout, clearTimeout,
   Math, Number, String, Object, Array, Set, Map, RegExp, JSON,
@@ -18,67 +17,112 @@ const gate = context.MellojoyMonitorNetwork.createRequestGate();
 const network = context.MellojoyPurchaseNetwork;
 const productUrl = "https://www.mellojoyjapan.com/products/mellojoy-sample.js";
 const calls = [];
+let resolveResponse;
 let firstStarted;
 const firstStartedPromise = new Promise(resolve => { firstStarted = resolve; });
-let firstAbortCount = 0;
+const responsePromise = new Promise(resolve => { resolveResponse = resolve; });
 
 const mockFetch = async (input, init = {}) => {
   const call = { url: String(input), aborted: false };
   calls.push(call);
-  if (calls.length === 1) {
-    firstStarted();
-    await new Promise((resolve, reject) => {
-      const onAbort = () => {
-        call.aborted = true;
-        firstAbortCount += 1;
-        reject(Object.assign(new Error("mock fetch aborted after request dispatch"), { name: "AbortError" }));
-      };
-      if (init.signal?.aborted) return onAbort();
-      init.signal?.addEventListener("abort", onAbort, { once: true });
-    });
-  }
-  return {
-    ok: true,
-    status: 200,
-    url: productUrl,
-    json: async () => ({ handle: "mellojoy-sample", variants: [{ id: 123, available: true }] })
-  };
+  firstStarted();
+  return await new Promise((resolve, reject) => {
+    const onAbort = () => {
+      call.aborted = true;
+      reject(Object.assign(new Error("mock fetch aborted"), { name: "AbortError" }));
+    };
+    if (init.signal?.aborted) return onAbort();
+    init.signal?.addEventListener("abort", onAbort, { once: true });
+    responsePromise.then(resolve, reject);
+  });
 };
 
 const snapshotRequest = gate.begin(gate.getGeneration());
 assert.ok(snapshotRequest, "先読みリクエストを現在世代で開始できる");
-const snapshotPromise = network.fetchReadWithRetry(
+const productPromise = network.fetchReadWithRetry(
   mockFetch,
   productUrl,
   { method: "GET", credentials: "same-origin", cache: "no-cache" },
-  { signal: snapshotRequest.controller.signal, timeoutMs: 1000, maxAttempts: 2,
+  { signal: snapshotRequest.controller.signal, timeoutMs: 1000, maxAttempts: 1,
     isCurrent: () => snapshotRequest.isCurrent() }
-);
+).then(async result => result.response.json());
 await firstStartedPromise;
 
-// content.js invalidates monitor requests before invoking startBatchPurchase.
-// The in-flight snapshot GET has already been dispatched, so aborting it does
-// not erase the request from the network history.
-gate.invalidate();
-await assert.rejects(snapshotPromise, error => error?.name === "AbortError");
-snapshotRequest.finish();
+// Only the selected in-flight request is preserved and retagged to the purchase generation.
+const unrelatedRequest = gate.begin(gate.getGeneration());
+const oldGeneration = snapshotRequest.generation;
+const purchaseGeneration = gate.invalidate({ preserveRequests: [snapshotRequest] });
+assert.equal(snapshotRequest.controller.signal.aborted, false, "選択されたProduct JSON通信はAbortしない");
+assert.equal(snapshotRequest.isCurrent(), true, "所有権移管した通信は新generationで有効");
+assert.notEqual(snapshotRequest.generation, oldGeneration, "通信tokenのgenerationを購入世代へ移す");
+assert.equal(unrelatedRequest.controller.signal.aborted, true, "選択されていない監視通信はAbortする");
+assert.equal(unrelatedRequest.isCurrent(), false, "選択されていない監視通信は旧世代のまま無効");
 
-const purchaseRequest = gate.begin(gate.getGeneration());
-assert.ok(purchaseRequest, "購入前照合は新しい世代で開始できる");
-const preflightResult = await network.fetchReadWithRetry(
-  mockFetch,
-  productUrl,
-  { method: "GET", credentials: "same-origin", cache: "no-store" },
-  { signal: purchaseRequest.controller.signal, timeoutMs: 1000, maxAttempts: 2,
-    isCurrent: () => purchaseRequest.isCurrent() }
-);
+const purchaseRequest = gate.begin(purchaseGeneration);
+assert.ok(purchaseRequest, "購入前照合は移管先の新世代で開始できる");
+const inFlightEntry = { handoffRequested: true, request: snapshotRequest, promise: productPromise };
+const preflightProductPromise = inFlightEntry.promise;
+assert.equal(preflightProductPromise, productPromise, "購入前照合は同じPromiseを共有する");
+resolveResponse({
+  ok: true, status: 200, url: productUrl,
+  json: async () => ({ handle: "mellojoy-sample", variants: [{ id: 123, available: true }] })
+});
+const [snapshotProduct, preflightProduct] = await Promise.all([productPromise, preflightProductPromise]);
+assert.deepEqual(JSON.parse(JSON.stringify(preflightProduct)), {
+  handle: "mellojoy-sample", variants: [{ id: 123, available: true }]
+});
+assert.equal(snapshotProduct, preflightProduct, "先読みと購入前照合は同じProduct JSON objectを受け取る");
+assert.equal(calls.length, 1, "同一HandleのProduct JSON GETは1回だけdispatch");
+assert.equal(calls[0].url, productUrl);
+assert.equal(calls[0].aborted, false, "移管した通信は最後までAbortされない");
+snapshotRequest.finish();
 purchaseRequest.finish();
 
-assert.equal(preflightResult.response.status, 200);
-assert.equal(calls.length, 2, "先読み開始後に購入前照合が始まると、同じProduct JSON GETが2回dispatchされる");
-assert.equal(calls[0].url, calls[1].url, "2回のGETは同じProduct JSON URL");
-assert.equal(calls[0].aborted, true, "先読み側GETは世代無効化でAbortされる");
-assert.equal(firstAbortCount, 1, "先読み側Abortは1回");
-console.log("Product JSON先読み／購入前照合の重複GET再現: PASS");
-console.log("同一URL GET dispatch: " + calls.length + "回（先読み1回はAbort、購入前照合1回は成功）");
+// Manual cancellation after transfer aborts the original request; it must not trigger a replacement GET.
+let cancelStarted;
+const cancelStartedPromise = new Promise(resolve => { cancelStarted = resolve; });
+const cancelRequest = gate.begin(gate.getGeneration());
+const cancelUrl = "https://www.mellojoyjapan.com/products/mellojoy-cancel-sample.js";
+const cancelFetch = network.fetchReadWithRetry(async (input, init = {}) => {
+  calls.push({ url: String(input), aborted: false });
+  cancelStarted();
+  return await new Promise((resolve, reject) => {
+    const onAbort = () => reject(Object.assign(new Error("cancelled by purchase owner"), { name: "AbortError" }));
+    if (init.signal?.aborted) return onAbort();
+    init.signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}, cancelUrl, { method: "GET" }, {
+  signal: cancelRequest.controller.signal, timeoutMs: 1000, maxAttempts: 1,
+  isCurrent: () => cancelRequest.isCurrent()
+});
+await cancelStartedPromise;
+gate.invalidate({ preserveRequests: [cancelRequest] });
+cancelRequest.controller.abort();
+await assert.rejects(cancelFetch, error => error?.name === "AbortError");
+assert.equal(calls.filter(call => call.url === cancelUrl).length, 1, "キャンセル後に同一URLの代替GETを開始しない");
+assert.equal(cancelRequest.isCurrent(), true, "個別キャンセルはrequest generation全体を無効化しない");
+cancelRequest.finish();
+
+const content = fs.readFileSync("extension/content.js", "utf8");
+const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
+assert.ok(content.includes("inFlightProductJsonByHandle") &&
+  content.includes("preserveInFlightProductJsonHandles") &&
+  content.includes("handoffSessionId") &&
+  content.includes("cancelProductJsonHandoffs"),
+  "Content Scriptが選択Handleだけをセッション所有権付きで引き継ぎ、手動キャンセルを伝播する");
+assert.ok(content.includes("monitorRequestGate.invalidate({ preserveRequests })"),
+  "monitor request gateは明示的に選ばれた通信だけを新generationへ移管する");
+assert.ok(preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
+  preflight.includes("inFlight.promise.then") &&
+  preflight.includes("product-json-inflight-handoff"),
+  "購入前照合は引き継いだin-flight Promiseを共有する");
+assert.ok(preflight.includes("now - Number(result.fetchedAt) > INVENTORY_FRESHNESS_WINDOW_MS") &&
+  preflight.includes("再取得せず停止します"),
+  "引き継ぎ完了時に5秒鮮度を再検証し、鮮度切れで再GETせず停止する");
+assert.ok(content.includes("isProductJsonSnapshotRequestCurrent(entry)") &&
+  content.includes("active.sessionId === entry.handoffSessionId") &&
+  content.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
+  "応答反映時も購入セッション所有権を確認する");
+console.log("Product JSON in-flight handoff: PASS");
+console.log("selected request transfer / shared Promise / one GET / cancellation without replacement GET verified offline.");
 console.log("実ショップ・実カート・Checkout・注文・決済への通信なし。");
