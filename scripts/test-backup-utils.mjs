@@ -10,7 +10,10 @@ vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context
 const api = window.MellojoyBackupUtils;
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
 const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
-assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildSeriesEntries(candidates, state.productSeries || [])") &&
+const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
+assert.ok(popupScript.includes("series: state.productSeries || []") &&
+  popupScript.includes("preparationUtils: MellojoyPopupDiscoveryUtils") &&
+  popupDiscoveryUI.includes("preparationUtils.buildSeriesEntries(candidates, series || [])") &&
   popupDiscoveryUtils.includes("function buildSeriesEntries(candidates, productSeries = [])"), "復元後の商品登録UIは保存状態のproductSeriesを専用utilityへ渡すこと");
 const original = {
   enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
