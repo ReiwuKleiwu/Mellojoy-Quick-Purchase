@@ -849,3 +849,22 @@ Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
 - Product JSONの取得内容・Variant照合ロジック・在庫判定・cart POST・Checkout・注文・決済は変更しない。
 - 商品カタログ、画像、Variant ID、既存backup、ユーザーデータは変更しない。
 - テストはoffline mock / fixtureのみ。
+
+
+## 2026-12-11 — P1-3 completed Product JSON prefetch cache handoff
+
+- PR #210: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/210 — Squash Merge済み。
+- Merge commit / main SHA: `919e93bfa55301eb092d6e85ea3285727230dcea`。
+- Push Run #1640: Validate / Chromium E2E / Package Extension success。
+- PR Run #1641: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+
+### 実装
+- `product-json-prefetch-cache-utils.js` を追加し、同一旧generation・5秒鮮度内・fetchedAtが未来でない・Product JSON objectありのentryだけを新generationへretag。
+- START_BATCH_PURCHASEのみfresh completed prefetchを引き継ぐ。START_PURCHASE / owner変更 / access block等の通常invalidationsは従来どおりclear。
+- Product JSON cacheへの登録はsnapshot保存確認後、request current確認後に実施。generation無効化後の遅延callbackはcacheを再登録しない。
+- batch preflight側のgeneration / 5秒在庫鮮度guard、in-flight Abort ownership、retry policyを維持。
+
+### 残課題
+- in-flight snapshot GETは引き続きAbortされ、新generation preflight GETが同一URLを再dispatchする場合がある。PR #193のmockで再現したin-flight overlapは未解消。
+- request handoff / shared Abort ownershipは、cancel・owner change・generation・timeout / retry・freshnessの各境界を別設計し、fixtureで証明してから実装する。
+- 次回実利用ログで `productJsonPrefetchHitCount` とProduct JSON GET回数を比較し、実効性を確認する。
