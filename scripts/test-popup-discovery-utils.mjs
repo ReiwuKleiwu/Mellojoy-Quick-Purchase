@@ -14,7 +14,7 @@ const candidates = [
   { code: "A001", name: "ふわふわマシュマロ", productUrl: "https://www.mellojoyjapan.com/products/a001-old" },
   { code: "A040", name: "もこもこ山の野菜＆フルーツパーティー", productUrl: "https://www.mellojoyjapan.com/products/a040" },
   { code: "Z095", name: "クリスマスイブの大変身", imageUrl: "https://cdn.shopify.com/s/files/1/z095.jpg" },
-  { code: "Z095-1", name: "クリスマスイブの大変身 ぬいぐるみ", parentCode: "Z095" },
+  { code: "Z095-1", name: "クリスマスイブの大変身 Z095-1", parentCode: "Z095" },
   { code: "Z095-3", name: "クリスマスイブの大変身 クリーム", parentCode: "Z095" }
 ];
 
