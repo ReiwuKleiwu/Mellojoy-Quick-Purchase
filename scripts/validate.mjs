@@ -73,6 +73,7 @@ assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
   !contentScript.includes("setInterval(() =>"),
   "監視状態・所有権・1秒タイマーを先行ロードする制御モジュールへ委譲すること");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const monitorPollingStateUtils = fs.readFileSync("extension/monitor-polling-state-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
   purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
@@ -356,6 +357,10 @@ assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && scr
 assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("purchase-network-utils.js") < script.js.indexOf("content.js")), "購入通信ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-network-utils.js") < script.js.indexOf("content.js")), "監視通信ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-polling-state-utils.js") < script.js.indexOf("content.js")) &&
+  monitorPollingStateUtils.includes("function createPollingState") &&
+  contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
+  "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
