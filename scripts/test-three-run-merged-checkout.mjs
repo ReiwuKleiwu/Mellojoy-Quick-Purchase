@@ -165,6 +165,8 @@ let snapshotImageCount = 0;
 let snapshotFeaturedImageCount = 0;
 for (const run of snapshotRuns) {
   for (const product of run.products) {
+    const productCode = String(product.title || "").match(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/i)?.[0];
+    if (productCode) snapshotCodes.add(productCode.toUpperCase());
     const versions = snapshotsByHandle.get(product.handle) || [];
     for (const version of product.versions) {
       versions.push({ product, version });
