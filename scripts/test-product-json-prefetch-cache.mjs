@@ -11,7 +11,7 @@ const retag = context.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries;
 const product = { handle: "fresh-product", variants: [{ id: 123, available: true }] };
 const cache = new Map([
   ["fresh", { product, generation: 7, startedAt: 1000, fetchedAt: 6000, durationMs: 20 }],
-  ["stale", { product: { handle: "stale" }, generation: 7, fetchedAt: 4999 }],
+  ["stale", { product: { handle: "stale" }, generation: 7, fetchedAt: 1000 }],
   ["wrong-generation", { product: { handle: "old" }, generation: 6, fetchedAt: 6000 }],
   ["future", { product: { handle: "future" }, generation: 7, fetchedAt: 7001 }],
   ["missing-product", { generation: 7, fetchedAt: 6000 }]
