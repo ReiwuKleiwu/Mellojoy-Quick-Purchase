@@ -825,3 +825,14 @@ main SHA: `264899375f1456dacb344987154dc44170685647`
 - P1-3: PR #193のmock再現を再確認し、GET deduplicationに関わるgeneration / Abort / freshness ownershipを監査。証明可能な範囲だけ別PR化。
 - P1-5: 次回実利用ログでraw → normalized → sanitized → storedを比較し、画像欠落原因を確定。過去23件はraw response未保存のため未確定。
 - P1-4: DOM cache hitの実利用値を確認し、0を即不具合と断定しない。
+
+
+## 2026-12-11 — P1-3 完了済みProduct JSON先読みの安全な再利用（PR準備）
+
+- `extension/product-json-prefetch-utils.js` を追加。旧generationで取得完了し、batch開始時点で5秒以内・未来時刻でなく・Product objectが有効なcacheだけを新generationへ再stampする。
+- `START_BATCH_PURCHASE` のmonitor invalidation時だけcompleted cache adoptionを有効化。監視GET自体は従来どおりAbortし、in-flight PromiseやAbortControllerは購入側へ移譲しない。
+- 古いsnapshot save処理のcatchが、generationを引き継いだ新cacheを誤削除しないよう、cache entryのgenerationが元taskと一致する場合だけ削除する。
+- 同一batch内のhandle Promise共有、5秒の在庫鮮度、購入側request generation / Abort ownership、404時のみHTML fallbackは維持。
+- 専用テストでfresh / stale / future / generation mismatch / invalid record / cache immutability / production wiringを確認。既存PR #193のin-flight重複fixtureは維持し、in-flight時はAbort後に購入側GETがdispatchされることを引き続き検証。
+- 変更対象: Content Scriptのcache引継ぎ境界、Manifest、Validate、専用テスト、CI、ロードマップ・handoff・progress log。商品カタログ、画像、Variant ID、Storage schema、polling interval、cart POST、Checkout、注文・決済は変更なし。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。CI結果はPR後に追記する。
