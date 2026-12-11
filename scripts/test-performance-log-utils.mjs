@@ -154,7 +154,13 @@ const backupCritical = api.trimBucket(
 const backupEnvelope = backupApi.createBackupEnvelope({
   candidates: [{ code: "A035", name: "Mini Land" }],
   performanceMetrics: backupNormal,
-  criticalPerformanceMetrics: backupCritical
+  criticalPerformanceMetrics: backupCritical,
+  communicationLogs: [{
+    direction: "収集",
+    message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
+    authorization: "private-auth",
+    sessionId: "private-session"
+  }]
 });
 const backupMetric = backupEnvelope.data.criticalPerformanceMetrics[0].metrics;
 assert.equal(backupMetric.requestUrl, undefined, "バックアップから既存の生要求URLを除去する");
@@ -163,6 +169,10 @@ assert.equal(backupMetric.responseBodyPreview, undefined, "バックアップか
 assert.equal(backupMetric.errorMessage, undefined, "バックアップから既存の例外メッセージを除去する");
 assert.equal(backupMetric.diagnosticPrivacyRedacted, true);
 assert.ok(!JSON.stringify(backupEnvelope).includes("private"), "バックアップに旧診断の秘密値を含めない");
+assert.ok(!JSON.stringify(backupEnvelope.data.communicationLogs).includes("private-"),
+  "バックアップの通信ログからWebhook/Cookie/email/session情報をredactする");
+assert.equal(backupEnvelope.data.communicationLogs[0].authorization, undefined);
+assert.equal(backupEnvelope.data.communicationLogs[0].sessionId, undefined);
 const legacyBackupData = {
   criticalPerformanceMetrics: [{
     at: 7, metrics: {
@@ -178,10 +188,14 @@ const validatedBackup = backupApi.validateBackupEnvelope({
 assert.equal(validatedBackup.criticalPerformanceMetrics[0].metrics.requestUrl, undefined,
   "バックアップの検証・復元時も既存URLをredactする");
 assert.ok(!JSON.stringify(validatedBackup).includes("private"));
+assert.ok(!JSON.stringify(validatedBackup.communicationLogs).includes("private-"),
+  "バックアップ検証時も既存通信ログをredactする");
 const mergedBackup = backupApi.mergeBackupData({}, legacyBackupData);
 assert.equal(mergedBackup.criticalPerformanceMetrics[0].metrics.responseBodyPreview, undefined,
   "バックアップ統合時も既存本文をredactする");
 assert.ok(!JSON.stringify(mergedBackup).includes("private"));
+assert.ok(!JSON.stringify(mergedBackup.communicationLogs).includes("private-"),
+  "バックアップ統合時も既存通信ログをredactする");
 const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
 assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
 
