@@ -1175,6 +1175,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
         next.queueLastObservedAt = observedAt;
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.queueIndicator = String(message.indicator || "");
         next.status = "queue-waiting";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
@@ -1186,17 +1187,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
             "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        next.queueWaitMs = checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt);
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-opening";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => item.status === "queue-waiting",
           { status: "queue-passed", stage: "queue", reason: "" });
       } else if (state === "checkout-ready") {
         if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
-        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
-        next.queueWaitMs = checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt);
-        next.checkoutReadyAfterQueueMs = checkoutTimingUtils.elapsedMs(next.queuePassedAt, observedAt);
-        next.cartVerifiedToCheckoutReadyMs = checkoutTimingUtils.elapsedMs(next.cartVerifiedAt, observedAt);
+        // queue-passedが観測できていない場合、Checkout準備完了を待機終了として代用しない。
+        // 待機時間は不明のまま保持し、Checkout準備時間と混同しない。
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-ready";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
@@ -1223,6 +1223,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
+        checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs),
+        queueMeasurementStatus: next.queueMeasurementStatus || "not-observed",
+        queueEnteredAt: checkoutTimingUtils.toFiniteOrNull(next.queueStartedAt),
+        queueReleasedAt: checkoutTimingUtils.toFiniteOrNull(next.queuePassedAt),
+        checkoutReadyAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutReadyAt),
+        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
         queueWaitMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMs),
         checkoutReadyAfterQueueMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMs),
         cartVerifiedToCheckoutReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.cartVerifiedToCheckoutReadyMs),
