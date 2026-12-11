@@ -135,7 +135,7 @@
 - [x] 候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離（PR #201）。操作callback・Storage更新・登録時再照合はpopup.js側に残す。
 - [x] 古いPR #174のpreflight以外の残差分を監査。B002カタログ登録はmainに存在し、個別記録のみPR #227で追加。旧コード・workflow差分は後続mainと重複するためクローズ。
 - [x] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較。`dom-mutation-observer.js` は現行mainに存在し、Manifest・CI・専用テストにも接続済みのため、旧PRの再取り込みは不要。
-- [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（PR #226 Squash Merge済み）。
+- [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（PR #206 main反映済み）。
 - [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
