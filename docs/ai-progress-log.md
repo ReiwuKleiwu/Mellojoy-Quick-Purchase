@@ -1070,3 +1070,27 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - 同一headのPush Run #2206でChromium E2Eがsuccessしていることを確認し、PR Run #2207のchromium-e2e jobだけをrerun。attempt 2はsuccess。したがってPR Run #2207の最終job状態はValidate success / Chromium E2E success（attempt 2） / Package Extension skipped。
 - 失敗原因は未確定。今回変更した発見候補UIとは別の既存購入進捗パネル待機箇所で発生したが、タイミング依存等の原因を確定したわけではない。
 - 共有文書を最新CI結果へ更新。PR #257はDraft / Openのまま。ユーザー承認前のSquash Mergeは行わない。
+
+ 
+## 2026-12-12 — PR #257 discovery ranking index optimization
+
+担当: ChatGPT  
+状態: 実装・テスト追加済み、CI再実行待ち。PR #257 Draft / Open / 未マージ。
+
+### 実装
+- `extension/discovery-utils.js`: 既存の全走査照合は維持し、`createCatalogMatchIndex` と `assessCatalogCandidateWithIndex` を追加。商品コード・正規化URL・正規化名称の索引を一度構築し、候補ごとに一致キーのrecord集合だけを照合する。結果のcandidate参照・reason配列・match分類・元カタログ順を維持する。インデックス内部はWeakMapに保持。
+- `extension/popup-discovery-view-utils.js`: リスト単位でindexを1回だけ作り、全候補ViewModel生成で再利用。空候補ではindexを作らず即時return。単体カードViewModelの既存APIは維持。
+- 購入処理・監視・通信・Storage・Variant照合・カタログ・画像・ログ・backupは変更していない。
+
+### テスト追加
+- `scripts/test-discovery-utils.mjs`: index版と従来全走査版のmatch / reason / status / 順序の同値性、200カタログの一致ケースを追加。
+- `scripts/test-popup-discovery-view-utils.mjs`: 0 / 1 / 40 / 41 / 200候補の順位・件数同値性を追加。200候補×200カタログを12 roundで測るローカル比較ベンチマークを追加（性能値は実行時出力。固定速度閾値は置かない）。
+- `scripts/validate.mjs`: indexed APIが存在し、List ViewModelから使用される静的契約を追加。
+- CI workflowは既に discovery utility / ViewModel / UI専用テストを実行するため、workflow step追加は不要。
+
+### 検証状態
+- GitHub上のファイル更新・差分は反映済み。GitHub Actionsの最新headに対するValidate / Chromium E2E / Package Extension結果は未確認。
+- この環境ではNode/npmを使ったローカル実行はまだ行っていない。CI結果を取得し、benchmarkの実測出力と専用テスト結果を確認する。
+- 実機Popup表示は未実施。A041公式Variant照合・AUD-002 PCバックアップ等の実機待ち項目は保留のまま。
+- PR #257はDraft / Open。Squash Mergeは行っていない。
+
