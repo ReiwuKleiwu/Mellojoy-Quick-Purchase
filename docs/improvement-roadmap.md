@@ -500,7 +500,7 @@ npm run test:e2e
 - PR #248: Background page-comparison metric persistenceを直列化し、5秒以内の同一商品・ページ・stockState重複を抑止。状態反転・別ページ・window経過後のイベントは保持（merge commit `647e275ebd105c9b8a0790627f30447515a7dfa9`）。
 - PR #249: Background monitor ownershipの純粋判定を専用utilityへ分離。Merge commit `73747b8cab333a9e1c17305cb29fbf0e00586147`。PR Validate / Chromium E2E、main Run #48750412136のValidate / Chromium E2E / Package Extension成功。
 - main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
-- PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183 Validate / Chromium E2E / Package Extension成功。main ZIP `0.1.9`（159,061 bytes、SHA-256 `f8099de05bd416e68cdda885fb8bff?`）artifactを生成。
+- PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183 Validate / Chromium E2E / Package Extension成功。main ZIP `0.1.9`（159,061 bytes、SHA-256 `f8099de05bd416e68cdda885d7bd4382ca48f042ece6002a0395ef37254fb1ba`）artifactを生成。
 - P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。Popup Storage orchestrationはPR #255で画像割当・シリーズ編集・発見候補更新のread-modify-writeを直列化し、同時更新fixtureを追加。残作業は旧PR #174/#165の差分監査。
 
 
