@@ -1004,6 +1004,12 @@ assert.ok(background.includes("createSerialQueue()") &&
   background.includes("recordCheckoutNavigationEvent") && background.includes("purchaseSessionStore.update") &&
   background.includes("purchaseQueue.enqueue") && !background.includes("checkoutTraceWriteQueue"),
   "Checkout進捗とwebNavigation計測を含むpurchaseSession更新を同じ直列キューに統一すること");
+const checkoutNavigationTraceStart = background.indexOf("function recordCheckoutNavigationEvent(");
+const checkoutNavigationTraceEnd = background.indexOf("function registerCheckoutTraceListener", checkoutNavigationTraceStart);
+const checkoutNavigationTraceSource = background.slice(checkoutNavigationTraceStart, checkoutNavigationTraceEnd);
+assert.ok(checkoutNavigationTraceSource.includes("purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt)"),
+  "Navigation trace performance rows carry the same purchase-session correlation key as Checkout progress rows");
+
 assert.ok(background.includes("checkoutPreparationMs") &&
   background.includes("checkoutNavigationRequestedAt") &&
   background.includes("checkoutRequestToArrivalMs") &&
