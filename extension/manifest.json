@@ -55,6 +55,7 @@
         "page-state-utils.js",
         "product-json-diagnostics.js",
         "product-json-snapshot-utils.js",
+        "product-json-prefetch-utils.js",
         "product-page-html-utils.js",
         "product-identity-utils.js",
         "purchase-decision-utils.js",
