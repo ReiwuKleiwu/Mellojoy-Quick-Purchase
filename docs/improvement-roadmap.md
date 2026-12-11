@@ -30,8 +30,8 @@
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | 当該Content Script境界分離は完了。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
-| P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測に続き、PR #223で相対URL正規化と形式分類を実装（v0.1.9候補） | 実際のraw URL形式は12/11ログから未確定。次回ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
-| P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221 main反映（v0.1.8）。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
+| P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
+| P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
@@ -179,7 +179,7 @@
 ### P1-5. Product JSON画像情報の欠落
 
 2026-12-11実利用ログではimage audit 10件を確認。全件でraw `images` はarray（6〜11要素）、要素型はstring、raw featured image fieldもstring型として存在。一方、raw image host情報は空で、normalized images / featured image、sanitized images / featured image、stored images / featured imageは全件0。Snapshot保存確認は全件trueだが、保存内容は画像0件。欠落段階はraw取得後〜normalizationの境界。12/11ログにはraw string形式がなく、実際の値がprotocol-relative / root-relative / その他のどれかは未確定。12/11 snapshotは26商品・41 versions。
-ソース監査で `officialUrl` がbase URLなしの `new URL(value)` を使っており、protocol-relative / relative stringを拒否することを確認。PR #223では公式ストアをbaseに解決し、HTTPSと既存の公式host allowlistを再検証する。実際のraw形式は次回ログの形式分類列で確定する。
+ソース監査で `officialUrl` がbase URLなしの `new URL(value)` を使っており、protocol-relative / relative stringを拒否することを確認。PR #223で公式ストアをbaseに解決し、HTTPS・公式host allowlist・credential/port制限を再検証する処理をmain反映済み。実際のraw形式は次回ログの形式分類列で確定する。
 
 - [x] raw imagesのfield type・件数・値の型・URL host、raw featured_imageの型・有無・hostを計測するhelperを追加（PR #194）。
 - [x] normalized images件数・featured image有無を計測する。
@@ -194,8 +194,9 @@
 - [x] `officialUrl` がbase URLなしで相対・protocol-relative URLを拒否するsource-level原因を特定。
 - [x] protocol-relative / root-relative / relative path / object src/url / absolute HTTPS / HTTP / 外部hostの安全fixtureを追加し、公式hostとHTTPS条件を維持して正規化する（PR #223）。
 - [x] raw URL形式カテゴリをログへ追加。フルURLや画像pathは記録せず、次回実利用で実際のraw形式を特定できるようにする。
-- [ ] PR #223のValidate・Chromium E2E・差分監査とmain反映を確認する。
-- [ ] v0.1.9反映後の実利用ログで、raw format / normalized / sanitized / storedの件数を比較する。
+- [x] PR #223のValidate・Chromium E2E・差分監査とmain反映を確認（PR run #1815成功、main run #1816でValidate / Chromium E2E / Package Extensionすべて成功）。
+- [x] main v0.1.9 artifact（150,918 bytes、53 files）のZIP integrity・Manifest V3・versionを確認。
+- [ ] ユーザーPCでv0.1.9を読み込み、次回の実利用ログでraw format / normalized / sanitized / storedの件数を比較する。
 - [x] 既存カタログ画像・手動割当・登録済みURLは変更・上書きしていない。
 
 ### P1-6. GitHub Actions復旧後の統合確認
@@ -231,7 +232,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] PR #221のValidate・Chromium E2E・差分監査を確認する（PR run #1795成功）。
 - [x] mainのValidate / Package Extensionとv0.1.8 artifactを確認する（main run #1796、Artifact ZIP integrity PASS、Manifest V3 / version 0.1.8）。
 - [x] main run #1796のChromium E2E完了を確認する（Validate / Chromium E2E / Package Extensionすべて成功）。
-- [ ] ユーザーPCでv0.1.8を読み込み、次回の実利用ログでqueue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
+- [ ] ユーザーPCでv0.1.9を読み込み、次回の実利用ログでqueue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
 - [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
 - [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
 - [ ] 改善前後を同じ区間定義で比較する。5分以内を目標とするが、サイト側キューの時間は拡張機能の保証対象外。
