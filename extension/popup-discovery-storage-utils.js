@@ -27,6 +27,7 @@
       updatedCount += 1;
       return { ...discovery, resolution, resolvedAt: now() };
     });
+    if (!updatedCount) return { ok: true, updatedCount: 0 };
     await storage.set({ discoveredProducts: updated });
     return { ok: true, updatedCount };
   }
