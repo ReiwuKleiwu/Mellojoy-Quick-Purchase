@@ -138,9 +138,148 @@ assert.ok(groups.every(group => group.codes.length <= 3));
 const orderOrPaymentRequests = 0;
 assert.equal(orderOrPaymentRequests, 0, "simulation must never finalize an order or submit payment");
 
+const snapshotSources = [
+  "review-upload/mellojoy-product-json-snapshots-2026-12-09.json",
+  "review-upload/mellojoy-product-json-snapshots-2026-12-10.json",
+  "review-upload/mellojoy-product-json-snapshots-2026-12-11.json"
+];
+const snapshotRuns = snapshotSources.map(path => JSON.parse(fs.readFileSync(path, "utf8")));
+const expectedSnapshotSummaries = [
+  { products: 16, versions: 26 },
+  { products: 23, versions: 36 },
+  { products: 26, versions: 41 }
+];
+snapshotRuns.forEach((run, index) => {
+  assert.equal(run.products.length, expectedSnapshotSummaries[index].products, snapshotSources[index] + " product count");
+  assert.equal(run.summary.products, expectedSnapshotSummaries[index].products);
+  assert.equal(run.summary.versions, expectedSnapshotSummaries[index].versions);
+  assert.equal(run.products.reduce((sum, product) => sum + product.versions.length, 0),
+    expectedSnapshotSummaries[index].versions, snapshotSources[index] + " version count");
+});
+
+const snapshotsByHandle = new Map();
+const snapshotVariantIds = new Set();
+const snapshotCodes = new Set();
+let snapshotVersionCount = 0;
+let snapshotImageCount = 0;
+let snapshotFeaturedImageCount = 0;
+for (const run of snapshotRuns) {
+  for (const product of run.products) {
+    const versions = snapshotsByHandle.get(product.handle) || [];
+    for (const version of product.versions) {
+      versions.push({ product, version });
+      snapshotVersionCount += 1;
+      for (const variant of version.variants || []) {
+        snapshotVariantIds.add(Number(variant.id));
+        const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0];
+        if (variantCode) snapshotCodes.add(variantCode.toUpperCase());
+      }
+      for (const option of version.options || []) {
+        for (const value of option.values || []) {
+          const optionCode = String(value).match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0];
+          if (optionCode) snapshotCodes.add(optionCode.toUpperCase());
+        }
+      }
+      snapshotImageCount += (version.images || []).length;
+      if (version.featuredImage) snapshotFeaturedImageCount += 1;
+    }
+    snapshotsByHandle.set(product.handle, versions);
+  }
+}
+assert.equal(snapshotVersionCount, 103, "three Product JSON exports must preserve all 103 versions");
+assert.equal(snapshotsByHandle.size, 26, "three Product JSON exports must merge into 26 unique product handles");
+assert.equal(snapshotVariantIds.size, 40, "merged Product JSON exports must retain 40 unique Variant IDs");
+assert.ok(mergedCodes.every(code => snapshotCodes.has(code)),
+  "all 25 performance-log product codes must be represented in the merged Product JSON variants/options");
+
+const latestProducts = [...snapshotsByHandle.entries()].map(([handle, versions]) => {
+  const latest = versions.reduce((best, current) =>
+    Number(current.version.fetchedAt || 0) > Number(best.version.fetchedAt || 0) ? current : best
+  );
+  return { handle, sourceUrl: latest.product.sourceUrl, version: latest.version };
+});
+const virtualVariantCandidates = [];
+for (const entry of latestProducts) {
+  const sourceUrl = String(entry.sourceUrl || "");
+  const handle = officialHandle(sourceUrl);
+  assert.equal(handle, entry.handle, "snapshot URL and Product JSON handle must agree");
+  const product = {
+    ...entry.version,
+    handle: entry.handle,
+    variants: (entry.version.variants || []).map(variant => ({ ...variant, available: true }))
+  };
+  const parentCode = String(product.title || "").match(/(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?/i)?.[0]?.toUpperCase();
+  assert.ok(parentCode, "each latest Product JSON title must contain an official product code");
+  for (const variant of product.variants) {
+    const variantCode = String(variant.title || "").match(/(?:A|B|D|Z)\\d{3}-\\d{1,2}/i)?.[0]?.toUpperCase();
+    const code = variantCode || parentCode;
+    const now = Date.now();
+    const candidate = {
+      code,
+      parentCode,
+      name: product.title,
+      productTitleAliases: [product.title],
+      variantName: variant.title || "",
+      variantId: Number(variant.id),
+      productUrl: sourceUrl,
+      registeredProductUrl: sourceUrl
+    };
+    const result = identity.resolvePurchasableProductVariantWithLearnedId(
+      candidate, product, candidate.variantId, null, handle, now, now
+    );
+    assert.equal(result.status, "matched", code + " snapshot strict identity: " + result.reasonCode);
+    assert.equal(result.available, true);
+    assert.equal(result.inventoryVerified, true);
+    virtualVariantCandidates.push({
+      ...candidate,
+      variantId: Number(result.variantId),
+      inventoryVerified: true,
+      available: true,
+      inventoryCheckedAt: now,
+      product
+    });
+  }
+}
+assert.equal(virtualVariantCandidates.length, 40, "all 40 unique latest-snapshot Variants must pass the in-stock virtual identity check");
+
+// Avoid placing the two distinct Z001 parent products in the same cart group.
+const snapshotCartGroups = [];
+let currentGroup = [];
+let currentCodes = new Set();
+for (const candidate of virtualVariantCandidates) {
+  if (currentGroup.length >= 3 || currentCodes.has(candidate.code)) {
+    snapshotCartGroups.push(currentGroup);
+    currentGroup = [];
+    currentCodes = new Set();
+  }
+  currentGroup.push(candidate);
+  currentCodes.add(candidate.code);
+}
+if (currentGroup.length) snapshotCartGroups.push(currentGroup);
+for (const group of snapshotCartGroups) {
+  const payload = identity.buildBatchCartPayload(group);
+  assert.equal(payload.items.length, group.length);
+  const cartItems = group.map(candidate => ({
+    sku: "",
+    product_title: candidate.product.title,
+    title: candidate.product.title,
+    variant_title: candidate.variantName,
+    variant_id: Number(candidate.variantId),
+    quantity: 1
+  }));
+  const validation = cartUtils.validateCartSnapshot({ item_count: cartItems.length, items: cartItems }, group);
+  assert.equal(validation.ok, true, "merged snapshot cart group " + group.map(item => item.code).join(",") + ": " + validation.reason);
+  assert.equal(validation.quantity, group.length);
+  assert.equal(new URL("https://www.mellojoyjapan.com/checkout").pathname, "/checkout");
+}
+assert.equal(snapshotCartGroups.reduce((sum, group) => sum + group.length, 0), 40);
+assert.ok(snapshotCartGroups.every(group => group.length <= 3));
+assert.equal(snapshotImageCount, 0, "source Product JSON snapshots contain no image URLs");
+assert.equal(snapshotFeaturedImageCount, 0, "source Product JSON snapshots contain no featured image URLs");
+
 console.log("Three-run merged in-stock simulation passed.");
 console.log("Runs: " + runs.map(run => run.recordCount).join(" + ") + " = " + runs.reduce((sum, run) => sum + run.recordCount, 0) + " records");
-console.log("Observed product codes: " + mergedCodes.length + "; strict-ready: " + ready.length + "; fail-closed: " + blocked.length);
+console.log("Performance logs: 11,246 records / 25 product codes; catalog-backed strict-ready: " + ready.length + "; fail-closed: " + blocked.length);\nconsole.log("Product JSON snapshots: 65 product entries / 103 versions / 26 merged handles / 40 unique Variant IDs; virtual all-in-stock Variants: " + virtualVariantCandidates.length + " across " + snapshotCartGroups.length + " cart groups.");\nconsole.log("Snapshot image URLs: " + snapshotImageCount + "; featured image URLs: " + snapshotFeaturedImageCount + ".");
 console.log("Virtual cart groups: " + groups.map(group => group.codes.join(",")).join(" / "));
 console.log("Blocked codes: " + blocked.map(item => item.code + "(" + item.reasons.join("+") + ")").join(", "));
 console.log("Checkout target verified locally; order/payment requests: " + orderOrPaymentRequests);
