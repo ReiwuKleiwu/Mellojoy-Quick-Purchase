@@ -130,7 +130,7 @@
 
 **残作業:**
 - [x] Popup発見候補カードの表示文言・照合リスク生成を、Storage / DOM / 購入処理を持たないViewModel utilityへ分離（PR #197 main反映済み）。
-- [ ] シリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離（PR #199候補、CI待ち）。DOM描画・Storage更新・登録時再照合はpopup.js側に残す。
+- [ ] シリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離（PR #199 Open、CI実行中）。DOM描画・Storage更新・登録時再照合はpopup.js側に残す。
 - [ ] 次段階で候補カードのDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
 - [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
