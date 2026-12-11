@@ -65,7 +65,7 @@ console.log("初回検知・重複抑制・known state遷移・unknown無視・�
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
 
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
-const helperStart = backgroundSource.indexOf("async function shouldRecordPageComparisonMetric(");
+const helperStart = backgroundSource.indexOf("function shouldRecordPageComparisonMetric(");
 const helperEnd = backgroundSource.indexOf("\nasync function buildPageComparisonDeltaMetric(", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "バックグラウンドの永続重複判定関数を取得できる");
 const sessionState = {};
@@ -86,15 +86,29 @@ const japanDate = vm.runInNewContext(
 );
 const shouldRecord = vm.runInNewContext(
   "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
-  { chrome: { storage }, URL, Date, Object, String, Number, Intl, japanDate }
+  { chrome: { storage }, URL, Date, Object, String, Number, Intl, Promise, japanDate,
+    pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 }
 );
 const metric = { source:"page-comparison", event:"first-seen", pageType:"homepage", productCode:"A035" };
 assert.equal(await shouldRecord(metric), true, "初回のページ比較イベントは記録する");
 assert.equal(await shouldRecord(metric), false, "同じ日の再読み込み後の同一イベントは永続ストレージで抑止する");
 assert.equal(await shouldRecord({ ...metric, pageType:"collection" }), true, "トップと一覧は別々に初回記録する");
-assert.equal(await shouldRecord({ ...metric, event:"stock-state-change" }), true, "在庫状態変化イベントは重複抑止しない");
+assert.equal(await shouldRecord({ ...metric, event:"stock-state-change" }), true, "在庫状態が欠けるイベントは既存動作を維持する");
+const stockChange = { ...metric, event:"stock-state-change", stockState:"available", observedAt:10000 };
+assert.equal(await shouldRecord(stockChange), true, "在庫状態変化の初回イベントを記録する");
+assert.equal(await shouldRecord({ ...stockChange, observedAt:13000 }), false,
+  "同じ商品・ページ・在庫状態の5秒以内の重複を抑止する");
+assert.equal(await shouldRecord({ ...stockChange, stockState:"sold-out", observedAt:14000 }), true,
+  "別の在庫状態への正当な遷移は記録する");
+assert.equal(await shouldRecord({ ...stockChange, observedAt:15001 }), true,
+  "5秒を超えた同じ状態への再遷移は記録できる");
+const concurrentStock = { ...metric, productCode:"A036", event:"stock-state-change", stockState:"available", observedAt:20000 };
+const concurrentResults = await Promise.all([shouldRecord(concurrentStock), shouldRecord(concurrentStock)]);
+assert.equal(concurrentResults.filter(Boolean).length, 1, "同時到着した同一イベントも直列化して1件だけ記録する");
 assert.equal(await shouldRecord({ ...metric, productCode:"A040" }), true, "別商品コードは初回記録する");
-assert.equal(Object.keys(sessionState.pageComparisonMetricKeys).length, 3, "同日分のイベントキーだけを保持する");
+assert.equal(Object.keys(sessionState.pageComparisonMetricKeys).length, 3, "first-seenキーは同日分だけ保持する");
+assert.equal(Object.keys(sessionState.pageComparisonStockChangeKeys).length, 3,
+  "在庫状態変化キーは商品・ページ・状態別に保持する");
 
 // Simulate a 4m10s monitoring window with a content-script reload every 30 seconds.
 // Each fresh content-script Map emits first-seen again, but session storage must persistently keep one.
@@ -109,7 +123,8 @@ const repeatedStorage = {
 };
 const shouldRecordRepeated = vm.runInNewContext(
   "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")",
-  { chrome: { storage: repeatedStorage }, URL, Date, Object, String, Number, Intl, japanDate }
+  { chrome: { storage: repeatedStorage }, URL, Date, Object, String, Number, Intl, Promise, japanDate,
+    pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 }
 );
 const repeatedProduct = {
   code: "A035", name: "ミニランド",
@@ -139,7 +154,8 @@ const deltaStorage = {
     set: async values => Object.assign(deltaState, values)
   }
 };
-const deltaContext = { chrome: { storage: deltaStorage }, URL, Date, Object, String, Number, Math, Intl, japanDate };
+const deltaContext = { chrome: { storage: deltaStorage }, URL, Date, Object, String, Number, Math, Intl, Promise, japanDate,
+  pageComparisonMetricWriteQueue: Promise.resolve(), STOCK_STATE_CHANGE_DUPLICATE_WINDOW_MS: 5000 };
 const shouldRecordDelta = vm.runInNewContext(
   "(" + backgroundSource.slice(helperStart, helperEnd).trim() + ")", deltaContext
 );
