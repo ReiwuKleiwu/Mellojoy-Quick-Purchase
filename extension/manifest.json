@@ -62,6 +62,7 @@
         "detection-aggregation-utils.js",
         "detection-dispatch-utils.js",
         "dom-product-collector.js",
+        "dom-product-collector-adapter.js",
         "monitor-control-utils.js",
         "dom-mutation-observer.js",
         "dom-scan-scheduler.js",
