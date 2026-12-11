@@ -79,7 +79,17 @@
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   }
+  function readMonotonicNow() {
+    try {
+      const value = globalThis.performance?.now?.();
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    } catch {
+      return null;
+    }
+  }
   let queueObserved = false;
+  let queueStartedMonotonicAt = null;
+  let queuePassedMonotonicAt = null;
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
@@ -153,16 +163,32 @@
     }
     if (indicator) {
       if (checkoutReadySent) checkoutReadySent = false;
+      if (!queueObserved) queueStartedMonotonicAt = readMonotonicNow();
       queueObserved = true;
       sendProgress("queue-waiting", indicator, "", diagnostics);
       return;
     }
     if (queueObserved) {
       queueObserved = false;
-      sendProgress("queue-passed", "", "", diagnostics);
+      queuePassedMonotonicAt = readMonotonicNow();
+      const queueWaitMonotonicMs = queueStartedMonotonicAt === null || queuePassedMonotonicAt === null
+        ? null : queuePassedMonotonicAt - queueStartedMonotonicAt;
+      sendProgress("queue-passed", "", "", {
+        ...diagnostics,
+        queueWaitMonotonicMs: Number.isFinite(queueWaitMonotonicMs) && queueWaitMonotonicMs >= 0
+          ? queueWaitMonotonicMs : null
+      });
     }
     if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
-      sendProgress("checkout-ready", "", "", diagnostics);
+      const checkoutReadyMonotonicAt = readMonotonicNow();
+      const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
+        ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;
+      sendProgress("checkout-ready", "", "", {
+        ...diagnostics,
+        checkoutReadyAfterQueueMonotonicMs:
+          Number.isFinite(checkoutReadyAfterQueueMonotonicMs) && checkoutReadyAfterQueueMonotonicMs >= 0
+            ? checkoutReadyAfterQueueMonotonicMs : null
+      });
       checkoutReadySent = true;
     }
   };

@@ -218,10 +218,15 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] `queueWaitMs`はnull、`queueIndicator`と推定待ち表示は空。1セッションの画面titleは「キュー - MellojoyJapan - チェックアウト」、もう1件は「お支払い - MellojoyJapan」。
 - [x] この区間値はカート検証完了からCheckout準備完了までの総経過であり、キュー滞在時間だけを直接測った値ではない。キュー待ちとCheckoutページ内準備時間を分離できていない。
 
-**次の対応:**
-- [ ] queue entered / queue released / checkout route arrived / checkout readyを別イベント・単調時計で記録し、`queueWaitMs`のnullを実測値と区別する。キュー文言・DOMの変化を読み取り専用で監視し、サイトの制御を変更しない。
-- [ ] navigation request / redirect / arrival / DOM ready / checkout-readyを同一session IDで関連付け、区間の開始・終了条件を固定する。
-- [ ] queueWaitMs、checkoutPreparationMs、checkoutRequestToArrivalMs、cartVerifiedToCheckoutReadyMsの定義・CSV列・null/0テストを整合させる。
+**今回の実装（PR #221候補）:**
+- [x] queue entered / queue released / checkout-readyを読み取り専用の別イベントとして扱う。キュー開始・通過・準備完了のイベントは既存purchaseSessionのsessionId / startedAt検証を通す。
+- [x] 同一document内の待機開始→通過、通過→Checkout準備完了は `performance.now()` の単調時計差分で計測する。
+- [x] `queueMeasurementStatus` を `complete` / `incomplete` / `not-observed` で記録し、欠損と実測0msを区別する。
+- [x] Checkout準備完了をqueue releasedの代用にしない。queue releaseが欠けた場合の `queueWaitMs` はnullのまま保持する。
+- [x] `checkoutRequestToReadyMs`、`queueWaitMonotonicMs`、`checkoutReadyAfterQueueMonotonicMs`、queue enter/release時刻、`purchaseSessionStartedAt` を性能ログへ追加。sessionId・Checkout URL・本文・入力値は保存しない。
+- [x] no queue / complete queue / incomplete queue / invalid monotonic value / 実測0msの単体テストを追加。
+- [ ] PR #221のValidate・Chromium E2E・差分監査を確認する。
+- [ ] main反映後の実利用ログで、queue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
 - [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
 - [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
 - [ ] 改善前後を同じ区間定義で比較する。5分以内を目標とするが、サイト側キューの時間は拡張機能の保証対象外。
@@ -276,7 +281,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 遷移タイムアウト・待機エラー・二重遷移を安全停止。
 - [x] P0-2のnull / 0計測を修正（PR #186 main反映済み）。
 - [x] P0-3の新規Checkout URL等のログ保管を修正（PR #187 main反映済み）。公開済みFull Backupの既存対応は別途ユーザー判断待ち。
-- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じsession IDで記録する。P1-7のqueue entered / released計測と同じsession IDで記録する。
+- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じpurchase sessionで記録する。
 
 ### 監視・実行制御
 - [ ] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する。

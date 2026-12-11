@@ -1170,11 +1170,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "queue-waiting") {
         if (!next.queueStartedAt) {
           next.queueStartedAt = observedAt;
+          next.queueWaitMonotonicMs = null;
+          next.checkoutReadyAfterQueueMonotonicMs = null;
           notifyDiscordEvent("順番待ち開始", "公式サイトの順番待ちを検知",
             String(message.indicator || "順番待ち状態を確認しました"),
             "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
         next.queueLastObservedAt = observedAt;
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.queueIndicator = String(message.indicator || "");
         next.status = "queue-waiting";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
@@ -1183,20 +1186,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "queue-passed") {
         if (next.queueStartedAt && !next.queuePassedAt) {
           next.queuePassedAt = observedAt;
+          next.queueWaitMonotonicMs = checkoutTimingUtils.toNonNegativeOrNull(message.queueWaitMonotonicMs);
           notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
             "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        next.queueWaitMs = checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt);
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-opening";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => item.status === "queue-waiting",
           { status: "queue-passed", stage: "queue", reason: "" });
       } else if (state === "checkout-ready") {
         if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
-        if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt;
-        next.queueWaitMs = checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt);
-        next.checkoutReadyAfterQueueMs = checkoutTimingUtils.elapsedMs(next.queuePassedAt, observedAt);
-        next.cartVerifiedToCheckoutReadyMs = checkoutTimingUtils.elapsedMs(next.cartVerifiedAt, observedAt);
+        next.checkoutReadyAfterQueueMonotonicMs =
+          checkoutTimingUtils.toNonNegativeOrNull(message.checkoutReadyAfterQueueMonotonicMs);
+        // queue-passedが観測できていない場合、Checkout準備完了時刻を待機終了時刻に代用しない。
+        // 待機時間は不明のまま保持し、Checkout準備時間と混同しない。
+        Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-ready";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
@@ -1223,6 +1228,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
+        checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs),
+        queueMeasurementStatus: next.queueMeasurementStatus || "not-observed",
+        queueTimingClock: next.queueMeasurementStatus === "complete" ? "performance.now" : "unavailable",
+        queueEnteredAt: checkoutTimingUtils.toFiniteOrNull(next.queueStartedAt),
+        queueReleasedAt: checkoutTimingUtils.toFiniteOrNull(next.queuePassedAt),
+        checkoutPageArrivedAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutPageArrivedAt),
+        checkoutReadyAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutReadyAt),
+        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+        queueWaitMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMonotonicMs),
+        checkoutReadyAfterQueueMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMonotonicMs),
         queueWaitMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMs),
         checkoutReadyAfterQueueMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMs),
         cartVerifiedToCheckoutReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.cartVerifiedToCheckoutReadyMs),

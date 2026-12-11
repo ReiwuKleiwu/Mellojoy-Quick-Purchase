@@ -123,7 +123,9 @@
 - 各カート行の商品名が希望商品名と一致すること
 - Variant ID・商品名・数量のいずれかが不一致、余分な商品行、またはAPI取得失敗の場合はチェックアウトへ進まず停止する。SKU・variant title/optionsの欠落・不一致は診断情報として記録し、それだけでは停止しない。
 
-照合成功時のみチェックアウトへ自動遷移する。注文確定・決済や本人認証は自動実行しない。Checkout計測の `checkoutPreparationMs` / `checkoutNavigationDispatchMs` / `checkoutRequestToArrivalMs` / `queueWaitMs` / `checkoutReadyAfterQueueMs` / `cartVerifiedToCheckoutReadyMs` とNavigation Timing値はJSON・CSVへ出力し、未計測nullと実測0msを区別する。CSVには `cartItemCount`、`cartSku`、`cartQuantity`、`cartVerified`、`expectedBatchCount`、`batchCount`、`batchSkus`、`skippedCandidates`、`cartAddStatus` に加え、`detectionToCartMs`（検知からカート確認まで）と `cartProcessMs`（並列商品照合から一括追加要求まで）を保存する。これらは購入フロー段階の実測候補であり、チェックアウト表示・通信待ちなどを含む総時間とは区別する。
+照合成功時のみチェックアウトへ自動遷移する。注文確定・決済や本人認証は自動実行しない。Checkout計測の `checkoutPreparationMs` / `checkoutNavigationDispatchMs` / `checkoutRequestToArrivalMs` / `checkoutRequestToReadyMs` / `queueWaitMs` / `checkoutReadyAfterQueueMs` / `cartVerifiedToCheckoutReadyMs` とNavigation Timing値はJSON・CSVへ出力し、未計測nullと実測0msを区別する。
+
+待機時間はCheckout専用Content Script内の `performance.now()` 差分で計測する。`queueMeasurementStatus` は `complete`（queue enter/releaseの両方と単調時計差分あり） / `incomplete`（開始または単調時計差分が欠落） / `not-observed`（待機表示を検知しなかった）を示す。壁時計の `queueEnteredAt` / `queueReleasedAt` はイベント照合用で、待機時間の算出には使わない。`checkout-ready` を待機終了イベントの代わりにせず、通過イベントが欠けた場合の `queueWaitMs` はnullのままにする。`checkoutReadyAfterQueueMs` は待機通過から準備完了までの同一document内の単調時計差分。`checkoutRequestToReadyMs` と `cartVerifiedToCheckoutReadyMs` はセッションをまたぐ壁時計の総区間であり、キューのみの時間とは解釈しない。`purchaseSessionStartedAt` は同一セッションのログ行を関連付けるための時刻キーで、sessionIdやCheckout URLは保存しない。CSVには `cartItemCount`、`cartSku`、`cartQuantity`、`cartVerified`、`expectedBatchCount`、`batchCount`、`batchSkus`、`skippedCandidates`、`cartAddStatus` に加え、`detectionToCartMs`（検知からカート確認まで）と `cartProcessMs`（並列商品照合から一括追加要求まで）を保存する。これらは購入フロー段階の実測候補であり、チェックアウト表示・通信待ちなどを含む総時間とは区別する。
 
 ## 6. 明日の実測手順
 

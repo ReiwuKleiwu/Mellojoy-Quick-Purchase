@@ -22,6 +22,64 @@ assert.equal(utils.elapsedMs(100, null), null);
 assert.equal(utils.elapsedMs(100, 99), null);
 assert.equal(utils.elapsedMs(100, 100), 0);
 assert.equal(utils.elapsedMs(100, 125.5), 25.5);
+const noQueueIntervals = utils.deriveCheckoutIntervals({
+  cartVerifiedAt: 1000, checkoutNavigationRequestedAt: 2000, checkoutReadyAt: 9000
+});
+assert.equal(noQueueIntervals.queueMeasurementStatus, "not-observed");
+assert.equal(noQueueIntervals.queueWaitMs, null, "待機未検知は0msではなくnull");
+assert.equal(noQueueIntervals.checkoutReadyAfterQueueMs, null, "待機通過未計測なら準備後時間もnull");
+assert.equal(noQueueIntervals.checkoutRequestToReadyMs, 7000);
+assert.equal(noQueueIntervals.cartVerifiedToCheckoutReadyMs, 8000);
+
+const completedQueueIntervals = utils.deriveCheckoutIntervals({
+  cartVerifiedAt: 1000, checkoutNavigationRequestedAt: 2000,
+  queueStartedAt: 3000, queuePassedAt: 23000, queueWaitMonotonicMs: 20000,
+  checkoutReadyAt: 28000, checkoutReadyAfterQueueMonotonicMs: 5000
+});
+assert.equal(completedQueueIntervals.queueMeasurementStatus, "complete");
+assert.equal(completedQueueIntervals.queueTimingClock, "performance.now");
+assert.equal(completedQueueIntervals.queueWaitMs, 20000);
+assert.equal(completedQueueIntervals.checkoutReadyAfterQueueMs, 5000);
+const zeroQueueIntervals = utils.deriveCheckoutIntervals({
+  queueStartedAt: 1000, queuePassedAt: 1000, queueWaitMonotonicMs: 0,
+  checkoutReadyAt: 1000, checkoutReadyAfterQueueMonotonicMs: 0
+});
+assert.equal(zeroQueueIntervals.queueMeasurementStatus, "complete");
+assert.equal(zeroQueueIntervals.queueWaitMs, 0, "単調時計で実測した0msは有効値として保持する");
+assert.equal(zeroQueueIntervals.checkoutReadyAfterQueueMs, 0);
+assert.equal(completedQueueIntervals.checkoutRequestToReadyMs, 26000);
+
+const invalidMonotonicQueueIntervals = utils.deriveCheckoutIntervals({
+  queueStartedAt: 5000, queuePassedAt: 6000, queueWaitMonotonicMs: -1,
+  checkoutReadyAt: 7000, checkoutReadyAfterQueueMonotonicMs: 100
+});
+assert.equal(invalidMonotonicQueueIntervals.queueMeasurementStatus, "incomplete");
+assert.equal(invalidMonotonicQueueIntervals.queueWaitMs, null);
+
+const incompleteQueueIntervals = utils.deriveCheckoutIntervals({
+  cartVerifiedAt: 1000, checkoutNavigationRequestedAt: 2000,
+  queueStartedAt: 3000, checkoutReadyAt: 28000
+});
+assert.equal(incompleteQueueIntervals.queueMeasurementStatus, "incomplete");
+assert.equal(incompleteQueueIntervals.queueWaitMs, null,
+  "待機開始後に通過イベントが欠けた場合、準備完了時刻で待機終了を補完しない");
+assert.equal(incompleteQueueIntervals.checkoutReadyAfterQueueMs, null);
+assert.equal(incompleteQueueIntervals.checkoutRequestToReadyMs, 26000);
+const queueReleaseWithoutDuration = utils.deriveCheckoutIntervals({
+  queueStartedAt: 3000, queuePassedAt: 23000, checkoutReadyAt: 28000,
+  checkoutReadyAfterQueueMonotonicMs: 5000
+});
+assert.equal(queueReleaseWithoutDuration.queueMeasurementStatus, "incomplete");
+assert.equal(queueReleaseWithoutDuration.queueWaitMs, null);
+assert.equal(queueReleaseWithoutDuration.checkoutReadyAfterQueueMs, 5000,
+  "queue waitが不完全でも、release後の準備時間が計測できれば保持する");
+
+const invalidQueueIntervals = utils.deriveCheckoutIntervals({
+  queueStartedAt: 5000, queuePassedAt: 4000, checkoutReadyAt: 6000
+});
+assert.equal(invalidQueueIntervals.queueMeasurementStatus, "incomplete");
+assert.equal(invalidQueueIntervals.queueWaitMs, null,
+  "wall clockだけでは待機時間を確定しない");
 assert.equal(utils.formatDuration(null), "");
 assert.equal(utils.formatDuration(undefined), "");
 assert.equal(utils.formatDuration(0), "0ms");
@@ -48,7 +106,11 @@ const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 assert.ok(background.includes('importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js")'));
 assert.ok(background.includes("checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs)"));
-assert.ok(background.includes("checkoutTimingUtils.elapsedMs(next.queueStartedAt, next.queuePassedAt)"));
+assert.ok(background.includes("checkoutTimingUtils.deriveCheckoutIntervals(next)"));
+assert.ok(background.includes("checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs)"));
+assert.ok(background.includes('queueMeasurementStatus: next.queueMeasurementStatus || "not-observed"'));
+assert.ok(!background.includes("if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt"),
+  "Checkout準備完了時刻を待機終了時刻に代用しない");
 assert.ok(popupHtml.includes('<script src="checkout-timing-utils.js"></script>'));
 assert.ok(popup.includes("MellojoyCheckoutTimingUtils.formatDuration(value)"));
 const checkoutScripts = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js")).js;
