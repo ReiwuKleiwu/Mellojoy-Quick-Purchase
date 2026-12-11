@@ -22,6 +22,8 @@
     "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus",
     "navigationFirstContentfulPaintMs", "navigationDomInteractiveMs",
     "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
+    "checkoutObserverCallbackCount", "checkoutObserverRecordCount", "checkoutObserverInspectCount",
+    "checkoutObserverTextReadMs", "checkoutObserverInspectElapsedMs",
     "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
     "domMutationObservedAt", "domMutationToScanMs", "mutationRecordCount",
