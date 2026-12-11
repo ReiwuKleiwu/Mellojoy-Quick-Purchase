@@ -65,7 +65,7 @@
 
 ## 次の作業順
 
-1. P1-3: PR #193でin-flight先読みGETのAbort後に同一URLのpreflight GETが再dispatchされる条件をmock再現済み。PR #210で保存完了済み・5秒以内のprefetch JSONをbatch開始時に新generationへ引き継ぐ部分改善を実装中。in-flight requestの共有・Abort所有権移管は未実装で、別途安全性を監査する。
+1. P1-3: PR #193でin-flight先読みGETのAbort後に同一URLのpreflight GETが再dispatchされる条件をmock再現済み。PR #210で保存完了済み・5秒以内のprefetch JSONをbatch開始時に新generationへ引き継ぐ部分改善をmain反映済み。in-flight requestの共有・Abort所有権移管は未実装で、別途安全性を監査する。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
 3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
@@ -121,7 +121,7 @@
 - P1-4: 実利用ログのDOM cache hit値を確認し、0を即不具合と断定しない。
 
 
-## 2026-12-11 P1-3 fresh Product JSON prefetch引継ぎ（PR準備中）
+## 2026-12-11 P1-3 fresh Product JSON prefetch引継ぎ（PR #210 main反映済み）
 
 - Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`。
 - START_BATCH_PURCHASEだけ `invalidateMonitorRequests({ preserveFreshProductJson: true })` を指定し、旧generationのcache entryから同一旧generation・5秒鮮度内・Product JSON objectありのentryだけを新generationへretagする。
