@@ -44,9 +44,17 @@
     return withinWindow && globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) &&
       !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
   }
-  function invalidateMonitorRequests() {
-    monitorRequestGate.invalidate();
-    recentProductJsonByHandle.clear();
+  function invalidateMonitorRequests(options = {}) {
+    const previousGeneration = monitorRequestGate.getGeneration();
+    const nextGeneration = monitorRequestGate.invalidate();
+    if (options.preserveFreshProductJson === true) {
+      globalThis.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries(
+        recentProductJsonByHandle, previousGeneration, nextGeneration,
+        Date.now(), INVENTORY_FRESHNESS_WINDOW_MS
+      );
+    } else {
+      recentProductJsonByHandle.clear();
+    }
     detectionDispatchController.reset();
     forceNextDispatch = true;
   }
@@ -149,6 +157,14 @@
           if (!isMonitorRequestCurrent(request)) return;
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product);
           const fetchedAt = Date.now();
+          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
+          });
+          imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product, snapshot);
+          const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
+          if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
+          if (!isMonitorRequestCurrent(request)) return;
+          // 完了・保存確認済みのJSONだけを購入開始後も短時間再利用できるようにする。
           recentProductJsonByHandle.set(task.handle, {
             product, generation: task.generation, startedAt: requestStartedAt, fetchedAt,
             durationMs: performance.now() - requestStartedPerfAt
@@ -156,12 +172,6 @@
           while (recentProductJsonByHandle.size > 20) {
             recentProductJsonByHandle.delete(recentProductJsonByHandle.keys().next().value);
           }
-          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
-            handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
-          });
-          imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product, snapshot);
-          const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
-          if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
             source: "product-json-image-audit", productHandle: task.handle,
             ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
@@ -664,7 +674,7 @@
       startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
-      invalidateMonitorRequests();
+      invalidateMonitorRequests({ preserveFreshProductJson: true });
       startBatchPurchase(message.candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
