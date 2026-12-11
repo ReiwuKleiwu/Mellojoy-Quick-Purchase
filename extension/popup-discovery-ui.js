@@ -5,6 +5,7 @@
     onHold, onIgnore, onDelete, onLink, onRegister
   }) {
   host.replaceChildren();
+  if (!Array.isArray(discoveries) || discoveries.length === 0) return;
   const textureChoices = ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム", "ねっとりヨーグルト", "クリーミークリーム", "その他", "未分類"];
   const listViewModel = viewUtils.buildDiscoveryListViewModel(discoveries, candidates, discoveryUtils);
   if (listViewModel.totalCount) {
