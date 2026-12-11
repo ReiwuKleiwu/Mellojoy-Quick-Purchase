@@ -7,9 +7,10 @@
 
 ## 最新main・CI
 
-- 最新main: `1dc123b32741ce9ce811857878d8579af37dc61c`（PR #201 Popup discovery DOM描画分離後）。
-- PR #191〜#201のうち、#200・#202は重複差分として未マージでクローズ。#201はSquash Merge済み。
+- 最新main: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`（PR #203進捗記録更新後）。
+- PR #191〜#203はSquash Merge済み。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
+- PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。
 - main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
 - main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、145,800 bytes、artifact ID `16473601545`、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`。ZIP整合性・manifest version・popup-discovery-ui.js同梱を確認。
 - PR #201で `popup-discovery-ui.js` に発見候補DOM描画・選択UIを分離。Storage read/write、候補登録・統合・削除、tombstone、画像ライブラリ更新、登録時再照合はpopup.js側に維持。
@@ -43,7 +44,7 @@
 - PR #199でシリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離しmain反映済み。新規Candidateの `enabledForPurchase: false` を維持。
 - PR #201で候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離。UI moduleはStorage / Runtimeへ直接アクセスせず、hold / ignore / delete / link / register操作をcallback経由でpopup.jsへ返す。
 - 候補の登録・統合・削除、tombstone、画像ライブラリ更新、Storage書き込み、登録時再照合はpopup.js側に維持。購入判定、prioritySlots、purchaseSession、cart / Checkout flowに変更なし。
-- PR #201はmain反映済み。次はContent Scriptの監視制御・DOM collector呼び出し境界、Background通知payload／性能ログ整形のうち、状態を持たない処理から小さく分離する。
+- PR #201はmain反映済み。次PRで `shopify-url-utils.js` に `parseOfficialProductHandle` / `shopifyAjaxPath` を純粋関数として分離中。Content Script / Preflightの両方から呼び出し、Manifestの先行ロード順と既存テストを更新する。監視・通信・購入処理は変更しない。
 - 古いPR #180（A5-1静的調査）は調査基準が古いため一括マージしない。最新mainとの差分を確認し、必要な知見だけ反映する。
 
 ### HTML重複取得・キャッシュ計測
@@ -77,3 +78,13 @@
 - 購入テストはmock/fixtureのみ。実ショップのcart/add.js、Checkout、注文、決済への通信は禁止。
 - force push・履歴書換えは禁止。ユーザーの継続指示に基づき、差分レビュー・必要テスト・CIが成功し、mergeableで安全性に問題がないPRはSquash Mergeしてよい。
 - CIのsuccess / failure / skipped / not runを区別し、skipを成功扱いしない。
+
+
+## 2026-12-11 次のP1-2実装（PR準備中）
+
+- Branch: `refactor/p1-2-shopify-url-utils-mainline`（main SHA `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`から作成）。
+- `extension/shopify-url-utils.js`を追加し、Shopify商品Handle解析とAjax path生成をDOM・通信・購入状態から独立。
+- Content Scriptは既存の関数名を薄いwrapperとして維持。購入前照合にはwrapperを注入するため、Preflightの関数契約を変更しない。
+- Shopify `routes.root` を呼び出し時に取得し、locale root対応と従来の不正root fallbackを維持。
+- ValidateのURL fixtureとA035 HTTP 404 fixture、batch communication fixture、Manifest dependency testを更新。
+- まだPR/CI前。差分レビューとValidate / Chromium E2E / Package Extension確認後にSquash Mergeする。購入・監視・通信の動作変更は含めない。

@@ -742,3 +742,26 @@ Merge commit / main SHA: `1dc123b32741ce9ce811857878d8579af37dc61c`
 - P1-2: 次はContent Script監視制御／DOM collector呼び出し境界を調査し、状態を持たない処理から小さく分離。Background通知payload／性能ログ整形も候補とする。
 - A041公式Product JSON全Variant照合はユーザー指示により一時保留。商品台帳・Variant ID・画像は変更しない。
 - 実ショップのカート・Checkout・注文・決済通信なし。注文確定・本人認証・決済は自動化しない。
+
+
+## 2026-12-11 — P1-2 Shopify URL utility分離（PR準備中）
+
+状態: 実装ブランチ作成・コード／fixture更新済み、PR CI未実行  
+Branch: `refactor/p1-2-shopify-url-utils-mainline`  
+Base main: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`
+
+### 変更
+- `extension/shopify-url-utils.js`を追加。商品Handle解析（日本語percent-encoding、公式origin、1 path segment、decode後の危険文字拒否）とShopify Ajax path生成（`Shopify.routes.root`の検証・locale prefix保持）を純粋関数として分離。
+- Content Scriptは既存関数名の薄いwrapperからutilityを利用。batch preflightには同じwrapperを注入し、Preflightの引数契約を維持。
+- Manifestでutilityを購入通信・Preflight・Content Scriptより前に読み込む。
+- Validate、Manifest dependency test、A035 HTTP 404 fixture、batch communication fixtureを更新。日本語Handle、invalid origin/encoding/path、locale root、fallback rootを追加検証。
+
+### 安全境界
+- Product JSON fetch / retry / Abort / generation、監視周期、MutationObserver、在庫鮮度、Variant照合、cart/add.js POST、Checkout遷移、Storage schema、商品カタログ、画像、Variant ID、既存backupは変更していない。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。
+- 既存テスト・CI未実行。次にPRを作成しValidate / Chromium E2E / Package Extension（PR eventではskip）を確認する。成功後main CIとZIPを確認する。
+
+### 未変更のP1
+- P1-3重複GET抑止実装は未着手。PR #193のmock再現は維持。
+- P1-5過去23商品の画像欠落原因は未確定。raw responseがないため次回の実利用監査ログ待ち。
+- A041公式Product JSON全Variant照合はユーザー指示により一時保留。

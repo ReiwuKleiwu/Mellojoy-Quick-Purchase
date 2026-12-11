@@ -88,3 +88,13 @@
 - 購入状態遷移、監視間隔、ネットワーク要求順、カートPOST、Checkout遷移条件を変更しない。
 - Storage schema、ユーザーのカタログ・画像・Variant mapping・バックアップ・ログを変更/削除しない。
 - CI成功と差分確認後にSquash Mergeし、mainの3ジョブとZIP artifactを確認する。
+
+
+## 2026-12-11 Shopify URL utility境界（実装PR準備中）
+
+- 新規 `extension/shopify-url-utils.js`：純粋関数として公式商品Handle解析とShopify Ajax path生成のみを担当。DOM、Storage、fetch、AbortController、purchaseSession、カートPOSTを参照しない。
+- Content Script：`parseOfficialProductHandle` / `shopifyAjaxPath` の互換wrapperを保持し、現在の `window.Shopify?.routes?.root` をpath生成時にutilityへ渡す。
+- Batch Preflight：既存の引数契約を維持し、Content Scriptから渡されたwrapperを使う。Preflight内にURL実装を複製しない。
+- Manifest：utilityをContent Script群内でPreflight / content.jsより前にロードする。
+- 受け入れ条件：A035日本語Handle・不正URL拒否・locale root・invalid root fallback・A035 404 fixture・batch communication mock・Manifest dependency test・Validate・Chromium E2E。
+- 監視、Product JSON通信、generation / cancellation、在庫・Variant照合、cart/add.js POST、Checkout、Storage ownershipはこの分離PRの変更対象外。

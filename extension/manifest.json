@@ -48,6 +48,7 @@
         "https://www.mellojoyjapan.com/*"
       ],
       "js": [
+        "shopify-url-utils.js",
         "purchase-network-utils.js",
         "monitor-network-utils.js",
         "page-state-utils.js",
