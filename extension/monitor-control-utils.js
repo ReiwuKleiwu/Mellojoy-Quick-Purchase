@@ -20,7 +20,7 @@
 
   function isMonitorablePage(pathname, sessionStatus) {
     return pathname === "/" ||
-      (/^\\/products\\//.test(pathname) && sessionStatus === "opening-product");
+      (/^\/products\//.test(pathname) && sessionStatus === "opening-product");
   }
 
   function createMonitorControl(options = {}) {
