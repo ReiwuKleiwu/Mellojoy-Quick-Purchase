@@ -37,9 +37,9 @@ for (const [label, block] of [["トップページ", homepagePoll], ["商品一�
   assert.ok(block.includes("visibilityState:"), label + "のページ表示状態を記録する");
   assert.ok(block.includes("errorName:"), label + "のエラー種別を記録する");
 }
-assert.ok(homepagePoll.indexOf("const decision = pollingFailureDecision") < homepagePoll.indexOf("failureCount,"),
-  "トップページは再試行判定後の回数・待機時間を記録する");
-assert.ok(collectionPoll.indexOf("const decision = pollingFailureDecision") < collectionPoll.indexOf("failureCount: collectionFailureCount"),
-  "商品一覧は再試行判定後の回数・待機時間を記録する");
+assert.ok(homepagePoll.indexOf("const decision = pollState.onFailure") < homepagePoll.indexOf("failureCount: pollState.getFailureCount()"),
+  "トップページはpoll state経由で再試行判定後の回数・待機時間を記録する");
+assert.ok(collectionPoll.indexOf("const decision = collectionPollState.onFailure") < collectionPoll.indexOf("failureCount: collectionPollState.getFailureCount()"),
+  "商品一覧はpoll state経由で再試行判定後の回数・待機時間を記録する");
 console.log("通信失敗診断ログ: PASS（失敗段階・HTTP状態・連続失敗回数・再試行待機・オンライン状態・表示状態）");
 

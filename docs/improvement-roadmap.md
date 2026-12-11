@@ -403,3 +403,11 @@ npm run test:e2e
 - Top / 商品ページopening-product / 商品ページidle / collection / checkoutの境界テストを追加。
 - MutationObserver、1秒interval、request gate / generation / Abort、Product JSON取得、dispatch、購入handler、cart POST、Checkout、Storage schemaは変更しない。
 - 詳細調査: `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md`。
+
+
+### P1-2 polling state machineの純粋状態分離（PR準備中・2026-12-11）
+
+- 通常ページpoll / collection pollのin-flight、nextAt、failureCountを独立utilityへ分離。
+- fetch、request gate / Abort、owner、HTTP policy、DOMParser、dispatchはContent Script側に維持。
+- DOM scan executorのmonitorable page判定もmonitor-control-utilsへ委譲し、重複判定を解消。
+- 次はDOM collector環境adapter（regex / visibility / image URL / document / CSS.escapeの注入境界）を別の小PRで分離する。

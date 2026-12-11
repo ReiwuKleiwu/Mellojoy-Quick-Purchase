@@ -1,0 +1,39 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+const source = fs.readFileSync("extension/monitor-polling-state-utils.js", "utf8");
+const context = vm.createContext({ Date, Number, Object });
+vm.runInContext(source, context, { timeout: 1000 });
+const create = context.MellojoyPollingStateUtils.createPollingState;
+const state = create();
+assert.equal(state.tryStart(100), true, "初回pollを開始できる");
+assert.equal(state.tryStart(100), false, "in-flight中の重複pollを拒否する");
+assert.equal(state.isInFlight(), true, "開始後はin-flight状態");
+state.onSuccess(100);
+assert.equal(state.getFailureCount(), 0, "成功時に連続失敗数をリセット");
+assert.equal(state.getNextAt(), 1100, "成功時は開始時刻+1秒");
+assert.equal(state.tryStart(1099), false, "1秒未満の再開始を拒否");
+assert.equal(state.finish(), true, "finallyでin-flightを解除");
+assert.equal(state.finish(), false, "二重finishは状態を壊さない");
+assert.equal(state.tryStart(1100), true, "次回時刻到達後に再開");
+const retry = create(), counts = [];
+for (const [now, delay] of [[2000, 1000], [4000, 2000], [7000, 4000]]) {
+  const decision = retry.onFailure(new Error("network"), now, (_error, count) => {
+    counts.push(count); return { stop: false, delayMs: delay, reason: "" };
+  });
+  assert.equal(decision.stop, false);
+  assert.equal(retry.getNextAt(), now + delay, "backoff遅延を次回時刻に反映");
+  assert.equal(retry.getFailureCount(), counts.length, "連続失敗数を保持");
+}
+assert.deepEqual(counts, [1, 2, 3], "失敗判定へ単調増加する回数を渡す");
+retry.onSuccess(8000);
+assert.equal(retry.getFailureCount(), 0, "再成功で連続失敗数をリセット");
+const stopped = create();
+const decision = stopped.onFailure(new Error("blocked"), 9000, () => ({ stop: true, delayMs: null, reason: "blocked" }));
+assert.equal(decision.stop, true, "停止ポリシーを保持");
+assert.equal(stopped.getNextAt(), Number.MAX_SAFE_INTEGER, "停止時は通常pollを再開しない");
+assert.equal(stopped.tryStart(Number.MAX_SAFE_INTEGER - 1), false, "停止状態は再試行しない");
+const custom = create({ intervalMs: 250 }); custom.onSuccess(1000);
+assert.equal(custom.getNextAt(), 1250, "明示したintervalを適用");
+console.log("Polling state machine tests: PASS");
+console.log("in-flight / 1-second cadence / backoff / stop / recovery verified offline.");

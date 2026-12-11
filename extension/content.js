@@ -251,6 +251,8 @@
     isWithinMonitoringWindow: (state, clock) =>
       globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock),
     isOwner: () => monitorControl.isOwner(),
+    isMonitorablePage: (pathname, sessionStatus) =>
+      globalThis.MellojoyMonitorControlUtils.isMonitorablePage(pathname, sessionStatus),
     collect: (root, pageUrl, metrics) => collect(root, pageUrl, metrics),
     documentRef: document,
     locationRef: location,
@@ -788,15 +790,9 @@
 
 
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
-    let pollInFlight = false;
-    let nextPollAt = 0;
-    let failureCount = 0;
+    const pollState = globalThis.MellojoyPollingStateUtils.createPollingState();
+    const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState();
     let ajaxProbeDone = false;
-    let collectionPollInFlight = false;
-    let nextCollectionPollAt = 0;
-    let collectionFailureCount = 0;
-    const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
-    const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000];
     async function probeAjaxProduct(items, generation) {
       if (ajaxProbeDone) return;
       const request = monitorRequestGate.begin(generation);
@@ -861,9 +857,7 @@
       const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
       if (!monitorControl.isOwner() || !withinWindow || !globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
-          pollInFlight || Date.now() < nextPollAt) return;
-
-      pollInFlight = true;
+          !pollState.tryStart(Date.now())) return;
       const request = monitorRequestGate.begin();
       const controller = request.controller;
       const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -914,12 +908,10 @@
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
         // JSON診断はHTML監視を待たせず、商品一覧から既知の商品1件だけ別処理で確認する。
-        failureCount = 0;
-        nextPollAt = requestStartedAtEpoch + 1000;
+        pollState.onSuccess(requestStartedAtEpoch);
       } catch (error) {
         if (request.isInvalidated()) return;
-        failureCount += 1;
-        const decision = pollingFailureDecision(error, failureCount);
+        const decision = pollState.onFailure(error, Date.now(), pollingFailureDecision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -930,7 +922,7 @@
             failedAt: Date.now(),
             responseStatus,
             failureStage,
-            failureCount,
+            failureCount: pollState.getFailureCount(),
             retryDelayMs: decision.delayMs,
             stopped: decision.stop,
             online: typeof navigator !== "undefined" ? navigator.onLine : null,
@@ -940,16 +932,15 @@
           }
         }).catch(() => {});
         if (decision.stop) {
+          collectionPollState.stop();
           monitorControl.setOwner(false);
           invalidateMonitorRequests();
-          nextPollAt = Number.MAX_SAFE_INTEGER;
-          nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
           chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "poll-html" }).catch(() => {});
-        } else nextPollAt = Date.now() + decision.delayMs;
+        }
       } finally {
         clearTimeout(timeoutId);
         request.finish();
-        pollInFlight = false;
+        pollState.finish();
       }
     }
     async function pollComparisonCollection() {
@@ -959,9 +950,7 @@
       const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
       if (!monitorControl.isOwner() || location.pathname !== "/" || !withinWindow ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
-          collectionPollInFlight || Date.now() < nextCollectionPollAt) return;
-
-      collectionPollInFlight = true;
+          !collectionPollState.tryStart(Date.now())) return;
       const request = monitorRequestGate.begin();
       const controller = request.controller;
       const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -1016,12 +1005,10 @@
             totalCount: items.length, observedAt
           }
         }).catch(() => {});
-        collectionFailureCount = 0;
-        nextCollectionPollAt = startedAtEpoch + 1000;
+        collectionPollState.onSuccess(startedAtEpoch);
       } catch (error) {
         if (request.isInvalidated()) return;
-        collectionFailureCount += 1;
-        const decision = pollingFailureDecision(error, collectionFailureCount);
+        const decision = collectionPollState.onFailure(error, Date.now(), pollingFailureDecision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -1034,7 +1021,7 @@
             observedAt,
             responseStatus,
             failureStage,
-            failureCount: collectionFailureCount,
+            failureCount: collectionPollState.getFailureCount(),
             retryDelayMs: decision.delayMs,
             stopped: decision.stop,
             online: typeof navigator !== "undefined" ? navigator.onLine : null,
@@ -1044,16 +1031,15 @@
           }
         }).catch(() => {});
         if (decision.stop) {
+          pollState.stop();
           monitorControl.setOwner(false);
           invalidateMonitorRequests();
-          nextPollAt = Number.MAX_SAFE_INTEGER;
-          nextCollectionPollAt = Number.MAX_SAFE_INTEGER;
           chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-html" }).catch(() => {});
-        } else nextCollectionPollAt = Date.now() + decision.delayMs;
+        }
       } finally {
         clearTimeout(timeoutId);
         request.finish();
-        collectionPollInFlight = false;
+        collectionPollState.finish();
       }
     }
     chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]).then(state => {

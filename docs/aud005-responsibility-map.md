@@ -118,3 +118,11 @@
 - `test-monitor-control-utils.mjs` に5つの境界条件を追加。
 - timer、MutationObserver、generation / Abort、fetch、dispatch、購入処理、cart POST、Checkout、Storage schemaは変更しない。
 - 静的な依存・副作用調査は `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md` を参照。
+
+
+## 2026-12-11 polling state machine調査
+
+- monitor-polling-state-utils.jsはpoll channelのin-flight / nextAt / failureCount遷移のみ所有する。
+- owner、generation、Abort、fetch、response policy、DOMParser、dispatchはcontent.js側に維持する。
+- dom-scan-executor.jsのページ適格性判定をmonitor-control-utilsへ注入し、判定ロジックの二重化を解消する。
+- 次の独立PR候補はDOM collector adapter。visible / buttonTextの購入側利用とVariant ID parserの共有契約を維持する。

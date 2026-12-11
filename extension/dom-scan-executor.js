@@ -3,6 +3,7 @@
     const isMonitoringActive = options.isMonitoringActive;
     const isWithinMonitoringWindow = options.isWithinMonitoringWindow;
     const isOwner = options.isOwner;
+    const isMonitorablePage = options.isMonitorablePage;
     const collect = options.collect;
     const documentRef = options.documentRef;
     const locationRef = options.locationRef;
@@ -16,8 +17,8 @@
           ? isWithinMonitoringWindow(state, clock) : false;
         if (typeof isMonitoringActive !== "function" || !isMonitoringActive(state, clock)) return null;
         const pathname = String(locationRef?.pathname || "");
-        const allowedPage = pathname === "/" ||
-          (/^\/products\//.test(pathname) && session.status === "opening-product");
+        const allowedPage = typeof isMonitorablePage === "function" &&
+          isMonitorablePage(pathname, session.status);
         if (typeof isOwner !== "function" || !isOwner() || !allowedPage) return null;
 
         const mutationObservedAt = Number(input.pendingMutationObservedAt) || 0;

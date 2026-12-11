@@ -73,6 +73,7 @@ assert.ok(purchaseContentScript.js.indexOf("monitor-control-utils.js") >= 0 &&
   !contentScript.includes("setInterval(() =>"),
   "監視状態・所有権・1秒タイマーを先行ロードする制御モジュールへ委譲すること");
 const monitorNetworkUtils = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const monitorPollingStateUtils = fs.readFileSync("extension/monitor-polling-state-utils.js", "utf8");
 assert.ok(purchaseNetworkUtils.includes("fetchReadWithRetry") &&
   purchaseNetworkUtils.includes("isRetryableStatus") &&
   purchaseNetworkUtils.includes("maxAttempts"), "購入前の読み取りGETに上限付き一時障害リトライを実装すること");
@@ -356,6 +357,10 @@ assert.ok(manifest.content_scripts.some(script => script.world === "MAIN" && scr
 assert.ok(manifest.content_scripts.some(script => script.js.includes("page-state-utils.js") && script.js.includes("content.js")), "ページ状態の正規化処理をContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("purchase-network-utils.js") < script.js.indexOf("content.js")), "購入通信ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-network-utils.js") < script.js.indexOf("content.js")), "監視通信ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-polling-state-utils.js") < script.js.indexOf("content.js")) &&
+  monitorPollingStateUtils.includes("function createPollingState") &&
+  contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
+  "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
@@ -712,8 +717,12 @@ assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.i
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
-assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧の比較取得を約1秒間隔に統一すること");
-assert.ok(contentScript.includes("const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "商品一覧の取得失敗時は段階的にバックオフすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") &&
+  monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"),
+  "商品一覧の比較取得を従来どおり約1秒間隔に統一すること");
+assert.ok(contentScript.includes("collectionPollState.onFailure(error, Date.now(), pollingFailureDecision)") &&
+  monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]"),
+  "商品一覧の取得失敗時は既存network policyで段階的にバックオフすること");
 assert.ok(!contentScript.includes("nextCollectionPollAt = Date.now() + 5000"), "旧5秒間隔の比較取得を残さないこと");
 assert.ok(contentScript.includes('recordPageComparison("homepage", items)'), "トップページの初回検知を記録すること");
 assert.ok(contentScript.includes('recordPageComparison("collection", items, observedAt)'), "商品一覧の初回検知を記録すること");
@@ -728,8 +737,8 @@ assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "毎秒監視間隔を維持すること");
 assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
-assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
-assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
 assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の古い監視分岐を残さないこと");
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
@@ -763,7 +772,7 @@ assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
 assert.ok(domProductCollectorScript.includes("root !== documentRef") && contentScript.includes("documentRef: document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
 assert.ok(domProductCollectorScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
-assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
+assert.ok(monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]") && contentScript.includes("pollState.onFailure(error, Date.now(), pollingFailureDecision)"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(monitorNetworkUtils.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
 assert.ok(monitorNetworkUtils.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
 assert.ok(contentScript.includes("response.status") && contentScript.includes("responsePolicy.stop"), "HTTP状態に応じて監視を制御すること");

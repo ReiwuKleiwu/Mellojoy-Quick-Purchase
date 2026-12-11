@@ -3,9 +3,12 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const moduleSource = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
+const monitorControlSource = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const context = vm.createContext({});
+vm.runInContext(monitorControlSource, context, { timeout: 1000 });
 vm.runInContext(moduleSource, context, { timeout: 1000 });
+const isMonitorablePage = context.MellojoyMonitorControlUtils.isMonitorablePage;
 const create = context.MellojoyDomScanExecutor.createScanExecutor;
 
 let owner = true;
@@ -22,6 +25,7 @@ const executor = create({
   isMonitoringActive: () => active,
   isWithinMonitoringWindow: () => withinWindow,
   isOwner: () => owner,
+  isMonitorablePage,
   collect(root, href, metrics) {
     collectCalls += 1;
     assert.equal(root, documentRef, "現在のDocumentを収集対象にする");
@@ -50,6 +54,7 @@ assert.equal(executor.execute(input), null, "所有権がなければ実行し�
 owner = true;
 const productPathExecutor = create({
   isMonitoringActive: () => true, isWithinMonitoringWindow: () => true, isOwner: () => true,
+  isMonitorablePage,
   collect: () => { collectCalls += 1; return []; }, documentRef,
   locationRef: { pathname: "/products/sample", href: "https://www.mellojoyjapan.com/products/sample" },
   performanceRef: { now: () => 1 }, now: () => 1
@@ -77,6 +82,7 @@ assert.deepEqual({ ...result.domMutationMetrics }, {
 let consumeAfterThrow = 0;
 const throwing = create({
   isMonitoringActive: () => true, isWithinMonitoringWindow: () => true, isOwner: () => true,
+  isMonitorablePage,
   collect() { throw new Error("collector failed"); }, documentRef,
   locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
   performanceRef: { now: () => 1 }
@@ -94,8 +100,9 @@ assert.ok(contentSource.includes("scanExecutor.execute(") &&
   contentSource.includes("recordPageComparison(\"homepage\", scan.items)") &&
   contentSource.includes("dispatchDetections(scan.items"),
   "Content Scriptはページ比較・検知統合の既存境界を維持する");
-assert.ok(!contentSource.includes("const allowedPage = location.pathname === \"/\""),
-  "監視ページ判定をContent Script内へ重複保持しない");
+assert.ok(contentSource.includes("isMonitorablePage: (pathname, sessionStatus)") &&
+  moduleSource.includes("options.isMonitorablePage") && !moduleSource.includes('pathname === "/'),
+  "DOM scan executorもmonitor-control utilityの単一ページ判定を利用すること");
 
 console.log("DOMスキャン実行テスト: PASS");
 console.log("監視条件 / 所有権 / 商品ページ購入状態 / DOM収集 / 収集計測 / Mutation計測 / 強制送信フラグを確認");

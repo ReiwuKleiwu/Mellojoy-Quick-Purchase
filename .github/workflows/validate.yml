@@ -135,6 +135,8 @@ jobs:
         run: node scripts/test-monitor-timing.mjs
       - name: Test monitor state and timer control
         run: npm run test:monitor-control
+      - name: Test polling state transitions
+        run: npm run test:polling-state
       - name: Test MAIN world page state bridge
         run: node scripts/test-page-state-bridge.mjs
       - name: Test page state candidate normalization
