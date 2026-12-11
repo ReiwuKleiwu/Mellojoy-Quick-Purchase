@@ -144,14 +144,14 @@
 
 - Branch: `p1-3/inflight-product-json-handoff`。
 - PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218
-- Head: `3ebdb47515d597dbf3b930788593170c52c3a61e`。
-- Push Run #1731: Validate / Chromium E2E / Package Extensionすべてsuccess。
-- PR Run #1732: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- Head: `5251e57f03b2f690444757989ac7eeb655971bc5`。
+- Push Run #1740: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
 - 選択batch candidateのHandleだけrequest gateの新generationへretag。選択外monitor requestはAbort。
 - snapshot GETのin-flight Promiseをpreflightが共有し、同一HandleのProduct JSON GETを重複dispatchしない。
 - sessionId / startedAtを照合し、requestの応答・snapshot保存完了時にもhandoff ownerを再確認。
 - 手動キャンセルとpreflight abortを元request controllerへ伝播。owner loss / generation invalidation / timeout / failure / 5秒鮮度切れでは停止し、代替Product JSON GETを発行しない。
 - 既存のVariant照合、在庫判定、5秒freshness、cart/add.js POST、cart verification、Checkout navigation、注文・決済の境界は変更なし。
-- 初回Push Run #1729はtest-batch-communication fixtureに新しいinFlight map / cancel helperが不足して失敗。fixture依存を追加した最新headでRun #1731が全成功。
+- 初回Push Run #1729はtest-batch-communication fixtureに新しいinFlight map / cancel helperが不足して失敗。fixture依存を追加した最新headでRun #1740が全成功。
 - 商品カタログ、画像、Variant ID、既存backup、Storage schemaは変更していない。テストはoffline mockのみ。
-- PR #218はCI成功・Squash Merge待ち。Merge後はmainのValidate / Chromium E2E / Package ExtensionとZIP artifactを確認する。
+- `productJsonInFlightHandoffCount`を性能CSVにも出力。PR #218はCI成功・Squash Merge待ち。Merge後はmainのValidate / Chromium E2E / Package ExtensionとZIP artifactを確認する。
