@@ -57,14 +57,13 @@
 
 ## 次の作業順
 
-1. PR #197: ViewModel分離の最新head CIと差分を確認し、安全ならSquash Merge。
-2. P1-2 AUD-005: Popup discovery cardのDOM描画だけを専用UI moduleへ抽出。操作callback・Storage更新・カタログ登録処理はpopup.js側に残す。
-3. P1-5: 次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
-4. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
-5. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
-6. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
-7. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
-8. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
+1. P1-5: 画像監査計測はmain反映済み。次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
+2. P1-2 AUD-005: PR #197の最新head CIと差分を確認し、安全ならSquash Merge。その後、Popup discovery cardのDOM描画だけを専用UI moduleへ抽出し、操作callback・Storage更新・商品登録処理はpopup.js側に残す。
+3. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
+4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
+5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
+6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
+7. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
 
 ## ガードレール
 
