@@ -177,5 +177,4 @@ assert.equal(auditRows[0], "code,name,classification,reason,availability,matchMo
 assert.equal(auditRows[1], '"A001","Name, with comma","proceedable","reason ""quoted""","available","variant-id","Product","product-handle","123","A001","Blue"');
 assert.equal(auditRows[2], '"A002","","","","","","","","","",""');
 assert.equal(utils.buildProductJsonAuditCsv([]), "\uFEFF" + auditRows[0]);
-process.stdout.write("Popup CSV export utility tests passed
-");
+process.stdout.write("Popup CSV export utility tests passed\n");
