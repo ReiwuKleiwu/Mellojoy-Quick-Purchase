@@ -601,3 +601,27 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/194
 - 既存23商品スナップショット、カタログ画像、手動割当、登録URL、Variant ID、既存バックアップは変更していない。
 - Storage schema、購入判定、監視間隔、cart / Checkout flowも変更していない。
 - 実ショップ・実カート・Checkout・注文・決済通信なし。
+
+## 2026-12-11 — PR #194 Product JSON画像監査 main反映
+
+担当: ChatGPT  
+PR #194: Squash Merge済み  
+Merge commit: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`
+
+### 検証
+- PR最新head `02b3368b1bde91a85e05ad677e01d1a515efdcd5` のRun #1370: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- main Run #1371 / run ID `48678549808`: Validate success、Chromium E2E success、Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 143,250 bytes、artifact ID `16471625267`、SHA-256 `b8c2969cb0000be55bbed89673f98c97451c137256b1eab01acf62e01f75652f`。
+
+### 反映内容
+- Product JSONのraw images / featured_image型・件数・値型・URL hostを取得直後に計測。
+- normalizer後、Background sanitize後、保存payload後の画像件数・featured image有無を同一audit metricに統合。
+- Performance CSVにraw → normalized → sanitized → storedの監査列を追加。画像URL本体は記録せず、host名のみ。
+- string URL / object URL / empty / missing fieldのfixtureと、snapshot merge保持・CSV出力テストを追加。
+- カタログ画像、手動割当、登録URL、Variant ID、既存バックアップ、既存snapshot、Storage schema、購入判定、監視間隔、cart / Checkout flowは変更していない。
+
+### 未完了
+- 既存23商品のraw responseは保存されていないため、過去分の欠落段階は特定不能。
+- 次回の実利用ログでraw / normalized / sanitized / storedの件数を比較し、実データで欠落箇所を確定する。
+- 実データがobject形式と確認された場合のみ、normalizer修正を別PRで検討する。
+- 次の構造改善はP1-2 AUD-005の残る責務分離。状態所有権・message contract・Storage schema・監視間隔・購入安全性を維持して小さく分割する。
