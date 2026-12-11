@@ -31,7 +31,7 @@
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測main反映済み。12/11実利用でimage audit 10件を取得 | raw images 6〜11件（配列・要素string）に対しnormalized / sanitized / storedは全件0。raw→normalized境界を重点調査。URL hostは記録なし |
-| P1 | Checkout順番待ち・準備完了時間の短縮 | 12/11実測で20分56秒／24分42秒。5分以内目標に未達 | queueWaitMsがnullのためキュー滞在時間を直接測れていない。キュー滞在と拡張機能側処理を分離計測し、正規キューを維持したまま改善 |
+| P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221 main反映（v0.1.8）。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
@@ -218,15 +218,16 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] `queueWaitMs`はnull、`queueIndicator`と推定待ち表示は空。1セッションの画面titleは「キュー - MellojoyJapan - チェックアウト」、もう1件は「お支払い - MellojoyJapan」。
 - [x] この区間値はカート検証完了からCheckout準備完了までの総経過であり、キュー滞在時間だけを直接測った値ではない。キュー待ちとCheckoutページ内準備時間を分離できていない。
 
-**今回の実装（PR #221候補）:**
+**今回の実装（PR #221、main反映済み）:**
 - [x] queue entered / queue released / checkout-readyを読み取り専用の別イベントとして扱う。キュー開始・通過・準備完了のイベントは既存purchaseSessionのsessionId / startedAt検証を通す。
 - [x] 同一document内の待機開始→通過、通過→Checkout準備完了は `performance.now()` の単調時計差分で計測する。
 - [x] `queueMeasurementStatus` を `complete` / `incomplete` / `not-observed` で記録し、欠損と実測0msを区別する。
 - [x] Checkout準備完了をqueue releasedの代用にしない。queue releaseが欠けた場合の `queueWaitMs` はnullのまま保持する。
 - [x] `checkoutRequestToReadyMs`、`queueWaitMonotonicMs`、`checkoutReadyAfterQueueMonotonicMs`、queue enter/release時刻、`purchaseSessionStartedAt` を性能ログへ追加。sessionId・Checkout URL・本文・入力値は保存しない。
 - [x] no queue / complete queue / incomplete queue / invalid monotonic value / 実測0msの単体テストを追加。
-- [ ] PR #221のValidate・Chromium E2E・差分監査を確認する。
-- [ ] main反映後の実利用ログで、queue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
+- [x] PR #221のValidate・Chromium E2E・差分監査を確認する（PR run #1795成功）。
+- [x] mainのValidate / Chromium E2E / Package Extensionとv0.1.8 artifactを確認する（main run #1796、Artifact ZIP integrity PASS、Manifest V3 / version 0.1.8）。
+- [ ] ユーザーPCでv0.1.8を読み込み、次回の実利用ログでqueue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
 - [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
 - [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
 - [ ] 改善前後を同じ区間定義で比較する。5分以内を目標とするが、サイト側キューの時間は拡張機能の保証対象外。
