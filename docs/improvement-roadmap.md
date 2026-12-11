@@ -244,10 +244,10 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### P2-1. 検知差・MutationObserver計測
 
-- [ ] homepage / collectionのfirst-seen時刻を別々に記録する。
-- [ ] MutationObserverの発火時刻・検知時刻・走査開始時刻・対象件数を分離する。
-- [ ] observer発火から実際の検知までの遅延を算出する。
-- [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか評価する。
+- [x] homepage / collectionのfirst-seen時刻を別々に記録する（page-comparison-utils、Background永続重複抑止、ページ間delta metric、`test-page-comparison.mjs`で確認済み）。
+- [x] MutationObserverの発火時刻、DOM scan開始・完了時刻、record数、target数、追加node数を分離して計測する（本PR）。個別URL・DOM本文は保存しない。
+- [x] observer発火→scan開始／完了／検知dispatchまでの遅延を `domMutationToScanStartMs` / `domMutationToScanCompleteMs` / `domMutationToDetectionDispatchMs` として算出し、性能CSVへ出力する（本PR）。既存 `domMutationToScanMs` は後方互換で維持。
+- [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか実利用ログで評価する。
 
 ### P2-2. AUD-007 Checkout Observer負荷改善
 
