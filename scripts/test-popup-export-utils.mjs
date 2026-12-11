@@ -13,7 +13,7 @@ assert.equal(utils.quoteCsvCell(null), '""');
 const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
-    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
+    checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, stage: "queue-waiting",\n    queueMeasurementStatus: "complete", queueTimingClock: "performance.now", queueEnteredAt: 10, queueReleasedAt: 20,\n    checkoutPageArrivedAt: 5, checkoutReadyAt: 30, purchaseSessionStartedAt: 1,\n    queueWaitMonotonicMs: 10, checkoutReadyAfterQueueMonotonicMs: 10, queueWaitMs: 10,\n    checkoutReadyAfterQueueMs: 10, queueIndicator: "queue-ja", queueEstimateText: "約1分",\n    accessChallengeIndicator: "", checkoutPageTitle: "Checkout", checkoutPageRoute: "waiting-room",\n    type: "navigation-start", hostClass: "official", routeClass: "checkout", navigationTtfbMs: 0,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
     domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
     domMutationObservedAt: 4900, domScanStartedAt: 5010, domScanCompletedAt: 5020,
@@ -47,6 +47,16 @@ assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].incl
   !performanceRows[0].includes("responseBodyPreview") && !performanceRows[0].includes("errorMessage"),
   "CSVヘッダーに生URL・レスポンス本文・例外メッセージを含めない");
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+assert.ok(performanceRows[0].includes("stage") && performanceRows[0].includes("queueMeasurementStatus") &&
+  performanceRows[0].includes("purchaseSessionStartedAt") && performanceRows[0].includes("queueEnteredAt") &&
+  performanceRows[0].includes("queueReleasedAt") && performanceRows[0].includes("queueWaitMonotonicMs") &&
+  performanceRows[0].includes("checkoutReadyAfterQueueMonotonicMs"),
+  "P1-7のセッション識別・イベント段階・キュー計測完全性・単調時計の元データをCSVへ出力する");
+assert.ok(performanceRows[0].includes("queueIndicator") && performanceRows[0].includes("queueEstimateText") &&
+  performanceRows[0].includes("checkoutPageTitle") && performanceRows[0].includes("checkoutPageRoute") &&
+  performanceRows[0].includes("type") && performanceRows[0].includes("hostClass") &&
+  performanceRows[0].includes("routeClass"),
+  "キュー診断とNavigation traceの分類をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonRawImageValueTypes") &&
   performanceRows[0].includes("productJsonRawImageHosts") &&
@@ -101,6 +111,15 @@ const checkoutColumns = parseCsvRow(performanceRows[0]);
 const checkoutValues = parseCsvRow(performanceRows[1]);
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchMs")], "0", "実測0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
+
+assert.equal(checkoutValues[checkoutColumns.indexOf("stage")], "queue-waiting");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueMeasurementStatus")], "complete");
+assert.equal(checkoutValues[checkoutColumns.indexOf("purchaseSessionStartedAt")], "1");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueEnteredAt")], "10");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueReleasedAt")], "20");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMonotonicMs")], "10");
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutReadyAfterQueueMonotonicMs")], "10");
+assert.equal(checkoutValues[checkoutColumns.indexOf("type")], "navigation-start");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonInFlightHandoffCount")], "1",
