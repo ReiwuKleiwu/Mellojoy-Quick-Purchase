@@ -646,6 +646,8 @@ try {
   console.log("- No order submission or payment request was made");
 } catch (error) {
   console.error("Chromium extension E2E: FAIL");
+  const { classifyE2EFailure } = await import("./e2e-failure-classifier.mjs");
+  console.error("E2E failure classification:", JSON.stringify(classifyE2EFailure(error)));
   if (context && traceStarted) {
     const diagnostics = await saveE2EDiagnostics(context, diagnosticsDir);
     traceStarted = false;
