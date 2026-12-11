@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 
 const timingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const source = fs.readFileSync("extension/checkout-progress.js", "utf8");
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+const exportUtilsSource = fs.readFileSync("extension/popup-export-utils.js", "utf8");
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const progressEntry = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js"));
 assert.ok(progressEntry, "Checkout専用スクリプトをmanifestへ登録する");
@@ -111,6 +113,14 @@ assert.ok(source.includes("checkoutObserverCallbackCount") &&
   source.includes("checkoutObserverRecordCount") &&
   source.includes("checkoutObserverTextReadMs"),
   "Observer負荷計測は本文ではなく件数・所要時間だけを扱う");
+for (const field of [
+  "checkoutObserverCallbackCount", "checkoutObserverRecordCount",
+  "checkoutObserverInspectCount", "checkoutObserverTextReadMs",
+  "checkoutObserverInspectElapsedMs"
+]) {
+  assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
+  assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
+}
 const sentBeforeNonCheckout = sent.length;
 
 const nonCheckoutContext = {
