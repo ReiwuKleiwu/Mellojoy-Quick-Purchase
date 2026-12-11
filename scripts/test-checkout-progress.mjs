@@ -14,6 +14,7 @@ assert.ok(!source.includes("setTimeout(inspect, 300)"), "固定300msの到着検
 const sent = [];
 const listeners = {};
 let observerCallback = null;
+let monotonicNow = 100;
 const document = {
   readyState: "loading",
   title: "Checkout — Mellojoy",
@@ -38,6 +39,7 @@ const context = {
   MutationObserver: FakeMutationObserver,
   chrome: { storage: { local: { get() { return Promise.resolve({ purchaseSession: { startedAt: 123, sessionId: "e2e-session" } }); } } }, runtime: { sendMessage(message) { sent.push(message); return Promise.resolve({ ok: true }); } } },
   performance: {
+    now() { return monotonicNow; },
     getEntriesByType() { return [{ redirectCount: 0, redirectStart: 0, redirectEnd: 0, requestStart: 2, responseStart: 90, responseStatus: 200, domInteractive: 180, domContentLoadedEventEnd: 210, loadEventEnd: 0 }]; },
     getEntriesByName() { return [{ startTime: 160 }]; }
   },
@@ -73,18 +75,22 @@ await waitForSent(() => sent.some(item => item.queueEstimateText === "14分"), "
 assert.equal(sent.at(-1).queueEstimateText, "14分", "待ち時間表示の更新を追跡する");
 
 document.body.innerText = "Checkout";
+monotonicNow = 2100;
 observerCallback();
 await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
 assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
 
 document.body.innerText = "連絡先";
 document.body.fields = [];
+monotonicNow = 2600;
 observerCallback();
 await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
 assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready"),
   "Checkout入力欄の表示を検知する");
 assert.equal(sent.at(-1).sessionStartedAt, 123, "Checkout準備完了の結果に開始時刻を引き継ぐ");
 assert.equal(sent.at(-1).sessionId, "e2e-session", "Checkout準備完了の結果にセッション識別子を引き継ぐ");
+assert.equal(sent.at(-1).checkoutReadyAfterQueueMonotonicMs, 500,
+  "待機通過からCheckout準備完了までを単調時計で測る");
 const sentBeforeNonCheckout = sent.length;
 
 const nonCheckoutContext = {
