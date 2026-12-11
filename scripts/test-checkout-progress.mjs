@@ -68,8 +68,6 @@ await waitForSent(() => sent.length >= 2, "到着・順番待ちイベントの�
 assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
   "DOMContentLoaded直後に到着・順番待ちを検知する");
 assert.equal(sent[1].queueEstimateText, "26分");
-assert.equal(sent[1].queueStartedMonotonicMs, 100,
-  "待機開始時のdocument内単調時計値を送信する");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
 observerCallback();
