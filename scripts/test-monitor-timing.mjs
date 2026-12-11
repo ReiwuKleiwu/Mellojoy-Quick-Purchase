@@ -80,6 +80,16 @@ assert.ok(source.includes("const items = collect(parsed, collectionUrl, collectM
 assert.ok(source.includes("collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,"),
   "商品一覧の比較ログにカード解析・キャッシュ指標を含める");
 
+assert.ok(source.includes("const fetchMs = performance.now() - requestStartedAt;") &&
+  source.includes("const fetchMs = performance.now() - startedAt;"),
+  "トップページと商品一覧のHTML取得・本文受信時間を計測する");
+assert.ok(source.includes("const parseMs = performance.now() - parseStartedAt;") &&
+  source.includes("const collectMs = performance.now() - collectStartedAt;"),
+  "HTML parseとDOM商品収集の所要時間を別々に計測する");
+assert.ok(source.includes('source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,') &&
+  source.includes('source: "collection-html", status: response.status, fetchMs, parseMs,'),
+  "トップページと商品一覧の性能ログに取得・parse・collectの各区間を含める");
+
 console.log("監視タイミング・Ajax診断テスト: PASS");
 console.log("1秒目標の開始時刻基準 / バックオフ / JSON診断1回制限 / HTML監視の非ブロッキングを確認");
 console.log("オフライン実行: fetchはモック。公式サイト・カート・チェックアウトには接続していません。");

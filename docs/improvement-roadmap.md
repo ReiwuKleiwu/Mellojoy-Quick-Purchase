@@ -160,7 +160,7 @@
 - [x] in-flight snapshot GETとpreflight GETの共有・所有権移管を実装（PR #218、Squash Merge済み）。選択Handle・sessionId・startedAtを照合し、購入前照合のAbortを元GETへ伝播。owner/generation変更、手動キャンセル、通信失敗・timeout、5秒鮮度切れでは停止し、代替Product JSON GETを送らない。
 - [ ] PR #218後の実利用ログで `productJsonInFlightHandoffCount` とProduct JSON GET dispatch数を確認する。12/11ログはPR #218 merge（03:40Z）前の出力（03:03Z）であり、CSVにもhandoff列がないため、実利用効果の判定には使わない。
 - PR #210 Squash Merge: `919e93bfa55301eb092d6e85ea3285727230dcea`。Push Run #1640とPR Run #1641のValidate / Chromium E2E / Package Extension（PR eventはskip）成功。
-- [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
+- [x] トップ／商品一覧のHTML取得時間（fetchMs）、HTML parse時間（parseMs）、DOM商品収集時間（collectMs）を別々に計測し、responseBytes・totalCount・collector詳細metricsとともに記録する。専用fixtureで各区間の計測・ログ出力を回帰検証（本PR）。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
 - [ ] 変更前後の取得回数・p50/p95・失敗率を比較する。
 
