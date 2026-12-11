@@ -3,7 +3,7 @@
   if (window.__mellojoyPageStateUtils) return;
   function normalizePageStateProducts(products, origin = location.origin) {
     if (origin !== "https://www.mellojoyjapan.com" || !Array.isArray(products)) return [];
-    const codePattern = /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/;
+    const codePattern = /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/;
     const byCode = new Map(), ambiguousCodes = new Set();
     for (const product of products.slice(0, 40)) {
       if (!product || typeof product !== "object") continue;
