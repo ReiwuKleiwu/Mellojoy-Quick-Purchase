@@ -1024,3 +1024,27 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - AUD-005 validate.mjs検査グループ分割の静的調査。
 - P2-2 / P2-3 / P1-3 / P1-4 / P1-5 / P1-7の実利用効果はユーザーPCの次回ログ待ち。
 - A041公式Variantデータ、AUD-002 PC別バックアップ作業はユーザー待ち。
+
+
+## 2026-12-11 — 商品発見候補UIの照合リスク別表示優先順位（PR #257 / Draft）
+
+- Base main: `4689c61dc434103e5872251d1d3c3c993aa283c1`（PR #256 Squash Merge後）。main Run #2196 / `48777588688` のValidate・Chromium E2E・Package Extension成功を確認して着手。
+- Branch: `ui/discovery-risk-priority-display-20261211`。
+- PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open）。実装commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`。
+- `popup-discovery-view-utils.js`に、既存の照合リスク判定を使うリストViewModelを追加。商品コード衝突 → 名称一致 → 既存一致候補なしの順に安定ソートし、同一区分内の元順序を維持。区分別件数も算出。
+- `popup-discovery-ui.js`に確認順・件数・表示専用の注記と、カードごとのリスクラベルを追加。最大40件表示は維持。
+- `popup.css`に表示専用スタイルを追加。
+- `scripts/test-popup-discovery-view-utils.mjs`で順位・件数・同一区分内の安定順序を追加検証。`scripts/test-popup-discovery-ui.mjs`でサマリー表示・表示専用注記・既存callback境界を確認するfixtureへ更新。
+- `docs/improvement-roadmap.md`の旧「残るオフライン候補」を、今回の独立UIタスク着手内容へ更新。
+
+### 検証状態
+- ソース差分の直接確認: 表示用ViewModel/UI/CSS・2専用fixture・roadmapのみの6ファイル変更。Storage / Runtime / fetch / 購入処理・監視・通信・Variant判定への変更はない。
+- PR #257 Push Run #2198 / `48787292930`、PR Run #2199 / `48787390087` は作業記録更新時点でin progress。Node.js 24のCI Validate / Chromium E2E結果待ち。テストPASSとはまだ記録しない。
+- 未実施: ローカルNodeテスト（GitHub上のCIで実行中）、実機Popup表示確認。
+- 商品カタログ・画像・Variant ID・既存ログ・バックアップ・Storage schemaは変更なし。実ショップ・カート・Checkout・注文・決済への通信なし。
+- PRはDraftのまま。CI・最終diffの確認後も、Squash Mergeはユーザーの明示承認を待つ。
+
+### 次の手順
+1. PR #257のValidate / Chromium E2Eと変更差分を独立確認する。PRイベント条件でskipされたjobはsuccess扱いしない。
+2. CI成功後、表示順がコード衝突・名称一致・その他であり、同一区分内の順序が保持され、登録・購入callback境界が従来どおりであることを再確認する。
+3. ユーザー承認後にSquash Mergeを判断する。実機待ち項目は引き続き保留。

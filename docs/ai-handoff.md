@@ -5,6 +5,18 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 2026-12-11 現在の作業状態（PR #257）
+
+- 最新main基準: `4689c61dc434103e5872251d1d3c3c993aa283c1`（PR #256 Squash Merge後）。main Run #2196 / `48777588688` はValidate・Chromium E2E・Package Extensionすべてsuccess。
+- 現在の独立UI作業: 商品発見候補の照合リスク別表示優先順位。実機待ち項目は保留。
+- Branch: `ui/discovery-risk-priority-display-20261211`。
+- PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open、base `main`、base SHA `4689c61dc434103e5872251d1d3c3c993aa283c1`）。
+- 実装commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`。
+- 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用である旨を表示する。
+- 受け入れ境界: 自動統合・自動登録・購入対象への追加なし。Storage・監視・通信・Variant照合・購入処理は変更しない。既存カタログ・画像・Variant ID・ログ・バックアップは変更しない。
+- PR #257のPush Run #2198 / `48787292930` とPR Run #2199 / `48787390087` は検証中。Node.js 24を使うworkflowで、専用ViewModel/UIテストを含むValidateとChromium E2Eの完了を待つ。Package ExtensionはPRイベント条件でskipされる可能性があるため、結果を個別に記録する。
+- 次の操作: PR差分・CIを独立確認し、問題がなければユーザー承認後にSquash Mergeを判断する。現時点ではマージしない。
+
 ## 最新main・CI
 
 - 最新main: `5ae5a89665ea8db01d737becd391e87537174b1f`（PR #240 P2-3計測分解 Squash Merge後）。
