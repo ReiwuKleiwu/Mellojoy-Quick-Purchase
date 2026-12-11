@@ -105,7 +105,10 @@ options.documentRef = repeatedRoot;
 const repeatedMetrics = {};
 collector.collect(repeatedRoot, "https://www.mellojoyjapan.com/collections/all", repeatedMetrics, options);
 assert.equal(repeated.card.queryCount, 1, "同一カード内の重複リンクをキャッシュする");
-assert.equal(repeatedMetrics.cardLinkCacheHits, 2, "キャッシュヒット数を計測する");
+assert.equal(repeatedMetrics.cardLinkAnalysisCount, 1, "同一カードのリンク構造解析は初回だけ実行する");
+assert.equal(repeatedMetrics.cardLinkCacheHits, 2, "同一カード内の2回の再参照をcache hitとして計測する");
+assert.equal(repeatedMetrics.cardMetadataBuildCount, 1, "同一カードのmetadata生成は初回だけ実行する");
+assert.equal(repeatedMetrics.cardMetadataCacheHits, 2, "同一カード内の2回のmetadata再利用をcache hitとして計測する");
 
 console.log("DOM商品収集テスト: PASS（隣接商品・重複リンク・曖昧カード・商品名・在庫・画像・Variant ID・外部URL）");
 console.log("オフライン実行: 公式ショップ・カート・注文・決済には接続していません。");
