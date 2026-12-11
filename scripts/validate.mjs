@@ -33,6 +33,7 @@ const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
+const productJsonPrefetchUtils = fs.readFileSync("extension/product-json-prefetch-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
@@ -370,6 +371,10 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product
   "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-prefetch-utils.js") < script.js.indexOf("content.js")) &&
+  productJsonPrefetchUtils.includes("function adoptFreshCompletedPrefetches") &&
+  contentScript.includes("MellojoyProductJsonPrefetchUtils.adoptFreshCompletedPrefetches"),
+  "完成済み・鮮度内Product JSONの世代引継ぎutilityをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(background.includes('"purchase-session-queue-utils.js"') && background.includes('"product-json-snapshot-utils.js"') && background.includes('"discord-webhook-utils.js"'), "Service Workerで購入セッション・Product JSON保存・Discord通知ユーティリティを読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
