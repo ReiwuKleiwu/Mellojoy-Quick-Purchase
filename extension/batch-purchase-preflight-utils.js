@@ -2,8 +2,8 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle,
-    INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
+    assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
+    purchaseSessionId, purchaseSessionStartedAt, INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
     buildVariantFailureDiagnostic, buildRejectedCandidateRecord, selectPriorityCandidates
@@ -52,6 +52,41 @@ let productJsonWallStartedAt = null;
 let productJsonWallEndedAt = null;
 const loadProductJson = (handle, productCode) => {
   assertPurchaseGeneration();
+  if (!productRequests.has(handle)) {
+    const inFlight = inFlightProductJsonByHandle?.get(handle);
+    if (inFlight?.handoffRequested) {
+      if (!inFlight.request?.isCurrent() || inFlight.request.controller.signal.aborted ||
+          inFlight.request.generation !== purchaseGeneration ||
+          inFlight.handoffSessionId !== String(purchaseSessionId || "") ||
+          inFlight.handoffSessionStartedAt !== Number(purchaseSessionStartedAt)) {
+        const error = new Error("Product JSON先読みの引き継ぎ所有権を確認できません");
+        error.name = "AbortError";
+        error.code = "product-json-handoff-invalid";
+        throw error;
+      }
+      productRequests.set(handle, inFlight.promise.then(result => {
+        assertPurchaseGeneration();
+        const now = Date.now();
+        if (!result?.product || !Number.isFinite(Number(result.fetchedAt)) ||
+            now < Number(result.fetchedAt) || now - Number(result.fetchedAt) > INVENTORY_FRESHNESS_WINDOW_MS) {
+          throw new Error("引き継いだProduct JSONの在庫鮮度が5秒を超えました。再取得せず停止します");
+        }
+        productFetchedAtByHandle.set(handle, Number(result.fetchedAt));
+        productFetchSourceByHandle.set(handle, "product-json-inflight-handoff");
+        productRequestDurations.set(handle, Number(result.durationMs) || 0);
+        productJsonStartedAt = productJsonStartedAt === null
+          ? Number(result.startedAt) : Math.min(productJsonStartedAt, Number(result.startedAt));
+        const wallNow = performance.now();
+        productJsonWallStartedAt = productJsonWallStartedAt === null
+          ? wallNow - (Number(result.durationMs) || 0)
+          : Math.min(productJsonWallStartedAt, wallNow - (Number(result.durationMs) || 0));
+        productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, wallNow);
+        phaseMetrics.productJsonPrefetchHitCount += 1;
+        phaseMetrics.productJsonInFlightHandoffCount = (phaseMetrics.productJsonInFlightHandoffCount || 0) + 1;
+        return result.product;
+      }));
+    }
+  }
   if (!productRequests.has(handle)) {
     const prefetched = recentProductJsonByHandle.get(handle);
     const now = Date.now();
