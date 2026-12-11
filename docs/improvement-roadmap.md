@@ -250,9 +250,9 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 新規Product JSON失敗診断から生のrequest/response URL、レスポンス本文、例外メッセージを除去し、host/route class・本文分類・本文長・error classのみ保存する。
 - [x] 性能CSV・JSON exportとbackup export/import/mergeで、既存Product JSON診断に残る生URL・本文・例外メッセージをredactする。ローカルの元ログ自体は書き換えず、export／backupのコピーだけを対象にする。
 - [x] Backgroundの新規通信ログ・性能ログ保存境界でWebhook URL・Cookie・Authorization・token・メールアドレス等をredactし、Checkout pathとURL queryを除去する。既存ログのbackup export/import/mergeもコピー上でredactする（本PR）。
-- [ ] Product JSON以外も含む全ログsourceについてWebhook URL・Cookie・Authorization・token等の秘密情報混入を網羅監査する。
+- [x] Product JSON以外も含む全ログsourceを監査。`communicationLogs` と通常／重要 `performanceMetrics` の保存はBackgroundの共通writer 2か所に集約され、Popupは表示・消去のみ。新規保存時とJSON/CSV export、backup export/import/mergeの全経路で共通sanitizerを通す（PR #252）。
 
-**状態:** 本PRでProduct JSON失敗診断の新規保存とexport／backup経路を保護する。全ログsourceの監査完了とは扱わない。
+**状態:** 新規保存・export・backupのログ経路監査と回帰テストは完了。既存のPC上ログそのものは非破壊で保持し、バックアップコピーだけをredactする。
 
 ## 5. P2 — 計測に基づく性能改善
 
@@ -334,7 +334,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 重要診断ログと通常性能ログを分離する（`test-performance-log-utils.mjs`で通常／重要枠の独立保持・統合exportを検証）。
 - [x] 20,000件規模のログ保持・JSON/CSV出力を確認する（`test-performance-log-utils.mjs` / `test-popup-export-utils.mjs`で20,000件上限・byte上限・JSON/CSV列を検証）。
 - [x] 新規Checkout診断・navigation trace・backup exportでは生Checkout URL／pathname・session識別情報を保存せず、host／route classへredactする（PR #187、`test-checkout-privacy.mjs` / `test-checkout-navigation-trace.mjs`）。
-- [ ] Webhook URL・Cookie等の秘密情報が通常ログ・重要診断ログ・JSON／CSV exportへ混入しないことを専用テストで網羅する。
+- [x] Webhook URL・Cookie・Authorization・token/session・メールアドレス・Checkout/auth URL・request/response body系フィールドが通常／重要ログ保存とJSON／CSV exportへ混入しないことを専用テストで確認（PR #252、追加edge caseは本PR）。
 - [x] extension/catalog.jsonを商品カタログ正本として維持し、docs/product-catalog.mdと同期する（catalog sync・Markdown generatorのValidate testを維持）。
 - [ ] 商品コード順・親子シリーズ・枝番・公式名・Handle・URL・Variant IDの対応を維持する。
 - [ ] 未確認情報を推測で補完せず、未確認として扱う。
@@ -432,7 +432,7 @@ npm run test:e2e
 - PR #192：DOMキャッシュ計測値の性能CSV出力追加（Squash Merge済み、merge commit `92d48ac635b485b04f117418213c1da319f6f758`）。
 - PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現（Squash Merge済み、Run #1339 Validate / Chromium E2E / Package Extension success、artifact `Mellojoy-Quick-Purchase-0.1.7`）。
 - PR #194：P1-5のProduct JSON raw / normalized / sanitized / stored画像監査を追加しSquash Merge済み。PR Run #1370とmain Run #1371成功。
-- PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。
+- PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。\n- PR #252：全ログsourceの共通sanitizerを新規保存・export・backup export/import/mergeへ適用。Validate / Chromium E2E成功。
 - PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
