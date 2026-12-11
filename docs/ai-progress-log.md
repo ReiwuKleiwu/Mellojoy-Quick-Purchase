@@ -647,3 +647,39 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/197
 ### 次
 - 最新head CIと差分を再確認し、問題がなければSquash Merge。
 - 次の小PRではカードDOM描画だけを専用Popup UI moduleへ抽出し、操作callback・Storage更新・商品登録処理はpopup.js側に残す。
+
+## 2026-12-11 — PR #197 merge確認・Popup candidate preparation分離
+
+担当: ChatGPT  
+PR #197 merge commit: `c74e91272f058419e05068a8670bcec12bdb2ecb`  
+Run #1438 / run ID `48680899161`  
+次の候補ブランチ: `refactor/p1-2-popup-candidate-prep-latest-main`
+
+### PR #197 main反映
+- PR #197「Popup discovery candidate ViewModel分離」はSquash Merge済み。表示文言・在庫状態・キーワード・URL確認・コード衝突／名称一致の表示データを `popup-discovery-view-utils.js` へ抽出。
+- Run #1438: Validate / Chromium E2E / Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 143,966 bytes、artifact ID `16470574726`、SHA-256 `9270e4b39e190e669a802ab846a594239872fb05bfe4016113a3915e6b787496`。
+
+### ブランチ整理
+- PR #196とPR #198は未マージ。作業中にPR #195およびPR #197がmainへ先行反映され、各branchがmainより遅れたため、そのままマージしない。
+- force push / rebaseを行わず、PR #197 merge commit `c74e912...`から新ブランチを作成し、PR #197のViewModel utilityを再実装しない形でcandidate preparationの差分だけを組み直した。
+- PR #196 / #198は新PR #199作成後にクローズする予定。
+
+### PR #199候補の変更
+- `popup-discovery-utils.js`：シリーズ候補、シリーズ画像解決、枝番候補と使用中枝番、既存候補検索、新規Candidate payload生成を純粋関数として分離。
+- `popup.js`：PR #197の `MellojoyPopupDiscoveryViewUtils.buildDiscoveryCardViewModel` をそのまま使用しつつ、シリーズ／枝番／検索／Candidate生成のみ新utilityへ委譲。
+- 新規Candidateは `enabledForPurchase: false` を維持。公式画像URLの許可判定は呼び出し元から関数を渡す。Storage write・候補登録・登録時の再照合はpopup.jsに残す。
+- `popup.html` script orderは `discovery-utils.js` → `popup-discovery-view-utils.js` → `popup-discovery-utils.js` → `popup.js`。
+- Manifest dependency test、Validate購入OFF guard、backup restore test、candidate preparation専用fixture test、workflow stepを更新。
+- helper smoke testはNode 22の一時環境でPASS。Node 24 CIはPR #199作成後に確認する。
+
+### 非変更
+- Storage schema、purchaseSession、message contract、monitor interval、MutationObserver、購入フローは変更なし。
+- カタログ・画像・Variant ID・既存バックアップは変更なし。
+## 2026-12-11 — PR #199作成・旧PR整理
+
+- PR #199を最新main `c74e91272f058419e05068a8670bcec12bdb2ecb`基準で作成: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/199。
+- PR #196とPR #198は、PR #195 / #197によるmain先行更新とViewModel重複を避けるため、未マージでクローズ。必要なcandidate preparation差分はPR #199に最新mainから再構成。
+- PR #199 latest head `fb06780ee3daf8b4f4a7186f6f9f7f5fab02fcb3`。Push Run #1458 / run ID `48681413730`、PR Run #1459 / run ID `48681434467`を実行中。
+- Run #1458ではPackage Extension success、Validate / Chromium E2Eは実行中。Run #1459ではPackage Extension skipped（PR event条件）、Validate / Chromium E2Eは実行中。
+- PR #197の `popup-discovery-view-utils.js` を再実装せず、candidate preparationのみを `popup-discovery-utils.js`へ分離。Storage write・DOM描画・登録時再照合はpopup.jsに保持。

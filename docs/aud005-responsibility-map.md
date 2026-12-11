@@ -21,8 +21,10 @@
 - `popup-state-utils.js`：グループ化、優先枠正規化、購入フラグ同期、購入進行表示状態、セッション解除可否・ラベルの純粋関数。
 - `popup-export-utils.js`：CSV/監査データの純粋な整形。Storage読込、Blob、ダウンロードはPopup側。
 - `popup-communication-ui.js`：通信ログのDOM描画。ログ配列とdocumentを受け取り、最新30件を降順で描画する。
+- `popup-discovery-view-utils.js`（PR #197）：発見候補カードの表示文言・照合リスクを生成する純粋ViewModel。DOM・Storage・購入処理を持たない。
+- `popup-discovery-utils.js`（PR #199候補）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
 - `official-thumbnail-collector.js`：公式画像収集の処理。
-- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補UI、画像割当UI、Popup全体のStorage orchestration。
+- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補UIのDOM描画・イベント結線・Storage orchestration、画像割当UI、Popup全体のStorage orchestration。ViewModelはPR #197、candidate準備はPR #199候補で分離し、DOM描画とStorage更新は呼び出し元に残す。
 
 ### Content Script
 
@@ -64,11 +66,12 @@
 
 ## 次の小分け順
 
-1. Popupの発見候補UIについて、ViewModel生成・DOM描画・カタログ登録処理の境界を調査する。Storage更新は現状の呼び出し元に残す。
-2. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
-3. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
-4. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
-
+1. Popup発見候補カードのViewModelはPR #197で分離済み。
+2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離中。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
+3. 次はカードDOM描画だけをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
+4. Content Scriptの監視制御とDOM collector呼び出しの境界を調査する。MutationObserver・1秒監視・generation・中断条件を変えず、状態を持たない処理から分離する。
+5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
+6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
 ## 2026-12-10 Content Script DOM収集分離（PR #164）
 
 - `dom-product-collector.js`へ商品カード特定、商品コード・名称・在庫状態・公式画像URL・Variant ID抽出を移動。
