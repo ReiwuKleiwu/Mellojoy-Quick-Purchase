@@ -433,7 +433,7 @@ npm run test:e2e
 - PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現（Squash Merge済み、Run #1339 Validate / Chromium E2E / Package Extension success、artifact `Mellojoy-Quick-Purchase-0.1.7`）。
 - PR #194：P1-5のProduct JSON raw / normalized / sanitized / stored画像監査を追加しSquash Merge済み。PR Run #1370とmain Run #1371成功。
 - PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。
-- PR #252：全ログsourceの共通sanitizerを新規保存・export・backup export/import/mergeへ適用。Validate / Chromium E2E成功。
+- PR #252：全ログsourceの共通sanitizerを新規保存・export・backup export/import/mergeへ適用。main Run #2146 Validate / Chromium E2E / Package Extension成功。\n- PR #253：Authorization任意scheme・旧discordapp.com Webhook・request/response body系フィールドを追加redact。PR Run #2164、main Run #2168のValidate / Chromium E2E / Package Extension成功。
 - PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
@@ -500,7 +500,7 @@ npm run test:e2e
 - PR #248: Background page-comparison metric persistenceを直列化し、5秒以内の同一商品・ページ・stockState重複を抑止。状態反転・別ページ・window経過後のイベントは保持（merge commit `647e275ebd105c9b8a0790627f30447515a7dfa9`）。
 - PR #249: Background monitor ownershipの純粋判定を専用utilityへ分離。Merge commit `73747b8cab333a9e1c17305cb29fbf0e00586147`。PR Validate / Chromium E2E、main Run #48750412136のValidate / Chromium E2E / Package Extension成功。
 - main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
-- PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183は確認待ち。
+- PR #255: Popup Storage mutationをutility単位で直列化。PR Run #2182 Validate / Chromium E2E成功。Squash Merge `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`。main Run #2183 Validate / Chromium E2E / Package Extension成功。main ZIP `0.1.9`（159,061 bytes、SHA-256 `f8099de05bd416e68cdda885fb8bff?`）artifactを生成。
 - P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。Backgroundの監視所有者判定もPR #249で分離済み。Popup Storage orchestrationはPR #255で画像割当・シリーズ編集・発見候補更新のread-modify-writeを直列化し、同時更新fixtureを追加。残作業は旧PR #174/#165の差分監査。
 
 
