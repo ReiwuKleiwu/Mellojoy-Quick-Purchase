@@ -33,9 +33,9 @@
 | P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
-| P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
-| P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
-| P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
+| P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
+| P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
+| P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
 | P3 | 実機検知のみモード・通知・リリース運用確認 | ユーザー操作待ち | 実注文を行わず実機の検知・通知・ログを確認 |
 
 ### 優先順位の判断基準
@@ -304,7 +304,9 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける（`test-monitor-control-utils.mjs` / `test-dom-mutation-scheduler.mjs`で1秒間隔・Observer・フレーム重複抑止を検証）。
 - [x] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない（`test-monitor-network-cancellation.mjs` / Product JSON retry・handoff testsでAbort・旧応答破棄・再開後の世代分離を検証）。
 - [x] トップページと一覧ページの候補を統合する（`test-cross-page-aggregation.mjs` / `test-collection-detection.mjs`でTTL・重複排除・在庫矛盾時unknownを検証）。
-- [ ] first-seen重複発火・stock-state-change重複を抑止する。
+- [x] first-seenの再送はBackgroundのsession storageで日本時間当日・ページ種別・商品単位に重複抑止する（`test-page-comparison.mjs`でcontent script再生成9回→永続記録1件を確認）。
+- [x] stock-state-changeは既知状態の連続2回確認を要求し、unknown・単発揺れ・元状態への復帰を無視する（`test-page-comparison.mjs`）。
+- [ ] 実利用で報告されたstock-state-change重複の発生経路をログから特定し、同一遷移の再送か別ページ由来の正当な変化かを区別する。
 - [ ] サーバー時刻同期・PC時刻との差・発売時刻カウントダウンを検証する。
 
 ### UI・通知
@@ -320,7 +322,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する（`test-monitor-timing.mjs` / `test-product-json-diagnostics.mjs`でHTML通信状態・responseBytes・HTTP metadata・network failure・bounded response previewを検証）。
 - [x] 重要診断ログと通常性能ログを分離する（`test-performance-log-utils.mjs`で通常／重要枠の独立保持・統合exportを検証）。
 - [x] 20,000件規模のログ保持・JSON/CSV出力を確認する（`test-performance-log-utils.mjs` / `test-popup-export-utils.mjs`で20,000件上限・byte上限・JSON/CSV列を検証）。
-- [ ] 生のCheckout URL・Webhook秘密情報・Cookie・セッション識別子をログへ保存しない。
+- [x] 新規Checkout診断・navigation trace・backup exportでは生Checkout URL／pathname・session識別情報を保存せず、host／route classへredactする（PR #187、`test-checkout-privacy.mjs` / `test-checkout-navigation-trace.mjs`）。
+- [ ] Webhook URL・Cookie等の秘密情報が通常ログ・重要診断ログ・JSON／CSV exportへ混入しないことを専用テストで網羅する。
 - [x] extension/catalog.jsonを商品カタログ正本として維持し、docs/product-catalog.mdと同期する（catalog sync・Markdown generatorのValidate testを維持）。
 - [ ] 商品コード順・親子シリーズ・枝番・公式名・Handle・URL・Variant IDの対応を維持する。
 - [ ] 未確認情報を推測で補完せず、未確認として扱う。
@@ -337,8 +340,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 | AUD-004 | package.json / package-lock.json整備 | 完了 | Node.js 24 / Playwright固定、npm ci |
 | AUD-005 | 大型ファイル責務分離 | 進行中 | Content Script監視ページ判定・polling state・DOM collector adapterはPR #206〜#208でmain反映済み。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
 | AUD-006 | JS構文・Manifest自動検証 | 完了 | 構文検査・依存関係検査 |
-| AUD-007 | Checkout Observer負荷改善 | 未着手 | 計測後に最小限の最適化 |
-| AUD-008 | 監視通信量・CPU・検知速度改善 | 未着手 | ベースライン計測後に最適化 |
+| AUD-007 | Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | PR #226でcallback／record／inspect／text読取時間を計測、PR #234でinspect内の本文再読取を抑止、PR #236でcallback集約をfixture検証。実利用ログでcoalesce率・CPU代理指標・検知遅延を比較 |
+| AUD-008 | 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・DOM／JSON／Storage／Observer処理時間の計測列を実装済み。実利用ログのp50/p95・失敗率・検知遅延を比較してから最適化 |
 | AUD-009 | 過去PR改善の再設計・統合 | 完了 | PR #139〜#141等で現行mainへ再設計反映 |
 
 ## 8. PR・リリース運用
