@@ -712,3 +712,33 @@ Branch: `refactor/popup-discovery-dom-ui-latest-main`
 - 専用fixtureで描画、空一覧、保留、対象外の確認キャンセル、履歴削除、明示的な統合先選択、登録callback境界を検証。
 - PR #200はPR #199より前のmain基準のため未マージでクローズし、PR #201へ最新mainから再構成。
 - 最新headのValidate / Chromium E2E / Package Extensionを確認してからSquash Merge判断。
+
+
+## 2026-12-11 — PR #201 Popup discovery DOM描画分離 main反映・ZIP確認
+
+担当: ChatGPT  
+状態: Squash Merge済み・main CI成功・ZIP取得／検証済み  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/201  
+Merge commit / main SHA: `1dc123b32741ce9ce811857878d8579af37dc61c`
+
+### 変更・責務境界
+- `popup-discovery-ui.js`へ発見候補カードDOM描画、シリーズ／枝番選択、既存候補選択、保留・対象外・削除・登録・統合UIを分離。
+- UI moduleはStorage / Runtimeへ直接アクセスせず、操作をcallbackでpopup.jsへ返す。
+- Storage read/write、コード衝突停止、名称重複確認、公式URL検証、候補登録・統合、画像割当、削除tombstone、登録時再照合はpopup.js側に維持。
+- Storage schema、purchaseSession、message contract、monitor interval、MutationObserver、購入フロー、カタログ、画像、Variant ID、既存backupに変更なし。
+- PR #200・#202は重複作業として未マージでクローズ。force push / rebaseなし。
+
+### 検証
+- PR Run #1511 / run ID `48683072881`: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
+- main artifact `Mellojoy-Quick-Purchase-0.1.7`: 145,800 bytes、artifact ID `16473601545`。
+- ZIP SHA-256: `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`。GitHub artifact digestと一致。
+- ZIP内 `manifest.json` version 0.1.7、`popup.html`に `popup-discovery-ui.js` 読込を確認。ZIP test成功。
+- 取得済みファイル: `Mellojoy-Quick-Purchase-0.1.7-main-PR201.zip`。
+
+### 次の作業
+- P1-3: PR #193で先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchをmock再現済み。重複抑止実装は未着手。
+- P1-5: PR #194で画像監査計測をmain反映済み。過去23件の欠落段階は未確定。次回実利用ログ待ち。
+- P1-2: 次はContent Script監視制御／DOM collector呼び出し境界を調査し、状態を持たない処理から小さく分離。Background通知payload／性能ログ整形も候補とする。
+- A041公式Product JSON全Variant照合はユーザー指示により一時保留。商品台帳・Variant ID・画像は変更しない。
+- 実ショップのカート・Checkout・注文・決済通信なし。注文確定・本人認証・決済は自動化しない。
