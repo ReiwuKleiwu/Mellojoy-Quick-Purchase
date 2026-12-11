@@ -91,157 +91,47 @@ async function fetchOfficialThumbnails() {
 }
 
 function renderPrioritySlots(candidates, slots, productSeries = []) {
-  const groups = buildProductGroups(candidates, productSeries);
-  const normalized = normalizePrioritySlots(slots, candidates);
-  const host = $("#prioritySlots");
-  host.replaceChildren();
-  normalized.forEach((slot, index) => {
-    const group = groups.find(item => item.code === slot.groupCode);
-    const wrap = document.createElement("div");
-    wrap.className = "priority-slot";
-    const title = document.createElement("label");
-    title.textContent = "第" + (index + 1) + "希望";
-    const search = document.createElement("input");
-    search.className = "priority-search";
-    search.type = "search";
-    search.placeholder = "シリーズ名・コードで検索";
-    const suggestions = document.createElement("div");
-    suggestions.className = "priority-suggestions";
-    suggestions.hidden = true;
-    suggestions.setAttribute("role", "listbox");
-    const groupSelect = document.createElement("select");
-    groupSelect.className = "priority-group";
-    const renderGroupOptions = (filter = "", selectedCode = "") => {
-      groupSelect.replaceChildren();
-      const blank = document.createElement("option");
-      blank.value = "";
-      blank.textContent = "シリーズを選択";
-      groupSelect.append(blank);
-      const query = filter.trim().toLocaleLowerCase("ja");
-      for (const item of groups) {
-        if (query && !productGroupSearchText(item).includes(query)) continue;
-        const option = document.createElement("option");
-        option.value = item.code;
-        option.textContent = item.code + " · " + item.name;
-        groupSelect.append(option);
-      }
-      groupSelect.value = selectedCode;
-    };
-    renderGroupOptions("", slot.groupCode);
-    const renderSuggestions = () => {
-      const query = search.value.trim().toLocaleLowerCase("ja");
-      suggestions.replaceChildren();
-      if (!query) { suggestions.hidden = true; return; }
-      const matches = groups.filter(item => productGroupSearchText(item).includes(query));
-      if (!matches.length) {
-        const empty = document.createElement("div");
-        empty.className = "priority-suggestion-empty";
-        empty.textContent = "一致する商品がありません";
-        suggestions.append(empty);
-      } else {
-        for (const item of matches) {
-          const option = document.createElement("button");
-          option.type = "button";
-          option.className = "priority-suggestion";
-          option.setAttribute("role", "option");
-          const name = document.createElement("strong");
-          name.textContent = item.name;
-          const meta = document.createElement("small");
-          meta.textContent = item.code + " · " + [...new Set(item.variants.map(variant => variant.texture))].join(" / ");
-          option.append(name, meta);
-          option.addEventListener("mousedown", event => event.preventDefault());
-          option.addEventListener("click", () => {
-            search.value = item.name;
-            groupSelect.value = item.code;
-            suggestions.hidden = true;
-            groupSelect.dispatchEvent(new Event("change", { bubbles: true }));
-          });
-          suggestions.append(option);
-        }
-      }
-      suggestions.hidden = false;
-    };
-    search.addEventListener("input", () => {
-      const selected = groupSelect.value;
-      const matchingSelected = groups.some(item => item.code === selected &&
-        productGroupSearchText(item).includes(search.value.trim().toLocaleLowerCase("ja")));
-      renderGroupOptions(search.value, matchingSelected ? selected : "");
-      renderSuggestions();
-    });
-    search.addEventListener("focus", renderSuggestions);
-    search.addEventListener("keydown", event => {
-      if (event.key === "Escape") suggestions.hidden = true;
-      if (event.key === "Enter" && !suggestions.hidden) {
-        const first = suggestions.querySelector(".priority-suggestion");
-        if (first) { event.preventDefault(); first.click(); }
-      }
-    });
-    const variantLabel = document.createElement("label");
-    variantLabel.textContent = "バリエーション";
-    const variant = document.createElement("select");
-    variant.className = "priority-variant";
-    const fillVariants = (chosen, selectedCode = "") => {
-      variant.replaceChildren();
-      const blank = document.createElement("option");
-      blank.value = "";
-      blank.textContent = chosen?.variants.length > 1 ? "種類を選択してください" : "商品を選択";
-      variant.append(blank);
-      for (const item of chosen?.variants || []) {
-        const option = document.createElement("option");
-        option.value = item.code;
-        option.textContent = item.code + " · " + (item.customName || item.name) + (item.texture ? "（" + item.texture + "）" : "");
-        variant.append(option);
-      }
-      variant.value = selectedCode;
-      variant.disabled = !chosen;
-    };
-    fillVariants(group, slot.variantCode || "");
-    const preview = document.createElement("div");
-    preview.className = "priority-preview";
-    const image = document.createElement("img");
-    image.alt = "";
-    image.hidden = true;
-    const caption = document.createElement("span");
-    const selectedItem = candidates.find(item => item.code === slot.variantCode) ||
-      (group?.variants.length === 1 ? group.variants[0] : null);
-    if (selectedItem?.imageUrl) { image.src = selectedItem.imageUrl; image.hidden = false; }
-    caption.textContent = selectedItem ? selectedItem.name + " · " + selectedItem.code :
-      (group ? "バリエーションを選択してください" : "未選択");
-    preview.append(image, caption);
-    groupSelect.addEventListener("change", async () => {
-      const chosen = groups.find(item => item.code === groupSelect.value);
+  return globalThis.MellojoyPopupPrioritySlotsUI.renderPrioritySlots({
+    document,
+    host: $("#prioritySlots"),
+    candidates,
+    slots,
+    productSeries,
+    buildProductGroups,
+    normalizePrioritySlots,
+    productGroupSearchText,
+    onGroupChange: async ({ index, groupCode, autoVariant }) => {
       const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
       const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
-      groupSelect.setCustomValidity("");
-      const autoVariant = chosen?.variants.length === 1 ? chosen.variants[0].code : "";
       if (autoVariant && next.some((item, i) => i !== index && item.variantCode === autoVariant)) {
-        groupSelect.setCustomValidity("同じSKUコードの商品は複数の希望枠に指定できません。");
-        groupSelect.reportValidity();
-        groupSelect.value = slot.groupCode;
-        return;
+        return { ok: false, message: "同じSKUコードの商品は複数の希望枠に指定できません。" };
       }
-      next[index] = { groupCode: chosen?.code || "", variantCode: autoVariant };
-      await chrome.storage.local.set({ candidates: syncPurchaseFlags(latest.candidates || candidates, next), prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      next[index] = { groupCode, variantCode: autoVariant };
+      await chrome.storage.local.set({
+        candidates: syncPurchaseFlags(latest.candidates || candidates, next),
+        prioritySlots: next, enabled: false, dailyConfirmedDate: "",
+        status: "商品設定が変更されたため起動未確定"
+      });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       refreshPopup();
-    });
-    variant.addEventListener("change", async () => {
+      return { ok: true };
+    },
+    onVariantChange: async ({ index, groupCode, variantCode }) => {
       const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
       const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
-      if (variant.value && next.some((item, i) => i !== index && item.variantCode === variant.value)) {
-        variant.setCustomValidity("同じSKUコードの商品は複数の希望枠に指定できません。");
-        variant.reportValidity();
-        variant.value = slot.variantCode || "";
-        return;
+      if (variantCode && next.some((item, i) => i !== index && item.variantCode === variantCode)) {
+        return { ok: false, message: "同じSKUコードの商品は複数の希望枠に指定できません。" };
       }
-      variant.setCustomValidity("");
-      next[index] = { groupCode: groupSelect.value, variantCode: variant.value };
-      await chrome.storage.local.set({ candidates: syncPurchaseFlags(latest.candidates || candidates, next), prioritySlots: next, enabled: false, dailyConfirmedDate: "", status: "商品設定が変更されたため起動未確定" });
+      next[index] = { groupCode, variantCode };
+      await chrome.storage.local.set({
+        candidates: syncPurchaseFlags(latest.candidates || candidates, next),
+        prioritySlots: next, enabled: false, dailyConfirmedDate: "",
+        status: "商品設定が変更されたため起動未確定"
+      });
       await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
       refreshPopup();
-    });
-    wrap.append(title, search, suggestions, groupSelect, variantLabel, variant, preview);
-    host.append(wrap);
+      return { ok: true };
+    }
   });
 }
 

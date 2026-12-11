@@ -578,8 +578,9 @@ assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, prod
   "シリーズを明示された親コード単位でグループ化すること");
 assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
   "シリーズ名・商品名・SKU・手触りを共通検索対象にすること");
-assert.ok(popupScript.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
-  "検索結果を件数上限で切り捨てず全一致を表示すること");
+const popupPrioritySlotsUI = fs.readFileSync("extension/popup-priority-slots-ui.js", "utf8");
+assert.ok(popupPrioritySlotsUI.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
+  "優先枠UIが検索結果を件数上限で切り捨てず全一致を表示すること");
 const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
@@ -610,10 +611,10 @@ assert.ok(catalogSync.includes('"parentCode"') && catalogSync.includes('merged[f
 assert.ok(popupStateUtils.includes('const parentCode = candidate.parentCode || "";') &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
   "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
-assert.ok(popupScript.includes("priority-variant"), "希望枠内でバリエーションを選択できること");
+assert.ok(popupPrioritySlotsUI.includes("priority-variant"), "希望枠UI module内でバリエーションを選択できること");
 assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
-assert.ok(popupScript.includes("priority-search") && popupScript.includes("priority-group"), "シリーズ検索とクリック式ドロップダウンがあること");
+assert.ok(popupPrioritySlotsUI.includes("priority-search") && popupPrioritySlotsUI.includes("priority-group"), "優先枠UI moduleにシリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(backgroundDetectionDecisionUtils.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
 assert.ok(backgroundDetectionDecisionUtils.includes("parentOf(other) === item.code"), "複数バリエーションの親シリーズ自体を購入候補にしないこと");
 assert.ok(backgroundDetectionDecisionUtils.includes("normalizeMatchText"), "商品コードが未表示の場合も商品名から商品ページ候補を探すこと");
@@ -1021,7 +1022,7 @@ assert.ok(popupDiscoveryUI.includes('kind.value === "series"'), "親シリーズ
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
 assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ管理欄を表示すること");
 assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
-assert.ok(popupScript.includes("buildProductGroups(candidates, productSeries)"), "登録済み親シリーズを検索候補へ統合すること");
+assert.ok(popupPrioritySlotsUI.includes("buildProductGroups(candidateList, productSeries)"), "登録済み親シリーズを優先枠UIの検索候補へ統合すること");
 assert.ok(popupScript.includes("state.productSeries || []"), "ローカル親シリーズ一覧を検索UIへ渡すこと");
 assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
 assert.ok(popupScript.includes('商品カタログから削除'), "登録済み商品を確認付きで削除できること");
