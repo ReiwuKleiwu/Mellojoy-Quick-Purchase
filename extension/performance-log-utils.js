@@ -10,7 +10,7 @@
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const recordBytes = value => JSON.stringify(value).length * 2;
   const SENSITIVE_FIELD_RE = /^(?:discord[_-]?webhook[_-]?url|webhook[_-]?url|cookie|set[_-]?cookie|authorization|access[_-]?token|refresh[_-]?token|token|session[_-]?id|sessionidentifier|checkout[_-]?token|password|secret|api[_-]?key|email|phone|address)$/i;
-  const BODY_FIELD_RE = /^(?:responseBodyPreview|rawBody|responseText|bodyText|cookieHeader)$/i;
+  const BODY_FIELD_RE = /^(?:responseBodyPreview|responseBody|rawResponse|requestBody|rawBody|responseText|bodyText|cookieHeader)$/i;
 
   function sanitizeUrlText(value) {
     const trailing = String(value).match(/[),.;!?]+$/)?.[0] || "";
