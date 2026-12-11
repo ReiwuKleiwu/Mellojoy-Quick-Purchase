@@ -81,6 +81,8 @@ await findButton(document.host, "対象外").click();
 assert.deepEqual(calls.at(-1), ["ignore", "X001"]);
 await findButton(document.host, "履歴から削除").click();
 assert.deepEqual(calls.at(-1), ["delete", "X001"]);
+await findButton(document.host, "新規登録").click();
+assert.deepEqual(calls.at(-1), ["register", "X001", "X001", "New product", "single", ""]);
 await findButton(document.host, "既存商品を選択").click();
 const choice = findAll(document.host, node => node.className === "discovery-choice").find(node => node.textContent.includes("A001 · Existing product"));
 assert.ok(choice, "existing candidate choice is rendered");
@@ -89,8 +91,6 @@ const linkButton = findButton(document.host, "選択した既存商品に統合"
 assert.equal(linkButton.disabled, false, "link is enabled only after explicit target selection");
 await linkButton.click();
 assert.deepEqual(calls.at(-1), ["link", "X001", "A001", true]);
-await findButton(document.host, "新規登録").click();
-assert.deepEqual(calls.at(-1), ["register", "X001", "X001", "New product", "single", ""]);
 ui.renderDiscoveredProducts({ document, host: document.host, discoveries: [], candidates, series: [], preparationUtils: {}, discoveryUtils: {}, viewUtils: {}, thumbnailUtils: {}, dialogs,
   onHold: async () => {}, onIgnore: async () => {}, onDelete: async () => {}, onLink: async () => {}, onRegister: async () => {} });
 assert.equal(document.host.children.length, 0, "empty discoveries clear the host");
