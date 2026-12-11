@@ -307,7 +307,7 @@ const heldA041 = catalog.find(item => item.code === "A041");
 assert.ok(heldA041 && !heldA041.variantId && !heldA041.productUrl && !heldA041.officialTitle,
   "A041の公式照合保留を維持すること");
 assert.ok(!catalog.some(item => item.code === "Z072-5"), "廃止済みZ072-5を復活させないこと");
-for (const code of ["A028", "A032", "A036", "A038", "Z001", "Z001-1", "Z001-2", "Z001-3", "Z001-4", "Z001-5", "Z001-6", "Z002", "Z048-8", "Z078-1", "Z078-2", "Z078-3", "Z079", "Z079-3", "Z079-4", "Z087-1", "Z087-2"]) {
+for (const code of ["A028", "A032", "A036", "A037", "A038", "A039", "A040", "A042", "A043", "B002", "D002", "Z001", "Z001-1", "Z001-2", "Z001-3", "Z001-4", "Z001-5", "Z001-6", "Z002", "Z048-8", "Z072-2", "Z072-12", "Z078-1", "Z078-2", "Z078-3", "Z079", "Z079-3", "Z079-4", "Z087-1", "Z087-2", "Z094", "Z095-1", "Z095-2"]) {
   const item = catalog.find(candidate => candidate.code === code);
   assert.ok(item?.imageUrl?.startsWith("https://www.mellojoyjapan.com/cdn/shop/files/"), code + "の公式画像URLを正本に保持すること");
 }
@@ -315,6 +315,7 @@ assert.equal(catalog.find(item => item.code === "A032")?.manualImageUrl, catalog
   "A032の手動画像割当を保持すること");
 assert.equal(catalog.find(item => item.code === "Z078-1")?.manualImageUrl, catalog.find(item => item.code === "Z078-1")?.imageUrl,
   "Z078-1の手動画像割当を保持すること");
+assert.ok(!catalog.find(item => item.code === "A041")?.imageUrl, "A041の画像は公式照合保留中に変更しないこと");
 
 assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
