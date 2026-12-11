@@ -101,6 +101,8 @@ jobs:
         run: npm run test:batch-cancel
       - name: Test 2026-12-08 catalog snapshot checkout simulation
         run: node scripts/test-catalog-snapshot-checkout.mjs
+      - name: Test merged 2026-12-09 to 2026-12-11 in-stock checkout simulation
+        run: node scripts/test-three-run-merged-checkout.mjs
       - name: Test batch purchase communication with mocked network
         run: node scripts/test-batch-communication.mjs
       - name: Benchmark simulated batch checkout flow
