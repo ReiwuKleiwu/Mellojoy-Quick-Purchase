@@ -868,3 +868,46 @@ Branch: `fix/p1-3-reuse-fresh-product-json-prefetch`
 - in-flight snapshot GETは引き続きAbortされ、新generation preflight GETが同一URLを再dispatchする場合がある。PR #193のmockで再現したin-flight overlapは未解消。
 - request handoff / shared Abort ownershipは、cancel・owner change・generation・timeout / retry・freshnessの各境界を別設計し、fixtureで証明してから実装する。
 - 次回実利用ログで `productJsonPrefetchHitCount` とProduct JSON GET回数を比較し、実効性を確認する。
+
+
+## 2026-12-11 — P1-2完了確認・P1-3 / P1-5 / P1-4実ログ監査
+
+担当: ChatGPT  
+基準main: `6c80d0324406dedb116621cae1a1846586abb803`  
+関連PR: #206 / #207 / #208 / #210 / #214 / #215
+
+### P1-2 Content Script監視制御・DOM collector境界
+- 最新mainの実装・ロードマップを確認。PR #206でmonitorable page gate、PR #207でpolling state machine、PR #208でDOM collector adapterが分離済み。
+- monitor owner / request generation / Abort / fetch / dispatchはContent Script側、poll stateはpure utility、DOM環境依存設定はcollector adapterに分離されている。
+- 1秒interval、backoff、3回連続失敗停止、MutationObserver、collector抽出・Variant ID・WeakMap cache / metricsの契約を維持。
+- P1-2の今回対象は完了。ロードマップの古いTODOをPR #215で修正し、Squash Merge。merge commit `6c80d0324406dedb116621cae1a1846586abb803`。
+- PR #215はdocs-only。runtime code・catalog・images・Variant ID・Storage schema・purchase flowに変更なし。
+
+### P1-3 Product JSON重複GET
+- `scripts/test-product-json-overlap.mjs` を再確認。first-seen snapshot GETをdispatchした後、monitor request gate invalidation / Abortを行い、新generation preflight GETが同一URLへ再dispatchされる。fixture上のdispatch回数は2回。
+- PR #210で保存完了済み・同一旧generation・5秒以内のprefetch JSONを新generationへ引き継ぐ部分改善はmain反映済み。
+- in-flight snapshot GETとpreflight GETの共有・Abort ownership移管は未実装。現状のrequestはmonitor generationとmonitor stateに結び付いており、単純にAbortを止めるとowner喪失・manual cancel・timeout/retry・在庫鮮度の境界を崩す可能性がある。
+- 今回はruntime変更なし。request handoff / shared Abort ownershipを独立した設計・mock testで証明してから実装判断する。
+
+### P1-5 Product JSON画像欠落ログ
+- 追跡snapshot export `mellojoy-product-json-snapshots-2026-12-10.json`: 23 products / 36 versions。全versionのimagesは空配列、featuredImageは空。
+- performance export `mellojoy-performance-2026-12-10T03-25-24-071Z.json`: 14件のproduct-json-snapshot failure、すべて取得失敗HTTP 404。product-json-image-audit metricは0件。
+- performance exportは2026-12-10 03:25Z、PR #194 mergeは2026-12-11 00:06Z。したがって当該ログは画像監査instrumentation反映前であり、raw応答の型・件数は判定できない。
+- 欠落原因は未確定。PR #194後の成功Product JSON取得を含む新しいperformance JSON / CSVが必要。normalizerは変更していない。
+
+### P1-4 DOM cache hitログ
+- 2026-12-09 performance JSON: 2,598 DOM cache metric records。cardLinkCacheHits 0、cardMetadataCacheHits 0、cardLinkAnalysisCount 35,009、cardMetadataBuildCount 35,009。
+- 2026-12-10 performance JSON: 2,561 records。両cache hit 0、cardLinkAnalysisCount 35,374、cardMetadataBuildCount 35,374。
+- 両期間とも分析数とmetadata生成数が一致。観測ログ上、同一DOMカード内の複数対象リンクによるcache再利用は発生していない条件と整合し、現時点でcache実装不具合の根拠はない。
+- 同時期CSVはPR #192 merge（2026-12-10 23:49Z）前のexportでcache columnsなし。PR #192後に再exportしたCSVで列・値を再確認する。
+
+### 検証・非変更
+- 実施: GitHub main / PR / source / roadmap / handoff / progress logを確認。performance JSON、snapshot JSON、CSVをread-onlyで解析。
+- 未実施: Node test、Validate、Chromium E2E、Package Extension（今回の作業はログ監査と共有文書更新のみ。PR #215はdocs-only）。
+- 商品カタログ、B002を含むVariant ID、画像ライブラリ、保存済みsnapshot、review-uploadファイル、Storage schema、runtime code、購入処理は変更していない。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。
+
+### 次の作業
+1. P1-3: in-flight snapshot GETを購入側へ引き継ぐrequest ownership設計と、owner loss / manual cancel / timeout / retry / 5秒freshness / generation invalidationを検証するmockを先に作る。
+2. P1-5: PR #194反映後の成功Product JSON取得を含む新performance logを取得し、raw → normalized → sanitized → storedを比較する。
+3. P1-4: PR #192反映後の新CSVでDOM cache counter列を確認する。必要なら検知のみモードでユーザー操作によるログ再exportを依頼する。
