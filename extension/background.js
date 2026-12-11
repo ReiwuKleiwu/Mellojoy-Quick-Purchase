@@ -2,6 +2,7 @@ importScripts("purchase-session-queue-utils.js", "performance-log-utils.js", "pr
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
+const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
 // すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
 const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
 const purchaseSessionStore = globalThis.MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
@@ -55,11 +56,6 @@ function recordCheckoutNavigationEvent(tabId, event) {
       redirectCount: next.checkoutNavigationRedirectCount || 0
     }).catch(() => {});
   });
-}
-
-function navigationTraceEvent(type, details, extra = {}) {
-  const location = checkoutTraceUtils.classifyNavigationUrl(details.url || details.redirectUrl || "");
-  return { type, ...location, observedAt: Number(details.timeStamp) || Date.now(), ...extra };
 }
 
 function registerCheckoutTraceListener(api, eventName, listener, filter, extraInfoSpec) {
