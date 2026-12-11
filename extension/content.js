@@ -85,20 +85,8 @@
         ? url.href : "";
     } catch { return ""; }
   }
-  // Shopifyの商品ハンドルは日本語を含む場合があるため、URLパスの1セグメントを一度だけデコードして検証する。
-  function parseOfficialProductHandle(rawUrl, expectedOrigin = location.origin) {
-    let url;
-    try { url = new URL(String(rawUrl || "")); } catch { return null; }
-    if (url.origin !== expectedOrigin) return null;
-    const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
-    if (!match) return null;
-    let handle;
-    try { handle = decodeURIComponent(match[1]); } catch { return null; }
-    if (!handle || handle === "." || handle === ".." ||
-        /[\/\\%\u0000-\u001f\u007f]/u.test(handle) ||
-        !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle)) return null;
-    return handle;
-  }
+  const parseOfficialProductHandle = (rawUrl, expectedOrigin = location.origin) =>
+    globalThis.MellojoyShopifyUrlUtils.parseOfficialProductHandle(rawUrl, expectedOrigin);
   const domProductCollector = globalThis.MellojoyDomProductCollector;
   function parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) {
     return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin);
@@ -466,13 +454,8 @@
     active.cancel();
     return true;
   }
-  function shopifyAjaxPath(path) {
-    const configuredRoot = window.Shopify?.routes?.root;
-    const root = typeof configuredRoot === "string" &&
-      configuredRoot.startsWith("/") && configuredRoot.endsWith("/") &&
-      !configuredRoot.startsWith("//") ? configuredRoot : "/";
-    return root + String(path || "").replace(/^\/+/, "");
-  }
+  const shopifyAjaxPath = path =>
+    globalThis.MellojoyShopifyUrlUtils.shopifyAjaxPath(path, window.Shopify?.routes?.root);
   async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
     const activeSessionStartedAt = Number(sessionStartedAt || monitorControl.getState().purchaseSession?.startedAt) || null;
