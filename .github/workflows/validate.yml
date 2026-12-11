@@ -75,6 +75,8 @@ jobs:
         run: node scripts/test-discovery-utils.mjs
       - name: Test Popup discovery candidate view model
         run: npm run test:popup-discovery-view
+      - name: Test Popup discovery UI and callback boundaries
+        run: npm run test:popup-discovery-ui
       - name: Test 3-second fast purchase flow simulation
         run: node scripts/test-fast-flow.mjs
       - name: Test production cart validation scenarios
