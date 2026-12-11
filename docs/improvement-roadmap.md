@@ -178,8 +178,8 @@
 
 ### P1-5. Product JSON画像情報の欠落
 
-2026-12-11実利用ログではimage audit 10件を確認。全件でraw `images` はarray（6〜11要素）、要素型はstring、raw featured image fieldもstring型として存在。一方、raw image host情報は空で、normalized images / featured image、sanitized images / featured image、stored images / featured imageは全件0。Snapshot保存確認は全件trueだが、保存内容は画像0件。したがって欠落段階はraw取得後〜normalizationの境界まで絞れたが、raw stringの実値・形式を記録していないため、正確な原因はまだ未確定。12/11 snapshotは26商品・41 versions。
-現時点でobject型が実データ原因とは言えない。既存object fixtureの結果と実データのstring型観測を分け、URL hostが空になるraw string形式とnormalizerの受け入れ条件をコード・fixtureで照合する。
+2026-12-11実利用ログではimage audit 10件を確認。全件でraw `images` はarray（6〜11要素）、要素型はstring、raw featured image fieldもstring型として存在。一方、raw image host情報は空で、normalized images / featured image、sanitized images / featured image、stored images / featured imageは全件0。Snapshot保存確認は全件trueだが、保存内容は画像0件。欠落段階はraw取得後〜normalizationの境界。12/11ログにはraw string形式がなく、実際の値がprotocol-relative / root-relative / その他のどれかは未確定。12/11 snapshotは26商品・41 versions。
+ソース監査で `officialUrl` がbase URLなしの `new URL(value)` を使っており、protocol-relative / relative stringを拒否することを確認。PR #223では公式ストアをbaseに解決し、HTTPSと既存の公式host allowlistを再検証する。実際のraw形式は次回ログの形式分類列で確定する。
 
 - [x] raw imagesのfield type・件数・値の型・URL host、raw featured_imageの型・有無・hostを計測するhelperを追加（PR #194）。
 - [x] normalized images件数・featured image有無を計測する。
@@ -191,8 +191,11 @@
 - [x] 既存12/10 snapshot exportは23商品・36 versionsで、全versionのimagesは空配列、featuredImageも空。performance exportには14件のproduct-json-snapshot取得失敗（HTTP 404）と0件のproduct-json-image-auditが記録されている。
 - [x] これらのログはPR #194 merge（2026-12-11 00:06Z）前のexport（2026-12-10 03:25Z）であり、raw監査がないこと自体は原因を示さない。
 - [x] PR #194反映後の12/11ログでraw / normalized / sanitized / stored件数を比較し、欠落がraw取得後〜normalizationまでの間にあることを確認。
-- [ ] raw stringの形式・URL hostが空になる理由をソースと安全なfixtureで確定する。
-- [ ] 根拠が取れた場合のみnormalizer修正を別PR化し、既存画像・手動割当・登録URLの非破壊テストを追加する。
+- [x] `officialUrl` がbase URLなしで相対・protocol-relative URLを拒否するsource-level原因を特定。
+- [x] protocol-relative / root-relative / relative path / object src/url / absolute HTTPS / HTTP / 外部hostの安全fixtureを追加し、公式hostとHTTPS条件を維持して正規化する（PR #223）。
+- [x] raw URL形式カテゴリをログへ追加。フルURLや画像pathは記録せず、次回実利用で実際のraw形式を特定できるようにする。
+- [ ] PR #223のValidate・Chromium E2E・差分監査とmain反映を確認する。
+- [ ] v0.1.9反映後の実利用ログで、raw format / normalized / sanitized / storedの件数を比較する。
 - [x] 既存カタログ画像・手動割当・登録済みURLは変更・上書きしていない。
 
 ### P1-6. GitHub Actions復旧後の統合確認
