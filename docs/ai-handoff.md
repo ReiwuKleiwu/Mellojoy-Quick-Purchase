@@ -8,7 +8,7 @@
 ## 2026-12-12 Playwright E2E diagnostics current status
 
 ### Main / latest CI
-- Latest main: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`.
+- Latest code-bearing main before this docs-only handoff PR: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`.
 - Main Run #2349 / `48901077264`: Validate / Chromium E2E / Package Extension all success.
 - Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `9f2a2bca313ea4ba65d45f96288b36c86c79ef758f6f78294bd090d0c7946658`.
 
@@ -31,7 +31,7 @@
 
 ## 最新main・CI
 
-- 最新main: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`（PR #266 P1-1 Self-hosted Windows Chrome E2E workflow Squash Merge後）。
+- 最新コード変更main: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`（PR #266 P1-1 Self-hosted Windows Chrome E2E workflow Squash Merge後。以降のPR #267は共有記録のみ）。
 - PR #206〜#215はSquash Merge済み。PR #214でB002登録、PR #215でP1-2完了とP1-3残課題をロードマップへ反映。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。

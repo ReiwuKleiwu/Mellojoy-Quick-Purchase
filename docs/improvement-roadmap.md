@@ -590,7 +590,7 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 ## Playwright E2E diagnostics roadmap
 
 1. [x] **P0-1 — failure-cause classification:** classify known E2E failures into service-worker / popup / product detection / Product JSON communication / Variant identity / cart verification / Checkout navigation / generic communication. Keep the original assertion, stack, screenshots, Trace, and existing AUD diagnostics as detailed evidence; classification is a compact index, not a replacement.
-2. [x] **P0-2 — detection-to-Product-JSON timing:** extend the offline-fixture E2E to assert stage timestamps and durations from detection observation through Product JSON request / response / resolution. Preserve production timing semantics and avoid duplicate AUD or performance-log records.
+2. [x] **P0-2 — detection-to-Product-JSON timing:** extend the offline-fixture E2E to assert detection-to-JSON start latency, Product JSON request durations, request / retry counts, and pre-cart / cart-add timing from the existing persisted critical purchase-flow metric. Preserve production timing semantics and avoid duplicate AUD or performance-log records.
 3. [ ] **P1-1 — Self-hosted Windows Chrome:** manual workflow merged in PR #266; first installed-Chrome run pending the user's interactive self-hosted runner session.
 4. [ ] **P1-2 — Service Worker recovery:** test worker termination/restart and recovery of persisted state, generation ownership, and duplicate-action prevention with isolated fixtures after P1-1 verification.
 
