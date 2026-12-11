@@ -150,10 +150,13 @@
 - [x] batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、同じhandleの候補が同一バッチ内で重複GETしない構造を確認。
 - [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
 - [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334・#1339でValidate / Chromium E2E success。Run #1339はPackage Extensionもsuccess。PR #193 Squash Merge済み。
-- [ ] 実コード上のsnapshot queueとpreflight間でin-flight共有する場合のAbort所有権・在庫鮮度・generation guardを設計し、既存キャンセル安全性を落とさずに重複GETを減らせるか判断する。
+- [x] snapshot queueとpreflightの所有権境界を監査。in-flight共有は監視側Abortと購入側Abortを混在させるため採用しない。
+- [x] 一括購入開始時、取得完了済みかつ5秒以内・旧generation一致のProduct JSONだけを新generationへ引き継ぐ。取得中の監視GETは従来どおりAbortし、古い取得失敗が引継ぎ済みcacheを削除しないようgeneration ownershipを確認。
+- [x] 専用fixtureでfresh / stale / future timestamp / wrong generation / invalid record / source immutabilityを検証。既存PR #193のin-flight overlap fixtureは「Abort後に新generationで再GET」の挙動を維持。
+- [ ] 変更前後の実利用取得回数・p50/p95・失敗率を比較する（実利用ログ待ち）。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
-- [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
-- [ ] 変更前後の取得回数・p50/p95・失敗率を比較する。
+- [x] 通信キャンセル・generation管理・cache引継ぎの境界をfixtureで確認する。
+- [ ] 変更前後の実利用取得回数・p50/p95・失敗率を比較する（実利用ログ待ち）。
 
 ### P1-4. キャッシュヒット計測
 
