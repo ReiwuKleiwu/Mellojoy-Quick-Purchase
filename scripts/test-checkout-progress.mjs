@@ -68,6 +68,8 @@ await waitForSent(() => sent.length >= 2, "到着・順番待ちイベントの�
 assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
   "DOMContentLoaded直後に到着・順番待ちを検知する");
 assert.equal(sent[1].queueEstimateText, "26分");
+assert.equal(sent[1].queueStartedMonotonicMs, 100,
+  "待機開始時のdocument内単調時計値を送信する");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
 observerCallback();
@@ -79,6 +81,8 @@ monotonicNow = 2100;
 observerCallback();
 await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
 assert.equal(sent.at(-1).state, "queue-passed", "待機列からの通過を検知する");
+assert.equal(sent.at(-1).queueWaitMonotonicMs, 2000,
+  "待機開始から通過までperformance.now()差分を送信する");
 
 document.body.innerText = "連絡先";
 document.body.fields = [];
