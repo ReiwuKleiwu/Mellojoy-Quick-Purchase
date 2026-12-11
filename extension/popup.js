@@ -664,16 +664,8 @@ async function refreshPopup() {
     applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
 
     const candidatesByCode = new Map(candidates.map(candidate => [candidate.code, candidate]));
-    const seriesEntries = new Map((state.productSeries || []).map(entry => [entry.code, entry]));
-    for (const candidate of candidates) {
-      const parent = candidate.parentCode || candidate.code;
-      if (candidate.parentCode && !seriesEntries.has(parent)) seriesEntries.set(parent, { code: parent, name: candidate.name.replace(/\s+[A-Z]?\d{3}-\d+$/, ""), inferred: true });
-    }
-    const seriesImage = code => {
-      const parentCandidate = candidatesByCode.get(code);
-      if (parentCandidate?.imageUrl) return parentCandidate.imageUrl;
-      return candidates.find(candidate => candidate.parentCode === code && candidate.imageUrl)?.imageUrl || "";
-    };
+    const seriesEntries = MellojoyPopupDiscoveryUtils.buildSeriesEntries(candidates, state.productSeries || []);
+    const seriesImage = code => MellojoyPopupDiscoveryUtils.resolveSeriesImage(code, candidates);
     const makeChoice = (entry, imageUrl, meta, onChoose) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -703,16 +695,17 @@ async function refreshPopup() {
       const entry = seriesEntries.get(code);
       parentSummary.textContent = entry ? code + " · " + entry.name : "シリーズ元を選択";
       parentOptions.hidden = true;
-      const prefix = code + "-";
-      const used = new Set(candidates.filter(candidate => candidate.parentCode === code || candidate.code.startsWith(prefix)).map(candidate => Number(candidate.code.split("-").at(-1))).filter(Number.isInteger));
-      const currentSuffix = codeInput.value.startsWith(prefix) ? Number(codeInput.value.slice(prefix.length)) : 0;
-      const options = Array.from({length:20}, (_, index) => index + 1).filter(number => !used.has(number) || number === currentSuffix);
+      const branchOptions = MellojoyPopupDiscoveryUtils.buildBranchOptions(code, candidates, codeInput.value);
       branchSelect.replaceChildren();
       const blankOption = document.createElement("option"); blankOption.value = ""; blankOption.textContent = "枝番を選択"; branchSelect.append(blankOption);
-      for (const number of options) {
-        const option = document.createElement("option"); option.value = String(number); option.textContent = String(number).padStart(2,"0") + (used.has(number) ? "（入力中）" : "（未使用）"); branchSelect.append(option);
+      for (const number of branchOptions.options) {
+        const option = document.createElement("option");
+        option.value = String(number);
+        option.textContent = String(number).padStart(2,"0") +
+          (branchOptions.usedNumbers.includes(number) ? "（入力中）" : "（未使用）");
+        branchSelect.append(option);
       }
-      branchSelect.value = currentSuffix && options.includes(currentSuffix) ? String(currentSuffix) : "";
+      branchSelect.value = branchOptions.selectedValue;
       if (branchSelect.value) manualBranch.value = "";
       if (!codeInput.value || !codeInput.value.includes("-")) codeInput.value = code + (branchSelect.value ? "-" + branchSelect.value : "");
     };
@@ -730,11 +723,7 @@ async function refreshPopup() {
 
     const refreshMatches = () => {
       const query = (codeInput.value + " " + nameInput.value).trim();
-      const terms = query.split(/\s+/).map(value => MellojoyDiscoveryUtils.normalizeKeyword(value)).filter(value => value.length >= 2);
-      const matches = candidates.filter(candidate => terms.some(term =>
-        MellojoyDiscoveryUtils.normalizeKeyword(candidate.code).includes(term) ||
-        MellojoyDiscoveryUtils.normalizeName(candidate.name).includes(term)
-      )).slice(0, 8);
+      const matches = MellojoyPopupDiscoveryUtils.findCandidateMatches(query, candidates, MellojoyDiscoveryUtils);
       matchList.replaceChildren();
       for (const candidate of matches) {
         matchList.append(makeChoice({code:candidate.code,name:candidate.name}, candidate.imageUrl, candidate.texture || "種類未登録", () => {
@@ -879,12 +868,10 @@ async function refreshPopup() {
         if (!parentCode || suffix === undefined || suffix === "" || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { alert("シリーズ元を選び、枝番（0〜99）を入力してください。"); return; }
         if (!series.some(entry => entry.code === parentCode)) { alert("先にシリーズ元登録を行ってください。"); return; }
       } else if (code.includes("-")) { alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
-      const newCandidate = {
-        code, name, ...(parentCode ? {parentCode} : {}),
-        productUrl: item.url, productTitle: item.productTitle || item.name,
-        status: "未確認", enabledForPurchase: false, priority: current.length,
-        ...(item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? {imageUrl:item.imageUrl,thumbnailSource:"official-discovery"} : {})
-      };
+      const newCandidate = MellojoyPopupDiscoveryUtils.buildNewCandidate({
+        code, name, parentCode, item, priority: current.length,
+        isOfficialImageUrl: url => MellojoyThumbnailUtils.isOfficialImageUrl(url)
+      });
       const updatedCandidates = [...current, newCandidate];
       await chrome.storage.local.set({
         candidates: updatedCandidates,
