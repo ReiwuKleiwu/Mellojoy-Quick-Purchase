@@ -217,7 +217,10 @@ assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('s
 assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") &&
   popupDiscoveryViewUtils.includes("buildDiscoveryListViewModel") &&
   popupDiscoveryUI.includes("viewUtils.buildDiscoveryListViewModel") &&
-  popupDiscoveryViewUtils.includes("priorityLabel"),
+  popupDiscoveryViewUtils.includes("priorityLabel") &&
+  discoveryUtils.includes("createCatalogMatchIndex") && discoveryUtils.includes("assessCatalogCandidateWithIndex") &&
+  popupDiscoveryViewUtils.includes("discoveryUtils.createCatalogMatchIndex(candidates)") &&
+  popupDiscoveryViewUtils.includes("discoveryUtils.assessCatalogCandidateWithIndex(item, matchIndex)"),
   "発見候補カードの表示文言・照合リスク・優先順位を専用ViewModel utilityから取得すること");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery") &&
   popupScript.includes("MellojoyPopupDiscoveryStorageUtils.updateResolution") &&
