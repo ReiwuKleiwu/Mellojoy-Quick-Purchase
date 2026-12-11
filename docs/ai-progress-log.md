@@ -676,3 +676,10 @@ Run #1438 / run ID `48680899161`
 ### 非変更
 - Storage schema、purchaseSession、message contract、monitor interval、MutationObserver、購入フローは変更なし。
 - カタログ・画像・Variant ID・既存バックアップは変更なし。
+## 2026-12-11 — PR #199作成・旧PR整理
+
+- PR #199を最新main `c74e91272f058419e05068a8670bcec12bdb2ecb`基準で作成: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/199。
+- PR #196とPR #198は、PR #195 / #197によるmain先行更新とViewModel重複を避けるため、未マージでクローズ。必要なcandidate preparation差分はPR #199に最新mainから再構成。
+- PR #199 latest head `fb06780ee3daf8b4f4a7186f6f9f7f5fab02fcb3`。Push Run #1458 / run ID `48681413730`、PR Run #1459 / run ID `48681434467`を実行中。
+- Run #1458ではPackage Extension success、Validate / Chromium E2Eは実行中。Run #1459ではPackage Extension skipped（PR event条件）、Validate / Chromium E2Eは実行中。
+- PR #197の `popup-discovery-view-utils.js` を再実装せず、candidate preparationのみを `popup-discovery-utils.js`へ分離。Storage write・DOM描画・登録時再照合はpopup.jsに保持。
