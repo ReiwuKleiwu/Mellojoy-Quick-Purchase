@@ -935,7 +935,7 @@
           collectionPollState.stop();
           monitorControl.setOwner(false);
           invalidateMonitorRequests();
-                    chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "poll-html" }).catch(() => {});
+          chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "poll-html" }).catch(() => {});
         }
       } finally {
         clearTimeout(timeoutId);
@@ -1034,7 +1034,7 @@
           pollState.stop();
           monitorControl.setOwner(false);
           invalidateMonitorRequests();
-                    chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-html" }).catch(() => {});
+          chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-html" }).catch(() => {});
         }
       } finally {
         clearTimeout(timeoutId);
