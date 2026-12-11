@@ -1042,3 +1042,12 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 ### PR #261 initial CI
 - PR Run #2325 / run ID `48897976620`: Validate success; Chromium E2E success; `Test Playwright E2E failure diagnostics` success; Package Extension skipped by pull_request condition.
 - The failure-only Artifact upload step was skipped on the passing E2E, as designed. No forced failure or live-store traffic was introduced. Downloadable failure artifact contents/size remain pending a naturally occurring failure or a separately isolated failure-path test.
+
+
+## 2026-12-12 PR #261 main integration verification
+- PR #261 Squash Merge: `7835f38447d32f2edc8536fbd639fb2f3e827a30`.
+- PR Run #2325 / `48897976620`: Validate / Chromium E2E success; diagnostics helper test success; Package Extension skipped.
+- Docs follow-up PR Run #2327 / `48898209536`: Validate / Chromium E2E success; Package Extension skipped.
+- Main Run #2328 / `48898423283`: Validate / Chromium E2E / Package Extension all success.
+- Main ZIP artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
+- The failure-only upload step was skipped because E2E passed. The actual failure artifact is not yet observed; PR #262 tests genuine local Playwright PNG / Trace ZIP generation without forcing a failure in the main E2E.
