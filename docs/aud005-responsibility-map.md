@@ -111,7 +111,7 @@
 - 次の責務分離候補はContent Script監視制御／DOM collector呼び出し境界。monitor interval、MutationObserver、generation、Abort、購入状態所有権は維持。
 
 
-## 2026-12-11 Content Script監視ページ判定の分離（PR準備中）
+## 2026-12-11 Content Script監視ページ判定の分離（PR #206 main反映済み）
 
 - `isMonitorablePage(pathname, sessionStatus)` を `monitor-control-utils.js` に集約し、Content Scriptの監視リクエスト判定とpolling gateから参照。
 - Topは監視対象、商品ページは `opening-product` のみ対象。collection / checkout / idleの商品ページは対象外。
@@ -120,7 +120,7 @@
 - 静的な依存・副作用調査は `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md` を参照。
 
 
-## 2026-12-11 polling state machine調査
+## 2026-12-11 polling state machine調査（PR #207 main反映済み）
 
 - monitor-polling-state-utils.jsはpoll channelのin-flight / nextAt / failureCount遷移のみ所有する。
 - owner、generation、Abort、fetch、response policy、DOMParser、dispatchはcontent.js側に維持する。
@@ -128,8 +128,16 @@
 - 次の独立PR候補はDOM collector adapter。visible / buttonTextの購入側利用とVariant ID parserの共有契約を維持する。
 
 
-## 2026-12-11 DOM collector adapter調査
+## 2026-12-11 DOM collector adapter調査（PR #208 main反映済み）
 
 - dom-product-collector.jsは商品カード・商品ページからの抽出、Variant ID解析、WeakMap cache / metricsを所有する。
 - dom-product-collector-adapter.jsはregex、可視性・ボタン文言関数、公式画像URL allowlist、origin、document、CSS.escapeを束ねる。
 - visible / buttonTextはCheckout・購入handlerの共通依存なのでContent Scriptに残し、adapterへ注入する。Variant ID parserのcollector exportも維持する。
+
+
+## P1-2監視制御・collector責務分離完了（2026-12-11）
+
+- PR #206: monitorable page判定をmonitor-control-utilsへ集約。
+- PR #207: poll channelのin-flight / nextAt / failureCountをmonitor-polling-state-utilsへ分離。request gate / Abort / fetch / owner / dispatchはContent Scriptに維持。
+- PR #208: DOM collector環境設定をdom-product-collector-adapterへ分離。DOM抽出・Variant ID parser・WeakMap cache / metricsはcollector本体に維持。
+- main Run #1607のValidate / Chromium E2E / Package Extensionはすべてsuccess。
