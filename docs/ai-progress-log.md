@@ -548,3 +548,35 @@ GitHub Actions Run #1334 / run ID `48676516620`
 ### 次
 - Roadmap・handoff・progress logにRun #1334の結果を追記。これらの文書更新によりPR headが進んだため、更新後headのCIを再確認してからSquash Mergeする。
 - P1-3の結果を確定後、次の優先作業P1-5（Product JSON画像情報欠落の取得直後〜snapshot保存の追跡）へ進む。
+## 2026-12-11 — PR #193 merge・P1-5画像欠落監査の追加
+
+担当: ChatGPT  
+PR #193 merge commit: `c4cfec98dce7bb5f62e44c2d81f7cd2db01eb86a`  
+Run #1339 / run ID `48676921449`  
+P1-5 branch: `feat/p1-5-product-json-image-audit`
+
+### PR #193 結果
+- PR #193は最新head `50aea2c2316a58990e2c83d04d554ee0e26227a6` でSquash Merge済み。
+- Run #1339: Validate success、Chromium E2E success、Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 142,292 bytes、artifact ID `16468294934`、SHA-256 `a07741edc1be48c849b5f14f1c553c174c17b00be0949d4ec3816bbfeb3d027d`。
+- artifact headはPR #193のheadで、main merge後のtreeと同一。main merge commitに対する別push runは取得時点で未確認。
+- PR #193で本番request gate / retry helperを使ったmockが、同一Product JSON URLのGET dispatch 2回（先読み側Abort 1回＋新世代preflight成功1回）を確認。
+
+### P1-5既存データ・コード調査
+- `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` をread-onlyで再確認。Product JSON snapshotsは23商品。全バージョンで `images` は空配列、`featuredImage` は空。
+- raw Product JSON responseはバックアップに含まれないため、元レスポンスが空だったか、normalizerで失われたかは確定できない。
+- `product-json-snapshot-utils.js` の `officialUrl` は `String(value)` をURLとして検証する。fixtureでimages / featured_imageがobject型の場合、現行normalizerはURLとして扱えず除外することを確認。実際の公式Product JSONがobject型かは未確認。
+- Shopify CDNのURL文字列は既存fixtureで正常に保存されることを確認。現時点で正規化仕様は変更していない。
+
+### P1-5実装
+- `MellojoyProductJsonSnapshotUtils.inspectImageFields()` を追加。raw images field type / count / value types / URL hosts、raw featured_image type / presence / host、normalized countsを返す。URL本体はログへ出さない。
+- Content ScriptはProduct JSON `response.json()`直後、snapshot normalization後、Background保存成功／失敗を同じ `product-json-image-audit` metricへ記録する。
+- Backgroundはsnapshot sanitize・merge・storage write payloadの画像件数をresponseの追加 `imageAudit` として返す。Content metricへ統合し、raw→normalized→sanitized→storedを比較できるようにする。
+- Popup performance CSVへ監査列を追加。raw/normalized/sanitized/stored各段階の画像件数、featured image有無、host、field/value type、保存成否を出力する。画像URL本体は出力しない。
+- snapshot fixtureにstring URL / object URL / missing fieldを追加し、正規化の差とsnapshot merge後の画像保持を検証する。Popup CSV testにも監査列・値assertionを追加。
+- カタログ画像、手動割当画像、登録URL、Variant ID、既存バックアップ、保存済みスナップショットのデータは変更していない。購入判定・監視間隔・Storage schemaも変更していない。
+- PR作成前。Node 24 GitHub Actions CIは未実施。CI成功前に原因確定・修正完了とは扱わない。
+
+### 次
+- P1-5の差分レビューとCIを実行し、必要ならテスト修正。merge後に実利用ログのraw / normalized / stored件数を比較する。
+- raw imagesが0なら公式応答側、raw>0かつnormalized=0なら正規化、normalized>0かつstored=0ならBackground sanitize / storage mergeの段階を原因候補として切り分ける。
