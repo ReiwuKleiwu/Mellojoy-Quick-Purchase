@@ -39,6 +39,13 @@ const completedQueueIntervals = utils.deriveCheckoutIntervals({
 assert.equal(completedQueueIntervals.queueMeasurementStatus, "complete");
 assert.equal(completedQueueIntervals.queueWaitMs, 20000);
 assert.equal(completedQueueIntervals.checkoutReadyAfterQueueMs, 5000);
+const zeroQueueIntervals = utils.deriveCheckoutIntervals({
+  queueStartedAt: 1000, queuePassedAt: 1000, queueWaitMonotonicMs: 0,
+  checkoutReadyAt: 1000, checkoutReadyAfterQueueMonotonicMs: 0
+});
+assert.equal(zeroQueueIntervals.queueMeasurementStatus, "complete");
+assert.equal(zeroQueueIntervals.queueWaitMs, 0, "単調時計で実測した0msは有効値として保持する");
+assert.equal(zeroQueueIntervals.checkoutReadyAfterQueueMs, 0);
 assert.equal(completedQueueIntervals.checkoutRequestToReadyMs, 26000);
 
 const invalidMonotonicQueueIntervals = utils.deriveCheckoutIntervals({
