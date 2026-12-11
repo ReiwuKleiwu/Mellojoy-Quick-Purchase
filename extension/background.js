@@ -1225,6 +1225,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
+        checkoutObserverCallbackCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverCallbackCount),
+        checkoutObserverRecordCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverRecordCount),
+        checkoutObserverInspectCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectCount),
+        checkoutObserverTextReadMs: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverTextReadMs),
+        checkoutObserverInspectElapsedMs: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectElapsedMs),
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
