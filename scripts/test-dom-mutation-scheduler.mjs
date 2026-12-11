@@ -42,7 +42,7 @@ const target = {};
 const observer = observerApi.observe({
   target,
   locationRef: { pathname: "/" },
-  onRelevantMutations: records => delivered.push(records)
+  onRelevantMutations: (records, metrics) => delivered.push({ records, metrics })
 });
 assert.equal(observedTarget, target, "documentElement相当のtargetを監視する");
 assert.deepEqual(Object.keys(observedOptions), ["childList", "subtree", "characterData", "attributes", "attributeFilter"],
@@ -56,10 +56,16 @@ assert.deepEqual(Array.from(observedOptions.attributeFilter),
 
 observerCallback([{ type: "attributes", target: productTarget, addedNodes: [] }]);
 assert.equal(delivered.length, 1, "商品カード配下の変更を通知する");
+assert.equal(delivered[0].metrics.recordCount, 1, "Observer callback内のrecord数を計測する");
+assert.equal(delivered[0].metrics.targetCount, 1, "変更対象target数を計測する");
+assert.equal(delivered[0].metrics.addedNodeCount, 0, "追加ノード数を計測する");
+assert.ok(Number.isFinite(delivered[0].metrics.observedAt), "Observer発火時刻を記録する");
 observerCallback([{ type: "attributes", target: irrelevantTarget, addedNodes: [] }]);
 assert.equal(delivered.length, 1, "商品に関係しない変更は通知しない");
 observerCallback([{ type: "childList", target: irrelevantTarget, addedNodes: [addedProduct] }]);
 assert.equal(delivered.length, 2, "追加ノード内の商品リンクを通知する");
+assert.equal(delivered[1].metrics.targetCount, 1);
+assert.equal(delivered[1].metrics.addedNodeCount, 1, "追加ノード数を通知する");
 assert.equal(observerApi.isRelevantMutation(
   { type: "attributes", target: irrelevantTarget, addedNodes: [] }, { pathname: "/products/example" }), false,
   "商品ページでも無関係なDOM変更を除外する");
