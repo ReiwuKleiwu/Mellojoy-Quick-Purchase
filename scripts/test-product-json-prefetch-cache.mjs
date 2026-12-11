@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const utility = fs.readFileSync("extension/product-json-prefetch-cache-utils.js", "utf8");
 const content = fs.readFileSync("extension/content.js", "utf8");
+const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const context = vm.createContext({ Map, Number, Object });
 vm.runInContext(utility, context, { timeout: 1000 });
 const retag = context.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries;
@@ -40,6 +41,14 @@ assert.ok(content.includes('invalidateMonitorRequests({ preserveFreshProductJson
 assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
   content.includes('if (message?.type === "START_BATCH_PURCHASE"'),
   "通常購入と一括購入の開始経路を確認");
+const singleStart = content.indexOf('if (message?.type === "START_PURCHASE"');
+const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
+assert.ok(singleStart >= 0 && batchStart > singleStart &&
+  content.slice(singleStart, batchStart).includes("invalidateMonitorRequests();"),
+  "通常購入開始では従来どおりprefetch cacheを破棄");
+assert.ok(preflight.includes("prefetched.generation === currentGeneration") &&
+  preflight.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"),
+  "購入前照合の既存generation・5秒鮮度ガードを維持");
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
