@@ -130,6 +130,25 @@ assert.equal(backupMetric.responseBodyPreview, undefined, "バックアップか
 assert.equal(backupMetric.errorMessage, undefined, "バックアップから既存の例外メッセージを除去する");
 assert.equal(backupMetric.diagnosticPrivacyRedacted, true);
 assert.ok(!JSON.stringify(backupEnvelope).includes("private"), "バックアップに旧診断の秘密値を含めない");
+const legacyBackupData = {
+  criticalPerformanceMetrics: [{
+    at: 7, metrics: {
+      source: "product-json-fetch", error: "HTTP 404",
+      requestUrl: "https://www.mellojoyjapan.com/products/a035.js?token=private-token",
+      responseBodyPreview: "Cookie: private-cookie", errorMessage: "private-message"
+    }
+  }]
+};
+const validatedBackup = backupApi.validateBackupEnvelope({
+  format: "mellojoy-quick-purchase-backup", schemaVersion: 1, data: legacyBackupData
+});
+assert.equal(validatedBackup.criticalPerformanceMetrics[0].metrics.requestUrl, undefined,
+  "バックアップの検証・復元時も既存URLをredactする");
+assert.ok(!JSON.stringify(validatedBackup).includes("private"));
+const mergedBackup = backupApi.mergeBackupData({}, legacyBackupData);
+assert.equal(mergedBackup.criticalPerformanceMetrics[0].metrics.responseBodyPreview, undefined,
+  "バックアップ統合時も既存本文をredactする");
+assert.ok(!JSON.stringify(mergedBackup).includes("private"));
 const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
 assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
 
