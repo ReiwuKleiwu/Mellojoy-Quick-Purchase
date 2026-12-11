@@ -249,6 +249,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 - [x] 新規Product JSON失敗診断から生のrequest/response URL、レスポンス本文、例外メッセージを除去し、host/route class・本文分類・本文長・error classのみ保存する。
 - [x] 性能CSV・JSON exportとbackup export/import/mergeで、既存Product JSON診断に残る生URL・本文・例外メッセージをredactする。ローカルの元ログ自体は書き換えず、export／backupのコピーだけを対象にする。
+- [x] Backgroundの新規通信ログ・性能ログ保存境界でWebhook URL・Cookie・Authorization・token・メールアドレス等をredactし、Checkout pathとURL queryを除去する。既存ログのbackup export/import/mergeもコピー上でredactする（本PR）。
 - [ ] Product JSON以外も含む全ログsourceについてWebhook URL・Cookie・Authorization・token等の秘密情報混入を網羅監査する。
 
 **状態:** 本PRでProduct JSON失敗診断の新規保存とexport／backup経路を保護する。全ログsourceの監査完了とは扱わない。
