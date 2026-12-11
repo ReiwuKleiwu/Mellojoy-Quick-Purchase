@@ -7,10 +7,12 @@
 
 ## 最新main・CI
 
-- 最新main: `92d48ac635b485b04f117418213c1da319f6f758`（PR #192 Squash Merge後）。
-- PR #191はSquash Merge済み。merge commit: `1be2d2b9906e93323f2e842c06eb3719b5f1b9f`。main Run #1309でValidate / Chromium E2E / Package Extension success。
-- PR #192「性能CSVにDOMキャッシュ計測値を追加」はSquash Merge済み。merge commit: `92d48ac635b485b04f117418213c1da319f6f758`。PR最新head Run #1325でValidate / Chromium E2E success、Package Extension skipped（PR event条件）。このmerge commitに紐づくpush runは取得時点で未確認。次のmain CI runで3ジョブとZIPを確認する。
-- PR #193「Product JSON先読みと購入前照合の重複GETをモック再現」はOpen / 未マージ。PR Run #1334: Validate success、Chromium E2E success、Package Extension skipped。最新のroadmap/progress記録を同PRへ追記したため、更新後headのCI再確認が必要。
+- 最新main: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`（PR #194 Squash Merge後）。
+- PR #191（購入前照合の責務分離）、#192（DOMキャッシュCSV列）、#193（Product JSON重複GET mock）、#194（Product JSON画像監査）はすべてSquash Merge済み。
+- PR #194 merge commit: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`。
+- PR #194最新head Run #1370: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- main Run #1371 / run ID `48678549808`: Validate success、Chromium E2E success、Package Extension success。
+- main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,250 bytes、artifact ID `16471625267`、SHA-256 `b8c2969cb0000be55bbed89673f98c97451c137256b1eab01acf62e01f75652f`。
 
 ## P0の現在状態
 
@@ -44,18 +46,20 @@
 - DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVの6列追加はPR #192でmain反映済み。実ログで0になる条件の切り分けは未完了。
 
 ### Product JSON画像情報
-- 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。
-- 保存済みスナップショットにraw responseはないため、公式応答自体に画像がなかったか、取得後の処理で失われたかは未確定。
-- 現行normalizerはURL文字列を受け付ける一方、object型の画像値は `String(object)` がURLにならず除外する。object fixtureでこの挙動を確認。実際のProduct JSONの型は未確認。
-- PR #194候補でraw field type / count / value type / host、normalized count、Backgroundでのsanitized・保存payload countを計測し、同じperformance metricへまとめる変更を追加。URL本体は記録しない。CSV列・fixture testを追加。CI結果待ち。
+- 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。raw responseは保存されていないため、過去23件の欠落段階は確定できない。
+- PR #194で取得直後のraw field type / count / value type / host、normalized count、Background sanitize後・保存payloadのcountを同じperformance metricへ記録する監査をmain反映済み。
+- Performance CSVにもraw → normalized → sanitized → storedの監査列を追加。画像URL本体は保存せず、host名のみ記録。
+- PR #194 fixtureでstring URL / object URL / empty / missing fieldを検証。現行normalizerは文字列URLを保持し、object型は除外する挙動を確認したが、実際のMellojoy Product JSONがobject型かは未確認。
+- main Run #1371でValidate / Chromium E2E / Package Extension success。実データでの欠落段階確定は次回の監視・Product JSON取得ログ待ち。
+- 既存カタログ画像、手動割当、登録URL、Variant ID、既存バックアップ、保存済みsnapshotは変更していない。
 
 ## 次の作業順
 
-1. PR #194の最新head CIを確認し、差分・raw URL非保存・既存画像非変更を独立レビューする。
-2. PR #194をSquash Merge後、実ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落段階を特定する。
-3. P1-3はPR #193でmock再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
-4. P1-4: 新CSV列を使える実ログでcache hit値を確認し、0を不具合と断定しない。
-5. AUD-005残作業を責務マップに沿って小さく分離する。
+1. P1-5: 次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
+2. P1-2 AUD-005: Content Script orchestration、Background通知・ログ整形、Popup UI / Storage orchestration、Validate検査群を責務マップに沿って小さなPRへ分割する。状態所有権・メッセージ契約・Storage schema・監視間隔・購入安全性を維持する。
+3. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
+4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
+5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
 7. 実機確認は検知・通知・ログのみ。注文確定・本人認証・決済は自動化しない。
 
