@@ -27,11 +27,11 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate preparation main反映済み、PR #201でDOM描画UIを専用moduleへ分離 | Storage更新・候補登録/統合handlerはpopup.js側に維持。次は残るPopup / Background orchestration境界を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | PR #193でmock再現・Squash Merge済み | Abort済み先読みGETと新世代preflight GETが同一URLへ2回dispatchされる条件を確認。Abort ownership / 在庫鮮度 / generation guardを維持した抑止方式を評価 |
+| P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate preparation・PR #201 DOM描画UIをmain反映済み | Storage更新・候補登録/統合handlerはpopup.js側に維持。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を再評価 |
+| P1 | HTML取得・重複取得の原因分析 | PR #193で同一URLへの重複GETをmock再現・Squash Merge済み | 重複抑止はAbort ownership / 在庫鮮度 / generation guardを維持できる設計に限定して評価 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
-| P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 次回の実利用ログで画像件数を比較し、実データの欠落段階を確定。object形式が確認された場合のみ正規化修正を別PRで検討 |
-| P1 | GitHub Actions PR・main統合確認 | PR #191〜#194 main反映済み。main Run #1371でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（143,250 bytes）確認済み。以降もPRごとに3ジョブとmain ZIPを確認 |
+| P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログで段階を確定し、object形式が確認された場合のみ正規化修正を検討 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191〜#201 main反映済み。main Run #1512でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（145,800 bytes、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`）を取得・検証済み |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
@@ -361,17 +361,17 @@ npm run test:e2e
 - PR #192：DOMキャッシュ計測値の性能CSV出力追加（Squash Merge済み、merge commit `92d48ac635b485b04f117418213c1da319f6f758`）。
 - PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現（Squash Merge済み、Run #1339 Validate / Chromium E2E / Package Extension success、artifact `Mellojoy-Quick-Purchase-0.1.7`）。
 - PR #194：P1-5のProduct JSON raw / normalized / sanitized / stored画像監査を追加しSquash Merge済み。PR Run #1370とmain Run #1371成功。
+- PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。
 - PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
 
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
-2. **PR #191購入前照合分離はmain反映済み。** main Run #1309でValidate・Chromium E2E・Package Extensionが成功。
-3. **PR #192性能CSVのDOMキャッシュ計測列追加はmain反映済み。** 実ログでhit値を確認する。
-4. **P1-3はPR #193でmock再現・main反映済み。** Run #1339でValidate / Chromium E2E / Package Extension success。安全な重複抑止方式はAbort ownershipと在庫鮮度を維持できる場合だけ検討する。
-5. **P1-5画像監査計測はPR #194でmain反映済み。** 次回の実利用ログでraw → normalized → sanitized → stored件数を比較し、実際の欠落段階を確定する。その後P1-2の残る責務分離へ進む。
+2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
+3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
+4. **P1-2はPR #197 / #199 / #201までmain反映済み。** ViewModel・candidate preparation・DOM UIを分離。main Run #1512の3ジョブ成功、ZIP `0.1.7`（145,800 bytes）を確認。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を小さく調査する。
+5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で小さく分離する。** PR #197 ViewModel、PR #199 candidate preparation、PR #201 DOM描画を分離。次はPopup / Background orchestration境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
-8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
-9. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
-10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
+8. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
+9. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。

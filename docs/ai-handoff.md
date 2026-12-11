@@ -7,13 +7,13 @@
 
 ## 最新main・CI
 
-- 最新main: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`（PR #199 candidate preparation分離後）。
-- PR #191〜#199はSquash Merge済み。PR #197はPopup discovery ViewModel、PR #199はシリーズ・枝番・既存候補検索・Candidate payload生成の純粋utility分離。
-- PR #199 merge commit: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`。
-- main Run #1475 / run ID `48681997535`: Validate success、Chromium E2E success、Package Extension success。
-- main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、144,880 bytes、artifact ID `16472485709`、SHA-256 `5321e8aa2579e7155377de111ff5a244528da609743fc914a314cb46ced3655c`。
-- PR #201「Popup discovery DOM描画分離」は最新main基準。DOM描画と選択UIを `popup-discovery-ui.js` へ分離し、candidate preparationはPR #199 utilityへ委譲。Storage / 登録handlerはpopup.js側に残す。CI確認後にSquash Merge可否を判断する。
-- PR #200は古いmain基準の重複作業として未マージでクローズし、PR #201へ最新mainから再構成する。
+- 最新main: `1dc123b32741ce9ce811857878d8579af37dc61c`（PR #201 Popup discovery DOM描画分離後）。
+- PR #191〜#201のうち、#200・#202は重複差分として未マージでクローズ。#201はSquash Merge済み。
+- PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
+- main Run #1512 / run ID `48683693709`: Validate success、Chromium E2E success、Package Extension success。
+- main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、145,800 bytes、artifact ID `16473601545`、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`。ZIP整合性・manifest version・popup-discovery-ui.js同梱を確認。
+- PR #201で `popup-discovery-ui.js` に発見候補DOM描画・選択UIを分離。Storage read/write、候補登録・統合・削除、tombstone、画像ライブラリ更新、登録時再照合はpopup.js側に維持。
+- PR #200・#202は重複作業として未マージでクローズ。
 
 ## P0の現在状態
 
@@ -43,7 +43,7 @@
 - PR #199でシリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離しmain反映済み。新規Candidateの `enabledForPurchase: false` を維持。
 - PR #201で候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離。UI moduleはStorage / Runtimeへ直接アクセスせず、hold / ignore / delete / link / register操作をcallback経由でpopup.jsへ返す。
 - 候補の登録・統合・削除、tombstone、画像ライブラリ更新、Storage書き込み、登録時再照合はpopup.js側に維持。購入判定、prioritySlots、purchaseSession、cart / Checkout flowに変更なし。
-- 次は残るPopup UI / Storage orchestrationとBackground通知・ログ整形の境界を再評価し、小さなPRで進める。
+- PR #201はmain反映済み。次はContent Scriptの監視制御・DOM collector呼び出し境界、Background通知payload／性能ログ整形のうち、状態を持たない処理から小さく分離する。
 - 古いPR #180（A5-1静的調査）は調査基準が古いため一括マージしない。最新mainとの差分を確認し、必要な知見だけ反映する。
 
 ### HTML重複取得・キャッシュ計測
@@ -61,9 +61,9 @@
 
 ## 次の作業順
 
-1. P1-5: 画像監査計測はmain反映済み。次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
-2. P1-2 AUD-005: PR #201の最新head CIと差分を確認し、安全ならSquash Merge。その後、Popup / Background orchestrationの残る境界を調べ、Storage所有権と通知・ログ整形の小さな分割を選定する。
-3. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
+1. P1-3: PR #193で同一URLへのGET dispatch 2回を本番request gate／retry utilityのmockで再現済み。重複抑止の実装は未着手。Abort ownership・在庫鮮度・generation guardを保てる設計だけ別PRで検討する。
+2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
+3. P1-2 AUD-005: PR #197 / #199 / #201でViewModel・candidate preparation・DOM UIをmain分離済み。次はContent Script監視制御とDOM collectorの境界を調査し、状態を持たない処理から小さく分離する。Background通知payload／性能ログ整形も候補。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
