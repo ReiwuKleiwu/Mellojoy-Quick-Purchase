@@ -245,6 +245,14 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 **受け入れ条件:** キュー滞在と拡張機能側の処理時間を分離して観測できる。正規キューを維持し、既存のカート検証・購入安全条件・ユーザー最終確認を壊さず、測定可能な拡張機能側の遅延を削減する。
 
+### P1-8. Product JSON診断ログの秘密情報保護
+
+- [x] 新規Product JSON失敗診断から生のrequest/response URL、レスポンス本文、例外メッセージを除去し、host/route class・本文分類・本文長・error classのみ保存する。
+- [x] 性能CSV・JSON exportとbackup export/import/mergeで、既存Product JSON診断に残る生URL・本文・例外メッセージをredactする。ローカルの元ログ自体は書き換えず、export／backupのコピーだけを対象にする。
+- [ ] Product JSON以外も含む全ログsourceについてWebhook URL・Cookie・Authorization・token等の秘密情報混入を網羅監査する。
+
+**状態:** 本PRでProduct JSON失敗診断の新規保存とexport／backup経路を保護する。全ログsourceの監査完了とは扱わない。
+
 ## 5. P2 — 計測に基づく性能改善
 
 ### P2-1. 検知差・MutationObserver計測

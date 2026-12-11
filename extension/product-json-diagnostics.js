@@ -1,18 +1,39 @@
 (function (root) {
   "use strict";
-  const MAX_BODY_PREVIEW_CHARS = 512;
+  const MAX_BODY_CLASSIFY_CHARS = 512;
 
-  function normalizePreview(value, limit = MAX_BODY_PREVIEW_CHARS) {
-    const text = String(value || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ")
-      .replace(/\s+/g, " ").trim();
+  function classifyProductJsonUrl(value) {
+    let url;
+    try { url = new URL(String(value || "")); }
+    catch { return { hostClass: "unknown", routeClass: "unknown" }; }
+    const official = url.protocol === "https:" && url.hostname === "www.mellojoyjapan.com" &&
+      !url.port && !url.username && !url.password;
     return {
-      preview: text.slice(0, Math.max(0, limit)),
-      truncated: text.length > limit
+      hostClass: official ? "official" : "external",
+      routeClass: official && /^\/products\/[^/]+\.js$/.test(url.pathname) ? "product-json" : "other"
     };
   }
 
+  function classifyResponseBody(value) {
+    const text = String(value || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+    if (!text) return "empty";
+    if (/product\s+not\s+found|商品が見つかりません|not\s+found/i.test(text)) return "not-found";
+    if (/too many requests|rate limit|\b429\b/i.test(text)) return "rate-limited";
+    if (/access denied|forbidden|\b403\b/i.test(text)) return "access-denied";
+    if (/captcha|cloudflare|verify (?:that )?you are human|security check/i.test(text)) return "access-challenge";
+    if (/internal server error|\b502\b|\b503\b|\b504\b/i.test(text)) return "server-error";
+    if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(text)) return "html";
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && ("error" in parsed || "errors" in parsed)) return "json-error";
+      return "json";
+    } catch {
+      return "text";
+    }
+  }
+
   async function readBoundedBody(response, limit) {
-    if (!response || typeof response.clone !== "function") return { text: "", truncated: false };
+    if (!response || typeof response.clone !== "function") return { text: "", length: 0, truncated: false };
     try {
       const clone = response.clone();
       const reader = clone.body?.getReader?.();
@@ -33,46 +54,64 @@
           }
         }
         text += decoder.decode();
-        return { text: text.slice(0, limit), truncated: !finished || text.length > limit };
+        return { text: text.slice(0, limit), length: text.length, truncated: !finished || text.length > limit };
       }
-      return { text: await clone.text(), truncated: false };
+      const text = await clone.text();
+      return { text: text.slice(0, limit), length: text.length, truncated: text.length > limit };
     } catch {
-      return { text: "", truncated: false };
+      return { text: "", length: 0, truncated: false };
     }
+  }
+
+  function classifyError(error, status) {
+    const code = Number(status);
+    if (Number.isInteger(code) && code >= 400) return "http-error";
+    const name = String(error?.name || "");
+    const message = String(error?.message || error || "");
+    if (name === "AbortError") return "aborted";
+    if (/timeout|timed out/i.test(name + " " + message)) return "timeout";
+    if (name === "TypeError" || /failed to fetch|network error/i.test(message)) return "network-error";
+    return error ? "other" : "";
+  }
+
+  function normalizeContentType(value) {
+    const mime = String(value || "").split(";")[0].trim().toLowerCase();
+    return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(mime) ? mime : "";
   }
 
   async function createFailureMetric(input = {}) {
     const response = input.response || null;
-    const body = await readBoundedBody(response, MAX_BODY_PREVIEW_CHARS);
-    const normalized = normalizePreview(body.text);
-    let responseUrl = "";
-    try {
-      responseUrl = response?.url ? new URL(response.url).href : "";
-    } catch {
-      responseUrl = String(response?.url || "").slice(0, 2048);
-    }
-    const contentType = response?.headers?.get?.("content-type") || "";
+    const body = await readBoundedBody(response, MAX_BODY_CLASSIFY_CHARS);
     const status = Number(response?.status);
+    const safeStatus = Number.isFinite(status) && status > 0 ? status : null;
+    const requestLocation = classifyProductJsonUrl(input.requestUrl);
+    const responseLocation = classifyProductJsonUrl(response?.url);
+    const contentType = normalizeContentType(response?.headers?.get?.("content-type"));
     return {
       source: "product-json-fetch",
       productCode: String(input.productCode || "").slice(0, 32),
-      productHandle: String(input.handle || "").slice(0, 512),
-      requestUrl: String(input.requestUrl || "").slice(0, 2048),
-      responseUrl,
-      status: Number.isFinite(status) && status > 0 ? status : null,
-      contentType: String(contentType).slice(0, 160),
-      responseBodyPreview: normalized.preview,
-      responseBodyTruncated: body.truncated || normalized.truncated,
-      errorName: String(input.error?.name || "").slice(0, 80),
-      errorMessage: String(input.error?.message || input.error || "").slice(0, 240),
-      error: String(input.error?.message || input.error || "").slice(0, 240),
+      productHandle: String(input.handle || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 120),
+      requestHostClass: requestLocation.hostClass,
+      requestRouteClass: requestLocation.routeClass,
+      responseHostClass: responseLocation.hostClass,
+      responseRouteClass: responseLocation.routeClass,
+      status: safeStatus,
+      contentType,
+      responseBodyClass: classifyResponseBody(body.text),
+      responseBodyLength: body.length,
+      responseBodyTruncated: body.truncated,
+      error: Boolean(input.error) || (safeStatus !== null && safeStatus >= 400),
+      errorClass: classifyError(input.error, safeStatus),
       elapsedMs: Number.isFinite(Number(input.elapsedMs)) ? Math.max(0, Number(input.elapsedMs)) : null
     };
   }
 
   root.MellojoyProductJsonDiagnostics = Object.freeze({
-    MAX_BODY_PREVIEW_CHARS,
-    normalizePreview,
+    MAX_BODY_CLASSIFY_CHARS,
+    classifyProductJsonUrl,
+    classifyResponseBody,
+    classifyError,
+    normalizeContentType,
     createFailureMetric
   });
 })(globalThis);

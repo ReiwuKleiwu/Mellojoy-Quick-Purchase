@@ -41,8 +41,8 @@
     "detectionObservedAt", "detectionSourcePages", "sourcePages",
     "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
     "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
-    "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestUrl", "responseUrl", "contentType", "responseBodyPreview",
-    "responseBodyTruncated", "errorName", "errorMessage", "elapsedMs"
+    "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestHostClass", "requestRouteClass", "responseHostClass", "responseRouteClass", "contentType", "responseBodyClass", "responseBodyLength",
+    "responseBodyTruncated", "errorClass", "elapsedMs"
   ]);
   const PRODUCT_JSON_AUDIT_COLUMNS = Object.freeze([
     "code", "name", "classification", "reason", "availability", "matchMode",

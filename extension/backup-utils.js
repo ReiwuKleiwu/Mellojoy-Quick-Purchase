@@ -26,6 +26,13 @@
       return safe;
     });
   }
+  function sanitizePerformanceMetrics(data) {
+    const logUtils = globalThis.MellojoyPerformanceLogUtils;
+    if (!logUtils?.sanitizeMetricEntries) return data;
+    data.performanceMetrics = logUtils.sanitizeMetricEntries(data.performanceMetrics);
+    data.criticalPerformanceMetrics = logUtils.sanitizeMetricEntries(data.criticalPerformanceMetrics);
+    return data;
+  }
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
     if (!isObject(storage)) throw new Error("保存データを読み取れません。");
     const data = clone(storage);
@@ -37,6 +44,7 @@
     if (logUtils) Object.assign(data, logUtils.partitionLegacyMetrics(
       data.performanceMetrics, data.criticalPerformanceMetrics
     ));
+    sanitizePerformanceMetrics(data);
     data.enabled = false;
     data.dailyConfirmedDate = "";
     data.monitorOwnerTabId = null;
@@ -58,6 +66,7 @@
     const data = clone(value.data);
     delete data.discordWebhookUrl;
     data.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(data.checkoutProgressDiagnostics);
+    sanitizePerformanceMetrics(data);
     return data;
   }
   function itemKey(key, item) {
@@ -133,6 +142,7 @@
     if (logUtils) Object.assign(merged, logUtils.partitionLegacyMetrics(
       merged.performanceMetrics, merged.criticalPerformanceMetrics
     ));
+    sanitizePerformanceMetrics(merged);
     return merged;
   }
   function summarizeBackup(data) {
