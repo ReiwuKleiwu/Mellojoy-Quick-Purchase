@@ -171,7 +171,7 @@
 - [x] Backgroundのsnapshot保存応答からsanitized / 保存payloadの件数をContentへ返し、同じ監査メトリクスへ統合する。
 - [x] 性能CSVにraw → normalized → sanitized → storedの画像計測列を追加。URL本体は記録せずhostのみ記録する。
 - [x] string URL / object URL / field missingのfixtureを追加し、正規化・snapshot mergeで画像を保持するケースを検証。
-- [ ] PR #194のCI成功後、実利用ログでraw / normalized / stored件数を比較し、実際の欠落段階を確定する。
+- [ ] PR #194の最新head CI成功後、実利用ログでraw / normalized / stored件数を比較し、実際の欠落段階を確定する。
 - [ ] 実データがobject形式であることを確認できた場合のみ、許可host・URL正規化条件の修正を別差分で検討する。
 - [x] 既存カタログ画像・手動割当・登録済みURLは変更・上書きしていない。
 
