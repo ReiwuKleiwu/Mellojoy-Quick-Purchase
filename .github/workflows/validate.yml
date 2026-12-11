@@ -73,6 +73,8 @@ jobs:
         run: node scripts/test-thumbnail-collector.mjs
       - name: Test discovered product duplicate filtering
         run: node scripts/test-discovery-utils.mjs
+      - name: Test Popup discovery candidate view model
+        run: npm run test:popup-discovery-view
       - name: Test 3-second fast purchase flow simulation
         run: node scripts/test-fast-flow.mjs
       - name: Test production cart validation scenarios
