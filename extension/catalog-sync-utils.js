@@ -30,6 +30,36 @@
       }
     }
 
+    // Image metadata is seeded from the canonical catalog only when the local record
+    // has no image. Existing local auto-images remain stable; local manual assignments
+    // always win. A canonical manual assignment replaces a stale local auto-image.
+    const localManualImage = String(local.manualImageUrl || "").trim();
+    const canonicalManualImage = String(canonical.manualImageUrl || "").trim();
+    const localImage = String(local.imageUrl || "").trim();
+    const localAutoImage = String(local.autoImageUrl || "").trim();
+    const canonicalImage = String(canonical.imageUrl || "").trim();
+    const canonicalAutoImage = String(canonical.autoImageUrl || "").trim();
+
+    if (localManualImage) {
+      merged.manualImageUrl = local.manualImageUrl;
+      merged.imageUrl = localManualImage;
+      merged.thumbnailSource = local.thumbnailSource || "manual-library";
+    } else if (canonicalManualImage) {
+      merged.manualImageUrl = canonical.manualImageUrl;
+      merged.imageUrl = canonicalManualImage;
+      merged.thumbnailSource = canonical.thumbnailSource || "manual-library";
+    } else {
+      if (localImage) merged.imageUrl = local.imageUrl;
+      else if (localAutoImage) merged.imageUrl = local.autoImageUrl;
+      else if (canonicalImage) merged.imageUrl = canonical.imageUrl;
+
+      if (localAutoImage) merged.autoImageUrl = local.autoImageUrl;
+      else if (canonicalAutoImage) merged.autoImageUrl = canonical.autoImageUrl;
+
+      if (local.thumbnailSource) merged.thumbnailSource = local.thumbnailSource;
+      else if (canonical.thumbnailSource) merged.thumbnailSource = canonical.thumbnailSource;
+    }
+
     return merged;
   }
 
