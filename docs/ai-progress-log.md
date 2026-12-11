@@ -1060,3 +1060,13 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Validateは77 stepsすべてsuccess。Popup discovery ViewModelテスト、UI / callback boundaryテスト、既存Discovery utility・Storage orchestrationテストもsuccess。
 - PRはDraft / Open / mergeable。ユーザー承認前のSquash Mergeは行わない。
 - 非変更: 商品カタログ、画像、Variant ID、Storage schema、ログ・バックアップ、monitor/network/purchase flow。実ショップ・カート・Checkout・注文・決済への通信なし。実機表示確認は未実施。
+
+
+## 2026-12-11 — PR #257 Chromium E2E再実行結果
+
+- PR #257のCI対象head: `f1911f0913544b42aff68d08f6dcfca8ae03cfcf`（共有handoff / progress記録更新前）。
+- Push Run #2206 / `48788908169`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #2207 / `48788920429`: Validate success。Package Extension skipped（PR event条件）。Chromium E2E attempt 1は `scripts/test-chromium-e2e.mjs:88` の既存購入進捗パネルに対する30秒waitForFunction timeoutでfailure。
+- 同一headのPush Run #2206でChromium E2Eがsuccessしていることを確認し、PR Run #2207のchromium-e2e jobだけをrerun。attempt 2はsuccess。したがってPR Run #2207の最終job状態はValidate success / Chromium E2E success（attempt 2） / Package Extension skipped。
+- 失敗原因は未確定。今回変更した発見候補UIとは別の既存購入進捗パネル待機箇所で発生したが、タイミング依存等の原因を確定したわけではない。
+- 共有文書を最新CI結果へ更新。PR #257はDraft / Openのまま。ユーザー承認前のSquash Mergeは行わない。

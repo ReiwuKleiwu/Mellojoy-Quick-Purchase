@@ -12,9 +12,11 @@
 - Branch: `ui/discovery-risk-priority-display-20261211`。
 - PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open / mergeable、base `main`、base SHA `4689c61dc434103e5872251d1d3c3c993aa283c1`）。
 - 機能実装・修正commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`（表示優先順位）、`dc090f52f55c703f2d8cf94ed41605101a94cf55`（Validate静的契約更新）、`85b50a3acedfbc75f2dc5660b9f6eef9e6b59fe7`（空候補描画境界維持）。
+- CI記録時点のPR head: `f1911f0913544b42aff68d08f6dcfca8ae03cfcf`（共有handoff / progress記録更新前）。
 - 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用の注記を表示する。
-- 最終機能commit `85b50a3` のPush Run #2204 / `48788216648`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2205 / `48788224783`: Validate / Chromium E2E success、Package Extension skipped（PRイベント条件）。Node.js `v24.22.3` / npm `11.19.1`。
-- 初回CIの失敗は、旧Validate静的文字列契約と、空候補時にview utilityが不要なfixtureでも呼ばれる点。前者は新しいList ViewModel契約に更新、後者は空配列の早期returnで従来の空描画境界を維持し、最新CIで解消を確認。
+- Push Run #2206 / `48788908169`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2207 / `48788920429` attempt 2: Validate / Chromium E2E success、Package Extension skipped（PRイベント条件）。Node.js `v24.22.3` / npm `11.19.1`。
+- PR Run #2207 attempt 1のChromium E2Eは `test-chromium-e2e.mjs:88` の既存購入進捗パネル待機で30秒timeout。Push Run #2206は同一headでE2E success。PR側のChromium E2E jobのみattempt 2で再実行しsuccess。失敗原因は未確定で、製品コードの問題とは断定しない。
+- 初回CIのValidate失敗は、旧Validate静的文字列契約と、空候補時にview utilityが不要なfixtureでも呼ばれる点。前者は新しいList ViewModel契約に更新、後者は空配列の早期returnで従来の空描画境界を維持し、最新CIで解消を確認。
 - 受け入れ境界: 自動統合・自動登録・購入対象への追加なし。Storage・監視・通信・Variant照合・購入処理は変更しない。既存カタログ・画像・Variant ID・ログ・バックアップは変更しない。
 - 次の操作: PR差分・CIの独立レビュー後、ユーザー承認を得てSquash Mergeを判断する。現時点ではDraftのまま、マージしない。
 
