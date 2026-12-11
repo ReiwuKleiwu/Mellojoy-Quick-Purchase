@@ -78,7 +78,7 @@ const storage = {
   }
 };
 const dateStart = backgroundSource.indexOf("function japanDate()");
-const dateEnd = backgroundSource.indexOf("\nasync function shouldRecordPageComparisonMetric(", dateStart);
+const dateEnd = backgroundSource.indexOf("\nfunction shouldRecordPageComparisonMetric(", dateStart);
 assert.ok(dateStart >= 0 && dateEnd > dateStart, "日本時間の日付関数を取得できる");
 const japanDate = vm.runInNewContext(
   "(" + backgroundSource.slice(dateStart, dateEnd).trim() + ")",
