@@ -77,6 +77,8 @@ jobs:
         run: npm run test:popup-discovery-view
       - name: Test Popup discovery candidate preparation
         run: node scripts/test-popup-discovery-utils.mjs
+      - name: Test Popup discovery card header DOM
+        run: node scripts/test-popup-discovery-card-ui.mjs
       - name: Test 3-second fast purchase flow simulation
         run: node scripts/test-fast-flow.mjs
       - name: Test production cart validation scenarios
