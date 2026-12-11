@@ -93,6 +93,11 @@
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
+  // Keep cumulative, content-free observer costs and attach snapshots only to state transitions.
+  let checkoutObserverCallbackCount = 0;
+  let checkoutObserverRecordCount = 0;
+  let checkoutObserverInspectCount = 0;
+  let checkoutObserverTextReadMs = 0;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   let purchaseSessionSnapshot = null;
   try {
@@ -146,26 +151,38 @@
   };
   const inspect = () => {
     if (!document.body) return;
+    const inspectStartedAt = performance.now();
+    checkoutObserverInspectCount += 1;
+    const textReadStartedAt = performance.now();
     const pageText = document.body.innerText || "";
+    checkoutObserverTextReadMs += Math.max(0, performance.now() - textReadStartedAt);
     const indicator = detectCheckoutQueueIndicator(pageText);
     const diagnostics = {
       ...extractCheckoutQueueDiagnostics(pageText),
       ...extractCheckoutNavigationTiming()
     };
+    const withObserverMetrics = () => ({
+      ...diagnostics,
+      checkoutObserverCallbackCount,
+      checkoutObserverRecordCount,
+      checkoutObserverInspectCount,
+      checkoutObserverTextReadMs,
+      checkoutObserverInspectElapsedMs: Math.max(0, performance.now() - inspectStartedAt)
+    });
     const errorCode = detectCheckoutError(pageText);
     if (errorCode) {
-      sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, diagnostics);
+      sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, withObserverMetrics());
       return;
     }
     if (isCheckoutRoute() && !checkoutArrivalSent) {
-      sendProgress("checkout-arrived", "", "", diagnostics);
+      sendProgress("checkout-arrived", "", "", withObserverMetrics());
       checkoutArrivalSent = true;
     }
     if (indicator) {
       if (checkoutReadySent) checkoutReadySent = false;
       if (!queueObserved) queueStartedMonotonicAt = readMonotonicNow();
       queueObserved = true;
-      sendProgress("queue-waiting", indicator, "", diagnostics);
+      sendProgress("queue-waiting", indicator, "", withObserverMetrics());
       return;
     }
     if (queueObserved) {
@@ -174,7 +191,7 @@
       const queueWaitMonotonicMs = queueStartedMonotonicAt === null || queuePassedMonotonicAt === null
         ? null : queuePassedMonotonicAt - queueStartedMonotonicAt;
       sendProgress("queue-passed", "", "", {
-        ...diagnostics,
+        ...withObserverMetrics(),
         queueWaitMonotonicMs: Number.isFinite(queueWaitMonotonicMs) && queueWaitMonotonicMs >= 0
           ? queueWaitMonotonicMs : null
       });
@@ -184,7 +201,7 @@
       const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
         ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;
       sendProgress("checkout-ready", "", "", {
-        ...diagnostics,
+        ...withObserverMetrics(),
         checkoutReadyAfterQueueMonotonicMs:
           Number.isFinite(checkoutReadyAfterQueueMonotonicMs) && checkoutReadyAfterQueueMonotonicMs >= 0
             ? checkoutReadyAfterQueueMonotonicMs : null
@@ -201,7 +218,11 @@
       inspect();
     });
   };
-  const observer = new MutationObserver(scheduleInspect);
+  const observer = new MutationObserver(records => {
+    checkoutObserverCallbackCount += 1;
+    checkoutObserverRecordCount += Array.isArray(records) ? records.length : 0;
+    scheduleInspect();
+  });
   observer.observe(document, { childList: true, subtree: true, characterData: true });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", inspect, { once: true });
