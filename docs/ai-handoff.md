@@ -12,7 +12,7 @@
 - PR #197 merge commit: `c74e91272f058419e05068a8670bcec12bdb2ecb`。
 - Run #1438 / run ID `48680899161`: Validate / Chromium E2E / Package Extension success。
 - Run #1438 ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,966 bytes、artifact ID `16470574726`、SHA-256 `9270e4b39e190e669a802ab846a594239872fb05bfe4016113a3915e6b787496`。artifact headはPR #197 merge commitと同一tree。
-- PR #199候補：PR #197のViewModelを維持したまま、シリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を別utilityへ分離。DOM描画・Storage更新はpopup.jsに保持。CI確認待ち。
+- PR #199 Open：PR #197のViewModelを維持したまま、シリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を別utilityへ分離。DOM描画・Storage更新はpopup.jsに保持。Run #1458 / #1459で最新head CI実行中。PR #196 / #198は未マージのままクローズ済み。
 
 ## P0の現在状態
 
