@@ -2,7 +2,7 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle,
+    assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle = new Map(),
     INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
@@ -50,8 +50,75 @@ const productFetchedAtByHandle = new Map();
 const productFetchSourceByHandle = new Map();
 let productJsonWallStartedAt = null;
 let productJsonWallEndedAt = null;
+function waitForSharedProductJson(entry) {
+  const signal = preflightController.signal;
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const error = new Error("購入前照合がキャンセルされました");
+      error.name = "AbortError";
+      reject(error);
+      return;
+    }
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", onAbort);
+      callback(value);
+    };
+    const onAbort = () => {
+      const error = new Error("購入前照合がキャンセルされました");
+      error.name = "AbortError";
+      finish(reject, error);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(entry.promise).then(
+      value => finish(resolve, value),
+      error => finish(reject, error)
+    );
+  });
+}
 const loadProductJson = (handle, productCode) => {
   assertPurchaseGeneration();
+  if (!productRequests.has(handle)) {
+    const currentGeneration = monitorRequestGate.getGeneration();
+    const inFlight = inFlightProductJsonByHandle?.get(handle);
+    if (inFlight?.request?.isCurrent() && inFlight.request.generation === currentGeneration) {
+      let sharedPromise;
+      sharedPromise = (async () => {
+        try {
+          const shared = await waitForSharedProductJson(inFlight);
+          assertPurchaseGeneration();
+          const fetchedAt = Number(shared?.fetchedAt);
+          if (!shared?.product || !Number.isFinite(fetchedAt) || Date.now() < fetchedAt ||
+              Date.now() - fetchedAt > INVENTORY_FRESHNESS_WINDOW_MS ||
+              !inFlight.request.isCurrent() ||
+              inFlight.request.generation !== monitorRequestGate.getGeneration()) {
+            throw new Error("共有Product JSONが在庫鮮度または監視世代の条件を満たしません");
+          }
+          const wallNow = performance.now();
+          productFetchedAtByHandle.set(handle, fetchedAt);
+          productFetchSourceByHandle.set(handle, "product-json-inflight-handoff");
+          productRequestDurations.set(handle, Number(shared.durationMs) || 0);
+          productJsonStartedAt = productJsonStartedAt === null
+            ? shared.startedAt : Math.min(productJsonStartedAt, shared.startedAt);
+          productJsonWallStartedAt = productJsonWallStartedAt === null
+            ? wallNow - (Number(shared.durationMs) || 0)
+            : Math.min(productJsonWallStartedAt, wallNow - (Number(shared.durationMs) || 0));
+          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, wallNow);
+          phaseMetrics.productJsonPrefetchHitCount += 1;
+          return shared.product;
+        } catch (error) {
+          if (preflightController.signal.aborted || error?.name === "AbortError" && !error?.timedOut ||
+              purchaseRequest?.isCurrent() !== true) throw error;
+          if (inFlightProductJsonByHandle?.get(handle) === inFlight) inFlightProductJsonByHandle.delete(handle);
+          if (productRequests.get(handle) === sharedPromise) productRequests.delete(handle);
+          return loadProductJson(handle, productCode);
+        }
+      })();
+      productRequests.set(handle, sharedPromise);
+    }
+  }
   if (!productRequests.has(handle)) {
     const prefetched = recentProductJsonByHandle.get(handle);
     const now = Date.now();
