@@ -441,11 +441,9 @@ async function refreshPopup() {
     onHold: item => updateDiscoveryResolution(item, "hold"),
     onIgnore: item => updateDiscoveryResolution(item, "ignored"),
     onDelete: async item => {
-      const key = discoveryKey(item);
-      const latest = await chrome.storage.local.get(["discoveredProducts", "deletedDiscoveries"]);
-      await chrome.storage.local.set({
-        discoveredProducts: (latest.discoveredProducts || []).filter(entry => discoveryKey(entry) !== key),
-        deletedDiscoveries: [...new Set([...(latest.deletedDiscoveries || []), key])].slice(-500)
+      await MellojoyPopupDiscoveryStorageUtils.removeDiscovery({
+        storage: chrome.storage.local,
+        item
       });
       await refreshPopup();
     },
@@ -496,7 +494,7 @@ async function refreshPopup() {
         const seriesName = parentName || name;
         if (!seriesName) { window.alert("シリーズ名を空欄にはできません。"); return; }
         await chrome.storage.local.set({ productSeries: [...series.filter(entry => entry.code !== code), {code,name:seriesName,updatedAt:Date.now()}] });
-        await markDiscoveryRegistered(latest.discoveredProducts || [], item, "series-registered");
+        await markDiscoveryRegistered(item);
         await refreshPopup(); return;
       }
       let parentCode = "";
@@ -516,20 +514,19 @@ async function refreshPopup() {
         productSeries: series,
         imageLibrary: MellojoyThumbnailUtils.pruneAssignedImages(latest.imageLibrary || [], updatedCandidates)
       });
-      await markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered");
+      await markDiscoveryRegistered(item);
       await refreshPopup();
     }
   });
 }
 
 function discoveryKey(item) { return String(item.code || "") + "|" + String(item.url || ""); }
-async function markDiscoveryRegistered(discoveries, item, resolution) {
-  // 登録・修正が完了した候補は未処理候補一覧から取り除き、再検出でも復活させない。
-  const key = discoveryKey(item);
-  const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key);
-  const { deletedDiscoveries = [] } = await chrome.storage.local.get("deletedDiscoveries");
-  const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500);
-  await chrome.storage.local.set({ discoveredProducts: updated, deletedDiscoveries: tombstones });
+async function markDiscoveryRegistered(item) {
+  // 登録完了時点の最新候補をStorage側で読み直し、描画時点の古い配列で他の候補を消さない。
+  return MellojoyPopupDiscoveryStorageUtils.removeDiscovery({
+    storage: chrome.storage.local,
+    item
+  });
 }
 function renderProductSeries(series, candidates) {
   MellojoyPopupSeriesUI.renderProductSeries({
@@ -561,12 +558,11 @@ function renderProductSeries(series, candidates) {
   });
 }
 async function updateDiscoveryResolution(item, resolution) {
-  const latest = await chrome.storage.local.get("discoveredProducts");
-  const updated = (latest.discoveredProducts || []).map(discovery =>
-    discovery.code === item.code && discovery.url === item.url
-      ? { ...discovery, resolution, resolvedAt: Date.now() } : discovery
-  );
-  await chrome.storage.local.set({ discoveredProducts: updated });
+  await MellojoyPopupDiscoveryStorageUtils.updateResolution({
+    storage: chrome.storage.local,
+    item,
+    resolution
+  });
   await refreshPopup();
 }
 
