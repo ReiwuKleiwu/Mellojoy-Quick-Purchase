@@ -311,6 +311,43 @@ try {
   }
   assert.equal(successfulCheckoutState.purchaseSession.status, "checkout-ready",
     "A Product JSON-verified and cart-verified candidate must navigate to checkout");
+
+  // Verify that the production detection-to-Product-JSON instrumentation is persisted
+  // as a critical performance metric for this exact offline fixture flow.
+  const detectionObservedAt = Number(successfulCheckoutState.purchaseSession.startedAt) || Date.now();
+  let purchaseFlowMetric = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const metricState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("criticalPerformanceMetrics", resolve))
+    );
+    purchaseFlowMetric = [...(metricState.criticalPerformanceMetrics || [])].reverse().find(entry =>
+      entry?.metrics?.source === "purchase-flow" &&
+      Array.isArray(entry.metrics.batchSkus) &&
+      entry.metrics.batchSkus.includes("Z999-1")
+    ) || null;
+    if (purchaseFlowMetric) break;
+    await page.waitForTimeout(50);
+  }
+  assert.ok(purchaseFlowMetric, "The successful offline purchase must persist its critical purchase-flow timing metric");
+  const flowMetrics = purchaseFlowMetric.metrics;
+  assert.ok(Number(purchaseFlowMetric.at) >= detectionObservedAt,
+    "The persisted purchase-flow metric must be recorded after the fixture detection session starts");
+  assert.ok(Number.isFinite(flowMetrics.detectionToJsonStartMs) && flowMetrics.detectionToJsonStartMs >= 0,
+    "Detection-to-first-Product-JSON-start latency must be measured, including a valid zero");
+  assert.ok(Number.isFinite(flowMetrics.productJsonWallMs) && flowMetrics.productJsonWallMs >= 0,
+    "Product JSON wall-clock duration must be measured");
+  assert.ok(Number.isFinite(flowMetrics.productJsonTotalMs) && flowMetrics.productJsonTotalMs >= 0,
+    "Total Product JSON request duration must be measured");
+  assert.ok(Number.isFinite(flowMetrics.productJsonMaxMs) && flowMetrics.productJsonMaxMs >= 0,
+    "Maximum Product JSON request duration must be measured");
+  assert.equal(flowMetrics.productJsonRequestCount, 1,
+    "The fixture must record exactly one Product JSON request");
+  assert.equal(flowMetrics.productJsonRetryCount, 0,
+    "The successful fixture must not need a Product JSON retry");
+  assert.ok(Number.isFinite(flowMetrics.preCartAddReadyMs) && flowMetrics.preCartAddReadyMs >= 0,
+    "Time to become ready for cart addition must be measured");
+  assert.ok(Number.isFinite(flowMetrics.cartAddRequestMs) && flowMetrics.cartAddRequestMs >= 0,
+    "Cart-add request duration must be measured");
   const checkoutTiming = successfulCheckoutState.purchaseSession;
   assert.ok(Number.isFinite(checkoutTiming.checkoutPreparationMs) && checkoutTiming.checkoutPreparationMs >= 0,
     "Checkout前処理時間を記録する");
