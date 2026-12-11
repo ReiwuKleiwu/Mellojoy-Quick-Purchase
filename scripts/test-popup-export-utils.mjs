@@ -172,8 +172,7 @@ const auditCsv = utils.buildProductJsonAuditCsv([{
   productTitle: "Product", handle: "product-handle", variantId: 123, sku: "A001", variantTitle: "Blue"
 }, { code: "A002" }]);
 assert.ok(auditCsv.startsWith("\uFEFF"));
-const auditRows = auditCsv.slice(1).split("\r
-");
+const auditRows = auditCsv.slice(1).split("\r\n");
 assert.equal(auditRows[0], "code,name,classification,reason,availability,matchMode,productTitle,handle,variantId,sku,variantTitle");
 assert.equal(auditRows[1], '"A001","Name, with comma","proceedable","reason ""quoted""","available","variant-id","Product","product-handle","123","A001","Blue"');
 assert.equal(auditRows[2], '"A002","","","","","","","","","",""');
