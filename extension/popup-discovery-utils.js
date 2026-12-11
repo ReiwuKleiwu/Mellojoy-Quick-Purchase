@@ -61,6 +61,7 @@
       .filter(number => !used.has(number) || number === currentSuffix);
     return {
       options,
+      usedNumbers: [...used],
       currentSuffix,
       selectedValue: currentSuffix && options.includes(currentSuffix) ? String(currentSuffix) : ""
     };
