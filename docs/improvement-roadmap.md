@@ -367,13 +367,11 @@ npm run test:e2e
 ## 12. 直近の実行順（2026-12-11更新）
 
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
-2. **PR #191購入前照合分離はmain反映済み。** main Run #1309でValidate・Chromium E2E・Package Extensionが成功。
-3. **PR #192性能CSVのDOMキャッシュ計測列追加はmain反映済み。** 実ログでhit値を確認する。
-4. **P1-3はPR #193でmock再現・main反映済み。** Run #1339でValidate / Chromium E2E / Package Extension success。安全な重複抑止方式はAbort ownershipと在庫鮮度を維持できる場合だけ検討する。
-5. **P1-5画像監査計測はPR #194でmain反映済み。** 次回の実利用ログでraw → normalized → sanitized → stored件数を比較し、実際の欠落段階を確定する。
-6. **P1-2はPR #201までmain反映済み。** PR #197 ViewModel、#199 candidate preparation、#201 DOM UIを分離。main Run #1512の3ジョブ成功、ZIP `0.1.7`（145,800 bytes）を確認。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を小さく調査する。
+2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
+3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
+4. **P1-2はPR #197 / #199 / #201までmain反映済み。** ViewModel・candidate preparation・DOM UIを分離。main Run #1512の3ジョブ成功、ZIP `0.1.7`（145,800 bytes）を確認。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を小さく調査する。
+5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で小さく分離する。** PR #197 ViewModel、PR #199 candidate preparation、PR #201 DOM描画を分離。次はPopup / Background orchestration境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
-8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
-9. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
-10. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
+8. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
+9. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
