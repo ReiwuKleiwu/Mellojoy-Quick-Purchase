@@ -7,12 +7,13 @@
 
 ## 最新main・CI
 
-- 最新main: `c74e91272f058419e05068a8670bcec12bdb2ecb`（PR #197 Popup discovery ViewModel分離後）。
-- PR #191〜#197はSquash Merge済み。PR #194はProduct JSON画像監査、PR #195はそのマージ結果と進捗の文書更新、PR #197はPopup discovery card ViewModel分離。
-- PR #197 merge commit: `c74e91272f058419e05068a8670bcec12bdb2ecb`。
-- Run #1438 / run ID `48680899161`: Validate / Chromium E2E / Package Extension success。
-- Run #1438 ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,966 bytes、artifact ID `16470574726`、SHA-256 `9270e4b39e190e669a802ab846a594239872fb05bfe4016113a3915e6b787496`。artifact headはPR #197 merge commitと同一tree。
-- PR #199 Open：PR #197のViewModelを維持したまま、シリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を別utilityへ分離。DOM描画・Storage更新はpopup.jsに保持。Run #1458 / #1459で最新head CI実行中。PR #196 / #198は未マージのままクローズ済み。
+- 最新main: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`（PR #199 candidate preparation分離後）。
+- PR #191〜#199はSquash Merge済み。PR #197はPopup discovery ViewModel、PR #199はシリーズ・枝番・既存候補検索・Candidate payload生成の純粋utility分離。
+- PR #199 merge commit: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`。
+- main Run #1475 / run ID `48681997535`: Validate success、Chromium E2E success、Package Extension success。
+- main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.7`、144,880 bytes、artifact ID `16472485709`、SHA-256 `5321e8aa2579e7155377de111ff5a244528da609743fc914a314cb46ced3655c`。
+- PR #201「Popup discovery DOM描画分離」は最新main基準。DOM描画と選択UIを `popup-discovery-ui.js` へ分離し、candidate preparationはPR #199 utilityへ委譲。Storage / 登録handlerはpopup.js側に残す。CI確認後にSquash Merge可否を判断する。
+- PR #200は古いmain基準の重複作業として未マージでクローズし、PR #201へ最新mainから再構成する。
 
 ## P0の現在状態
 
@@ -38,11 +39,12 @@
 
 ### AUD-005 責務分離
 - Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。
-- PR #197で発見候補カードの表示文言・照合リスク分類を、Storage / DOM / 購入処理を持たないViewModel utilityへ抽出しmain反映済み。
-- PR #199候補でシリーズ候補・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離中。DOM描画・Storage更新・登録時再照合はpopup.js側に保持。
-- 次はカードDOM描画のみをPopup専用UI moduleへ抽出し、操作callback・Storage更新はpopup.js側に残す。
+- PR #197で発見候補カードの表示文言・照合リスク分類をViewModel utilityへ分離しmain反映済み。
+- PR #199でシリーズ候補・シリーズ画像・枝番候補・既存候補検索・新規Candidate payload生成を純粋utilityへ分離しmain反映済み。新規Candidateの `enabledForPurchase: false` を維持。
+- PR #201で候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離。UI moduleはStorage / Runtimeへ直接アクセスせず、hold / ignore / delete / link / register操作をcallback経由でpopup.jsへ返す。
+- 候補の登録・統合・削除、tombstone、画像ライブラリ更新、Storage書き込み、登録時再照合はpopup.js側に維持。購入判定、prioritySlots、purchaseSession、cart / Checkout flowに変更なし。
+- 次は残るPopup UI / Storage orchestrationとBackground通知・ログ整形の境界を再評価し、小さなPRで進める。
 - 古いPR #180（A5-1静的調査）は調査基準が古いため一括マージしない。最新mainとの差分を確認し、必要な知見だけ反映する。
-- 残るContent Script orchestration、Background通知・ログ整形、Popup UI/Storage orchestration、Validate検査群は依存関係を調べ、小さなPRで進める。
 
 ### HTML重複取得・キャッシュ計測
 - batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
@@ -60,7 +62,7 @@
 ## 次の作業順
 
 1. P1-5: 画像監査計測はmain反映済み。次回の実利用ログでraw / normalized / sanitized / stored画像件数を比較し、実際の欠落段階を確定する。実データがobject形式と確認されるまではnormalizerを変更しない。
-2. P1-2 AUD-005: PR #197の最新head CIと差分を確認し、安全ならSquash Merge。その後、Popup discovery cardのDOM描画だけを専用UI moduleへ抽出し、操作callback・Storage更新・商品登録処理はpopup.js側に残す。
+2. P1-2 AUD-005: PR #201の最新head CIと差分を確認し、安全ならSquash Merge。その後、Popup / Background orchestrationの残る境界を調べ、Storage所有権と通知・ログ整形の小さな分割を選定する。
 3. P1-3重複GETはPR #193で再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
