@@ -25,14 +25,14 @@
 | P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | コード・回帰テスト反映済み／公式JSON照合待ち | 売り切れのため公式JSON確認は保留。A041を未確認・購入対象外のまま維持し、再販時に全Variant IDを照合 |
 | P0 | Checkout計測のnull / 0分離 | 完了（PR #186 main反映済み） | main Run #1278でValidate・Chromium E2E・Package Extension成功。0.1.6 artifact確認済み |
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
-| P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
+| P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 旧PR #174は追加差分監査済み・クローズ。重複コード等の追加取り込み不要 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
-| P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
@@ -208,11 +208,11 @@
 ### P1-6. GitHub Actions復旧後の統合確認
 
 - [x] Self-hosted Windows Runnerの手動スモークテスト成功（2026-12-10、run #2）。Node.js 24 / npm ci --ignore-scripts / npm run validate が成功。Windows実機でManifest V3・商品台帳112件・シリーズ／Variant・公式サムネイル・重複コード・初期自動購入OFF・購入フロー安全条件を検証。
-- [ ] PRごとにValidate・Chromium E2E・Package Extensionの結果を確認する。
-- [ ] CI失敗がrunner未起動か、実テスト失敗かを分けて判断する。
-- [ ] 差分レビューとテスト結果の確認後にSquash Mergeする。
-- [ ] mainの3ジョブとZIP成果物を確認する。
-- [ ] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する。
+- [x] PRごとにValidate・Chromium E2E・Package Extensionの結果を確認する（PR #255 Run #2182はValidate / Chromium E2E成功、PRイベント条件によりPackage Extensionはskip。main Run #2183で3ジョブ成功）。
+- [x] CI失敗がrunner未起動か、実テスト失敗かを分けて判断する（Run #2178 / #2179はrunner起動失敗ではなくValidate job内の「Validate manifest and product catalog」stepでfailure。Run #2180以降はsuccess）。
+- [x] 差分レビューとテスト結果の確認後にSquash Mergeする（PR #255はSquash Merge済み）。
+- [x] mainの3ジョブとZIP成果物を確認する（PR #255反映後のmain Run #2183で3ジョブsuccess、v0.1.9 ZIP artifactを確認）。
+- [x] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する（v0.1.9、Validate成功）。
 
 Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。Private repositoryを公開して枠を回避しない。
 
@@ -435,7 +435,29 @@ npm run test:e2e
 - PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。
 - PR #252：全ログsourceの共通sanitizerを新規保存・export・backup export/import/mergeへ適用。main Run #2146 Validate / Chromium E2E / Package Extension成功。
 - PR #253：Authorization任意scheme・旧discordapp.com Webhook・request/response body系フィールドを追加redact。PR Run #2164、main Run #2168のValidate / Chromium E2E / Package Extension成功。
-- PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
+- PR #174：旧Batch purchase preflight案を含むPR。PR #191でpreflight分離をmain反映後、残差分を監査してクローズ。重複コード・workflow差分の再取り込みは不要。
+
+### 最新main基準の再点検（2026-12-11）
+
+- 再点検基準: main `bf50543072caef723e0370bae71c4696fbffe750`（AUD-005責務監査完了）。
+- オープンPR: 0件。旧PR #174 / #165は差分監査済みで、後続mainと重複する変更の再取り込みは不要。
+- PR #255「fix: serialize popup storage mutations」はSquash Merge済み（merge commit `6d38d8b82993ba0756bd3f3af5325cb8a37ed04a`）。PR Run #2182はValidate / Chromium E2E成功、Package ExtensionはPRイベント条件によりskip。main Run #2183はValidate / Chromium E2E / Package Extensionすべて成功。
+- 最新main Run #2189（`bf50543072caef723e0370bae71c4696fbffe750`）もValidate / Chromium E2E / Package Extensionすべて成功。
+- Run #2178 / #2179の失敗はrunner未起動ではなくValidate job内のmanifest / catalog validation step。後続Run #2180〜#2183と#2189は成功している。失敗の再発を示す最新main上の証拠はない。
+
+**オフラインで完了済みと判断した領域:**
+- AUD-005 / P1-2: Content Script監視・poll state・DOM collector・Background ownership・Popup UI / Storageの責務分離。PR #206〜#208、#232〜#244、#249、#255等をmain反映し、fixture / CIで検証済み。
+- P1-8: 新規ログ保存とJSON / CSV / backup export / import / mergeの共通sanitizer。PR #252 / #253でテスト済み。
+- P2-2: Checkout Observer callback集約と本文再読取抑止。PR #234 / #236でオフラインfixture検証済み。
+- P2-3: 監視通信・Product JSON・DOM / Storage / Observer処理時間の計測基盤は実装済み。実利用比較前にCPU・通信頻度をさらに変更しない。
+
+**引き続き実機・ユーザー操作を待つ領域:**
+- A041公式Product JSON全Variant照合、AUD-002のPC別バックアップ / SHA-256 / 復元確認、P0-3公開済みバックアップへの対応判断。
+- P1-3 Product JSON handoff実利用効果、P1-4 cache hit再利用機会、P1-5画像raw形式、P1-7 queue / Checkout区間計測。
+- P2-1 / P2-2 / P2-3の実利用比較、Webhook実通知、時刻同期、stock-state-change重複の実利用再確認。
+
+**残るオフライン候補:** 発見候補UIはURL完全一致・商品コード衝突・名称一致の識別根拠とリスク表示をすでに実装している。一方、複数の既存候補が並ぶ場合の根拠別優先順位表示は未確認・未実装の余地がある。実装する場合も表示専用の順位付けに限定し、自動統合・自動登録・購入対象への追加は行わない。購入・監視・通信・Variant照合のコア経路を変更する根拠は、現時点のオフライン証拠からは見つかっていない。
+
 
 ## 12. 直近の実行順（2026-12-11更新）
 
