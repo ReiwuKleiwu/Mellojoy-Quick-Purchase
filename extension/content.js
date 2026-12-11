@@ -42,8 +42,11 @@
     const session = state.purchaseSession || { status: "idle" };
     const clock = japanClock();
     const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
+    const purchaseStateBlocksMonitor = ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+    const batchPrefetchHandoff = request.kind === "product-json-snapshot" && request.isHandoff?.() === true &&
+      ["adding-to-cart", "checking-cart"].includes(session.status);
     return withinWindow && globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) &&
-      !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
+      (!purchaseStateBlocksMonitor || batchPrefetchHandoff);
   }
   function invalidateMonitorRequests(options = {}) {
     const previousGeneration = monitorRequestGate.getGeneration();
