@@ -40,17 +40,20 @@
 
 ### HTML重複取得・キャッシュ計測
 - batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、HTML fallbackも同じhandleの取得処理内にある。
-- first-seen Product JSON snapshot queueは独立経路。`START_BATCH_PURCHASE`受信時にmonitor request gateをinvalidateして先読みGETをAbortし、その後preflightが新世代で同じhandleをGETする構造。先読みGETがdispatch済みなら、Abortされても同一URLへの2回のGET dispatchとなる。`scripts/test-product-json-overlap.mjs`で本番request gate / retry utilityを使って再現し、PR Run #1334でValidate・Chromium E2E success。重複抑止の実装変更はまだ行っていない。
+- first-seen Product JSON snapshot queueは独立経路。`START_BATCH_PURCHASE`受信時にmonitor request gateをinvalidateして先読みGETをAbortし、その後preflightが新世代で同じhandleをGETする構造。先読みGETがdispatch済みなら、Abortされても同一URLへの2回のGET dispatchとなる。`scripts/test-product-json-overlap.mjs`で本番request gate / retry utilityを使って再現し、PR #193 / Run #1339でValidate・Chromium E2E・Package Extension success。重複抑止の実装変更はまだ行っていない。
 - DOM collectorのキャッシュカウンターは収集・検知統合まで接続済み。性能CSVの6列追加はPR #192でmain反映済み。実ログで0になる条件の切り分けは未完了。
 
 ### Product JSON画像情報
 - 2026-12-10の追跡Full BackupではProduct JSON snapshotsが23商品あり、全商品の `images` は0件、`featuredImage` は空。
-- 保存済みスナップショットにraw responseはないため、公式応答自体に画像がなかったか、取得後の処理で失われたかは未確定。fetch直後のfield countを記録して追跡する。
+- 保存済みスナップショットにraw responseはないため、公式応答自体に画像がなかったか、取得後の処理で失われたかは未確定。
+- 現行normalizerはURL文字列を受け付ける一方、object型の画像値は `String(object)` がURLにならず除外する。object fixtureでこの挙動を確認。実際のProduct JSONの型は未確認。
+- PR #194候補でraw field type / count / value type / host、normalized count、Backgroundでのsanitized・保存payload countを計測し、同じperformance metricへまとめる変更を追加。URL本体は記録しない。CSV列・fixture testを追加。CI結果待ち。
 
 ## 次の作業順
 
-1. P1-3 mock testのCI結果を確認し、重複GETが発生する条件とAbort timingを確定する。実測前にキャッシュ挙動を変更しない。
-3. P1-5: raw Product JSONのimages / featured_image有無を取得直後からsnapshot保存まで追跡する。既存画像・手動割当・登録URLは上書きしない。
+1. PR #194の最新head CIを確認し、差分・raw URL非保存・既存画像非変更を独立レビューする。
+2. PR #194をSquash Merge後、実ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落段階を特定する。
+3. P1-3はPR #193でmock再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
 4. P1-4: 新CSV列を使える実ログでcache hit値を確認し、0を不具合と断定しない。
 5. AUD-005残作業を責務マップに沿って小さく分離する。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。

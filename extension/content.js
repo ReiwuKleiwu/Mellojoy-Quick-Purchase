@@ -151,6 +151,7 @@
         const requestStartedPerfAt = performance.now();
         let response = null;
         let retryCount = 0;
+        let imageAudit = null;
         try {
           const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(task.handle) + ".js");
           const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
@@ -170,6 +171,7 @@
           }
           const product = await response.json();
           if (!isMonitorRequestCurrent(request)) return;
+          imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product);
           const fetchedAt = Date.now();
           recentProductJsonByHandle.set(task.handle, {
             product, generation: task.generation, startedAt: requestStartedAt, fetchedAt,
@@ -181,8 +183,13 @@
           const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
             handle: task.handle, sourceUrl: new URL(task.item.url, location.href).href, fetchedAt: Date.now()
           });
+          imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product, snapshot);
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
           if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "product-json-image-audit", productHandle: task.handle,
+            ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
+          } }).catch(() => {});
           if (retryCount > 0) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
             metrics: { source: "product-json-snapshot", productHandle: task.handle,
               httpStatus: Number(response?.status) || null, retryCount, recovered: true }
@@ -193,6 +200,11 @@
           recentProductJsonByHandle.delete(task.handle);
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
+            if (imageAudit) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+              source: "product-json-image-audit", productHandle: task.handle,
+              ...imageAudit, productJsonSnapshotSaveConfirmed: false,
+              productJsonSnapshotSaveErrorName: String(error?.name || "Error").slice(0, 40)
+            } }).catch(() => {});
             chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS",
               metrics: { source: "product-json-snapshot", productHandle: task.handle,
                 httpStatus: Number(response?.status) || null, retryCount,

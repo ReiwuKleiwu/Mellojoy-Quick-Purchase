@@ -737,8 +737,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const snapshot = MellojoyProductJsonSnapshotUtils.sanitizeSnapshotRecord(message.snapshot);
       const merged = MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords(state.productJsonSnapshots || [], snapshot);
       await chrome.storage.local.set({ productJsonSnapshots: merged.records });
+      const storedEntry = merged.records.find(record => record?.handle === snapshot.handle);
+      const storedVersion = storedEntry?.versions?.find(version => version?.fingerprint === snapshot.fingerprint);
       if (merged.changed) addCommunicationLog({ direction: "保存", message: "Product JSON保存 " + snapshot.title.slice(0, 64) + " / Variant " + snapshot.variants.length + "件" }).catch(() => {});
-      return { ok: true, changed: merged.changed, productCount: merged.productCount, versionCount: merged.versionCount };
+      return { ok: true, changed: merged.changed, productCount: merged.productCount, versionCount: merged.versionCount,
+        imageAudit: {
+          productJsonSanitizedImagesCount: Array.isArray(snapshot.images) ? snapshot.images.length : null,
+          productJsonSanitizedFeaturedImagePresent: Boolean(snapshot.featuredImage),
+          productJsonStoredImagesCount: Array.isArray(storedVersion?.images) ? storedVersion.images.length : null,
+          productJsonStoredFeaturedImagePresent: Boolean(storedVersion?.featuredImage)
+        }
+      };
     });
     productJsonSnapshotQueue = task.catch(() => {});
     task.then(sendResponse).catch(error => { console.warn("Mellojoy Product JSON snapshot save failed", error); sendResponse({ ok: false }); });

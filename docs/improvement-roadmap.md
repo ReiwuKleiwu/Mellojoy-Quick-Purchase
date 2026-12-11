@@ -28,10 +28,10 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | 進行中 | PR #174後、MutationObserver等の残作業を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | Abort後の再GETを本番request utilityのmockで再現・PR #193 CI成功 | Abort済み先読みGETも通信済みとして数え、購入前照合GETと同一URLが2回dispatchされる条件を確認。安全な共有方式は別途評価 |
+| P1 | HTML取得・重複取得の原因分析 | PR #193でmock再現・Squash Merge済み | Abort済み先読みGETと新世代preflight GETが同一URLへ2回dispatchされる条件を確認。Abort ownership / 在庫鮮度 / generation guardを維持した抑止方式を評価 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
-| P1 | Product JSON画像情報欠落の調査 | 23商品で画像空を再確認、raw応答未保存で原因未確定 | fetch直後からimages / featured_image有無を追跡 |
-| P1 | GitHub Actions PR・main統合確認 | PR #191・#192 main反映済み | PR #193のCIと、次回mainの3ジョブ・ZIP artifactを確認 |
+| P1 | Product JSON画像情報欠落の調査 | raw→normalized→snapshot保存の画像監査をPR #194で追加・CI待ち | 最新headのCI後、実ログでraw images / featured_imageと保存後件数を比較し、欠落段階を特定 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191〜#193 main反映済み、Run #1339で3ジョブ成功 | PR #194のCIと、次回mainの3ジョブ・ZIP artifactを確認 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
@@ -145,7 +145,7 @@
 
 - [x] batch preflight内では同じhandleのProduct JSON取得Promiseを共有し、同じhandleの候補が同一バッチ内で重複GETしない構造を確認。
 - [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
-- [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334でValidate・Chromium E2E success。
+- [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334・#1339でValidate / Chromium E2E success。Run #1339はPackage Extensionもsuccess。PR #193 Squash Merge済み。
 - [ ] 実コード上のsnapshot queueとpreflight間でin-flight共有する場合のAbort所有権・在庫鮮度・generation guardを設計し、既存キャンセル安全性を落とさずに重複GETを減らせるか判断する。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
@@ -163,14 +163,17 @@
 
 ### P1-5. Product JSON画像情報の欠落
 
-2026-12-10の追跡Full Backupでは23商品すべてのimagesが0件、featuredImageが空。raw responseは保存されていないため、欠落段階は未確定。
+2026-12-10の追跡Full Backupでは23商品すべてのimagesが0件、featuredImageが空。raw responseは保存されていないため、実データの欠落段階は未確定。
+現行normalizerはURL文字列を受け付ける一方、images / featured_imageがobject型の場合は `String(value)` がURLにならず除外する。object fixtureでこの挙動を確認したが、実際のMellojoy Product JSONがobject型かどうかはまだ未確認。
 
-- [ ] 公式Product JSONのraw response取得直後にimages配列件数・featured_image有無・画像URL hostを計測する。
-- [ ] fetch・parse・normalize・snapshot保存の各段階で画像情報が失われていないか確認する。
-- [ ] Shopify画像URL形式と許可hostの正規化条件を確認する。
-- [ ] 商品画像URL・Variant画像URL・featured imageの扱いを分けて調べる。
-- [ ] 既存カタログ画像・手動割当・登録済みURLを自動取得で上書きしない。
-- [ ] fixtureとテストでraw → normalized → snapshotの画像情報保持を確認する。
+- [x] raw imagesのfield type・件数・値の型・URL host、raw featured_imageの型・有無・hostを計測するhelperを追加（PR #194）。
+- [x] normalized images件数・featured image有無を計測する。
+- [x] Backgroundのsnapshot保存応答からsanitized / 保存payloadの件数をContentへ返し、同じ監査メトリクスへ統合する。
+- [x] 性能CSVにraw → normalized → sanitized → storedの画像計測列を追加。URL本体は記録せずhostのみ記録する。
+- [x] string URL / object URL / field missingのfixtureを追加し、正規化・snapshot mergeで画像を保持するケースを検証。
+- [ ] PR #194の最新head CI成功後、実利用ログでraw / normalized / stored件数を比較し、実際の欠落段階を確定する。
+- [ ] 実データがobject形式であることを確認できた場合のみ、許可host・URL正規化条件の修正を別差分で検討する。
+- [x] 既存カタログ画像・手動割当・登録済みURLは変更・上書きしていない。
 
 ### P1-6. GitHub Actions復旧後の統合確認
 
@@ -351,7 +354,8 @@ npm run test:e2e
 - PR #173：Background検知判断の分離。
 - PR #191：購入前照合処理の専用モジュール化（Squash Merge、main Run #1309 Validate / Chromium E2E / Package Extension success）。
 - PR #192：DOMキャッシュ計測値の性能CSV出力追加（Squash Merge済み、merge commit `92d48ac635b485b04f117418213c1da319f6f758`）。
-- PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現（Run #1334 Validate / Chromium E2E success、Package Extension skipped）。
+- PR #193：P1-3のProduct JSON先読み／購入前照合GET重複を本番request utilityの通信mockで再現（Squash Merge済み、Run #1339 Validate / Chromium E2E / Package Extension success、artifact `Mellojoy-Quick-Purchase-0.1.7`）。
+- PR #194：P1-5のProduct JSON raw / normalized / snapshot保存段階の画像監査を追加（CI待ち）。
 - PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
 
 ## 12. 直近の実行順（2026-12-11更新）
@@ -359,8 +363,8 @@ npm run test:e2e
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
 2. **PR #191購入前照合分離はmain反映済み。** main Run #1309でValidate・Chromium E2E・Package Extensionが成功。
 3. **PR #192性能CSVのDOMキャッシュ計測列追加はmain反映済み。** 実ログでhit値を確認する。
-4. **P1-3 mock再現テストはPR Run #1334でValidate・Chromium E2E success。** Abortされた先読みGETと新世代の購入前照合GETが同一URLへ2回dispatchされる条件を確認。安全な重複抑止方式は別途設計する。
-5. **P1-5 Product JSON画像欠落を取得直後から追跡する。**
+4. **P1-3はPR #193でmock再現・main反映済み。** Run #1339でValidate / Chromium E2E / Package Extension success。安全な重複抑止方式はAbort ownershipと在庫鮮度を維持できる場合だけ検討する。
+5. **P1-5はPR #194で画像監査計測を追加。** CI後に実ログでraw → normalized → stored件数を比較し、実際の欠落段階を確定する。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で小さく分離する。** 状態所有権・メッセージ契約・Storage schema・監視間隔・購入フローを維持する。
 8. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
