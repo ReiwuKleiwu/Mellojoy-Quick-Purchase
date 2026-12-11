@@ -625,3 +625,27 @@ Merge commit: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`
 - 次回の実利用ログでraw / normalized / sanitized / storedの件数を比較し、実データで欠落箇所を確定する。
 - 実データがobject形式と確認された場合のみ、normalizer修正を別PRで検討する。
 - 次の構造改善はP1-2 AUD-005の残る責務分離。状態所有権・message contract・Storage schema・監視間隔・購入安全性を維持して小さく分割する。
+
+## 2026-12-11 — P1-2 Popup discovery分離を最新mainへ再適用
+
+担当: ChatGPT  
+最新main base: `0c9599cc16336791b6e93d80212bce2993151a37`（PR #195 merge後）  
+新ブランチ: `refactor/p1-2-popup-discovery-mainline`
+
+### ブランチ再作成理由
+- 旧PR #196はbase `ac67c82d...`から作成した後、PR #195（PR #194 merge記録のdocs-only PR）がmainへmergeされ、mainが1 commit進んだ。
+- PR #196は `base...head` compareで `behind_by: 1` / `status: diverged`、mergeable false。最新mainを取り込まずにマージすることはしない。
+- force push / rebaseは使わず、最新main `0c9599cc...`から新ブランチを作成し、PR #196のコード差分だけを再適用。ドキュメントはPR #195で更新されたmain版を基準に再編集する。
+- PR #196は最新mainへ再適用したPR #197作成後にクローズする予定。PR #196自体は未マージ。
+
+### 再適用した実装
+- `popup-discovery-utils.js`：発見候補カードViewModel、シリーズ候補／画像、枝番候補、既存候補検索、新規Candidate payloadを純粋関数として分離。
+- `popup.js`：helper呼び出しに変更。DOM描画・イベント結線・Storage更新・登録時再照合はpopup.jsに残す。
+- `popup.html`：`discovery-utils.js` → `popup-discovery-utils.js` → `popup.js`の順でロード。
+- Manifest dependency test、backup restore test、Validate静的購入OFF guard、専用Popup discovery helper test、workflow stepを更新。
+- Node 22の一時helper smoke testはPASS。Node 24 CIはPR #197作成後に確認する。
+
+### 非変更
+- Storage schema、purchaseSession、message contract、monitor interval、MutationObserver、purchase flowは変更なし。
+- 新規Candidateは引き続き `enabledForPurchase: false`。コード衝突時の停止、名称重複警告、公式URL確認、公式画像URL許可を維持。
+- catalog、images、Variant IDs、既存backupは変更なし。
