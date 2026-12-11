@@ -218,6 +218,7 @@ assert.ok(!JSON.stringify(backupEnvelope.data.communicationLogs).includes("priva
 assert.equal(backupEnvelope.data.communicationLogs[0].authorization, undefined);
 assert.equal(backupEnvelope.data.communicationLogs[0].sessionId, undefined);
 const legacyBackupData = {
+  communicationLogs: [{ message: "Cookie: private-cookie https://discord.com/api/webhooks/123456789012345678/private-webhook" }],
   criticalPerformanceMetrics: [{
     at: 7, metrics: {
       source: "product-json-fetch", error: "HTTP 404",
