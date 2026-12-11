@@ -42,7 +42,7 @@
 - `purchase-session-queue-utils.js)：purchaseSessionの直列更新とセッション識別。
 - `cart-validation-utils.js)：カート全体の厳密照合。
 - `product-json-collection-utils.js` / `product-json-snapshot-utils.js` / `product-page-html-utils.js`：商品情報収集・保存・HTML比較。
-- `checkout-navigation-trace-utils.js)：Checkout遷移診断。
+- `checkout-navigation-trace-utils.js`：URLのhost/route分類、navigation trace eventの純粋な整形、trace上限、既存diagnosticsのredaction。Backgroundからはnavigation event builderを呼び出し、purchaseSessionやChrome APIをutilityへ持ち込まない。
 - 残る大きな領域：監視所有権、スケジューラ、runtime message調停、通知・ログの副作用。purchaseSession更新経路はAUD-001の直列キューに結合しているため、専用の競合テストなしに移動しない。
 
 ### Validate
@@ -71,7 +71,7 @@
 2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
 3. 発見候補DOM描画はPR #201でPopup専用UI moduleへ分離。操作callback・Storage更新はpopup.js側に残す。
 4. Content Scriptの監視対象ページ判定をmonitor-control-utilsへ分離済み。本PRで境界テストを追加。次はpolling state machineとDOM collector adapterの契約を調査し、MutationObserver・1秒監視・generation・Abort・購入状態所有権を維持する。
-5. Backgroundの通知payload整形・性能ログ整形など、purchaseSessionを触らない純粋処理を候補にする。
+5. Backgroundのnavigation event整形は `checkout-navigation-trace-utils.js` へ分離済み（本PR）。残る通知・通信ログの純粋整形は、Storage / network / purchaseSession副作用と分けて次候補を評価する。
 6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
 ## 2026-12-10 Content Script DOM収集分離（PR #164）
 
