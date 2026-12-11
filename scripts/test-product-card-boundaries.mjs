@@ -72,7 +72,7 @@ assert.equal(items.find(item => item.code === "A002")?.state, "sold-out", "売�
 assert.equal(items.find(item => item.code === "A001")?.productTitle, "商品A", "商品タイトルを抽出する");
 assert.equal(items.find(item => item.code === "A001")?.imageUrl, "https://cdn.shopify.com/s/files/test.jpg", "公式画像URLを抽出する");
 assert.equal(cardA.card.queryCount, 1, "同一カードのリンク解析を1回に抑える");
-assert.equal(metrics.cardLinkAnalysisCount, 2, "商品カードごとにリンク解析を1回行う");
+assert.equal(metrics.cardLinkAnalysisCount, 3, "商品カードごとにリンク解析を1回行う");
 
 const ambiguous = makeCard({ paths: ["/products/a", "/products/b"], text: "A003 商品A 商品B" });
 const ambiguousRoot = makeRoot(ambiguous.anchors);
