@@ -573,3 +573,11 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 - Main Run #2328 / `48898423283`: Validate / Chromium E2E / Package Extension all success. The failure-only diagnostic upload step was skipped because E2E passed, as intended.
 - Main extension artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
 - Real failure-artifact download remains unobserved. PR #262 adds a headless, local-only Playwright integration fixture that verifies a genuine PNG screenshot and ZIP Trace archive without intentionally failing the main E2E or contacting the shop.
+
+### PR #262 real Playwright Trace integration
+- PR #262 was Squash Merged as `20faa9a674a88f3a7f2005a0185ebee550b8ab22`.
+- PR Run #2331 / `48898769394`: Validate and Chromium E2E success; real Playwright diagnostics fixture passed; Package Extension skipped by PR condition.
+- Branch Push Run #2330 / `48898755199`: Validate / Chromium E2E / Package Extension all success.
+- Main Run #2332 / `48899036886`: Validate / Chromium E2E / Package Extension all success.
+- Main v0.1.9 artifact: 159,061 bytes; SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
+- The new integration test verified a genuine PNG screenshot and a non-empty ZIP Trace archive from a local-only page. The failure-only CI upload remains untriggered because all E2E runs passed; no live-store or forced-order failure was used.

@@ -214,3 +214,12 @@
 - Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes, SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
 - The failure-only upload step was skipped on all successful E2E runs. Actual downloadable failure artifact remains unobserved; no forced failure was injected.
 - PR #262 (`test/playwright-trace-archive-integration`) adds a real headless Playwright fixture to validate PNG screenshot and ZIP Trace creation with local-only content, plus the existing failure-isolation and eight-page-bound tests.
+
+
+## 2026-12-12 PR #262 merged / main verification
+- PR #262: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/262 — Squash Merge complete. Merge commit `20faa9a674a88f3a7f2005a0185ebee550b8ab22`.
+- PR Run #2331 (`48898769394`): Validate / Chromium E2E success; real Playwright diagnostics integration fixture success; Package Extension skipped as expected.
+- Branch Push Run #2330 (`48898755199`): Validate / Chromium E2E / Package Extension all success.
+- Main Run #2332 (`48899036886`): Validate / Chromium E2E / Package Extension all success.
+- Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes, SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
+- The test generated and validated a real PNG and ZIP Trace archive using local-only page content. The failure-only upload step was skipped on successful E2E runs; no forced failure or live-store request was introduced.
