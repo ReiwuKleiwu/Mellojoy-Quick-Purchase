@@ -12,7 +12,7 @@ function validateCartSnapshot(cart, candidates) {
   const normalize = value => String(value || "").normalize("NFKC")
     .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
     .replace(/【[^】]*】|\[[^\]]*\]/g, " ")
-    .replace(/(?:A|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
+    .replace(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
     .replace(/[|｜]/g, " ")
     .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   const expectedByVariantId = new Map();
@@ -64,7 +64,7 @@ function buildVerifiedVariantMappings(expectedCandidates, verifiedCartItems, exi
   const next = { ...(existingMappings || {}) };
   for (const candidate of Array.isArray(expectedCandidates) ? expectedCandidates : []) {
     const code = String(candidate?.code || "").trim().toUpperCase();
-    if (!/^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/.test(code)) continue;
+    if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code)) continue;
     const matches = (Array.isArray(verifiedCartItems) ? verifiedCartItems : []).filter(item => String(item?.sku || "").trim().toUpperCase() === code);
     if (matches.length !== 1) continue;
     const item = matches[0];
