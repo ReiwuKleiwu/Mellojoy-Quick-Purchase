@@ -8,15 +8,16 @@
 ## 2026-12-11 現在の作業状態（PR #257）
 
 - 最新main基準: `4689c61dc434103e5872251d1d3c3c993aa283c1`（PR #256 Squash Merge後）。main Run #2196 / `48777588688` はValidate・Chromium E2E・Package Extensionすべてsuccess。
-- 現在の独立UI作業: 商品発見候補の照合リスク別表示優先順位。実機待ち項目は保留。
+- 現在の独立UI作業: 商品発見候補の照合リスク別表示優先順位と、全件照合時のカタログインデックス化。実機待ち項目は保留。
 - Branch: `ui/discovery-risk-priority-display-20261211`。
 - PR #257: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/257 （Draft / Open / mergeable、base `main`、base SHA `4689c61dc434103e5872251d1d3c3c993aa283c1`）。
-- 機能実装・修正commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`（表示優先順位）、`dc090f52f55c703f2d8cf94ed41605101a94cf55`（Validate静的契約更新）、`85b50a3acedfbc75f2dc5660b9f6eef9e6b59fe7`（空候補描画境界維持）。
+- 機能実装・修正commit: `578a201ca26b0b13e2498e4dfd72df85048de6d3`（表示優先順位）、`dc090f52f55c703f2d8cf94ed41605101a94cf55`（Validate静的契約更新）、`85b50a3acedfbc75f2dc5660b9f6eef9e6b59fe7`（空候補描画境界維持）。追加最適化: `c31f675870bab26ac10031876fdd27f6775f1284`（カタログ照合index API）、`739c620d29f27d9347adcc901c18a277462d520a`（List ViewModelでindexを1回再利用）、`c863ad5f3b9127a497b414a829999e3292629da5` / `54dfc16c898f196bcfcddfb4ef26ed7fafb9bde8`（差分・境界・ベンチマークテスト）、`0582ccb7c56d12b089f69894e730b4e8781557e9`（空リストindex構築回避）、`75cfa1f831ce8c0a4b1adb79336e603a94345348`（Validate契約）。
 - CI記録時点のPR head: `f1911f0913544b42aff68d08f6dcfca8ae03cfcf`（共有handoff / progress記録更新前）。
 - 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用の注記を表示する。
 - Push Run #2206 / `48788908169`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2207 / `48788920429` attempt 2: Validate / Chromium E2E success、Package Extension skipped（PRイベント条件）。Node.js `v24.22.3` / npm `11.19.1`。
 - PR Run #2207 attempt 1のChromium E2Eは `test-chromium-e2e.mjs:88` の既存購入進捗パネル待機で30秒timeout。Push Run #2206は同一headでE2E success。PR側のChromium E2E jobのみattempt 2で再実行しsuccess。失敗原因は未確定で、製品コードの問題とは断定しない。
 - 初回CIのValidate失敗は、旧Validate静的文字列契約と、空候補時にview utilityが不要なfixtureでも呼ばれる点。前者は新しいList ViewModel契約に更新、後者は空配列の早期returnで従来の空描画境界を維持し、最新CIで解消を確認。
+- 追加最適化の方式: 既存のfindCatalogMatches / assessCatalogCandidateの結果契約は維持。候補側のURL・コード・正規化名称を一時Map indexへ1回だけ構築し、各発見候補は該当キーのrecord集合のみ評価。元カタログ順を保持し、同じ候補が複数キーに一致しても重複しない。空リストは即時return。インデックスはWeakMap内に保持し、公開オブジェクトは件数のみ。
 - 受け入れ境界: 自動統合・自動登録・購入対象への追加なし。Storage・監視・通信・Variant照合・購入処理は変更しない。既存カタログ・画像・Variant ID・ログ・バックアップは変更しない。
 - 次の操作: PR差分・CIの独立レビュー後、ユーザー承認を得てSquash Mergeを判断する。現時点ではDraftのまま、マージしない。
 
