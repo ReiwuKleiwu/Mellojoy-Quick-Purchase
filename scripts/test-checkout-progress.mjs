@@ -91,7 +91,9 @@ assert.ok(sent.some(item => item.type === "CHECKOUT_PROGRESS" && item.state === 
   "Checkout入力欄の表示を検知する");
 assert.equal(sent.at(-1).sessionStartedAt, 123, "Checkout準備完了の結果に開始時刻を引き継ぐ");
 assert.equal(sent.at(-1).sessionId, "e2e-session", "Checkout準備完了の結果にセッション識別子を引き継ぐ");
-assert.equal(sent.at(-1).checkoutReadyAfterQueueMonotonicMs, 500,
+const checkoutReadyProgress = sent.filter(item =>
+  item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready").at(-1);
+assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
   "待機通過からCheckout準備完了までを単調時計で測る");
 const sentBeforeNonCheckout = sent.length;
 
