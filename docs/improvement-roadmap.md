@@ -174,7 +174,7 @@
 - [x] 12/10 performance JSON: 2,561件、cache hitsは両方0、cardLinkAnalysisCount 35,374 / cardMetadataBuildCount 35,374。全記録で分析数と生成数が一致し、同一カードの複数対象リンクが観測されていない条件と整合。
 - [x] JSONログにはcache counterがあるが、同時期CSVはPR #192 merge前（2026-12-10 23:49Z）にexportされておりcache columnsなし。
 - [x] 12/11 CSV（Performance JSON/CSVとも03:03Z出力）で124列・3,757行と新DOM計測列を確認。DOM collector計測1,265件、link分析数・metadata生成数は中央値12、cache hitは両方0。`collectMs`中央値1ms / p95 2ms / 最大7ms、`domCollectMs`中央値1ms / 最大5ms。
-- [x] `scripts/test-product-card-boundaries.mjs` の同一カード3リンクfixtureで、リンク解析1回・link cache hit 2回・metadata生成1回・metadata cache hit 2回を明示検証する（本PR）。
+- [x] `scripts/test-product-card-boundaries.mjs` の同一カード3リンクfixtureで、リンク解析1回・link cache hit 2回・metadata生成1回・metadata cache hit 2回を明示検証する（PR #225 Squash Merge済み、main反映済み）。
 - [ ] 実利用ログのcache hit 0は直ちに不具合としない。同一カード複数リンクの実測機会・実際の再利用率を次回ログで確認する。
 
 ### P1-5. Product JSON画像情報の欠落
@@ -244,14 +244,14 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### P2-1. 検知差・MutationObserver計測
 
-- [ ] homepage / collectionのfirst-seen時刻を別々に記録する。
-- [ ] MutationObserverの発火時刻・検知時刻・走査開始時刻・対象件数を分離する。
-- [ ] observer発火から実際の検知までの遅延を算出する。
-- [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか評価する。
+- [x] homepage / collectionのfirst-seen時刻を別々に記録する（page-comparison-utils、Background永続重複抑止、ページ間delta metric、`test-page-comparison.mjs`で確認済み）。
+- [ ] MutationObserverの発火時刻・検知時刻・走査開始時刻・対象件数を分離する。現状はobserver時刻・mutation record数・observer→scan所要時間を記録済み。scan開始時刻と対象数は追加が必要。
+- [x] observer発火からDOM scan完了までの遅延を `domMutationToScanMs` として算出・CSV出力する（dom-scan-executor）。検知・走査開始の詳細分離は継続。
+- [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか実利用ログで評価する。
 
 ### P2-2. AUD-007 Checkout Observer負荷改善
 
-- [ ] MutationObserver発火数・inspect回数・テキスト解析時間を計測する。
+- [x] MutationObserver callback数・受信record数・inspect回数・本文テキスト読取時間・inspect所要時間を個人情報や本文を保存せず計測し、performance log / CSVへ出力する（本PR）。
 - [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画を特定する。
 - [ ] 最小限の改善を行い、検知遅延を増やしていないことを確認する。
 - [ ] 改善前後のCPU負荷・検知遅延を比較する。
