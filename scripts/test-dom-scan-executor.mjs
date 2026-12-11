@@ -165,7 +165,7 @@ assert.ok(changedFlush, "変更候補のmerge settleを予約する");
 scheduledDispatches.clear();
 changedFlush();
 const afterDuplicateMessage = dispatchMessages.filter(message => message.type === "PRODUCT_DETECTIONS").at(-1);
-assert.deepEqual(afterDuplicateMessage.items.map(item => item.code), ["A036"]);
+assert.deepEqual(JSON.parse(JSON.stringify(afterDuplicateMessage.items.map(item => item.code))), ["A036"]);
 assert.equal(afterDuplicateMessage.metrics.duplicateSuppressedCount, 1,
   "前回送信以降に抑止した重複候補数を次の実送信へ集約する");
 assert.equal(afterDuplicateMessage.metrics.detectionDispatchAttemptCount, 2,
