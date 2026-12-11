@@ -50,6 +50,8 @@ assert.equal(inferredSeries.get("Z095").name, "クリスマスイブの大変身
 const explicitSeries = api.buildSeriesEntries(candidates, [{ code: "Z095", name: "公式シリーズ名" }]);
 assert.equal(explicitSeries.get("Z095").name, "公式シリーズ名");
 assert.equal(api.resolveSeriesImage("Z095", candidates), "https://cdn.shopify.com/s/files/1/z095.jpg");
+assert.equal(api.resolveSeriesImage("A002", [{ code: "A002-1", parentCode: "A002", imageUrl: "https://cdn.shopify.com/s/files/1/a002-child.jpg" }]),
+  "https://cdn.shopify.com/s/files/1/a002-child.jpg", "親画像がなければ子商品の画像を使う");
 
 const branchOptions = api.buildBranchOptions("Z095", candidates, "Z095-3");
 assert.equal(branchOptions.currentSuffix, 3);
