@@ -717,8 +717,12 @@ assert.ok(popupExportUtils.includes('"productJsonWallMs"') && popupExportUtils.i
 assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を識別できること");
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
-assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧の比較取得を約1秒間隔に統一すること");
-assert.ok(contentScript.includes("const comparisonRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "商品一覧の取得失敗時は段階的にバックオフすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") &&
+  monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"),
+  "商品一覧の比較取得を従来どおり約1秒間隔に統一すること");
+assert.ok(contentScript.includes("collectionPollState.onFailure(error, Date.now(), pollingFailureDecision)") &&
+  monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]"),
+  "商品一覧の取得失敗時は既存network policyで段階的にバックオフすること");
 assert.ok(!contentScript.includes("nextCollectionPollAt = Date.now() + 5000"), "旧5秒間隔の比較取得を残さないこと");
 assert.ok(contentScript.includes('recordPageComparison("homepage", items)'), "トップページの初回検知を記録すること");
 assert.ok(contentScript.includes('recordPageComparison("collection", items, observedAt)'), "商品一覧の初回検知を記録すること");
