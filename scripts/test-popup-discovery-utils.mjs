@@ -56,6 +56,7 @@ assert.equal(api.resolveSeriesImage("A002", [{ code: "A002-1", parentCode: "A002
 const branchOptions = api.buildBranchOptions("Z095", candidates, "Z095-3");
 assert.equal(branchOptions.currentSuffix, 3);
 assert.equal(branchOptions.selectedValue, "3");
+assert.deepEqual(Array.from(branchOptions.usedNumbers), [1, 3]);
 assert.ok(!branchOptions.options.includes(1), "既存枝番は候補から除外する");
 assert.ok(branchOptions.options.includes(3), "編集中の枝番は再選択可能にする");
 
