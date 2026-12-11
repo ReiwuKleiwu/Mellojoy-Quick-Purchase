@@ -67,7 +67,7 @@
 
 1. P1-3: PR #193でin-flight overlapを再現。今回、取得完了済み・5秒以内のProduct JSONのみをbatch purchase開始時に新generationへ引き継ぐutilityとfixtureを追加。in-flight GETはmonitor gateがAbortし、別ownerのpurchase GETを共有しない。実利用での削減量はログ待ち。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
-3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
+3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
 5. AUD-002のPC別バックアップ・SHA-256・復元確認はユーザーのPC操作待ち。既存追跡データを先に削除・追跡解除しない。
 6. P2のObserver・監視通信・CPU最適化は変更前ベースラインを取得してから行う。
