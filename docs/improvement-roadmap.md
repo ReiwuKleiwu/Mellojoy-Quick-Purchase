@@ -553,3 +553,14 @@ npm run test:e2e
 - `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
 - `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証済み（PR #255）。
 - `validate.mjs`の検査グループ分割は評価済み。現状の検証入口・CI条件を維持する方が安全と判断し、不要な分割は行わない。
+
+
+## P0: Playwright Chromium E2E failure diagnostics
+
+- [x] On Chromium extension E2E failure, save screenshots for open pages and a Playwright Trace archive (trace.zip) using the existing offline-fixture browser context. Trace capture includes screenshots, DOM snapshots, and sources.
+- [x] Upload diagnostics from the Chromium E2E job only after failure; retain the artifact for 7 days. Successful runs do not upload diagnostic artifacts.
+- [x] Add a Node fixture test for diagnostic capture, including a screenshot failure that must not prevent Trace saving.
+- [ ] Confirm the first CI run produces a downloadable artifact on an intentionally failing diagnostic fixture or a naturally failing E2E run. Do not introduce a live-store request or order action to force a failure.
+- [ ] Review artifact contents and size after the first failure capture; adjust the 7-day retention or page-count bound only if evidence requires it.
+
+Safety: this changes test diagnostics and CI artifact handling only. The E2E continues to fulfill store-origin requests locally; no real cart, Checkout, order, or payment request is introduced. The diagnostic helper caps screenshots at eight open pages and reports capture errors without masking the original test failure.

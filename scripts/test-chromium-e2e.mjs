@@ -4,8 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { saveE2EDiagnostics } from "./e2e-diagnostics.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const diagnosticsDir = process.env.PLAYWRIGHT_DIAGNOSTICS_DIR || path.join(os.tmpdir(), "mellojoy-e2e-diagnostics");
+let traceStarted = false;
 const extensionDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mellojoy-e2e-")), "extension");
 const profileDir = path.join(path.dirname(extensionDir), "profile");
 fs.cpSync(path.join(root, "extension"), extensionDir, { recursive: true });
@@ -53,6 +56,9 @@ try {
       "--disable-dev-shm-usage"
     ]
   });
+
+  await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+  traceStarted = true;
 
   const workers = context.serviceWorkers();
   const serviceWorker = workers[0] || await context.waitForEvent("serviceworker", { timeout: 20000 });
@@ -640,6 +646,12 @@ try {
   console.log("- No order submission or payment request was made");
 } catch (error) {
   console.error("Chromium extension E2E: FAIL");
+  if (context && traceStarted) {
+    const diagnostics = await saveE2EDiagnostics(context, diagnosticsDir);
+    traceStarted = false;
+    for (const file of diagnostics.files) console.error("E2E diagnostic saved:", file);
+    for (const failure of diagnostics.errors) console.error("E2E diagnostic capture warning:", failure);
+  }
   console.error("Failure:", String(error?.stack || error));
   if (diagnosticPopup) {
     try {
@@ -670,6 +682,11 @@ try {
   }
   throw error;
 } finally {
+  if (context && traceStarted) {
+    try { await context.tracing.stop(); } catch (traceError) {
+      console.error("Could not stop Playwright trace:", String(traceError?.message || traceError));
+    }
+  }
   if (context) await context.close();
   fs.rmSync(path.dirname(extensionDir), { recursive: true, force: true });
 }

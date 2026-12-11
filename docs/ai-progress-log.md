@@ -1024,3 +1024,17 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - AUD-005 validate.mjs検査グループ分割の静的調査。
 - P2-2 / P2-3 / P1-3 / P1-4 / P1-5 / P1-7の実利用効果はユーザーPCの次回ログ待ち。
 - A041公式Variantデータ、AUD-002 PC別バックアップ作業はユーザー待ち。
+
+
+## 2026-12-12 Playwright E2E failure diagnostics
+
+### Scope
+- Dedicated branch: test/playwright-e2e-diagnostics, based on main 4689c61dc434103e5872251d1d3c3c993aa283c1.
+- Add failure-only screenshots (maximum eight open pages) and Playwright Trace (trace.zip) to the existing mocked Chromium extension E2E.
+- Add a helper fixture test proving that an individual screenshot failure does not prevent Trace saving.
+- Upload diagnostics only when the Chromium E2E job fails; retain for 7 days; missing files are ignored.
+### Safety
+- No extension purchase, cart, Checkout, monitoring, network, Storage, catalog, Variant, AUD, or performance metric behavior changes.
+- E2E store-origin traffic remains locally fulfilled; no real shop request, order submission, payment, or Discord webhook is introduced.
+### Verification
+- CI validation is pending on the dedicated PR. Record actual Validate / Chromium E2E results and artifact availability after GitHub Actions completes.
