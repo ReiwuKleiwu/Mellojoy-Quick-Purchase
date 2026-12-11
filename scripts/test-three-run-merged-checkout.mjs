@@ -44,7 +44,7 @@ const cartUtils = identityContext.MellojoyCartValidationUtils;
 function officialHandle(value) {
   const url = new URL(String(value || ""));
   assert.equal(url.origin, "https://www.mellojoyjapan.com", "product URL must remain on the official store");
-  const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+  const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
   assert.ok(match, "official product URL must contain a product handle");
   return decodeURIComponent(match[1]);
 }
