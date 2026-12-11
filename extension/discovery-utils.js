@@ -2,7 +2,7 @@
   "use strict";
   function normalizeName(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja")
-      .replace(/(?:^|\s)(?:A|D|Z)\d{3}(?:-\d{1,2})?(?=$|\s)/gi, " ")
+      .replace(/(?:^|\s)(?:A|B|D|Z)\d{3}(?:-\d{1,2})?(?=$|\s)/gi, " ")
       .replace(/[\s　·・‐‑–—:：,，.。()（）\[\]【】「」『』]/g, "");
   }
   function normalizeKeyword(value) {
