@@ -36,13 +36,14 @@ const executor = create({
   documentRef,
   locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
   performanceRef: { now: () => (perf += 4) },
-  now: () => epoch
+  now: () => (epoch += 10)
 });
 function documentRef() {}
 
 const input = {
   state: {}, clock: "12:00:00", session: { status: "idle" },
   pendingMutationObservedAt: 4900, pendingMutationRecordCount: 2,
+  pendingMutationTargetCount: 1, pendingMutationAddedNodeCount: 3,
   resetMutationState() { resets += 1; },
   consumeForce() { forceConsumes += 1; return true; }
 };
@@ -76,8 +77,16 @@ assert.deepEqual({ ...result.collectMetrics }, collectedMetrics, "Collectorの�
 assert.equal(result.force, true, "強制送信フラグを検知側へ渡す");
 assert.equal(result.withinWindow, true, "監視時間内判定を返す");
 assert.deepEqual({ ...result.domMutationMetrics }, {
-  domMutationObservedAt: 4900, domMutationToScanMs: 100, mutationRecordCount: 2
-}, "Mutation発生からスキャンまでの計測値を保持する");
+  domMutationObservedAt: 4900,
+  domScanStartedAt: 5010,
+  domScanCompletedAt: 5020,
+  domMutationToScanStartMs: 110,
+  domMutationToScanCompleteMs: 120,
+  domMutationToScanMs: 120,
+  mutationRecordCount: 2,
+  mutationTargetCount: 1,
+  mutationAddedNodeCount: 3
+}, "Mutation発生・scan開始・scan完了・対象件数を分離して計測する");
 
 let consumeAfterThrow = 0;
 const throwing = create({
