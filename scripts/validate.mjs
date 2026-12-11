@@ -737,8 +737,8 @@ assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "毎秒監視間隔を維持すること");
 assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
-assert.ok(contentScript.includes("nextPollAt = requestStartedAtEpoch + 1000"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
-assert.ok(contentScript.includes("nextCollectionPollAt = startedAtEpoch + 1000"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
 assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の古い監視分岐を残さないこと");
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
@@ -772,7 +772,7 @@ assert.ok(contentScript.includes('cache: "no-cache"'), "通常ページの条件
 assert.ok(contentScript.includes("new DOMParser().parseFromString"), "取得したHTMLをDOM解析して商品情報を照合すること");
 assert.ok(domProductCollectorScript.includes("root !== documentRef") && contentScript.includes("documentRef: document"), "取得HTML側は画面レイアウトに依存せず商品情報を判定すること");
 assert.ok(domProductCollectorScript.includes("card.textContent"), "取得HTMLからも商品カードのテキストを取得すること");
-assert.ok(contentScript.includes("const retryDelays = [1000, 2000, 4000, 8000, 15000, 30000]"), "失敗時に通信間隔を段階的に延ばすこと");
+assert.ok(monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]") && contentScript.includes("pollState.onFailure(error, Date.now(), pollingFailureDecision)"), "失敗時に通信間隔を段階的に延ばすこと");
 assert.ok(monitorNetworkUtils.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
 assert.ok(monitorNetworkUtils.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
 assert.ok(contentScript.includes("response.status") && contentScript.includes("responsePolicy.stop"), "HTTP状態に応じて監視を制御すること");
