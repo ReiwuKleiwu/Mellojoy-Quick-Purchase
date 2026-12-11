@@ -1051,3 +1051,12 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Main Run #2328 / `48898423283`: Validate / Chromium E2E / Package Extension all success.
 - Main ZIP artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
 - The failure-only upload step was skipped because E2E passed. The actual failure artifact is not yet observed; PR #262 tests genuine local Playwright PNG / Trace ZIP generation without forcing a failure in the main E2E.
+
+
+## 2026-12-12 PR #262 real Playwright Trace integration complete
+- PR #262 Squash Merge: `20faa9a674a88f3a7f2005a0185ebee550b8ab22`.
+- PR Run #2331 / `48898769394`: Validate / Chromium E2E success; real Playwright PNG / Trace ZIP fixture success; Package Extension skipped.
+- Branch Push Run #2330 / `48898755199`: Validate / Chromium E2E / Package Extension all success.
+- Main Run #2332 / `48899036886`: Validate / Chromium E2E / Package Extension all success.
+- Main v0.1.9 artifact: 159,061 bytes; SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
+- Verified actual Playwright PNG signature and ZIP Trace signature / non-empty archive with a local-only page. Failure-only Artifact upload remains unobserved because normal E2E passes; the workflow condition and retention are in place.
