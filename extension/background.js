@@ -446,7 +446,8 @@ let detectionQueue = Promise.resolve();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
-    communicationLogs.push({ ...entry, at: Date.now() });
+    const safeEntry = MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(entry);
+    communicationLogs.push({ ...safeEntry, at: Date.now() });
     await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
   });
   return communicationLogQueue;
@@ -459,7 +460,7 @@ function addPerformanceMetric(metrics) {
       "performanceMetricsSchemaVersion"
     ]);
     const next = MellojoyPerformanceLogUtils.appendMetric(storage, {
-      at: Date.now(), metrics: { ...metrics }
+      at: Date.now(), metrics: MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(metrics)
     });
     await chrome.storage.local.set(next);
   });

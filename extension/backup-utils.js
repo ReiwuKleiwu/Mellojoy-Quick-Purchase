@@ -31,6 +31,7 @@
     if (!logUtils?.sanitizeMetricEntries) return data;
     data.performanceMetrics = logUtils.sanitizeMetricEntries(data.performanceMetrics);
     data.criticalPerformanceMetrics = logUtils.sanitizeMetricEntries(data.criticalPerformanceMetrics);
+    data.communicationLogs = logUtils.sanitizeDiagnosticRecords(data.communicationLogs);
     return data;
   }
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {

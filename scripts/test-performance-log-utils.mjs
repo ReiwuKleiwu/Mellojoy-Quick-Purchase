@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { performance } from "node:perf_hooks";
 
-const context = { globalThis: null, JSON, Math, Number, String, Array, Object, Map, Set, RegExp, Error };
+const context = { globalThis: null, URL, JSON, Math, Number, String, Array, Object, Map, Set, RegExp, Error };
 context.globalThis = context;
 vm.runInNewContext(fs.readFileSync("extension/performance-log-utils.js", "utf8"), context);
 const api = context.MellojoyPerformanceLogUtils;
@@ -11,6 +11,36 @@ context.window = {};
 vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
 const backupApi = context.window.MellojoyBackupUtils;
 const metric = (at, metrics) => ({ at, metrics });
+
+const privacyText = api.sanitizeDiagnosticText(
+  "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook " +
+  "Cookie: private-cookie; Path=/ Authorization: Bearer private-bearer " +
+  "sessionId=private-session token=private-token person@example.invalid " +
+  "https://www.mellojoyjapan.com/checkouts/cn/private-checkout?token=private-query " +
+  "https://www.mellojoyjapan.com/products/a035.js?variant=123#private-fragment"
+);
+assert.ok(privacyText.includes("[redacted-webhook-url]"));
+assert.ok(privacyText.includes("Cookie=[redacted]"));
+assert.ok(privacyText.includes("Authorization=[redacted]"));
+assert.ok(privacyText.includes("sessionId=[redacted]"));
+assert.ok(privacyText.includes("token=[redacted]"));
+assert.ok(privacyText.includes("[redacted-email]"));
+assert.ok(privacyText.includes("https://www.mellojoyjapan.com/checkouts/[redacted]"));
+assert.ok(privacyText.includes("https://www.mellojoyjapan.com/products/a035.js"));
+assert.ok(!privacyText.includes("private-"));
+const privacyObject = api.sanitizeDiagnosticValue({
+  discordWebhookUrl: "private-webhook",
+  cookie: "private-cookie",
+  sessionId: "private-session",
+  nested: { responseBodyPreview: "private-body", authorization: "private-auth", message: "token=private-token" }
+});
+assert.equal(privacyObject.discordWebhookUrl, undefined);
+assert.equal(privacyObject.cookie, undefined);
+assert.equal(privacyObject.sessionId, undefined);
+assert.equal(privacyObject.nested.responseBodyPreview, undefined);
+assert.equal(privacyObject.nested.authorization, undefined);
+assert.ok(!JSON.stringify(privacyObject).includes("private-"));
+
 
 assert.equal(api.NORMAL_LIMIT, 20000);
 assert.equal(api.CRITICAL_LIMIT, 5000);
@@ -106,6 +136,50 @@ assert.equal(mockWrites, 1000, "本番保存関数が1,000件をstorageへ保存
 assert.equal(mockStore.performanceMetrics.length, 1000);
 assert.ok(storageDurationMs < 5000, "モックstorageを使った1,000件の保存を5秒以内に処理する（実測 " + storageDurationMs.toFixed(1) + "ms）");
 
+const privacyStore = {};
+const privacyChrome = { storage: { local: {
+  get: async keys => {
+    const list = Array.isArray(keys) ? keys : [keys];
+    return Object.fromEntries(list.map(key => [key, cloneStorageValue(privacyStore[key])]));
+  },
+  set: async values => { Object.assign(privacyStore, cloneStorageValue(values)); }
+} } };
+const communicationWriterStart = backgroundSource.indexOf("function addCommunicationLog(");
+const communicationWriterEnd = backgroundSource.indexOf("\nfunction addPerformanceMetric(", communicationWriterStart);
+assert.ok(communicationWriterStart >= 0 && communicationWriterEnd > communicationWriterStart,
+  "本番の通信ログ保存関数を抽出できる");
+const communicationWriterContext = {
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+};
+vm.runInNewContext(
+  "let communicationLogQueue = Promise.resolve();\n" +
+    backgroundSource.slice(communicationWriterStart, communicationWriterEnd),
+  communicationWriterContext
+);
+await communicationWriterContext.addCommunicationLog({
+  direction: "収集",
+  message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
+  sessionId: "private-session"
+});
+assert.ok(!JSON.stringify(privacyStore.communicationLogs).includes("private-"),
+  "本番の通信ログ保存直前に秘密情報をredactする");
+
+const privacyMetricWriterContext = {
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+};
+vm.runInNewContext(
+  "let communicationLogQueue = Promise.resolve();\n" +
+    backgroundSource.slice(metricWriterStart, metricWriterEnd),
+  privacyMetricWriterContext
+);
+await privacyMetricWriterContext.addPerformanceMetric({
+  source: "poll-html",
+  message: "Authorization: Bearer private-bearer token=private-token person@example.invalid",
+  cookie: "private-cookie"
+});
+assert.ok(!JSON.stringify(privacyStore.performanceMetrics).includes("private-"),
+  "本番の性能ログ保存直前に秘密情報をredactする");
+
 const backupNormal = api.trimBucket(
   Array.from({ length: api.NORMAL_LIMIT }, (_, i) => metric(i, { source: "poll-html", status: 200, fetchMs: 10, parseMs: 2, totalCount: 100 })),
   api.NORMAL_LIMIT, api.NORMAL_BYTE_LIMIT
@@ -124,7 +198,13 @@ const backupCritical = api.trimBucket(
 const backupEnvelope = backupApi.createBackupEnvelope({
   candidates: [{ code: "A035", name: "Mini Land" }],
   performanceMetrics: backupNormal,
-  criticalPerformanceMetrics: backupCritical
+  criticalPerformanceMetrics: backupCritical,
+  communicationLogs: [{
+    direction: "収集",
+    message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
+    authorization: "private-auth",
+    sessionId: "private-session"
+  }]
 });
 const backupMetric = backupEnvelope.data.criticalPerformanceMetrics[0].metrics;
 assert.equal(backupMetric.requestUrl, undefined, "バックアップから既存の生要求URLを除去する");
@@ -133,7 +213,12 @@ assert.equal(backupMetric.responseBodyPreview, undefined, "バックアップか
 assert.equal(backupMetric.errorMessage, undefined, "バックアップから既存の例外メッセージを除去する");
 assert.equal(backupMetric.diagnosticPrivacyRedacted, true);
 assert.ok(!JSON.stringify(backupEnvelope).includes("private"), "バックアップに旧診断の秘密値を含めない");
+assert.ok(!JSON.stringify(backupEnvelope.data.communicationLogs).includes("private-"),
+  "バックアップの通信ログからWebhook/Cookie/email/session情報をredactする");
+assert.equal(backupEnvelope.data.communicationLogs[0].authorization, undefined);
+assert.equal(backupEnvelope.data.communicationLogs[0].sessionId, undefined);
 const legacyBackupData = {
+  communicationLogs: [{ message: "Cookie: private-cookie https://discord.com/api/webhooks/123456789012345678/private-webhook" }],
   criticalPerformanceMetrics: [{
     at: 7, metrics: {
       source: "product-json-fetch", error: "HTTP 404",
@@ -148,10 +233,14 @@ const validatedBackup = backupApi.validateBackupEnvelope({
 assert.equal(validatedBackup.criticalPerformanceMetrics[0].metrics.requestUrl, undefined,
   "バックアップの検証・復元時も既存URLをredactする");
 assert.ok(!JSON.stringify(validatedBackup).includes("private"));
+assert.ok(!JSON.stringify(validatedBackup.communicationLogs).includes("private-"),
+  "バックアップ検証時も既存通信ログをredactする");
 const mergedBackup = backupApi.mergeBackupData({}, legacyBackupData);
 assert.equal(mergedBackup.criticalPerformanceMetrics[0].metrics.responseBodyPreview, undefined,
   "バックアップ統合時も既存本文をredactする");
 assert.ok(!JSON.stringify(mergedBackup).includes("private"));
+assert.ok(!JSON.stringify(mergedBackup.communicationLogs).includes("private-"),
+  "バックアップ統合時も既存通信ログをredactする");
 const backupBytes = Buffer.byteLength(JSON.stringify(backupEnvelope));
 assert.ok(backupBytes < 8 * 1024 * 1024, "上限内のログを含む代表バックアップが既存の8MB制限内に収まる（実測 " + backupBytes + " bytes）");
 

@@ -410,6 +410,7 @@ assert.ok(preflightScript.includes("requestUrl = new URL(requestPath, location.o
 assert.ok(preflightScript.includes("error?.name !== \"AbortError\" || error?.timedOut"), "親Abortによる正常キャンセルを診断エラーにせず、個別タイムアウトだけ記録すること");
 assert.ok(popupExportUtils.includes('"requestHostClass"') && popupExportUtils.includes('"responseBodyClass"') && popupExportUtils.includes('"responseBodyLength"') && !popupExportUtils.includes('"requestUrl"') && !popupExportUtils.includes('"responseBodyPreview"'), "計測CSVにProduct JSON診断の安全な分類値だけを含めること");
 assert.ok(performanceLogUtils.includes("sanitizeMetricEntries") && backupUtils.includes("sanitizePerformanceMetrics"), "JSON/CSV exportとbackupで既存Product JSON診断の生URL・本文・例外をredactすること");
+assert.ok(performanceLogUtils.includes("sanitizeDiagnosticText") && performanceLogUtils.includes("sanitizeDiagnosticValue") && background.includes("MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(entry)") && background.includes("MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(metrics)") && backupUtils.includes("sanitizeDiagnosticRecords"), "通信ログ・性能ログの保存とbackup export/import/mergeで共通の秘密情報redactionを行うこと");
 assert.ok(monitorNetworkUtils.includes("createRequestGate") && monitorNetworkUtils.includes("controller.abort()"), "監視通信ユーティリティが世代管理とAbortを提供すること");
 assert.ok(contentScript.includes("monitorRequestGate.begin()") && contentScript.includes("invalidateMonitorRequests()"), "監視リクエストを世代単位で開始・中断すること");
 assert.ok(contentScript.includes("if (request.isInvalidated()) return;"), "監視中断を通常の通信失敗として数えないこと");
