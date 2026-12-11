@@ -27,6 +27,16 @@ assert.equal(utils.isPurchaseInProgress({ status: "idle" }), false, "idleは購�
 assert.equal(utils.isMonitoringActive({ enabled: false, purchaseSession: { status: "idle" } }, "12:30:00"),
   false, "無効・時間外・待機中は監視停止");
 
+assert.equal(utils.isMonitorablePage("/", "idle"), true, "トップページは監視対象");
+assert.equal(utils.isMonitorablePage("/products/example", "opening-product"), true,
+  "購入セッションで開いた商品ページは監視対象");
+assert.equal(utils.isMonitorablePage("/products/example", "idle"), false,
+  "通常の商品ページは監視対象外");
+assert.equal(utils.isMonitorablePage("/collections/all", "opening-product"), false,
+  "コレクションページは監視対象外");
+assert.equal(utils.isMonitorablePage("/checkout", "opening-product"), false,
+  "Checkoutページは監視対象外");
+
 const scheduled = [];
 const cleared = [];
 let nextId = 1;
