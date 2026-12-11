@@ -29,8 +29,8 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonSnapshotStorageWriteMs: 2, productJsonSnapshotBackgroundMs: 5,
     productJsonInFlightHandoffCount: 1,
     productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
-    productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
-    productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true,
+    productJsonRawImageValueTypes: "string", productJsonRawImageUrlFormats: "absolute-https", productJsonRawImageHosts: "cdn.shopify.com",
+    productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true, productJsonRawFeaturedImageFormat: "absolute-https",
     productJsonRawFeaturedImageHost: "cdn.shopify.com", productJsonNormalizedImagesCount: 2,
     productJsonNormalizedFeaturedImagePresent: true, productJsonSnapshotSaveConfirmed: true,
     productJsonSanitizedImagesCount: 2, productJsonSanitizedFeaturedImagePresent: true,
@@ -49,6 +49,8 @@ assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].incl
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonRawImageValueTypes") &&
+  performanceRows[0].includes("productJsonRawImageUrlFormats") &&
+  performanceRows[0].includes("productJsonRawFeaturedImageFormat") &&
   performanceRows[0].includes("productJsonRawImageHosts") &&
   performanceRows[0].includes("productJsonRawFeaturedImagePresent") &&
   performanceRows[0].includes("productJsonNormalizedImagesCount") &&
@@ -130,6 +132,8 @@ for (const [field, expected] of Object.entries({
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesFieldType")], "array");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesCount")], "2");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageValueTypes")], "string");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageUrlFormats")], "absolute-https");
+assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawFeaturedImageFormat")], "absolute-https");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageHosts")], "cdn.shopify.com");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawFeaturedImagePresent")], "true");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonNormalizedImagesCount")], "2");
