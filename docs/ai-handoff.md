@@ -192,3 +192,16 @@
 - A041公式Variant照合: 公式データ待ち。未確認・購入対象外を維持。
 - AUD-002既存ログ保全: PC別バックアップ・SHA-256・復元確認のユーザーPC作業待ち。既存データは削除・追跡解除しない。
 - 実機利用ログが必要な性能・Checkout・画像・handoff効果判定: ユーザーPCの最新0.1.9 build利用後まで保留。
+
+
+## 2026-12-12 Playwright E2E failure diagnostics (PR in progress)
+
+- Current main baseline for this task: 4689c61dc434103e5872251d1d3c3c993aa283c1.
+- Dedicated branch: test/playwright-e2e-diagnostics.
+- Add failure-only screenshots for up to eight open E2E pages and Playwright Trace (trace.zip, screenshots / DOM snapshots / sources).
+- GitHub Actions uploads the diagnostics only when the Chromium E2E job fails; artifact retention is 7 days and missing artifacts are ignored so the upload step does not replace the original test result.
+- Add scripts/test-e2e-diagnostics.mjs to verify screenshot failure isolation and Trace saving using local fake pages/filesystem. No live store, cart, Checkout, order, payment, or Discord endpoint is contacted.
+- Purchase logic, product catalog, Variant mappings, AUD logs, performance CSV schema, and Storage schema are unchanged.
+- CI validation and PR review are pending. Do not describe the implementation as merged until the PR checks and main verification complete.
+
+- PR #261 Run #2325 (`48897976620`): Validate success; Chromium E2E success; diagnostics helper fixture success; Package Extension skipped as expected for pull_request. Failure-only upload step skipped because E2E passed. No intentional failure was injected; artifact contents/size remain unverified until a naturally occurring failure or separately approved isolated failure-path exercise.
