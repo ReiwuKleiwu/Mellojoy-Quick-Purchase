@@ -1,13 +1,37 @@
 # AI shared handoff
 
-最終更新: 2026-12-11  
+最終更新: 2026-12-12  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 2026-12-12 Playwright E2E diagnostics current status
+
+### Main / latest CI
+- Latest main: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`.
+- Main Run #2349 / `48901077264`: Validate / Chromium E2E / Package Extension all success.
+- Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `9f2a2bca313ea4ba65d45f96288b36c86c79ef758f6f78294bd090d0c7946658`.
+
+### P0 — Playwright E2E diagnostics
+- PR #264 `test: classify Playwright E2E failures`: Squash Merge `ac085c41d9b567d11c73e50d21cc9850e56a6fc3`. Adds stable failure-stage categories/codes for service-worker startup, popup initialization, Variant identity, Product JSON network, cart verification, Checkout navigation, product detection, and generic communication. Unknown signatures remain `E2E_UNKNOWN`; classification is diagnostic indexing, not a root-cause replacement.
+- PR #264 CI: branch Run #2338 / `48900094129` all success; PR Run #2339 / `48900099915` Validate and Chromium E2E success, Package Extension skipped as expected; main Run #2340 / `48900294161` all success.
+- PR #265 `test: assert detection-to-Product-JSON E2E timing`: Squash Merge `07bf7f384581921103260e3fd0e6d60cd08f0d48`. E2E now reads the persisted critical `purchase-flow` metric and asserts detection-to-JSON start latency, Product JSON wall / total / max duration, request / retry counts, pre-cart readiness, and cart-add duration. No production timing implementation or log schema was changed.
+- PR #265 CI: branch Run #2343 / `48900477993` all success; PR Run #2344 / `48900507927` Validate and Chromium E2E success, Package Extension skipped as expected; main Run #2345 / `48900697939` all success. Additional main-base Run #2346 / `48900832001` all success.
+
+### P1 — Self-hosted Windows Chrome
+- PR #266 `test: add manual Windows Chrome E2E workflow`: Squash Merge `33fe3b80412749630c471af02d4b5b5ddf2dd05d`.
+- Adds `.github/workflows/self-hosted-chromium-e2e.yml`, manual-only, using existing labels `[self-hosted, Windows, X64, mellojoy-ci]`, installed Google Chrome stable (`PLAYWRIGHT_CHANNEL=chrome`), existing offline-fixture E2E, and failure-only diagnostic artifact (7-day retention). Normal Ubuntu CI continues to use pinned Playwright Chromium.
+- PR #266 CI: branch Run #2347 / `48900859039` all success; PR Run #2348 / `48900866006` Validate and Chromium E2E success, Package Extension skipped as expected; main Run #2349 / `48901077264` all success. The manual Windows workflow itself has **not** been run.
+- User action required: keep the existing Windows self-hosted runner process active in an interactive desktop session, then manually run **Actions → Self-hosted Windows Chrome E2E → Run workflow**. This is needed to verify installed Chrome and the Windows desktop session. Do not treat the Linux Chromium E2E as Windows Chrome verification.
+
+### Safety / scope
+- No production purchase code, cart / Checkout / order handling, catalog, Variant mapping, Storage schema, AUD records, or performance-log schema changed in PRs #264–#266.
+- Existing Mellojoy-origin E2E requests remain locally fulfilled by Playwright; order submission remains asserted to be zero.
+- P1-2 Service Worker termination/restart and persisted-state recovery tests are not started. Start after the first Windows Chrome run is verified.
+
 ## 最新main・CI
 
-- 最新main: `5ae5a89665ea8db01d737becd391e87537174b1f`（PR #240 P2-3計測分解 Squash Merge後）。
+- 最新main: `33fe3b80412749630c471af02d4b5b5ddf2dd05d`（PR #266 P1-1 Self-hosted Windows Chrome E2E workflow Squash Merge後）。
 - PR #206〜#215はSquash Merge済み。PR #214でB002登録、PR #215でP1-2完了とP1-3残課題をロードマップへ反映。#200・#202は重複差分として未マージでクローズ。
 - PR #201 merge commit: `1dc123b32741ce9ce811857878d8579af37dc61c`。
 - PR #203 docs-only merge commit: `37392ccb761c5d3e3d0dbe658012fbe023ed9b79`。

@@ -1060,3 +1060,38 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Main Run #2332 / `48899036886`: Validate / Chromium E2E / Package Extension all success.
 - Main v0.1.9 artifact: 159,061 bytes; SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
 - Verified actual Playwright PNG signature and ZIP Trace signature / non-empty archive with a local-only page. Failure-only Artifact upload remains unobserved because normal E2E passes; the workflow condition and retention are in place.
+
+
+## 2026-12-12 — Playwright E2E diagnostics P0-1 / P0-2 and P1-1 workflow
+
+担当: ChatGPT  
+状態: PR #264 / #265 / #266 Squash Merge済み。P1-1 Windows実機runのみユーザー操作待ち。
+
+### 実施済み・変更
+- PR #264: `scripts/e2e-failure-classifier.mjs` と専用テストを追加。E2E失敗時に安定category/codeを元のエラー・stack・Traceと併記する。Validate workflowのChromium E2E jobで単体テストを実行。
+- PR #265: 既存offline fixture E2Eでcritical `purchase-flow` performance metricを読み、detectionObservedAtを起点にProduct JSON開始遅延、JSON wall / total / max duration、request / retry count、pre-cart readiness、cart-add durationをassertする。production timing code・Storage schema・AUD・performance log schemaは変更しない。
+- PR #266: manual-only `.github/workflows/self-hosted-chromium-e2e.yml` を追加。既存Self-hosted Windows runner labelsを使い、installed Google Chrome stableで同じmock-only E2Eを実行する。通常Ubuntu CIはPlaywright pinned Chromiumのまま。失敗時だけscreenshots / Traceを7日保持する。
+- Roadmapに4段階（P0 failure classification / P0 detection-to-JSON timing / P1 Windows Chrome / P1 Service Worker recovery）を追記。
+
+### PR / main反映
+- PR #264: head `dd87ed57f3a962e1578cdae0eb921977ae71670b`; merge `ac085c41d9b567d11c73e50d21cc9850e56a6fc3`.
+- PR #265: head `cd04740b49a3eb979524e1832b4c84a99900f95a`; merge `07bf7f384581921103260e3fd0e6d60cd08f0d48`.
+- PR #266: head `492a88f86d57343b5fc1da373ea47b96cc66e4a3`; merge `33fe3b80412749630c471af02d4b5b5ddf2dd05d`.
+- Latest main Run #2349 / `48901077264`: Validate / Chromium E2E / Package Extension all success.
+- Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `9f2a2bca313ea4ba65d45f96288b36c86c79ef758f6f78294bd090d0c7946658`.
+
+### CI detail
+- PR #264: Run #2338 / `48900094129` push all success; Run #2339 / `48900099915` PR Validate / Chromium E2E success, Package Extension skipped; Run #2340 / `48900294161` main all success.
+- PR #265: Run #2343 / `48900477993` push all success; Run #2344 / `48900507927` PR Validate / Chromium E2E success, Package Extension skipped; Run #2345 / `48900697939` main all success; Run #2346 / `48900832001` all success.
+- PR #266: Run #2347 / `48900859039` push all success; Run #2348 / `48900866006` PR Validate / Chromium E2E success, Package Extension skipped; Run #2349 / `48901077264` main all success.
+- Failure-only diagnostic upload was skipped on passing E2E runs, as designed. No failure was forced.
+
+### 未実施・ユーザー作業待ち
+- Manual Windows Chrome workflow has not been dispatched. The workflow requires the existing self-hosted runner to be online in an interactive desktop session.
+- User should start / keep active the existing runner process and manually execute **Actions → Self-hosted Windows Chrome E2E → Run workflow**. This verifies installed Google Chrome stable and Windows session compatibility.
+- P1-2 Service Worker termination/restart, persisted-state recovery, generation ownership, and duplicate-action E2E remains not started; sequence it after Windows Chrome run.
+- No real store cart, Checkout, order, payment, or Discord request was used. Product purchase logic, catalog, Variant mappings, Storage, AUD, and performance schemas were not modified.
+
+### ChatGPT independent review
+- PR diffs and related E2E / workflow files were inspected independently. Classification remains a stage/signature index; original assertion, stack, screenshots, Trace, and existing AUD diagnostics remain authoritative.
+- PRs were merged only after PR checks passed and main verification succeeded.
