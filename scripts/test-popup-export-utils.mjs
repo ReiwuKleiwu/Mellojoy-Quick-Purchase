@@ -20,6 +20,13 @@ const performanceCsv = utils.buildPerformanceCsv([{
     domMutationToScanStartMs: 110, domMutationToScanCompleteMs: 120,
     domMutationToScanMs: 120, domMutationToDetectionDispatchMs: 1100,
     mutationRecordCount: 2, mutationTargetCount: 1, mutationAddedNodeCount: 3,
+    duplicateSuppressedCount: 1, detectionDispatchAttemptCount: 3,
+    productJsonRequestCount: 1, productJsonRetryCount: 0, productJsonHttpStatus: 200,
+    productJsonFetchMs: 12, productJsonBodyReadParseMs: 4, productJsonSnapshotBuildMs: 2,
+    productJsonImageAuditMs: 1, productJsonSnapshotSaveRoundTripMs: 6, productJsonTotalMs: 25,
+    productJsonSnapshotQueueWaitMs: 1, productJsonSnapshotStorageReadMs: 1,
+    productJsonSnapshotSanitizeMs: 0.5, productJsonSnapshotMergeMs: 0.5,
+    productJsonSnapshotStorageWriteMs: 2, productJsonSnapshotBackgroundMs: 5,
     productJsonInFlightHandoffCount: 1,
     productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
     productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
@@ -51,7 +58,14 @@ assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].incl
 for (const field of [
   "domMutationObservedAt", "domScanStartedAt", "domScanCompletedAt",
   "domMutationToScanStartMs", "domMutationToScanCompleteMs", "domMutationToScanMs",
-  "domMutationToDetectionDispatchMs", "mutationRecordCount", "mutationTargetCount", "mutationAddedNodeCount"
+  "domMutationToDetectionDispatchMs", "mutationRecordCount", "mutationTargetCount", "mutationAddedNodeCount",
+  "duplicateSuppressedCount", "detectionDispatchAttemptCount",
+  "productJsonRequestCount", "productJsonRetryCount", "productJsonHttpStatus",
+  "productJsonFetchMs", "productJsonBodyReadParseMs", "productJsonSnapshotBuildMs",
+  "productJsonImageAuditMs", "productJsonSnapshotSaveRoundTripMs", "productJsonTotalMs",
+  "productJsonSnapshotQueueWaitMs", "productJsonSnapshotStorageReadMs",
+  "productJsonSnapshotSanitizeMs", "productJsonSnapshotMergeMs",
+  "productJsonSnapshotStorageWriteMs", "productJsonSnapshotBackgroundMs"
 ]) {
   assert.ok(performanceRows[0].includes(field), field + "を性能CSVへ出力する");
 }
@@ -94,7 +108,15 @@ for (const [field, expected] of Object.entries({
   domMutationObservedAt: "4900", domScanStartedAt: "5010", domScanCompletedAt: "5020",
   domMutationToScanStartMs: "110", domMutationToScanCompleteMs: "120",
   domMutationToScanMs: "120", domMutationToDetectionDispatchMs: "1100",
-  mutationRecordCount: "2", mutationTargetCount: "1", mutationAddedNodeCount: "3"
+  mutationRecordCount: "2", mutationTargetCount: "1", mutationAddedNodeCount: "3",
+  duplicateSuppressedCount: "1", detectionDispatchAttemptCount: "3",
+  productJsonRequestCount: "1", productJsonHttpStatus: "200",
+  productJsonFetchMs: "12", productJsonBodyReadParseMs: "4",
+  productJsonSnapshotBuildMs: "2", productJsonImageAuditMs: "1",
+  productJsonSnapshotSaveRoundTripMs: "6", productJsonTotalMs: "25",
+  productJsonSnapshotQueueWaitMs: "1", productJsonSnapshotStorageReadMs: "1",
+  productJsonSnapshotSanitizeMs: "0.5", productJsonSnapshotMergeMs: "0.5",
+  productJsonSnapshotStorageWriteMs: "2", productJsonSnapshotBackgroundMs: "5"
 })) {
   assert.equal(checkoutValues[checkoutColumns.indexOf(field)], expected, field + "をCSVへ出力する");
 }
