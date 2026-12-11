@@ -26,6 +26,7 @@
       "complete";
     return {
       queueMeasurementStatus,
+      queueTimingClock: queueMeasurementStatus === "complete" ? "performance.now" : "unavailable",
       queueWaitMs: queueMeasurementStatus === "complete" ? queueWaitMonotonicMs : null,
       checkoutReadyAfterQueueMs: queueReleasedAt !== null
         ? checkoutReadyAfterQueueMonotonicMs : null,
