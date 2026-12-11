@@ -369,7 +369,7 @@ npm run test:e2e
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
 2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
 3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
-4. **P1-2はPR #197 / #199 / #201までmain反映済み。** ViewModel・candidate preparation・DOM UIを分離。次の小PRで `shopify-url-utils.js` に商品Handle解析とShopify Ajax path生成を分離し、Content Script / Preflightの両方から利用する。Manifest依存順・A035日本語Handle・locale root・既存batch communication fixtureを検証し、通信・購入処理の動作は変えない。
+4. **P1-2はPR #197 / #199 / #201 / #204までmain反映済み。** ViewModel・candidate preparation・DOM UIに加え、PR #204でShopify URL純粋utilityを分離。Content Script / Preflightの両方から利用し、Manifest依存順・A035日本語Handle・locale root・batch communication / manual cancel fixtureを検証。main Run #1538のValidate / Chromium E2E / Package Extension成功。次はContent Script監視制御／DOM collector呼び出し境界を小さく調査する。
 5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
@@ -385,4 +385,12 @@ npm run test:e2e
 - ManifestでutilityをPreflight / Content Scriptより前にロード。ValidateとManifest dependency testに読み込み順を追加。
 - A035日本語Handle、URL拒否条件、Ajax root正規化、既存HTTP 404 fixture、batch communication fixtureを更新。
 - 監視周期、MutationObserver、Product JSON fetch / retry / abort、在庫鮮度、Variant照合、cart/add.js POST、Checkout遷移、Storage、カタログ・画像・Variant ID・既存backupは変更しない。
-- PR / CI未完了のためmain反映・ZIP更新は未実施。CI結果と差分レビュー後に判断する。
+- PR #204はSquash Merge済み。main SHA `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。main Run #1538の3ジョブ成功。ZIP artifact `Mellojoy-Quick-Purchase-0.1.7`（146,314 bytes、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`）を取得し、ZIP整合性・Manifest・utility同梱を確認。
+
+
+### PR #204 完了（2026-12-11）
+
+- Squash Merge: `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。
+- main Run #1538: Validate / Chromium E2E / Package Extension success。
+- Artifact: `Mellojoy-Quick-Purchase-0.1.7`、146,314 bytes、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`。ZIP test成功。
+- 次のP1-2はContent Script監視制御／DOM collector境界の静的処理を候補にする。監視間隔・generation・Abort・購入状態所有権を変えない。

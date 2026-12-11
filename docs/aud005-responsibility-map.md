@@ -98,3 +98,14 @@
 - Manifest：utilityをContent Script群内でPreflight / content.jsより前にロードする。
 - 受け入れ条件：A035日本語Handle・不正URL拒否・locale root・invalid root fallback・A035 404 fixture・batch communication mock・Manifest dependency test・Validate・Chromium E2E。
 - 監視、Product JSON通信、generation / cancellation、在庫・Variant照合、cart/add.js POST、Checkout、Storage ownershipはこの分離PRの変更対象外。
+
+
+## 2026-12-11 PR #204 Shopify URL utility分離（main反映済み）
+
+- `extension/shopify-url-utils.js`：公式商品Handle解析とShopify Ajax path生成のみ。DOM、Storage、fetch、AbortController、purchaseSession、カートPOSTなし。
+- Content Script：既存関数名のwrapperを維持し、Shopify `routes.root`を呼び出し時にutilityへ渡す。
+- Batch Preflight：既存引数契約を維持し、Content Scriptからwrapperを受け取る。
+- Manifest：utilityをPreflight / content.jsより前にロード。
+- PR #204 merge commit `b17e91e00b6accba6c8077a4fdcd2a8587efa6a8`。PR Validate / Chromium E2E成功、main Run #1538の3ジョブ成功。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7` 146,314 bytes、SHA-256 `bfbc3b33a045725f88524e06eed8ff7fbcd2942b877910a8bada33668532923d`、ZIP test成功。
+- 次の責務分離候補はContent Script監視制御／DOM collector呼び出し境界。monitor interval、MutationObserver、generation、Abort、購入状態所有権は維持。
