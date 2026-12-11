@@ -95,7 +95,7 @@ for (const count of [0, 1, 40, 41, 200]) {
   const subset = benchmarkDiscoveries.slice(0, count);
   const indexed = view.buildDiscoveryListViewModel(subset, benchmarkCandidates, utils);
   const baseline = buildBaselineList(subset, benchmarkCandidates);
-  assert.deepEqual(indexed.items.map(entry => [entry.item.code, entry.viewModel.evidenceRisk]),
+  assert.deepEqual(Array.from(indexed.items, entry => [entry.item.code, entry.viewModel.evidenceRisk]),
     baseline.items.map(entry => [entry.item.code, entry.viewModel.evidenceRisk]),
     count + " candidates: indexed ranking must match the original full-scan ranking");
   assert.deepEqual(JSON.parse(JSON.stringify(indexed.counts)), JSON.parse(JSON.stringify(baseline.counts)),
