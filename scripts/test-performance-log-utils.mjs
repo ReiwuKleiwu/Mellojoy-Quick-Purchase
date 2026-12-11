@@ -145,14 +145,14 @@ const privacyChrome = { storage: { local: {
   set: async values => { Object.assign(privacyStore, cloneStorageValue(values)); }
 } } };
 const communicationWriterStart = backgroundSource.indexOf("function addCommunicationLog(");
-const communicationWriterEnd = backgroundSource.indexOf("\\nfunction addPerformanceMetric(", communicationWriterStart);
+const communicationWriterEnd = backgroundSource.indexOf("\nfunction addPerformanceMetric(", communicationWriterStart);
 assert.ok(communicationWriterStart >= 0 && communicationWriterEnd > communicationWriterStart,
   "本番の通信ログ保存関数を抽出できる");
 const communicationWriterContext = {
   chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
 };
 vm.runInNewContext(
-  "let communicationLogQueue = Promise.resolve();\\n" +
+  "let communicationLogQueue = Promise.resolve();\n" +
     backgroundSource.slice(communicationWriterStart, communicationWriterEnd),
   communicationWriterContext
 );
@@ -168,7 +168,7 @@ const privacyMetricWriterContext = {
   chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
 };
 vm.runInNewContext(
-  "let communicationLogQueue = Promise.resolve();\\n" +
+  "let communicationLogQueue = Promise.resolve();\n" +
     backgroundSource.slice(metricWriterStart, metricWriterEnd),
   privacyMetricWriterContext
 );
