@@ -102,11 +102,35 @@ for (const code of mergedCodes) {
   });
 }
 
-assert.equal(ready.length, 11, "only 11 observed products with complete strict identity data may enter the virtual in-stock flow");
-assert.equal(blocked.length, 14, "incomplete or unmapped products must fail closed");
-assert.ok(blocked.some(item => item.reasons.includes("catalog-entry-missing")), "unknown catalog codes must be blocked");
-assert.ok(blocked.some(item => item.reasons.includes("variant-id-missing")), "missing Variant IDs must be blocked");
-assert.ok(blocked.some(item => item.reasons.includes("product-url-missing")), "missing official product URLs must be blocked");
+assert.equal(ready.length, 11, "11 raw observed codes directly match complete catalog identity records in the pre-recovery baseline");
+assert.equal(blocked.length, 14, "14 raw observed code labels lack a direct purchase-ready catalog match; this is not 14 purchasable products");
+assert.ok(blocked.some(item => item.reasons.includes("catalog-entry-missing")), "unknown catalog code labels must be classified");
+assert.ok(blocked.some(item => item.reasons.includes("variant-id-missing")), "missing Variant IDs must be classified");
+assert.ok(blocked.some(item => item.reasons.includes("product-url-missing")), "missing official product URLs must be classified");
+
+const parentCodes = new Set(catalog.filter(item => item.parentCode).map(item => item.parentCode));
+const seriesParentCodes = blocked.filter(item => parentCodes.has(item.code)).map(item => item.code).sort();
+const heldCodes = blocked.filter(item => item.code === "A041").map(item => item.code);
+const retiredCodes = blocked.filter(item => item.code === "Z072-5").map(item => item.code);
+const standaloneRecoveryCodes = blocked
+  .filter(item => !parentCodes.has(item.code) && item.code !== "A041" && item.code !== "Z072-5")
+  .map(item => item.code).sort();
+const identityRecoveryTargets = [
+  "A028", "A032", "A036", "A038", "Z002", "Z048-8", "Z072-13",
+  "Z001-1", "Z001-2", "Z001-3", "Z001-4", "Z001-5", "Z001-6",
+  "Z078-1", "Z078-2", "Z078-3", "Z079-3", "Z079-4"
+];
+const leafIdentityRecoveryTargets = identityRecoveryTargets.filter(code => {
+  const item = byCode.get(code);
+  return !item || !Number.isSafeInteger(Number(item.variantId)) || !item.productUrl || !item.officialTitle;
+});
+assert.deepEqual(seriesParentCodes, ["Z001", "Z078", "Z079", "Z087", "Z089"],
+  "five observed parent labels must be evaluated through their purchasable child Variants");
+assert.deepEqual(heldCodes, ["A041"], "A041 remains a held code, not a recovery candidate");
+assert.deepEqual(retiredCodes, ["Z072-5"], "retired Z072-5 must not be reintroduced");
+assert.equal(standaloneRecoveryCodes.length, 7, "seven standalone codes need identity recovery");
+assert.equal(leafIdentityRecoveryTargets.length, 18,
+  "the correct actionable recovery scope is 7 standalone records plus 11 child Variant records");
 
 const groups = [];
 for (let offset = 0; offset < ready.length; offset += 3) {
@@ -291,7 +315,7 @@ assert.equal(snapshotFeaturedImageCount, 0, "source Product JSON snapshots conta
 
 console.log("Three-run merged in-stock simulation passed.");
 console.log("Runs: " + runs.map(run => run.recordCount).join(" + ") + " = " + runs.reduce((sum, run) => sum + run.recordCount, 0) + " records");
-console.log("Performance logs: 11,246 records / 25 product codes; catalog-backed strict-ready: " + ready.length + "; fail-closed: " + blocked.length);
+console.log("Performance logs: 11,246 records / 25 product codes; direct strict-ready labels: " + ready.length + "; raw labels without direct match: " + blocked.length + "; series parents: " + seriesParentCodes.length + "; actionable identity recovery targets: " + leafIdentityRecoveryTargets.length + "; held: A041; retired: Z072-5.");
 console.log("Product JSON snapshots: 65 product entries / 103 versions / 26 merged handles / 40 unique Variant IDs; virtual all-in-stock Variants with official URL: " + virtualVariantCandidates.length + " across " + snapshotCartGroups.length + " cart groups.");
 console.log("Missing official URL: " + productsBlockedForMissingUrl.length + " product / " + productsBlockedForMissingUrl.reduce((sum, item) => sum + (item.version.variants || []).length, 0) + " Variants fail-closed.");
 console.log("Snapshot image URLs: " + snapshotImageCount + "; featured image URLs: " + snapshotFeaturedImageCount + ".");
