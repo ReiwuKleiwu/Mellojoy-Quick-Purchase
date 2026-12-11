@@ -67,6 +67,15 @@ const untrustedImageSnapshot = api.buildSnapshot(untrustedImageProduct, {
 });
 assert.equal(untrustedImageSnapshot.images.length, 0, "外部host・HTTP画像は引き続き拒否する");
 assert.equal(untrustedImageSnapshot.featuredImage, "", "外部featured imageは拒否する");
+const unsafePortProduct = {
+  ...product, images: ["https://cdn.shopify.com:8443/s/files/1/nonstandard-port.jpg"],
+  featured_image: "https://user@cdn.shopify.com/s/files/1/credential.jpg"
+};
+const unsafePortSnapshot = api.buildSnapshot(unsafePortProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1009
+});
+assert.equal(unsafePortSnapshot.images.length, 0, "非標準portの画像URLは拒否する");
+assert.equal(unsafePortSnapshot.featuredImage, "", "認証情報付き画像URLは拒否する");
 const objectImageProduct = { ...product, images: [{ src: "https://cdn.shopify.com/s/files/1/object.jpg" }],
   featured_image: { src: "https://cdn.shopify.com/s/files/1/object-featured.jpg" } };
 const objectImageSnapshot = api.buildSnapshot(objectImageProduct, {
@@ -81,6 +90,35 @@ assert.equal(objectImageAudit.productJsonNormalizedImagesCount, 1,
 assert.equal(objectImageAudit.productJsonNormalizedFeaturedImagePresent, true);
 assert.equal(objectImageSnapshot.images[0], "https://cdn.shopify.com/s/files/1/object.jpg");
 assert.equal(objectImageSnapshot.featuredImage, "https://cdn.shopify.com/s/files/1/object-featured.jpg");
+
+const objectVariantsProduct = {
+  ...product,
+  images: [
+    { url: "//cdn.shopify.com/s/files/1/object-url.jpg" },
+    { originalSrc: "https://cdn.shopify.com/s/files/1/object-original-src.jpg" },
+    { original_src: "/cdn/shop/files/object-original-src.jpg" }
+  ],
+  featured_image: { original_src: "/cdn/shop/files/object-featured.jpg" }
+};
+const objectVariantsSnapshot = api.buildSnapshot(objectVariantsProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1007
+});
+assert.deepEqual(Array.from(objectVariantsSnapshot.images), [
+  "https://cdn.shopify.com/s/files/1/object-url.jpg",
+  "https://cdn.shopify.com/s/files/1/object-original-src.jpg",
+  "https://www.mellojoyjapan.com/cdn/shop/files/object-original-src.jpg"
+]);
+assert.equal(objectVariantsSnapshot.featuredImage,
+  "https://www.mellojoyjapan.com/cdn/shop/files/object-featured.jpg");
+
+const relativePathProduct = {
+  ...product, images: ["images/relative.jpg"], featured_image: "images/relative-featured.jpg"
+};
+const relativePathSnapshot = api.buildSnapshot(relativePathProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1008
+});
+assert.equal(relativePathSnapshot.images[0], "https://www.mellojoyjapan.com/images/relative.jpg");
+assert.equal(api.inspectImageFields(relativePathProduct, relativePathSnapshot).productJsonRawImageUrlFormats, "relative-path");
 const emptyImageProduct = { ...product, images: [], featured_image: null };
 const emptyImageSnapshot = api.buildSnapshot(emptyImageProduct, {
   handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1002
