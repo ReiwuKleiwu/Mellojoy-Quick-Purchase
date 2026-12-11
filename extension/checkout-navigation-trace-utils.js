@@ -9,6 +9,16 @@
       path === "/" ? "home" : "other";
     return { hostClass, routeClass };
   }
+  function buildNavigationTraceEvent(type, details = {}, extra = {}) {
+    const source = details && typeof details === "object" ? details : {};
+    const location = classifyNavigationUrl(source.url || source.redirectUrl || "");
+    return {
+      type,
+      ...location,
+      observedAt: Number(source.timeStamp) || Date.now(),
+      ...(extra && typeof extra === "object" ? extra : {})
+    };
+  }
   function appendNavigationTrace(entries, event, limit = 40) {
     const next = [...(Array.isArray(entries) ? entries : []), event];
     return next.slice(-Math.max(1, Math.min(100, Number(limit) || 40)));
@@ -34,6 +44,6 @@
     });
   }
   globalThis.MellojoyCheckoutNavigationTraceUtils = Object.freeze({
-    classifyNavigationUrl, appendNavigationTrace, sanitizeCheckoutProgressDiagnostics
+    classifyNavigationUrl, buildNavigationTraceEvent, appendNavigationTrace, sanitizeCheckoutProgressDiagnostics
   });
 })();
