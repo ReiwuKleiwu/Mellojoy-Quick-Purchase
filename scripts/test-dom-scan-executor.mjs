@@ -82,6 +82,7 @@ assert.deepEqual({ ...result.domMutationMetrics }, {
 let consumeAfterThrow = 0;
 const throwing = create({
   isMonitoringActive: () => true, isWithinMonitoringWindow: () => true, isOwner: () => true,
+  isMonitorablePage,
   collect() { throw new Error("collector failed"); }, documentRef,
   locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
   performanceRef: { now: () => 1 }
