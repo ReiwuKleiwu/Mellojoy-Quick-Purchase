@@ -6,7 +6,7 @@
     function begin(expectedGeneration, options = {}) {
       if (expectedGeneration !== undefined && expectedGeneration !== generation) return null;
       const entry = {
-        generation, kind: String(options.kind || ""),
+        generation, kind: String(options.kind || ""), handoff: false,
         controller: new AbortController(), invalidated: false, finished: false
       };
       active.add(entry);
@@ -14,6 +14,7 @@
         get generation() { return entry.generation; },
         kind: entry.kind,
         controller: entry.controller,
+        isHandoff: () => entry.handoff === true,
         isCurrent: () => !entry.invalidated && entry.generation === generation,
         isInvalidated: () => entry.invalidated || entry.generation !== generation,
         finish() {
@@ -29,6 +30,7 @@
       for (const entry of [...active]) {
         if (!entry.finished && preserveKinds.has(entry.kind)) {
           entry.generation = generation;
+          entry.handoff = true;
           continue;
         }
         entry.invalidated = true;
