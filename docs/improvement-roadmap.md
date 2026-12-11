@@ -411,3 +411,10 @@ npm run test:e2e
 - fetch、request gate / Abort、owner、HTTP policy、DOMParser、dispatchはContent Script側に維持。
 - DOM scan executorのmonitorable page判定もmonitor-control-utilsへ委譲し、重複判定を解消。
 - 次はDOM collector環境adapter（regex / visibility / image URL / document / CSS.escapeの注入境界）を別の小PRで分離する。
+
+
+### P1-2 DOM collector adapterの環境依存境界分離（PR準備中・2026-12-11）
+
+- Content Script内のcollector設定組み立て（regex / visibility / button text / official image URL / origin / document / CSS.escape）を専用adapterへ移す。
+- visible / buttonTextはCheckout・購入処理でも使うためContent Scriptに残し、adapterへ注入する。
+- Variant ID parserは購入処理からの共有参照を維持し、collector本体の抽出規則・WeakMap cache・metricsは変更しない。
