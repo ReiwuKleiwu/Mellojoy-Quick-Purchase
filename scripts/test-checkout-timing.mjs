@@ -64,6 +64,14 @@ assert.equal(incompleteQueueIntervals.queueWaitMs, null,
   "待機開始後に通過イベントが欠けた場合、準備完了時刻で待機終了を補完しない");
 assert.equal(incompleteQueueIntervals.checkoutReadyAfterQueueMs, null);
 assert.equal(incompleteQueueIntervals.checkoutRequestToReadyMs, 26000);
+const queueReleaseWithoutDuration = utils.deriveCheckoutIntervals({
+  queueStartedAt: 3000, queuePassedAt: 23000, checkoutReadyAt: 28000,
+  checkoutReadyAfterQueueMonotonicMs: 5000
+});
+assert.equal(queueReleaseWithoutDuration.queueMeasurementStatus, "incomplete");
+assert.equal(queueReleaseWithoutDuration.queueWaitMs, null);
+assert.equal(queueReleaseWithoutDuration.checkoutReadyAfterQueueMs, 5000,
+  "queue waitが不完全でも、release後の準備時間が計測できれば保持する");
 
 const invalidQueueIntervals = utils.deriveCheckoutIntervals({
   queueStartedAt: 5000, queuePassedAt: 4000, checkoutReadyAt: 6000
