@@ -19,7 +19,7 @@
       const url = new URL(raw);
       const path = url.pathname || "/";
       let safe;
-      if (url.hostname.toLowerCase() === "discord.com" && /^\/api\/webhooks\//i.test(path)) {
+      if (/^(?:discord\.com|discordapp\.com)$/i.test(url.hostname) && /^\/api\/webhooks\//i.test(path)) {
         safe = "[redacted-webhook-url]";
       } else if (/^\/checkouts?(?:\/|$)/i.test(path)) {
         safe = url.origin + "/checkouts/[redacted]";
