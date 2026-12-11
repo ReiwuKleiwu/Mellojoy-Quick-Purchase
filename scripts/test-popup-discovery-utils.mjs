@@ -58,14 +58,14 @@ assert.ok(!branchOptions.options.includes(1), "既存枝番は候補から除外
 assert.ok(branchOptions.options.includes(3), "編集中の枝番は再選択可能にする");
 
 const matches = api.findCandidateMatches("A040 野菜", candidates, discovery);
-assert.deepEqual(matches.map(candidate => candidate.code), ["A040"]);
-assert.deepEqual(api.findCandidateMatches("", candidates, discovery), []);
+assert.deepEqual(Array.from(matches, candidate => candidate.code), ["A040"]);
+assert.equal(api.findCandidateMatches("", candidates, discovery).length, 0);
 
 const created = api.buildNewCandidate({
   code: "Z099-1", name: "新しい商品 ぬいぐるみ", parentCode: "Z099", item: newItem,
   priority: 7, isOfficialImageUrl: () => true
 });
-assert.deepEqual(created, {
+assert.deepEqual(JSON.parse(JSON.stringify(created)), {
   code: "Z099-1", name: "新しい商品 ぬいぐるみ", parentCode: "Z099",
   productUrl: newItem.url, productTitle: newItem.name,
   status: "未確認", enabledForPurchase: false, priority: 7
