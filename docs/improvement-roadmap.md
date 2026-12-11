@@ -435,7 +435,7 @@ npm run test:e2e
 - PR #201：Popup発見候補DOM描画・選択UIを `popup-discovery-ui.js` へ分離しSquash Merge済み。PR Run #1511、main Run #1512でCI成功。main ZIP `0.1.7`（145,800 bytes）を確認。
 - PR #252：全ログsourceの共通sanitizerを新規保存・export・backup export/import/mergeへ適用。main Run #2146 Validate / Chromium E2E / Package Extension成功。
 - PR #253：Authorization任意scheme・旧discordapp.com Webhook・request/response body系フィールドを追加redact。PR Run #2164、main Run #2168のValidate / Chromium E2E / Package Extension成功。
-- PR #174：旧Batch purchase preflight案を含む未マージPR。PR #191でpreflight分離はmain反映済みのため、PR #174は追加差分のみを別途監査する。
+- PR #174：旧Batch purchase preflight案を含むPR。PR #191でpreflight分離をmain反映後、残差分を監査してクローズ。重複コード・workflow差分の再取り込みは不要。
 
 ### 最新main基準の再点検（2026-12-11）
 
