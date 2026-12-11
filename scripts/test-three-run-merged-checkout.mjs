@@ -281,7 +281,9 @@ assert.equal(snapshotFeaturedImageCount, 0, "source Product JSON snapshots conta
 
 console.log("Three-run merged in-stock simulation passed.");
 console.log("Runs: " + runs.map(run => run.recordCount).join(" + ") + " = " + runs.reduce((sum, run) => sum + run.recordCount, 0) + " records");
-console.log("Performance logs: 11,246 records / 25 product codes; catalog-backed strict-ready: " + ready.length + "; fail-closed: " + blocked.length);\nconsole.log("Product JSON snapshots: 65 product entries / 103 versions / 26 merged handles / 40 unique Variant IDs; virtual all-in-stock Variants: " + virtualVariantCandidates.length + " across " + snapshotCartGroups.length + " cart groups.");\nconsole.log("Snapshot image URLs: " + snapshotImageCount + "; featured image URLs: " + snapshotFeaturedImageCount + ".");
+console.log("Performance logs: 11,246 records / 25 product codes; catalog-backed strict-ready: " + ready.length + "; fail-closed: " + blocked.length);
+console.log("Product JSON snapshots: 65 product entries / 103 versions / 26 merged handles / 40 unique Variant IDs; virtual all-in-stock Variants: " + virtualVariantCandidates.length + " across " + snapshotCartGroups.length + " cart groups.");
+console.log("Snapshot image URLs: " + snapshotImageCount + "; featured image URLs: " + snapshotFeaturedImageCount + ".");
 console.log("Virtual cart groups: " + groups.map(group => group.codes.join(",")).join(" / "));
 console.log("Blocked codes: " + blocked.map(item => item.code + "(" + item.reasons.join("+") + ")").join(", "));
 console.log("Checkout target verified locally; order/payment requests: " + orderOrPaymentRequests);
