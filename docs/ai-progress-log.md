@@ -683,3 +683,25 @@ Run #1438 / run ID `48680899161`
 - PR #199 latest head `fb06780ee3daf8b4f4a7186f6f9f7f5fab02fcb3`。Push Run #1458 / run ID `48681413730`、PR Run #1459 / run ID `48681434467`を実行中。
 - Run #1458ではPackage Extension success、Validate / Chromium E2Eは実行中。Run #1459ではPackage Extension skipped（PR event条件）、Validate / Chromium E2Eは実行中。
 - PR #197の `popup-discovery-view-utils.js` を再実装せず、candidate preparationのみを `popup-discovery-utils.js`へ分離。Storage write・DOM描画・登録時再照合はpopup.jsに保持。
+## 2026-12-11 — PR #199 main反映・Popup discovery card header DOM分離
+
+担当: ChatGPT  
+PR #199 merge commit: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`  
+main Run #1475 / run ID `48681997535`  
+PR #200候補ブランチ: `refactor/p1-2-popup-discovery-card-ui`
+
+### PR #199 main反映
+- PR #199はSquash Merge済み。シリーズ候補・シリーズ画像解決・枝番候補・既存候補検索・新規Candidate payload生成を `popup-discovery-utils.js` へ分離。
+- PR #197の `popup-discovery-view-utils.js` はそのまま利用し、ViewModelを重複実装していない。
+- main Run #1475: Validate / Chromium E2E / Package Extension success。
+- main artifact `Mellojoy-Quick-Purchase-0.1.7`: 144,880 bytes、artifact ID `16472485709`、SHA-256 `5321e8aa2579e7155377de111ff5a244528da609743fc914a314cb46ced3655`。
+
+### PR #200候補のcard header DOM分離
+- `popup-discovery-card-ui.js` を追加。article / thumbnail / body / link / detail / evidence DOMを生成し、要素参照を返すだけのUI utility。
+- `popup.js` はViewModel生成後にutilityを呼び、操作controlsとevent handlerは引き続きpopup.js側で構築する。Storage writeや登録処理は移動していない。
+- `popup.html`のscript order、Manifest dependency test、専用fake DOM fixture test、Validate workflow stepを追加。
+- Node 22のfake DOM smoke testはPASS。Node 24 Validate / Chromium E2E / Package ExtensionはPR作成後に確認。
+
+### 非変更
+- Storage schema、purchaseSession、message contract、monitor interval、MutationObserver、購入フローは変更なし。
+- カタログ、画像、Variant ID、既存バックアップは変更なし。
