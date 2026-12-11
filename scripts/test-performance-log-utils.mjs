@@ -114,7 +114,10 @@ const backupCritical = api.trimBucket(
   Array.from({ length: api.CRITICAL_LIMIT }, (_, i) => metric(i, {
     source: "product-json-fetch", productCode: "A035", status: 404,
     requestHostClass: "official", requestRouteClass: "product-json",
-    responseBodyClass: "html", responseBodyLength: 512, responseBodyTruncated: true, errorClass: "http-error"
+    requestUrl: "https://www.mellojoyjapan.com/products/a035.js?token=private-token",
+    responseUrl: "https://www.mellojoyjapan.com/products/a035.js?session=private-session",
+    responseBodyPreview: "Cookie: private-cookie " + "x".repeat(512), responseBodyTruncated: true,
+    errorName: "Error", errorMessage: "private-error-message", errorClass: "http-error"
   })),
   api.CRITICAL_LIMIT, api.CRITICAL_BYTE_LIMIT
 ).records;
