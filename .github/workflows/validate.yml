@@ -79,6 +79,8 @@ jobs:
         run: npm run test:popup-discovery-view
       - name: Test Popup discovery UI and callback boundaries
         run: npm run test:popup-discovery-ui
+      - name: Test Popup priority slot UI and Storage callback boundary
+        run: npm run test:popup-priority-slots-ui
       - name: Test Popup discovery candidate preparation
         run: node scripts/test-popup-discovery-utils.mjs
       - name: Test 3-second fast purchase flow simulation
