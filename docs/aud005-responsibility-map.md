@@ -24,8 +24,9 @@
 - `popup-discovery-view-utils.js`（PR #197）：発見候補カードの表示文言・照合リスクを生成する純粋ViewModel。DOM・Storage・購入処理を持たない。
 - `popup-discovery-utils.js`（PR #199）：シリーズ候補・シリーズ画像、枝番候補、既存候補検索、新規Candidate payload生成の純粋関数。DOM・Storage・runtime messageを持たない。
 - `popup-discovery-ui.js`（PR #201）：発見候補カードのDOM描画・選択UI。ViewModel / candidate preparation utilityを受け取り、操作はcallbackでpopup.jsへ委譲。Storage / Runtimeを持たない。
+- `popup-priority-slots-ui.js`（本PR）：優先枠の検索・シリーズ／Variant選択・preview DOMを描画し、Storage更新はcallbackでpopup.jsへ委譲。Chrome Storage / Runtimeを持たない。
 - `official-thumbnail-collector.js`：公式画像収集の処理。
-- 残る大きな領域：優先枠UI、シリーズ編集UI、発見候補UIのStorage orchestration、画像割当UI、Popup全体のStorage orchestration。発見候補ViewModelはPR #197、candidate準備はPR #199、DOM描画はPR #201で分離。Storage更新・登録時再照合はpopup.js側に残す。
+- 残る大きな領域：シリーズ編集UI、発見候補UIのStorage orchestration、画像割当UI、Popup全体のStorage orchestration。発見候補ViewModelはPR #197、candidate準備はPR #199、DOM描画はPR #201、優先枠UIは本PRで分離。Storage更新・登録時再照合はpopup.js側に残す。
 
 ### Content Script
 
@@ -70,9 +71,10 @@
 1. Popup発見候補カードのViewModelはPR #197で分離済み。
 2. シリーズ／枝番候補・既存候補検索・新規Candidate payloadはPR #199で分離済み。DOM描画・イベント結線・Storage更新はpopup.jsに残す。
 3. 発見候補DOM描画はPR #201でPopup専用UI moduleへ分離。操作callback・Storage更新はpopup.js側に残す。
-4. Content Scriptの監視対象ページ判定をmonitor-control-utilsへ分離済み。本PRで境界テストを追加。次はpolling state machineとDOM collector adapterの契約を調査し、MutationObserver・1秒監視・generation・Abort・購入状態所有権を維持する。
-5. Backgroundのnavigation event整形は `checkout-navigation-trace-utils.js` へ分離済み（本PR）。残る通知・通信ログの純粋整形は、Storage / network / purchaseSession副作用と分けて次候補を評価する。
-6. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
+4. 優先枠UIは本PRでDOM描画とStorage callbackを分離。Storage更新・日次確定解除・監視キャンセルはpopup.jsが所有する。
+5. Content Scriptの監視対象ページ判定をmonitor-control-utilsへ分離済み。本PRで境界テストを追加。polling state machineとDOM collector adapterもPR #207/#208で分離済み。
+6. Backgroundのnavigation event整形はPR #232でutilityへ分離済み。残る通知・通信ログの整形はpurchaseSession非依存の純粋処理だけを候補にする。
+7. `validate.mjs` は検査グループ単位で分割し、最終的な失敗集約とCI入口を維持する。
 ## 2026-12-10 Content Script DOM収集分離（PR #164）
 
 - `dom-product-collector.js`へ商品カード特定、商品コード・名称・在庫状態・公式画像URL・Variant ID抽出を移動。
