@@ -17,6 +17,8 @@ const sent = [];
 const listeners = {};
 let observerCallback = null;
 let monotonicNow = 100;
+let bodyTextReadCount = 0;
+let bodyTextValue = "";
 const document = {
   readyState: "loading",
   title: "Checkout — Mellojoy",
@@ -60,8 +62,10 @@ async function waitForSent(predicate, message) {
   assert.ok(predicate(), message);
 }
 
+bodyTextValue = "現在の待ち時間：約26分です。順番待ちをしています。";
 document.body = {
-  innerText: "現在の待ち時間：約26分です。順番待ちをしています。",
+  get innerText() { bodyTextReadCount += 1; return bodyTextValue; },
+  set innerText(value) { bodyTextValue = String(value); },
   fields: []
 };
 listeners.DOMContentLoaded();
@@ -97,6 +101,10 @@ const checkoutReadyProgress = sent.filter(item =>
   item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready").at(-1);
 assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
   "待機通過からCheckout準備完了までを単調時計で測る");
+assert.equal(bodyTextReadCount, 4,
+  "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
+assert.ok(source.includes("checkoutUiIsReady(pageText)"),
+  "Checkout準備判定はinspect済みの本文文字列を再利用する");
 assert.equal(checkoutReadyProgress.checkoutObserverCallbackCount, 3,
   "MutationObserverのcallback回数を累積して状態遷移時に送信する");
 assert.equal(checkoutReadyProgress.checkoutObserverRecordCount, 6,
