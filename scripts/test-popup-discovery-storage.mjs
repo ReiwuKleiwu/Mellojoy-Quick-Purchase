@@ -56,6 +56,16 @@ const noMatch = await utils.updateResolution({
 assert.deepEqual(JSON.parse(JSON.stringify(noMatch)), { ok: true, updatedCount: 0 });
 assert.equal(writes.length, beforeNoMatch, "対象候補がなければ不要なStorage writeを行わない");
 
+await Promise.all([
+  utils.removeDiscovery({ storage, item: late }),
+  utils.updateResolution({ storage, item: later, resolution: "ignored", now: () => 654321 })
+]);
+assert.ok(state.deletedDiscoveries.includes(utils.discoveryKey(late)),
+  "同時候補更新で削除tombstoneを失わない");
+assert.equal(state.discoveredProducts.find(item => item.code === "A004").resolution, "ignored",
+  "同時候補削除で別候補のresolution更新を失わない");
+assert.equal(state.discoveredProducts.find(item => item.code === "A004").resolvedAt, 654321);
+
 const popupSource = fs.readFileSync("extension/popup.js", "utf8");
 assert.ok(popupSource.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery"),
   "削除・登録済み処理をStorage utilityへ委譲する");

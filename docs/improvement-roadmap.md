@@ -526,5 +526,5 @@ npm run test:e2e
 
 - `popup-series-ui.js` と `popup-image-library-ui.js` はDOM描画・イベントUIを専用moduleへ分離済み。両moduleにChrome Storage / Runtime / fetchへの直接アクセスがないことを確認。
 - `test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs` があり、main Validateの該当ステップは成功。
-- `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。今後はUI再分離ではなくStorage orchestrationの競合・順序をテスト可能にする。
+- `popup.js`にはStorage read/write、手動画像割当時の候補更新、割当済み画像prune、refresh orchestrationが残る。画像割当・シリーズ編集・発見候補更新のread-modify-writeを各utility内で直列化し、同時操作でのlost updateをfixture testで検証する（本PR）。
 - `validate.mjs`の検査グループ分割は別作業として継続評価。検査条件とCI入口を維持し、今回のPRでは変更しない。

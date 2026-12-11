@@ -52,6 +52,15 @@ const noMatch = await utils.removeSeries({ storage, entry: { code: "MISSING" } }
 assert.deepEqual(JSON.parse(JSON.stringify(noMatch)), { ok: true, removedCount: 0 });
 assert.equal(writes.length, beforeNoMatch, "存在しないシリーズ削除ではStorageを書き換えない");
 
+await Promise.all([
+  utils.renameSeries({ storage, entry: { code: "A001" }, name: "同時編集名", now: () => 222 }),
+  utils.removeSeries({ storage, entry: { code: "A003" } })
+]);
+assert.equal(state.productSeries.find(item => item.code === "A001").name, "同時編集名",
+  "同時削除がシリーズ名更新を上書きしない");
+assert.ok(!state.productSeries.some(item => item.code === "A003"),
+  "同時シリーズ削除も反映する");
+
 const popupSource = fs.readFileSync("extension/popup.js", "utf8");
 const renderStart = popupSource.indexOf("function renderProductSeries(");
 const renderEnd = popupSource.indexOf("async function updateDiscoveryResolution(", renderStart);
