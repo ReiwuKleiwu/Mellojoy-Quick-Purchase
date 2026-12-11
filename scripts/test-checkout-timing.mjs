@@ -33,12 +33,20 @@ assert.equal(noQueueIntervals.cartVerifiedToCheckoutReadyMs, 8000);
 
 const completedQueueIntervals = utils.deriveCheckoutIntervals({
   cartVerifiedAt: 1000, checkoutNavigationRequestedAt: 2000,
-  queueStartedAt: 3000, queuePassedAt: 23000, checkoutReadyAt: 28000
+  queueStartedAt: 3000, queuePassedAt: 23000, queueWaitMonotonicMs: 20000,
+  checkoutReadyAt: 28000, checkoutReadyAfterQueueMonotonicMs: 5000
 });
 assert.equal(completedQueueIntervals.queueMeasurementStatus, "complete");
 assert.equal(completedQueueIntervals.queueWaitMs, 20000);
 assert.equal(completedQueueIntervals.checkoutReadyAfterQueueMs, 5000);
 assert.equal(completedQueueIntervals.checkoutRequestToReadyMs, 26000);
+
+const invalidMonotonicQueueIntervals = utils.deriveCheckoutIntervals({
+  queueStartedAt: 5000, queuePassedAt: 6000, queueWaitMonotonicMs: -1,
+  checkoutReadyAt: 7000, checkoutReadyAfterQueueMonotonicMs: 100
+});
+assert.equal(invalidMonotonicQueueIntervals.queueMeasurementStatus, "incomplete");
+assert.equal(invalidMonotonicQueueIntervals.queueWaitMs, null);
 
 const incompleteQueueIntervals = utils.deriveCheckoutIntervals({
   cartVerifiedAt: 1000, checkoutNavigationRequestedAt: 2000,
@@ -53,8 +61,9 @@ assert.equal(incompleteQueueIntervals.checkoutRequestToReadyMs, 26000);
 const invalidQueueIntervals = utils.deriveCheckoutIntervals({
   queueStartedAt: 5000, queuePassedAt: 4000, checkoutReadyAt: 6000
 });
-assert.equal(invalidQueueIntervals.queueMeasurementStatus, "invalid");
-assert.equal(invalidQueueIntervals.queueWaitMs, null);
+assert.equal(invalidQueueIntervals.queueMeasurementStatus, "incomplete");
+assert.equal(invalidQueueIntervals.queueWaitMs, null,
+  "wall clockだけでは待機時間を確定しない");
 assert.equal(utils.formatDuration(null), "");
 assert.equal(utils.formatDuration(undefined), "");
 assert.equal(utils.formatDuration(0), "0ms");
