@@ -683,3 +683,32 @@ Run #1438 / run ID `48680899161`
 - PR #199 latest head `fb06780ee3daf8b4f4a7186f6f9f7f5fab02fcb3`。Push Run #1458 / run ID `48681413730`、PR Run #1459 / run ID `48681434467`を実行中。
 - Run #1458ではPackage Extension success、Validate / Chromium E2Eは実行中。Run #1459ではPackage Extension skipped（PR event条件）、Validate / Chromium E2Eは実行中。
 - PR #197の `popup-discovery-view-utils.js` を再実装せず、candidate preparationのみを `popup-discovery-utils.js`へ分離。Storage write・DOM描画・登録時再照合はpopup.jsに保持。
+
+## 2026-12-11 — PR #199 Popup candidate preparation分離 main反映
+
+担当: ChatGPT  
+PR #199: Squash Merge済み  
+Merge commit: `3d2939f2b054bf319d6dc89817609f1c4f4ab053`
+
+### 検証
+- PR latest head `bc74e5d3c9e80eddd6bc1fbb039cafd5033ef7f1` のRun #1472: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- Push Run #1471: Validate success、Chromium E2E success、Package Extension success。
+- main Run #1475 / run ID `48681997535`: Validate success、Chromium E2E success、Package Extension success。
+- Artifact `Mellojoy-Quick-Purchase-0.1.7`: 144,880 bytes、artifact ID `16472485709`、SHA-256 `5321e8aa2579e7155377de111ff5a244528da609743fc914a314cb46ced3655c`.
+
+### 変更
+- `popup-discovery-utils.js`へシリーズ候補生成・シリーズ画像解決、枝番候補、既存候補検索、新規Candidate payload生成を分離。
+- 新規Candidateは `enabledForPurchase: false`。公式画像URLの許可判定は呼び出し元から渡す。
+- Storage write、DOM描画、登録時の重複・URL・コード照合はpopup.js側に維持。
+- カタログ、画像、Variant ID、既存バックアップ、Storage schema、purchaseSession、監視間隔、購入フローは変更なし。
+
+## 2026-12-11 — PR #201 Popup discovery DOM描画分離（進行中）
+
+担当: ChatGPT  
+Branch: `refactor/popup-discovery-dom-ui-latest-main`  
+- `popup-discovery-ui.js`へ候補カードDOM描画・候補選択UI・入力欄・dialog確認を分離。
+- PR #197のViewModelとPR #199のcandidate preparation utilityを引数で受け取り、UI moduleはStorage / Runtimeへ直接アクセスしない。
+- hold / ignore / delete / link / registerはcallbackでpopup.jsへ委譲。Storage更新・候補登録/統合・tombstone・画像ライブラリ更新・登録時再照合はpopup.js側に残す。
+- 専用fixtureで描画、空一覧、保留、対象外の確認キャンセル、履歴削除、明示的な統合先選択、登録callback境界を検証。
+- PR #200はPR #199より前のmain基準のため未マージでクローズし、PR #201へ最新mainから再構成。
+- 最新headのValidate / Chromium E2E / Package Extensionを確認してからSquash Merge判断。
