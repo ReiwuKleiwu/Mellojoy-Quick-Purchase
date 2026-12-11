@@ -6,7 +6,7 @@
     try { url = new URL(senderUrl); } catch { return false; }
     if (url.origin !== "https://www.mellojoyjapan.com") return false;
     if (url.pathname === "/") return true;
-    return /^\\/products\\//.test(url.pathname) &&
+    return /^\/products\//.test(url.pathname) &&
       purchaseSession?.status === "opening-product" && purchaseSession?.tabId === senderTabId;
   }
   function selectMonitorOwnerTab(tabs, excludedTabId = null) {
