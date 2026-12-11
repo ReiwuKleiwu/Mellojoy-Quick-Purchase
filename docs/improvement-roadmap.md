@@ -135,7 +135,7 @@
 - [x] 候補カードDOM描画・選択UIを `popup-discovery-ui.js` へ分離（PR #201）。操作callback・Storage更新・登録時再照合はpopup.js側に残す。
 - [ ] 古いPR #174のpreflight以外の残差分を最新mainと比較し、必要な変更だけ別PR化する。
 - [ ] PR #165（Closed・未マージ）のMutationObserver分離案を現行mainと比較し、必要な部分だけ再設計する。
-- [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（本PR）。
+- [x] 監視対象ページ判定をmonitor-control-utilsへ集約し、top / product-opening / idle / collection / checkoutの境界テストを追加（PR #226 Squash Merge済み）。
 - [x] Content Scriptのmonitorable page判定を共通utilityへ集約（PR #206）。
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
@@ -245,13 +245,13 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 ### P2-1. 検知差・MutationObserver計測
 
 - [x] homepage / collectionのfirst-seen時刻を別々に記録する（page-comparison-utils、Background永続重複抑止、ページ間delta metric、`test-page-comparison.mjs`で確認済み）。
-- [ ] MutationObserverの発火時刻・検知時刻・走査開始時刻・対象件数を分離する。現状はobserver時刻・mutation record数・observer→scan所要時間を記録済み。scan開始時刻と対象数は追加が必要。
-- [x] observer発火からDOM scan完了までの遅延を `domMutationToScanMs` として算出・CSV出力する（dom-scan-executor）。検知・走査開始の詳細分離は継続。
+- [x] MutationObserverの発火時刻、DOM scan開始・完了時刻、record数、target数、追加node数を分離して計測する（本PR）。個別URL・DOM本文は保存しない。
+- [x] observer発火→scan開始／完了／検知dispatchまでの遅延を `domMutationToScanStartMs` / `domMutationToScanCompleteMs` / `domMutationToDetectionDispatchMs` として算出し、性能CSVへ出力する（本PR）。既存 `domMutationToScanMs` は後方互換で維持。
 - [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか実利用ログで評価する。
 
 ### P2-2. AUD-007 Checkout Observer負荷改善
 
-- [x] MutationObserver callback数・受信record数・inspect回数・本文テキスト読取時間・inspect所要時間を個人情報や本文を保存せず計測し、performance log / CSVへ出力する（本PR）。
+- [x] MutationObserver callback数・受信record数・inspect回数・本文テキスト読取時間・inspect所要時間を個人情報や本文を保存せず計測し、performance log / CSVへ出力する（PR #226 Squash Merge済み）。
 - [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画を特定する。
 - [ ] 最小限の改善を行い、検知遅延を増やしていないことを確認する。
 - [ ] 改善前後のCPU負荷・検知遅延を比較する。

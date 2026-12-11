@@ -16,6 +16,10 @@ const performanceCsv = utils.buildPerformanceCsv([{
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
     domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
+    domMutationObservedAt: 4900, domScanStartedAt: 5010, domScanCompletedAt: 5020,
+    domMutationToScanStartMs: 110, domMutationToScanCompleteMs: 120,
+    domMutationToScanMs: 120, domMutationToDetectionDispatchMs: 1100,
+    mutationRecordCount: 2, mutationTargetCount: 1, mutationAddedNodeCount: 3,
     productJsonInFlightHandoffCount: 1,
     productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
     productJsonRawImageValueTypes: "string", productJsonRawImageHosts: "cdn.shopify.com",
@@ -44,6 +48,13 @@ assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].incl
   performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
   performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
   "DOM収集時間・キャッシュhit/missの根拠・検知件数をCSVへ出力する");
+for (const field of [
+  "domMutationObservedAt", "domScanStartedAt", "domScanCompletedAt",
+  "domMutationToScanStartMs", "domMutationToScanCompleteMs", "domMutationToScanMs",
+  "domMutationToDetectionDispatchMs", "mutationRecordCount", "mutationTargetCount", "mutationAddedNodeCount"
+]) {
+  assert.ok(performanceRows[0].includes(field), field + "を性能CSVへ出力する");
+}
 function parseCsvRow(line) {
   const values = [];
   let value = "";
@@ -79,6 +90,14 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("domCardLinkCacheHits")], "8
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataBuildCount")], "4", "DOMカード情報生成回数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCardMetadataCacheHits")], "6", "DOMカード情報cache hit数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domDetectedItemCount")], "5", "DOM検知件数をCSVに出力する");
+for (const [field, expected] of Object.entries({
+  domMutationObservedAt: "4900", domScanStartedAt: "5010", domScanCompletedAt: "5020",
+  domMutationToScanStartMs: "110", domMutationToScanCompleteMs: "120",
+  domMutationToScanMs: "120", domMutationToDetectionDispatchMs: "1100",
+  mutationRecordCount: "2", mutationTargetCount: "1", mutationAddedNodeCount: "3"
+})) {
+  assert.equal(checkoutValues[checkoutColumns.indexOf(field)], expected, field + "をCSVへ出力する");
+}
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesFieldType")], "array");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImagesCount")], "2");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonRawImageValueTypes")], "string");

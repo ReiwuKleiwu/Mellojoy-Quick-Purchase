@@ -17,6 +17,8 @@
   let forceNextDispatch = true;
   let pendingMutationObservedAt = 0;
   let pendingMutationRecordCount = 0;
+  let pendingMutationTargetCount = 0;
+  let pendingMutationAddedNodeCount = 0;
   let latestDomMutationMetrics = null;
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   const {
@@ -328,9 +330,13 @@
         state, clock, session,
         pendingMutationObservedAt,
         pendingMutationRecordCount,
+        pendingMutationTargetCount,
+        pendingMutationAddedNodeCount,
         resetMutationState() {
           pendingMutationObservedAt = 0;
           pendingMutationRecordCount = 0;
+          pendingMutationTargetCount = 0;
+          pendingMutationAddedNodeCount = 0;
         },
         consumeForce() {
           const force = forceNextDispatch;
@@ -787,12 +793,15 @@
   const mutationObserver = globalThis.MellojoyDomMutationObserver.observe({
     target: document.documentElement,
     locationRef: location,
-    onRelevantMutations(records) {
+    onRelevantMutations(records, mutationBatch = {}) {
       const clock = japanClock();
       if (!monitorControl.isOwner() ||
           !globalThis.MellojoyMonitorControlUtils.isMonitoringActive(monitorControl.getState(), clock)) return;
-      if (!pendingMutationObservedAt) pendingMutationObservedAt = Date.now();
-      pendingMutationRecordCount += records.length;
+      const observedAt = Number(mutationBatch.observedAt) || Date.now();
+      if (!pendingMutationObservedAt) pendingMutationObservedAt = observedAt;
+      pendingMutationRecordCount += Number(mutationBatch.recordCount) || records.length;
+      pendingMutationTargetCount += Number(mutationBatch.targetCount) || 0;
+      pendingMutationAddedNodeCount += Number(mutationBatch.addedNodeCount) || 0;
       scheduleScan();
     }
   });

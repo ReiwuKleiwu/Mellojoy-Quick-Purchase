@@ -86,9 +86,11 @@ assert.ok(observerSource.includes('attributeFilter: ["disabled", "aria-disabled"
 assert.ok(schedulerSource.includes("requestFrameFn(() =>") && schedulerSource.includes("if (queued) return false") &&
   schedulerSource.includes("finally") && contentSource.includes("scanScheduler.schedule()"),
   "requestAnimationFrameの予約重複抑制と例外後の予約解除を維持する");
-assert.ok(contentSource.includes("pendingMutationRecordCount += records.length") &&
+assert.ok(contentSource.includes("pendingMutationRecordCount += Number(mutationBatch.recordCount) || records.length") &&
+  contentSource.includes("pendingMutationTargetCount += Number(mutationBatch.targetCount) || 0") &&
+  contentSource.includes("pendingMutationAddedNodeCount += Number(mutationBatch.addedNodeCount) || 0") &&
   detectionDispatchSource.includes("domMutationToScanMs"),
-  "DOM変更件数とMutation-to-scan計測をContent Scriptに維持する");
+  "DOM変更batchのrecord / target / added node件数とMutation-to-scan計測をContent Scriptに維持する");
 assert.ok(contentSource.includes("monitorControl.isOwner()") &&
   contentSource.includes("dispatchDetections(items"),
   "所有権判定と検知送信はContent Script側に維持する");

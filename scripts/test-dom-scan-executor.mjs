@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const moduleSource = fs.readFileSync("extension/dom-scan-executor.js", "utf8");
 const monitorControlSource = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const detectionDispatchSource = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const context = vm.createContext({});
 vm.runInContext(monitorControlSource, context, { timeout: 1000 });
 vm.runInContext(moduleSource, context, { timeout: 1000 });
@@ -36,13 +37,14 @@ const executor = create({
   documentRef,
   locationRef: { pathname: "/", href: "https://www.mellojoyjapan.com/" },
   performanceRef: { now: () => (perf += 4) },
-  now: () => epoch
+  now: () => (epoch += 10)
 });
 function documentRef() {}
 
 const input = {
   state: {}, clock: "12:00:00", session: { status: "idle" },
   pendingMutationObservedAt: 4900, pendingMutationRecordCount: 2,
+  pendingMutationTargetCount: 1, pendingMutationAddedNodeCount: 3,
   resetMutationState() { resets += 1; },
   consumeForce() { forceConsumes += 1; return true; }
 };
@@ -76,8 +78,16 @@ assert.deepEqual({ ...result.collectMetrics }, collectedMetrics, "Collectorの�
 assert.equal(result.force, true, "強制送信フラグを検知側へ渡す");
 assert.equal(result.withinWindow, true, "監視時間内判定を返す");
 assert.deepEqual({ ...result.domMutationMetrics }, {
-  domMutationObservedAt: 4900, domMutationToScanMs: 100, mutationRecordCount: 2
-}, "Mutation発生からスキャンまでの計測値を保持する");
+  domMutationObservedAt: 4900,
+  domScanStartedAt: 5010,
+  domScanCompletedAt: 5020,
+  domMutationToScanStartMs: 110,
+  domMutationToScanCompleteMs: 120,
+  domMutationToScanMs: 120,
+  mutationRecordCount: 2,
+  mutationTargetCount: 1,
+  mutationAddedNodeCount: 3
+}, "Mutation発生・scan開始・scan完了・対象件数を分離して計測する");
 
 let consumeAfterThrow = 0;
 const throwing = create({
@@ -103,6 +113,49 @@ assert.ok(contentSource.includes("scanExecutor.execute(") &&
 assert.ok(contentSource.includes("isMonitorablePage: (pathname, sessionStatus)") &&
   moduleSource.includes("options.isMonitorablePage") && !moduleSource.includes('pathname === "/'),
   "DOM scan executorもmonitor-control utilityの単一ページ判定を利用すること");
+
+// Verify the same DOM timing values survive the real detection-dispatch aggregation path.
+const dispatchContext = vm.createContext({ setTimeout, clearTimeout });
+vm.runInContext(detectionDispatchSource, dispatchContext, { timeout: 1000 });
+const dispatchMessages = [];
+const dispatchController = dispatchContext.MellojoyDetectionDispatchUtils.createDetectionDispatchController({
+  now: () => 6000,
+  setTimeoutFn: callback => { callback(); return 1; },
+  clearTimeoutFn: () => {},
+  sendMessage: message => {
+    dispatchMessages.push(message);
+    return Promise.resolve({ ok: true, ms: 2 });
+  },
+  hasFreshDetectionSourcePair: () => true,
+  mergeDetectionSnapshots: () => [{ code: "A035", state: "available" }]
+});
+dispatchController.dispatch([{ code: "A035", state: "available" }], {
+  source: "dom",
+  domMutationObservedAt: 4900,
+  domScanStartedAt: 5010,
+  domScanCompletedAt: 5020,
+  domMutationToScanStartMs: 110,
+  domMutationToScanCompleteMs: 120,
+  domMutationToScanMs: 120,
+  mutationRecordCount: 2,
+  mutationTargetCount: 1,
+  mutationAddedNodeCount: 3
+}, true);
+const detectionMessage = dispatchMessages.find(message => message.type === "PRODUCT_DETECTIONS");
+assert.ok(detectionMessage, "DOM snapshotをBackgroundへdispatchする");
+for (const [field, expected] of Object.entries({
+  domMutationObservedAt: 4900,
+  domScanStartedAt: 5010,
+  domScanCompletedAt: 5020,
+  domMutationToScanStartMs: 110,
+  domMutationToScanCompleteMs: 120,
+  mutationRecordCount: 2,
+  mutationTargetCount: 1,
+  mutationAddedNodeCount: 3,
+  domMutationToDetectionDispatchMs: 1100
+})) {
+  assert.equal(detectionMessage.metrics[field], expected, field + "を検知dispatchまで保持する");
+}
 
 console.log("DOMスキャン実行テスト: PASS");
 console.log("監視条件 / 所有権 / 商品ページ購入状態 / DOM収集 / 収集計測 / Mutation計測 / 強制送信フラグを確認");
