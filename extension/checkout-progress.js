@@ -63,12 +63,12 @@
       navigationLoadEventEndMs: finite(entry?.loadEventEnd)
     };
   }
-  function checkoutUiIsReady() {
+  function checkoutUiIsReady(pageText = null) {
     const fields = [...document.querySelectorAll(
       'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
     )];
     if (fields.some(element => checkoutElementVisible(element))) return true;
-    const text = String(document.body?.innerText || "").normalize("NFKC").slice(0, 12000);
+    const text = String(pageText ?? document.body?.innerText ?? "").normalize("NFKC").slice(0, 12000);
     return /連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text);
   }
 
@@ -196,7 +196,7 @@
           ? queueWaitMonotonicMs : null
       });
     }
-    if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady()) {
+    if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady(pageText)) {
       const checkoutReadyMonotonicAt = readMonotonicNow();
       const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
         ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;

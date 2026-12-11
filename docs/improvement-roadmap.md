@@ -253,7 +253,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 ### P2-2. AUD-007 Checkout Observer負荷改善
 
 - [x] MutationObserver callback数・受信record数・inspect回数・本文テキスト読取時間・inspect所要時間を個人情報や本文を保存せず計測し、performance log / CSVへ出力する（PR #226 Squash Merge済み）。
-- [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画を特定する。
+- [x] 各inspectで取得した `document.body.innerText` をCheckout準備判定でも再利用し、同一inspect内の重複した全文読取を1回にする（本PR）。
+- [ ] 同一変化の重複処理、不要な全体DOM走査、不要な再描画の残りを特定する。
 - [ ] 最小限の改善を行い、検知遅延を増やしていないことを確認する。
 - [ ] 改善前後のCPU負荷・検知遅延を比較する。
 
