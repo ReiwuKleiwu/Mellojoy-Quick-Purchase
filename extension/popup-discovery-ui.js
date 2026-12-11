@@ -6,7 +6,17 @@
   }) {
   host.replaceChildren();
   const textureChoices = ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム", "ねっとりヨーグルト", "クリーミークリーム", "その他", "未分類"];
-  for (const item of discoveries.slice(0, 40)) {
+  const listViewModel = viewUtils.buildDiscoveryListViewModel(discoveries, candidates, discoveryUtils);
+  if (listViewModel.totalCount) {
+    const summary = document.createElement("div");
+    summary.className = "discovery-priority-summary";
+    summary.textContent = "確認順：コード衝突 " + listViewModel.counts.codeConflict +
+      "件 → 名称一致 " + listViewModel.counts.possibleDuplicate +
+      "件 → 一致候補なし " + listViewModel.counts.noExistingMatch +
+      "件（全" + listViewModel.totalCount + "件・最大40件表示）。表示順のみで、登録・購入可否は変わりません。";
+    host.append(summary);
+  }
+  for (const { item, viewModel } of listViewModel.items.slice(0, 40)) {
     const row = document.createElement("article");
     row.className = "candidate discovery-card";
     const thumb = document.createElement("img");
@@ -20,7 +30,10 @@
     const link = document.createElement("a");
     link.className = "discovery-link";
     link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-    const viewModel = viewUtils.buildDiscoveryCardViewModel(item, candidates, discoveryUtils);
+    const priority = document.createElement("small");
+    priority.className = "discovery-priority";
+    priority.dataset.risk = viewModel.evidenceRisk;
+    priority.textContent = viewModel.priorityLabel;
     link.textContent = viewModel.linkText;
     const detail = document.createElement("small");
     detail.className = "discovery-state";
@@ -29,7 +42,7 @@
     evidence.className = "discovery-state";
     evidence.textContent = viewModel.evidenceText;
     evidence.dataset.risk = viewModel.evidenceRisk;
-    body.append(link, detail, evidence);
+    body.append(priority, link, detail, evidence);
 
     const controls = document.createElement("div");
     controls.className = "discovery-controls discovery-workflow";

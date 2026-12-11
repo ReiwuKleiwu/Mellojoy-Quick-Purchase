@@ -23,12 +23,40 @@
         (discoveryUtils.normalizeProductUrl(item?.url) ? " ／ 日本公式商品URL確認済み" : " ／ 公式商品URL未確認");
       evidenceRisk = "new";
     }
+    const priorityLabel = evidenceRisk === "code-conflict" ? "要確認：商品コード衝突"
+      : evidenceRisk === "possible-duplicate" ? "要確認：名称一致"
+      : "既存一致候補なし";
     return {
       linkText: (item?.code || "SKU未確認") + " · " + (item?.name || "商品名未確認"),
       detailText: stateLabel + keywordNote + " ／ 登録前の照合候補",
       evidenceText,
-      evidenceRisk
+      evidenceRisk,
+      priorityLabel
     };
   }
-  globalThis.MellojoyPopupDiscoveryViewUtils = Object.freeze({ buildDiscoveryCardViewModel });
+
+  function buildDiscoveryListViewModel(discoveries, candidates, discoveryUtils) {
+    const rank = { "code-conflict": 0, "possible-duplicate": 1, new: 2 };
+    const items = (Array.isArray(discoveries) ? discoveries : []).map((item, originalIndex) => ({
+      item,
+      originalIndex,
+      viewModel: buildDiscoveryCardViewModel(item, candidates, discoveryUtils)
+    }));
+    const counts = { codeConflict: 0, possibleDuplicate: 0, noExistingMatch: 0 };
+    for (const entry of items) {
+      if (entry.viewModel.evidenceRisk === "code-conflict") counts.codeConflict += 1;
+      else if (entry.viewModel.evidenceRisk === "possible-duplicate") counts.possibleDuplicate += 1;
+      else counts.noExistingMatch += 1;
+    }
+    items.sort((a, b) =>
+      (rank[a.viewModel.evidenceRisk] ?? 2) - (rank[b.viewModel.evidenceRisk] ?? 2) ||
+      a.originalIndex - b.originalIndex
+    );
+    return { items, counts, totalCount: items.length };
+  }
+
+  globalThis.MellojoyPopupDiscoveryViewUtils = Object.freeze({
+    buildDiscoveryCardViewModel,
+    buildDiscoveryListViewModel
+  });
 })();

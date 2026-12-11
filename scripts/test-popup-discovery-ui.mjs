@@ -34,6 +34,7 @@ function findButton(root, text) { return findAll(root, node => node.tagName === 
 const source = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
 assert.ok(!/chrome\.(storage|runtime)/.test(source), "UI module must not access Storage or Runtime");
 const context = { URL }; context.globalThis = context;
+vm.runInNewContext(fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8"), context);
 vm.runInNewContext(source, context);
 const ui = context.MellojoyPopupDiscoveryUI;
 assert.ok(ui, "Popup discovery UI module is exposed");
@@ -56,7 +57,7 @@ ui.renderDiscoveredProducts({
     normalizeProductUrl: value => String(value || "").startsWith("https://www.mellojoyjapan.com/products/") ? value : "",
     assessCatalogCandidate: () => ({ codeConflicts: [], nameMatches: [] })
   },
-  viewUtils: { buildDiscoveryCardViewModel: () => ({ linkText: "X001 · New product", detailText: "在庫あり表示を検知 ／ 登録前の照合候補", evidenceText: "商品コード取得済み ／ 日本公式商品URL確認済み", evidenceRisk: "new" }) },
+  viewUtils: context.MellojoyPopupDiscoveryViewUtils,
   thumbnailUtils: { isOfficialImageUrl: url => String(url || "").startsWith("https://cdn.example/") },
   dialogs,
   onHold: async value => calls.push(["hold", value.code]),
@@ -65,8 +66,11 @@ ui.renderDiscoveredProducts({
   onLink: async value => calls.push(["link", value.item.code, value.selectedTarget, value.applyImage]),
   onRegister: async value => calls.push(["register", value.item.code, value.code, value.name, value.kind, value.selectedParent])
 });
-assert.equal(document.host.children.length, 1);
-assert.equal(document.host.children[0].className, "candidate discovery-card");
+assert.equal(document.host.children.length, 2, "priority summary is rendered before the discovery card");
+assert.equal(document.host.children[0].className, "discovery-priority-summary");
+assert.match(document.host.children[0].textContent, /表示順のみで、登録・購入可否は変わりません/);
+assert.equal(document.host.children[1].className, "candidate discovery-card");
+assert.ok(findAll(document.host, node => node.className === "discovery-priority").some(node => node.textContent === "既存一致候補なし"));
 assert.ok(findButton(document.host, "新規登録"));
 assert.ok(findButton(document.host, "保留"));
 assert.ok(findButton(document.host, "対象外"));
