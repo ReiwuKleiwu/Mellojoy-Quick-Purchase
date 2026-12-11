@@ -18,6 +18,7 @@
   function deriveCheckoutIntervals(session = {}) {
     const queueEnteredAt = toFiniteOrNull(session.queueStartedAt);
     const queueReleasedAt = toFiniteOrNull(session.queuePassedAt);
+    const checkoutReadyAt = toFiniteOrNull(session.checkoutReadyAt);
     const queueWaitMonotonicMs = toNonNegativeOrNull(session.queueWaitMonotonicMs);
     const checkoutReadyAfterQueueMonotonicMs = toNonNegativeOrNull(session.checkoutReadyAfterQueueMonotonicMs);
     const queueMeasurementStatus = queueEnteredAt === null ? "not-observed" :
