@@ -136,6 +136,50 @@ assert.equal(mockWrites, 1000, "本番保存関数が1,000件をstorageへ保存
 assert.equal(mockStore.performanceMetrics.length, 1000);
 assert.ok(storageDurationMs < 5000, "モックstorageを使った1,000件の保存を5秒以内に処理する（実測 " + storageDurationMs.toFixed(1) + "ms）");
 
+const privacyStore = {};
+const privacyChrome = { storage: { local: {
+  get: async keys => {
+    const list = Array.isArray(keys) ? keys : [keys];
+    return Object.fromEntries(list.map(key => [key, cloneStorageValue(privacyStore[key])]));
+  },
+  set: async values => { Object.assign(privacyStore, cloneStorageValue(values)); }
+} } };
+const communicationWriterStart = backgroundSource.indexOf("function addCommunicationLog(");
+const communicationWriterEnd = backgroundSource.indexOf("\\nfunction addPerformanceMetric(", communicationWriterStart);
+assert.ok(communicationWriterStart >= 0 && communicationWriterEnd > communicationWriterStart,
+  "本番の通信ログ保存関数を抽出できる");
+const communicationWriterContext = {
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+};
+vm.runInNewContext(
+  "let communicationLogQueue = Promise.resolve();\\n" +
+    backgroundSource.slice(communicationWriterStart, communicationWriterEnd),
+  communicationWriterContext
+);
+await communicationWriterContext.addCommunicationLog({
+  direction: "収集",
+  message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
+  sessionId: "private-session"
+});
+assert.ok(!JSON.stringify(privacyStore.communicationLogs).includes("private-"),
+  "本番の通信ログ保存直前に秘密情報をredactする");
+
+const privacyMetricWriterContext = {
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+};
+vm.runInNewContext(
+  "let communicationLogQueue = Promise.resolve();\\n" +
+    backgroundSource.slice(metricWriterStart, metricWriterEnd),
+  privacyMetricWriterContext
+);
+await privacyMetricWriterContext.addPerformanceMetric({
+  source: "poll-html",
+  message: "Authorization: Bearer private-bearer token=private-token person@example.invalid",
+  cookie: "private-cookie"
+});
+assert.ok(!JSON.stringify(privacyStore.performanceMetrics).includes("private-"),
+  "本番の性能ログ保存直前に秘密情報をredactする");
+
 const backupNormal = api.trimBucket(
   Array.from({ length: api.NORMAL_LIMIT }, (_, i) => metric(i, { source: "poll-html", status: 200, fetchMs: 10, parseMs: 2, totalCount: 100 })),
   api.NORMAL_LIMIT, api.NORMAL_BYTE_LIMIT
