@@ -143,9 +143,10 @@
 - [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
 - [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [x] シリーズ編集・画像ライブラリのDOM描画を `popup-series-ui.js` / `popup-image-library-ui.js` へ分離し、Storage / Runtimeを持たないことを専用fixtureで検証済み（`test-popup-series-ui.mjs` / `test-popup-image-library-ui.mjs`）。
-- [ ] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離する（本PR）。
-- [ ] シリーズ・画像割当・発見候補のStorage orchestration、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
-- [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
+- [x] 画像ライブラリの描画時Storage書き込みを廃止し、割当操作を最新Storage読み込み＋候補・画像ライブラリの単一更新へ分離（PR #242 Squash Merge済み。Validate / Chromium E2E / main Package Extension成功）。
+- [ ] 発見候補の削除・登録済み処理・保留／無視状態のStorage mutationを、最新Storage読み込みの専用utilityへ分離する（本PR）。
+- [ ] シリーズ名変更・削除のStorage mutationを専用utilityへ分離する。
+- [x] validate.mjsの分割要否を評価。現状はManifest・script load order・cross-module contractの静的統合検査で、実行動作テストはCI workflowの個別stepへ既に分離済み。共通fixtureを重複させる分割は現時点では行わず、検査責務が増えた時点で再評価する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
 
 **共通受け入れ条件:** Manifest読み込み順、状態所有権、メッセージ契約、Storage schema、監視間隔、購入フローを変えず、専用テスト・Validate・Chromium E2Eが成功する。

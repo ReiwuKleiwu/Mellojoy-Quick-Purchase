@@ -85,6 +85,8 @@ jobs:
         run: npm run test:popup-priority-slots-ui
       - name: Test Popup discovery candidate preparation
         run: node scripts/test-popup-discovery-utils.mjs
+      - name: Test Popup discovery Storage orchestration
+        run: npm run test:popup-discovery-storage
       - name: Test 3-second fast purchase flow simulation
         run: node scripts/test-fast-flow.mjs
       - name: Test production cart validation scenarios

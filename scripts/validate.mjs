@@ -99,6 +99,7 @@ const popupImageLibraryStorageUtils = fs.readFileSync("extension/popup-image-lib
 const popupDiscoveryViewUtils = fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8");
 const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
 const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf8");
+const popupDiscoveryStorageUtils = fs.readFileSync("extension/popup-discovery-storage-utils.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
 const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
@@ -207,6 +208,12 @@ assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('s
   "ポップアップで発見商品照合・ViewModelユーティリティを依存順に先に読み込むこと");
 assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && popupDiscoveryUI.includes("viewUtils.buildDiscoveryCardViewModel"),
   "発見候補カードの表示文言・照合リスクを専用ViewModel utilityから取得すること");
+assert.ok(popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery") &&
+  popupScript.includes("MellojoyPopupDiscoveryStorageUtils.updateResolution") &&
+  popupHtml.includes('<script src="popup-discovery-storage-utils.js"></script>') &&
+  popupDiscoveryStorageUtils.includes("async function removeDiscovery") &&
+  popupDiscoveryStorageUtils.includes("async function updateResolution"),
+  "発見候補の削除・登録済み処理・保留状態更新を最新Storage読み込みの専用utilityへ委譲すること");
 assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.includes("MellojoyPopupDiscoveryUI.renderDiscoveredProducts") &&
   popupDiscoveryUI.includes("preparationUtils.buildSeriesEntries") && popupDiscoveryUI.includes("preparationUtils.buildBranchOptions") &&
   popupDiscoveryUI.includes("preparationUtils.findCandidateMatches"),
@@ -1016,7 +1023,9 @@ assert.ok(popupDiscoveryUI.includes("選択した既存商品に統合"), "検�
 assert.ok(popupDiscoveryUI.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品への統合後に検出候補一覧から除外すること");
-assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProducts || [], item, "registered")'), "新規登録結果を記録すること");
+assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
+  popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery"),
+  "新規登録結果を最新Storageへ記録し、再検出を抑止すること");
 assert.ok(popupScript.includes('onHold: item => updateDiscoveryResolution(item, "hold")'), "検出商品を保留できること");
 assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item, "ignored")'), "検出商品を対象外にできること");
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
@@ -1037,8 +1046,9 @@ assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品へ統合した検出候補を一覧から除去すること");
-assert.ok(popupScript.includes('const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key)'), "新規登録・親シリーズ登録済み候補を一覧から除去すること");
-assert.ok(popupScript.includes('const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500)'), "解決済み候補を再検出しても一覧に復活させないこと");
+assert.ok(popupDiscoveryStorageUtils.includes("discoveries.filter(discovery => discoveryKey(discovery) !== key)"), "新規登録・親シリーズ登録済み候補を最新一覧から除去すること");
+assert.ok(popupDiscoveryStorageUtils.includes("new Set([...deletedDiscoveries, key])") &&
+  popupDiscoveryStorageUtils.includes(".slice(-500)"), "解決済み候補のtombstoneを上限500件で保持して再検出を抑止すること");
 
 assert.ok(popupDiscoveryUI.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
 assert.ok(popupDiscoveryUI.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
@@ -1046,7 +1056,9 @@ assert.ok(popupDiscoveryUI.includes("const seriesImage = code =>"), "親シリ�
 assert.ok(popupDiscoveryUI.includes("const manualBranch = document.createElement(\"input\")"), "枝番を手入力できること");
 assert.ok(popupDiscoveryUI.includes("const branchSelect = document.createElement(\"select\")"), "枝番をプルダウンから選択できること");
 assert.ok(popupDiscoveryUI.includes("const textureChoices ="), "種類・手触りを候補から選べること");
-assert.ok(popupScript.includes("markDiscoveryRegistered(latest.discoveredProducts || [], item, \"registered\")"), "新規登録後に検出商品を一覧から除外すること");
+assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
+  popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery"),
+  "新規登録後に最新Storageから検出商品を除外し、再検出を抑止すること");
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
 
