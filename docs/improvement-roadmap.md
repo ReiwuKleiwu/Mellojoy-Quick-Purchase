@@ -141,7 +141,7 @@
 - [x] DOM collector環境adapterを分離（PR #208）。
 - [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
 - [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加（PR #232 Squash Merge済み）。残る通知・通信ログの純粋整形候補は継続評価。
-- [ ] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（本PR）。
+- [x] 優先枠UIの検索・シリーズ／Variant選択・preview DOMを `popup-priority-slots-ui.js` へ分離し、Storage更新・日次確定解除・監視キャンセルはpopup.jsのcallback側に維持する（PR #233 Squash Merge済み）。
 - [ ] シリーズ編集UI・画像割当UI・発見候補Storage orchestrationの残りを責務単位で評価し、ユーザー編集とStorage更新順を維持できる範囲だけ分離する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
 - [x] 2026-12-11時点の古いOpen PRを最新mainとの差分・重複・取り込み漏れの観点で監査し、重複PRをクローズ。必要なB002記録・`.gitignore`・AUD-002調査記録は独立PR #227〜#229でmainへ反映。以後も未確認PRはマージしない。
@@ -262,11 +262,12 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### P2-3. AUD-008 監視通信量・CPU・検知速度改善
 
-- [ ] 監視通信数・失敗数・応答サイズ・CPU負荷を計測する。
-- [ ] first-seenからProduct JSON取得開始までのp50/p95を記録する。
-- [ ] DOM解析・JSON化・Storage書き込み・重複送信のコストを分解する。
-- [ ] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
-- [ ] 速度と安定性の両方が改善した場合だけ採用する。
+- [x] HTML polling / collection polling / AJAX Product JSONの性能行からrequest回数を集計でき、HTTP状態・失敗段階／理由・成功時の応答サイズを確認できる（既存実装）。Product JSON Snapshotの論理request数・retry数・HTTP状態を追加計測（本PR）。
+- [ ] homepage / collection first-seenからProduct JSON取得開始までのp50/p95を記録する。既存の `detectionToJsonStartMs` / `mergeDispatchToJsonStartMs` は購入セッション内の別区間であり、first-seen起点の代替にはしない。
+- [x] Product JSON Snapshotのfetch/retry・body read/JSON parse・Snapshot build・image audit・Content→Background save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数をperformance log / CSVへ分解記録する（本PR）。
+- [x] Chrome拡張から信頼できるCPU使用率%は取得できないため、DOM collect / JSON parse / Snapshot build / Storage / inspectの処理時間をwork-cost代理指標として扱い、CPU%とは区別する（本PR）。
+- [x] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
+- [ ] 実利用ログのp50/p95・失敗率・検知遅延を比較し、速度と安定性の両方が改善した場合だけ最適化を採用する。
 
 ## 6. 機能領域別の継続要件
 
