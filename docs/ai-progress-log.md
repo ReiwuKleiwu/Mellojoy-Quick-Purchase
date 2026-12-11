@@ -1094,3 +1094,16 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - 実機Popup表示は未実施。A041公式Variant照合・AUD-002 PCバックアップ等の実機待ち項目は保留のまま。
 - PR #257はDraft / Open。Squash Mergeは行っていない。
 
+
+ 
+## 2026-12-12 — PR #257 indexed discovery ranking CI結果
+
+- 対象head: `455da74f9f729d9f1890f84cf26d683492d5d880`。
+- Push Run #2225 / run ID `48809526650`: Validate success、Chromium E2E success、Package Extension success。
+- PR Run #2226 / run ID `48809538686`: Validate success、Chromium E2E success、Package Extension skipped（PRイベント条件）。
+- Node.js `v24.22.3` / npm `11.19.1`。
+- Discovery ViewModel testの200候補×200カタログ照合を12 roundで比較: indexed 47.20ms / full-scan 5910.36ms / 125.23x。合成fixture内の処理時間であり、実機Popup・実利用カタログの速度保証ではない。
+- 0 / 1 / 40 / 41 / 200候補の順位・件数境界、従来全走査とのmatch / reason / status / order同値性、Popup UI callback boundary、Storage orchestration専用テストがsuccess。
+- 初回追加テストはVM realm配列とNode realm配列をdeepStrictEqual比較したため空配列fixtureで失敗。test側をArray.fromで正規化し、最新headのValidateでsuccess。照合ロジックの差異ではない。
+- Package ExtensionはPush eventでsuccess。PR event側はworkflow条件でskippedであり、successとは扱わない。
+- PR #257はDraft / Open / 未マージ。実機Popup表示は未実施。A041公式Variant照合・AUD-002 PC別バックアップ等は保留。

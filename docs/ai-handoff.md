@@ -15,6 +15,9 @@
 - CI記録時点のPR head: `f1911f0913544b42aff68d08f6dcfca8ae03cfcf`（共有handoff / progress記録更新前）。
 - 表示順は商品コード衝突 → 名称一致 → 既存一致候補なし。同一区分内は検出順を維持。区分別件数と表示専用の注記を表示する。
 - Push Run #2206 / `48788908169`: Validate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2207 / `48788920429` attempt 2: Validate / Chromium E2E success、Package Extension skipped（PRイベント条件）。Node.js `v24.22.3` / npm `11.19.1`。
+- インデックス最適化を含むhead `455da74f9f729d9f1890f84cf26d683492d5d880`: Push Run #2225 / `48809526650` はValidate / Chromium E2E / Package Extensionすべてsuccess。PR Run #2226 / `48809538686` はValidate / Chromium E2E success、Package Extension skipped（PRイベント条件）。
+- CI benchmark（Node.js v24、200 discovery × 200 catalog、12 rounds）: indexed `47.20ms`、従来full-scan `5910.36ms`、fixture内で `125.23x`。合成データの処理時間比較であり、実機Popupの体感速度・実利用性能を保証しない。
+- 初回Run #2223/#2224では境界テストのdeepStrictEqualがVM realm配列とNode realm配列のprototype差で失敗。製品コードの照合結果不一致ではなく、test assertion側を`Array.from`でNode配列に正規化。最新headのRun #2225/#2226で当該テストを含むValidateがsuccess。
 - PR Run #2207 attempt 1のChromium E2Eは `test-chromium-e2e.mjs:88` の既存購入進捗パネル待機で30秒timeout。Push Run #2206は同一headでE2E success。PR側のChromium E2E jobのみattempt 2で再実行しsuccess。失敗原因は未確定で、製品コードの問題とは断定しない。
 - 初回CIのValidate失敗は、旧Validate静的文字列契約と、空候補時にview utilityが不要なfixtureでも呼ばれる点。前者は新しいList ViewModel契約に更新、後者は空配列の早期returnで従来の空描画境界を維持し、最新CIで解消を確認。
 - 追加最適化の方式: 既存のfindCatalogMatches / assessCatalogCandidateの結果契約は維持。候補側のURL・コード・正規化名称を一時Map indexへ1回だけ構築し、各発見候補は該当キーのrecord集合のみ評価。元カタログ順を保持し、同じ候補が複数キーに一致しても重複しない。空リストは即時return。インデックスはWeakMap内に保持し、公開オブジェクトは件数のみ。
