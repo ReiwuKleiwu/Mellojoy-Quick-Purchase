@@ -949,3 +949,34 @@ Head: `5251e57f03b2f690444757989ac7eeb655971bc5`
 2. main Push CIのValidate / Chromium E2E / Package Extensionを確認。
 3. main ZIP artifactを取得し、ZIP integrity / manifest / handoff関連utilityを検証。
 4. その後P1-5（実利用ログでraw → normalized → sanitized → storedの画像欠落段階を確定）、P1-4（PR #192後の新CSVでDOM cache counterを確認）の順に進め。
+
+
+## 2026-12-11 — P1-3 in-flight Product JSON handoff main反映完了
+
+PR #218: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/218  
+Squash Merge commit / main SHA: `1f06606427fee4fb527df3f0782af11caa2f7eab`  
+Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
+
+### 最終検証
+- Push Run #1748: Validate / Chromium E2E / Package Extension success。
+- PR Run #1749: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
+- main Run #1750 / run ID `48707604776`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- main artifact `Mellojoy-Quick-Purchase-0.1.7`: artifact ID `16484376315`、149,777 bytes。
+- SHA-256: `79fe211b15ae851062fb0b2e5612d5174119f7b3b76a46ec9c9f99881bd1aa53`（GitHub artifact digestと一致）。
+- ZIP整合性検査成功。Manifest 0.1.7、`content.js`、`batch-purchase-preflight-utils.js`、`monitor-network-utils.js`、`popup-export-utils.js`を同梱確認。
+
+### 実装結果
+- 選択されたbatch candidate Handleと一致するin-flight Product JSON snapshot GETだけを購入世代へ移管。
+- 先読みGETと購入前照合で同一Promiseを共有し、同じHandleへの重複GETを抑止。
+- 選択外監視通信はAbort。sessionId / startedAt、generation、manual cancel、preflight abort、timeout、失敗、5秒freshnessを検証し、条件不成立では代替GETを送らず停止。
+- `productJsonInFlightHandoffCount`をpurchase phase metricsおよび性能CSVへ追加。
+- batch communication mockにin-flight成功ケースを追加し、1商品の引継ぎと残り商品の通常GET、POST前の照合完了を確認。
+
+### 安全境界
+- Variant照合・Product/Variant availability・5秒在庫鮮度・cart baseline・cart/add.js POSTの再送禁止・カート検証・Checkout navigationは維持。
+- 商品カタログ、画像、Variant ID、Storage schema、既存backupは変更なし。
+- 実ショップ・実カート・Checkout・注文・決済への通信なし。注文確定・本人認証・決済は引き続き手動。
+
+### 次の作業
+1. P1-5: PR #194後の成功Product JSON取得を含む実利用ログでraw → normalized → sanitized → storedを比較し、画像欠落段階を確定。
+2. P1-4: PR #192後にexportした新CSVでDOM cache counterを再確認。
