@@ -7,7 +7,7 @@
     "productJsonRawImagesFieldType", "productJsonRawImagesCount", "productJsonRawImageValueTypes",
     "productJsonRawImageHosts", "productJsonRawFeaturedImageType", "productJsonRawFeaturedImagePresent",
     "productJsonRawFeaturedImageHost", "productJsonNormalizedImagesCount",
-    "productJsonNormalizedFeaturedImagePresent", "productJsonSnapshotSaveSucceeded",
+    "productJsonNormalizedFeaturedImagePresent", "productJsonSnapshotSaveConfirmed",
     "productJsonSnapshotSaveErrorName", "productJsonSanitizedImagesCount",
     "productJsonSanitizedFeaturedImagePresent", "productJsonStoredImagesCount",
     "productJsonStoredFeaturedImagePresent",
