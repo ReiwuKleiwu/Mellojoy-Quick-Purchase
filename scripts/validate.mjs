@@ -1046,8 +1046,9 @@ assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品へ統合した検出候補を一覧から除去すること");
-assert.ok(popupScript.includes('const updated = (discoveries || []).filter(discovery => discoveryKey(discovery) !== key)'), "新規登録・親シリーズ登録済み候補を一覧から除去すること");
-assert.ok(popupScript.includes('const tombstones = [...new Set([...deletedDiscoveries, key])].slice(-500)'), "解決済み候補を再検出しても一覧に復活させないこと");
+assert.ok(popupDiscoveryStorageUtils.includes("discoveries.filter(discovery => discoveryKey(discovery) !== key)"), "新規登録・親シリーズ登録済み候補を最新一覧から除去すること");
+assert.ok(popupDiscoveryStorageUtils.includes("new Set([...deletedDiscoveries, key])") &&
+  popupDiscoveryStorageUtils.includes(".slice(-500)"), "解決済み候補のtombstoneを上限500件で保持して再検出を抑止すること");
 
 assert.ok(popupDiscoveryUI.includes("const refreshMatches = () =>"), "コード・商品名から既存商品候補を検索すること");
 assert.ok(popupDiscoveryUI.includes("const makeChoice = (entry, imageUrl, meta, onChoose)"), "照合候補を画像付きで表示すること");
