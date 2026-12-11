@@ -86,6 +86,7 @@ assert.ok(contentScript.includes("(purchaseSessionChanged && !purchaseBusy)"),
 const pageBridge = fs.readFileSync("extension/page-bridge.js", "utf8");
 const pageStateUtils = fs.readFileSync("extension/page-state-utils.js", "utf8");
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
+const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
 const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8");
 const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
 const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
@@ -953,7 +954,7 @@ assert.ok(popupScript.includes('markDiscoveryRegistered(latest.discoveredProduct
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"hold\")"), "検出商品を保留できること");
 assert.ok(popupScript.includes("updateDiscoveryResolution(item, \"ignored\")"), "検出商品を対象外にできること");
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
-assert.ok(popupScript.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
+assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
 assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
 assert.ok(popupScript.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
