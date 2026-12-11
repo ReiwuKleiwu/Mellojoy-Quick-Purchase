@@ -59,6 +59,8 @@ jobs:
         run: node scripts/test-detection.mjs
       - name: Test popup pure state utilities
         run: npm run test:popup-state
+      - name: Test Popup discovery view-model utilities
+        run: node scripts/test-popup-discovery-utils.mjs
       - name: Test popup CSV export utilities
         run: npm run test:popup-export
       - name: Test popup communication log UI
