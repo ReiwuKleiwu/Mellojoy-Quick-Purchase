@@ -621,5 +621,12 @@ PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/194
 - 既存カタログ画像・Variant ID・バックアップは変更していない。
 
 ### 次
-- PR #195を作成し、差分レビュー・Validate・Chromium E2E・Package Extensionを確認。安全が確認できればSquash Merge。
+- PR #196を作成し、差分レビュー・Validate・Chromium E2E・Package Extensionを確認。安全が確認できればSquash Merge。
 - 次のAUD-005候補はContent Scriptの監視オーケストレーションから状態を持たない処理を分離。MutationObserver・1秒監視・generation・Abort条件は維持する。
+## 2026-12-11 — PR #196作成
+
+- Popup discovery ViewModel / candidate準備の純粋utility分離をPR #196として作成。
+- PR URL: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/196
+- Base: main `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`。
+- Node 22のhelper smoke testはPASS。最新headのNode 24 Validate / Chromium E2E / Package ExtensionはPR作成後に確認する。
+- PR #196は未マージ。mergeable状態と最新head CIを確認してからSquash Mergeする。
