@@ -42,7 +42,7 @@ assert.equal(replaceProductCatalogTable(updated, fixture), updated, "生成処�
 const actualCatalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
 const actualMarkdown = fs.readFileSync("docs/product-catalog.md", "utf8");
 const actualUpdated = replaceProductCatalogTable(actualMarkdown, actualCatalog);
-assert.equal(actualUpdated, actualMarkdown, "現行110商品の一覧を完全に再現できること");
+assert.equal(actualUpdated, actualMarkdown, "現行商品一覧を完全に再現できること");
 const variantSummary = validateVariantIdDocumentation(actualCatalog, actualMarkdown);
 assert.equal(variantSummary.documentedCount, actualCatalog.filter(item => item.variantId != null).length);
 assert.throws(() => validateVariantIdDocumentation(
