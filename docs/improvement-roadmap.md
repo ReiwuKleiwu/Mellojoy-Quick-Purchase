@@ -483,3 +483,4 @@ npm run test:e2e
 - 既存のVariant照合・Product/Variant availability・5秒在庫鮮度・cart/add.js POST・カート照合・Checkout処理は変更しない。
 - PR #218のPush Run #1740: Validate / Chromium E2E / Package Extension success。PR Run #1741: Validate / Chromium E2E success、Package Extension skipped（PR event条件）。
 - `productJsonInFlightHandoffCount`を性能CSVにも追加。PR #218 Squash Merge済み（merge commit `1f06606427fee4fb527df3f0782af11caa2f7eab`）。main Run #1750のValidate / Chromium E2E / Package Extension成功。artifact `Mellojoy-Quick-Purchase-0.1.7`（149,777 bytes、SHA-256 `79fe211b15ae851062fb0b2e5612d5174119f7b3b76a46ec9c9f99881bd1aa53`）を取得しZIP integrity・Manifest・handoff filesを確認。
+- 12/11 Performance JSON/CSVは03:03Z出力でPR #218 merge（03:40Z）より前。CSVにhandoff列がないため、同日のログでは新実装の実利用ヒットを評価できない。
