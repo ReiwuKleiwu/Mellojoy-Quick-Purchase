@@ -9,6 +9,58 @@
   const CRITICAL_BYTE_LIMIT = 3 * 1024 * 1024;
   const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const recordBytes = value => JSON.stringify(value).length * 2;
+  const SENSITIVE_FIELD_RE = /^(?:discordWebhookUrl|webhookUrl|cookie|setCookie|authorization|accessToken|refreshToken|token|sessionId|sessionIdentifier|checkoutToken|password|secret|apiKey|email|phone|address)$/i;
+  const BODY_FIELD_RE = /^(?:responseBodyPreview|rawBody|responseText|bodyText|cookieHeader)$/i;
+
+  function sanitizeUrlText(value) {
+    const trailing = String(value).match(/[)\\].,;!?]+$/)?.[0] || "";
+    const raw = trailing ? String(value).slice(0, -trailing.length) : String(value);
+    try {
+      const url = new URL(raw);
+      const path = url.pathname || "/";
+      let safe;
+      if (url.hostname.toLowerCase() === "discord.com" && /^\\/api\\/webhooks\\//i.test(path)) {
+        safe = "[redacted-webhook-url]";
+      } else if (/^\\/checkouts?(?:\\/|$)/i.test(path)) {
+        safe = url.origin + "/checkouts/[redacted]";
+      } else if (/^\\/(?:sessions?|oauth|auth|tokens?)(?:\\/|$)/i.test(path)) {
+        safe = url.origin + path.split("/").slice(0, 2).join("/") + "/[redacted]";
+      } else {
+        safe = url.origin + path;
+      }
+      return safe + trailing;
+    } catch {
+      return "[redacted-url]" + trailing;
+    }
+  }
+
+  function sanitizeDiagnosticText(value) {
+    let text = String(value ?? "");
+    text = text.replace(/\\bhttps?:\\/\\/[^\\s<>"']+/gi, sanitizeUrlText);
+    text = text.replace(/\\b(cookie|set-cookie)\\s*[:=]\\s*[^;\\r\\n]*/gi, "$1=[redacted]");
+    text = text.replace(/\\b(authorization)\\s*[:=]\\s*(?:bearer|basic)\\s+[^\\s,;]+/gi, "$1=[redacted]");
+    text = text.replace(/\\b(access[_-]?token|refresh[_-]?token|token|session(?:[_-]?id)?|checkout[_-]?token|api[_-]?key|password|secret|webhook[_-]?url)\\s*([=:])\\s*["']?[^&\\s,"'<>;]+/gi, "$1$2[redacted]");
+    text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[redacted-email]");
+    return text.slice(0, 4000);
+  }
+
+  function sanitizeDiagnosticValue(value, depth = 0) {
+    if (depth > 8) return "[depth-limit]";
+    if (typeof value === "string") return sanitizeDiagnosticText(value);
+    if (Array.isArray(value)) return value.map(item => sanitizeDiagnosticValue(item, depth + 1));
+    if (!isObject(value)) return value;
+    const safe = {};
+    for (const [key, nested] of Object.entries(value)) {
+      if (SENSITIVE_FIELD_RE.test(key) || BODY_FIELD_RE.test(key)) continue;
+      safe[key] = sanitizeDiagnosticValue(nested, depth + 1);
+    }
+    return safe;
+  }
+
+  function sanitizeDiagnosticRecords(records) {
+    return (Array.isArray(records) ? records : []).map(entry => sanitizeDiagnosticValue(entry));
+  }
+
 
   function isCriticalMetric(metrics) {
     if (!isObject(metrics)) return false;
@@ -89,15 +141,17 @@
 
   function sanitizeMetricEntries(records) {
     return (Array.isArray(records) ? records : []).map(entry => {
-      if (!isObject(entry) || !isObject(entry.metrics) || entry.metrics.source !== "product-json-fetch") return entry;
-      const metrics = { ...entry.metrics };
-      const hadLegacyBody = typeof metrics.responseBodyPreview === "string" && metrics.responseBodyPreview.length > 0;
+      if (!isObject(entry)) return entry;
+      const safeEntry = sanitizeDiagnosticValue(entry);
+      if (!isObject(entry.metrics) || entry.metrics.source !== "product-json-fetch" || !isObject(safeEntry.metrics)) return safeEntry;
+      const metrics = { ...safeEntry.metrics };
+      const hadLegacyBody = typeof entry.metrics.responseBodyPreview === "string" && entry.metrics.responseBodyPreview.length > 0;
       for (const key of ["requestUrl", "responseUrl", "responseBodyPreview", "errorName", "errorMessage"]) delete metrics[key];
       if (typeof metrics.error === "string") metrics.error = Boolean(metrics.error);
       if (hadLegacyBody && !metrics.responseBodyClass) metrics.responseBodyClass = "legacy-redacted";
       if (!metrics.errorClass && metrics.error) metrics.errorClass = "legacy-redacted";
       metrics.diagnosticPrivacyRedacted = true;
-      return { ...entry, metrics };
+      return { ...safeEntry, metrics };
     });
   }
 
@@ -127,6 +181,8 @@
 
   globalThis.MellojoyPerformanceLogUtils = Object.freeze({
     SCHEMA_VERSION, NORMAL_LIMIT, CRITICAL_LIMIT, NORMAL_BYTE_LIMIT, CRITICAL_BYTE_LIMIT,
-    isCriticalMetric, trimBucket, partitionLegacyMetrics, appendMetric, sanitizeMetricEntries, mergeForExport, summarize
+    isCriticalMetric, trimBucket, partitionLegacyMetrics, appendMetric,
+    sanitizeDiagnosticText, sanitizeDiagnosticValue, sanitizeDiagnosticRecords,
+    sanitizeMetricEntries, mergeForExport, summarize
   });
 })();
