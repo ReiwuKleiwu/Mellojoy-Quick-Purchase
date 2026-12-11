@@ -338,6 +338,26 @@ JSON scriptの追加・DOMContentLoaded・window loadをきっかけにスナッ
 - カート追加後の全行・Variant ID・商品名・数量照合を維持する（SKU・variant title/optionsは診断情報）
 - POST応答不明時に再送しない
 
+## Product JSON・監視通信の処理コスト分解（P2-3）
+
+性能CSVでは、Product JSONの取得からSnapshot保存までを次の段階に分けて記録する。
+
+- `productJsonRequestCount` / `productJsonRetryCount` / `productJsonHttpStatus`: request回数・retry回数・HTTP状態
+- `productJsonFetchMs`: fetchReadWithRetry全体（retry待ちを含む）
+- `productJsonBodyReadParseMs`: Response bodyの読み込みとJSON parse
+- `productJsonSnapshotBuildMs`: Snapshot構築・正規化
+- `productJsonImageAuditMs`: 画像フィールド監査
+- `productJsonSnapshotSaveRoundTripMs`: Content ScriptからBackgroundへのStorage保存依頼の往復
+- `productJsonSnapshotQueueWaitMs`: Background内の直列保存queue待ち
+- `productJsonSnapshotStorageReadMs` / `productJsonSnapshotStorageWriteMs`: Chrome Storage read / write
+- `productJsonSnapshotSanitizeMs` / `productJsonSnapshotMergeMs`: 保存前sanitizeと既存Snapshotとのmerge
+- `productJsonSnapshotBackgroundMs`: Background内の保存処理時間（queue waitは別列）
+- `duplicateSuppressedCount` / `detectionDispatchAttemptCount`: 前回の実送信以降に抑止した重複候補数とdispatch試行数
+
+これらは処理時間・回数の代理指標であり、ブラウザ全体のCPU使用率%ではない。Chrome拡張APIから信頼できるCPU使用率を直接取得できないため、DOM collect、JSON body parse、Snapshot build、Storage read/write、Checkout inspect等の処理時間でmain-thread / Background work costを比較する。本文・URL・フォーム値は保存しない。
+
+`detectionToJsonStartMs` / `pageStateToJsonStartMs` / `mergeDispatchToJsonStartMs` は購入セッション単位の遅延であり、first-seen起点のp50/p95集計とは区別する。first-seenからProduct JSON開始までのp50/p95は、十分な実利用ログを得てから別途算出する。
+
 ## Product JSON画像URLの正規化監査
 
 Product JSONの `images` / `featured_image` は、値そのものをログへ出さず、型・件数・URL形式・hostのみを記録する。
