@@ -1,6 +1,6 @@
 # 総合テスト・受け入れレポート（優先項目7）
 
-更新日: 2026-12-09
+更新日: 2026-12-12
 
 ## 目的と安全境界
 
@@ -33,6 +33,29 @@
 | 通知設定のバックアップ | `test-backup-utils.mjs` | PASS |
 | ログ保持・性能 | `test-performance-log-utils.mjs` | PASS |
 | 拡張機能パッケージ | `package-extension` | PASS |
+
+### 2026-12-12 3回分データ統合・全Variant在庫あり仮想検証
+
+対象データは、12/9・12/10・12/11の性能JSONとProduct JSONスナップショット。実サイトへ接続せず、保存データを統合したローカルfixtureで検証した。
+
+| 入力 | 12/9 | 12/10 | 12/11 | 統合 |
+|---|---:|---:|---:|---:|
+| 性能ログ records | 3,737 | 3,752 | 3,757 | 11,246 |
+| 性能ログ内の商品コード | — | — | — | 25種類 |
+| Product JSON商品レコード | 16 | 23 | 26 | 65件 |
+| Product JSONバージョン | 26 | 36 | 41 | 103件 |
+
+- Product JSONをHandle単位で統合し、最新fetchedAtのバージョンを採用。26 Handle・40種類のVariant IDを確認した。
+- 25種類の観測商品コードが統合Product JSONの商品タイトル・Variant・optionsに存在することを確認。
+- 仮想環境では、公式Product JSONに記録されたVariant ID・タイトル・Handleを維持し、在庫状態だけを全件 `available: true` に上書きした。公式URLが確認できる36 Variantを厳密照合し、最大3商品ずつ12グループに分けてカートpayload・カート読戻し照合・Checkoutパス判定までPASS。
+- 公式URLがスナップショットにも一致する性能ログにも存在しない1 Handle（4 Variant）は停止。URLを推測・生成して補完しない。
+- 性能ログの25コードとカタログを照合した結果、Variant ID・公式URL・正式商品名が揃う11コードのみstrict-ready。残る14コードは未登録または必須情報不足としてfail-closed。
+- 3回分のProduct JSONスナップショットは `images: []` かつfeatured imageなし（画像URL 0件）。カタログ側の手動画像割当はD002に確認できるが、今回の在庫あり購入フロー検証とは別に画像取得・割当の実データ確認が必要。
+- Checkoutパスのローカル判定は成功。実店舗GET、実カートPOST、順番待ち、Discord Webhook、注文確定・決済POSTはすべて0件。
+
+CI Run [#48822628769](https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48822628769): Validate / Chromium E2E / Package Extensionすべて成功。新設した3回分統合テストもPASS。
+
+注: `available: true` は仮想fixture内だけの上書きであり、現在の実店舗在庫・実際の購入成立・実店舗の応答速度を示さない。実機の検知のみ受け入れ確認と、実Webhook到達確認は別途必要。
 
 ### 主要な確認内容
 
