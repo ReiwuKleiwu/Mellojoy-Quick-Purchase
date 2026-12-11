@@ -11,7 +11,7 @@
       // Shopify may emit protocol-relative or store-relative image paths.
       // Resolve only against the official storefront, then enforce HTTPS and the existing host allowlist.
       const u = new URL(raw, "https://www.mellojoyjapan.com");
-      return u.protocol === "https:" &&
+      return u.protocol === "https:" && !u.username && !u.password && !u.port &&
         (u.hostname === "www.mellojoyjapan.com" || u.hostname.endsWith(".shopify.com")) ? u.href : "";
     } catch { return ""; }
   };
