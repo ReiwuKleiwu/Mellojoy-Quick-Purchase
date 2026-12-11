@@ -140,7 +140,7 @@
 - [x] poll state machineのin-flight / nextAt / failureCountを分離（PR #207）。
 - [x] DOM collector環境adapterを分離（PR #208）。
 - [ ] Product JSON取得・購入進行オーケストレーションは状態所有権を維持し、追加分離は独立した中断・世代管理テストが成立する場合のみ検討する。
-- [ ] Backgroundの通知・ログ整形等、purchaseSessionを変更しない純粋処理を候補化する。
+- [x] Backgroundのnavigation event整形をpurchaseSession非依存の純粋関数として `checkout-navigation-trace-utils.js` へ分離し、URLを保存せずhost/route分類だけを返すfixture testを追加する（本PR）。残る通知・通信ログの純粋整形候補は継続評価。
 - [ ] Popupの残るUI／Storage orchestrationを責務単位で評価する。
 - [ ] validate.mjsの検査グループ分割を、検査条件とCI入口を維持して検討する。
 - [ ] 古いOpen PRは最新mainとの差分・重複・取り込み漏れを確認し、未確認のままマージしない。
