@@ -214,8 +214,11 @@ assert.ok(popupHtml.includes('src="discovery-utils.js"') && popupHtml.indexOf('s
   popupHtml.includes('src="popup-discovery-ui.js"') && popupHtml.indexOf('src="popup-discovery-utils.js"') < popupHtml.indexOf('src="popup-discovery-ui.js"') &&
   popupHtml.indexOf('src="popup-discovery-ui.js"') < popupHtml.indexOf('src="popup.js"'),
   "ポップアップで発見商品照合・ViewModelユーティリティを依存順に先に読み込むこと");
-assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") && popupDiscoveryUI.includes("viewUtils.buildDiscoveryCardViewModel"),
-  "発見候補カードの表示文言・照合リスクを専用ViewModel utilityから取得すること");
+assert.ok(popupDiscoveryViewUtils.includes("buildDiscoveryCardViewModel") &&
+  popupDiscoveryViewUtils.includes("buildDiscoveryListViewModel") &&
+  popupDiscoveryUI.includes("viewUtils.buildDiscoveryListViewModel") &&
+  popupDiscoveryViewUtils.includes("priorityLabel"),
+  "発見候補カードの表示文言・照合リスク・優先順位を専用ViewModel utilityから取得すること");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryStorageUtils.removeDiscovery") &&
   popupScript.includes("MellojoyPopupDiscoveryStorageUtils.updateResolution") &&
   popupHtml.includes('<script src="popup-discovery-storage-utils.js"></script>') &&
