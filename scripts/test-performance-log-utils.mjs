@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { performance } from "node:perf_hooks";
 
-const context = { globalThis: null, JSON, Math, Number, String, Array, Object, Map, Set, RegExp, Error };
+const context = { globalThis: null, URL, JSON, Math, Number, String, Array, Object, Map, Set, RegExp, Error };
 context.globalThis = context;
 vm.runInNewContext(fs.readFileSync("extension/performance-log-utils.js", "utf8"), context);
 const api = context.MellojoyPerformanceLogUtils;
@@ -11,6 +11,36 @@ context.window = {};
 vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
 const backupApi = context.window.MellojoyBackupUtils;
 const metric = (at, metrics) => ({ at, metrics });
+
+const privacyText = api.sanitizeDiagnosticText(
+  "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook " +
+  "Cookie: private-cookie; Path=/ Authorization: Bearer private-bearer " +
+  "sessionId=private-session token=private-token person@example.invalid " +
+  "https://www.mellojoyjapan.com/checkouts/cn/private-checkout?token=private-query " +
+  "https://www.mellojoyjapan.com/products/a035.js?variant=123#private-fragment"
+);
+assert.ok(privacyText.includes("[redacted-webhook-url]"));
+assert.ok(privacyText.includes("Cookie=[redacted]"));
+assert.ok(privacyText.includes("Authorization=[redacted]"));
+assert.ok(privacyText.includes("sessionId=[redacted]"));
+assert.ok(privacyText.includes("token=[redacted]"));
+assert.ok(privacyText.includes("[redacted-email]"));
+assert.ok(privacyText.includes("https://www.mellojoyjapan.com/checkouts/[redacted]"));
+assert.ok(privacyText.includes("https://www.mellojoyjapan.com/products/a035.js"));
+assert.ok(!privacyText.includes("private-"));
+const privacyObject = api.sanitizeDiagnosticValue({
+  discordWebhookUrl: "private-webhook",
+  cookie: "private-cookie",
+  sessionId: "private-session",
+  nested: { responseBodyPreview: "private-body", authorization: "private-auth", message: "token=private-token" }
+});
+assert.equal(privacyObject.discordWebhookUrl, undefined);
+assert.equal(privacyObject.cookie, undefined);
+assert.equal(privacyObject.sessionId, undefined);
+assert.equal(privacyObject.nested.responseBodyPreview, undefined);
+assert.equal(privacyObject.nested.authorization, undefined);
+assert.ok(!JSON.stringify(privacyObject).includes("private-"));
+
 
 assert.equal(api.NORMAL_LIMIT, 20000);
 assert.equal(api.CRITICAL_LIMIT, 5000);
