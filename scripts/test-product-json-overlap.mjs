@@ -114,8 +114,9 @@ assert.ok(content.includes("monitorRequestGate.invalidate({ preserveRequests })"
   "monitor request gateは明示的に選ばれた通信だけを新generationへ移管する");
 assert.ok(preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
   preflight.includes("inFlight.promise.then") &&
-  preflight.includes("product-json-inflight-handoff"),
-  "購入前照合は引き継いだin-flight Promiseを共有する");
+  preflight.includes("product-json-inflight-handoff") &&
+  preflight.includes("preflightController.signal.addEventListener(\"abort\", abortHandoff"),
+  "購入前照合は引き継いだin-flight Promiseを共有し、preflightのキャンセルを元GETへ伝播する");
 assert.ok(preflight.includes("now - Number(result.fetchedAt) > INVENTORY_FRESHNESS_WINDOW_MS") &&
   preflight.includes("再取得せず停止します"),
   "引き継ぎ完了時に5秒鮮度を再検証し、鮮度切れで再GETせず停止する");
