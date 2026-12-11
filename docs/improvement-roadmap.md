@@ -238,6 +238,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] PR #221のValidate・Chromium E2E・差分監査を確認する（PR run #1795成功）。
 - [x] mainのValidate / Package Extensionとv0.1.8 artifactを確認する（main run #1796、Artifact ZIP integrity PASS、Manifest V3 / version 0.1.8）。
 - [x] main run #1796のChromium E2E完了を確認する（Validate / Chromium E2E / Package Extensionすべて成功）。
+- [x] 2026-12-12コード監査で、Background保存済みのP1-7項目（queueMeasurementStatus / purchaseSessionStartedAt / stage / queue入退場時刻 / 単調時計区間 / queue診断 / Navigation trace分類）が性能CSV列から欠落していることを特定。実利用ログの同一セッション分析を阻害するため、CSV出力と回帰テストを追加（専用PRで検証中）。
 - [ ] ユーザーPCでv0.1.9を読み込み、次回の実利用ログでqueue measurement statusと各区間を検証する。旧12/11ログは新しい単調時計列を持たないため再利用しない。
 - [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
 - [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
