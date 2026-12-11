@@ -1170,11 +1170,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "queue-waiting") {
         if (!next.queueStartedAt) {
           next.queueStartedAt = observedAt;
+          next.queueWaitMonotonicMs = null;
+          next.checkoutReadyAfterQueueMonotonicMs = null;
           notifyDiscordEvent("順番待ち開始", "公式サイトの順番待ちを検知",
             String(message.indicator || "順番待ち状態を確認しました"),
             "queue-started|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
         next.queueLastObservedAt = observedAt;
+        const queueStartedMonotonicMs = checkoutTimingUtils.toNonNegativeOrNull(message.queueStartedMonotonicMs);
+        if (queueStartedMonotonicMs !== null && next.queueStartedMonotonicMs == null) {
+          next.queueStartedMonotonicMs = queueStartedMonotonicMs;
+        }
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.queueIndicator = String(message.indicator || "");
         next.status = "queue-waiting";
@@ -1184,6 +1190,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (state === "queue-passed") {
         if (next.queueStartedAt && !next.queuePassedAt) {
           next.queuePassedAt = observedAt;
+          next.queueWaitMonotonicMs = checkoutTimingUtils.toNonNegativeOrNull(message.queueWaitMonotonicMs);
           notifyDiscordEvent("順番待ち通過", "順番待ちを通過", "Checkoutの画面状態を引き続き確認します。",
             "queue-passed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
@@ -1194,7 +1201,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           { status: "queue-passed", stage: "queue", reason: "" });
       } else if (state === "checkout-ready") {
         if (!next.checkoutReadyAt) next.checkoutReadyAt = observedAt;
-        // queue-passedが観測できていない場合、Checkout準備完了を待機終了として代用しない。
+        next.checkoutReadyAfterQueueMonotonicMs =
+          checkoutTimingUtils.toNonNegativeOrNull(message.checkoutReadyAfterQueueMonotonicMs);
+        // queue-passedが観測できていない場合、Checkout準備完了時刻を待機終了時刻に代用しない。
         // 待機時間は不明のまま保持し、Checkout準備時間と混同しない。
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-ready";
