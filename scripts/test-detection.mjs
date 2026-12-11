@@ -14,11 +14,13 @@ const discordWebhookUtilsSource = fs.readFileSync("extension/discord-webhook-uti
 const checkoutNavigationTraceUtilsSource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
 const checkoutTimingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
 const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
-const gateStart = source.indexOf("function isAllowedDetectionSender(");
-const gateEnd = source.indexOf("\nfunction japanDate(", gateStart);
-assert.ok(gateStart >= 0 && gateEnd > gateStart, "送信元ゲート関数を取得できる");
-const senderGate = vm.runInNewContext("(" + source.slice(gateStart, gateEnd).trim() + ")", { URL });
+const backgroundMonitorOwnershipUtilsSource = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
+const ownershipContext = { URL, Number, Array, Object, String, globalThis: null };
+ownershipContext.globalThis = ownershipContext;
+vm.runInNewContext(backgroundMonitorOwnershipUtilsSource, ownershipContext);
+const senderGate = ownershipContext.MellojoyBackgroundMonitorOwnershipUtils.isAllowedDetectionSender;
 assert.equal(senderGate("https://www.mellojoyjapan.com/", 7, 7, { status: "idle" }), true, "所有者トップページの検知を許可する");
+
 
 async function detect({ candidates, prioritySlots, items, discoveryKeywords = [], purchaseSession = { status: "idle" }, clock = "12:00", dailyConfirmedDate = "2026-12-02" }) {
   const state = {
@@ -89,7 +91,9 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
   };
   context.importScripts = (...paths) => {
     for (const path of paths) {
-      if (path === "purchase-session-queue-utils.js") {
+      if (path === "background-monitor-ownership-utils.js") {
+        vm.runInNewContext(backgroundMonitorOwnershipUtilsSource, context, { filename: path });
+      } else if (path === "purchase-session-queue-utils.js") {
         vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: path });
       } else       if (path === "performance-log-utils.js") {
         vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
