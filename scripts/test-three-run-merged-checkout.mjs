@@ -198,7 +198,15 @@ const latestProducts = [...snapshotsByHandle.entries()].map(([handle, versions])
   const latest = versions.reduce((best, current) =>
     Number(current.version.fetchedAt || 0) > Number(best.version.fetchedAt || 0) ? current : best
   );
-  return { handle, sourceUrl: latest.product.sourceUrl, version: latest.version };
+  const productCode = String(latest.version.title || latest.product.title || "")
+    .match(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/i)?.[0]?.toUpperCase();
+  let sourceUrl = String(latest.product.sourceUrl || "");
+  if (!sourceUrl && productCode) {
+    sourceUrl = [...(merged.get(productCode)?.urls || [])]
+      .find(url => officialHandle(url) === handle) || "";
+  }
+  assert.ok(sourceUrl, "official source URL must exist in Product JSON or matching performance log: " + handle);
+  return { handle, sourceUrl, version: latest.version };
 });
 const virtualVariantCandidates = [];
 for (const entry of latestProducts) {
