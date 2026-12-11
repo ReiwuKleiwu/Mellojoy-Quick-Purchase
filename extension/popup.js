@@ -3,7 +3,7 @@ const {
   productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
   syncPurchaseFlags, canResetPurchase, sessionLabel, buildProductSeriesEntries
 } = globalThis.MellojoyPopupStateUtils;
-const CODE_PATTERN = /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/i;
+const CODE_PATTERN = /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/i;
 
 // 手動結果記録の開始時点で表示していた購入セッションを保持し、確認ダイアログ中の切替を検出する。
 let displayedPurchaseSessionIdentity = null;

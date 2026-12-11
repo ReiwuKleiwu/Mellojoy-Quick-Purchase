@@ -168,8 +168,8 @@ for (const item of unresolved) {
   const reason = reasons.join("+") || "not-in-latest-snapshot";
   reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
 }
-assert.equal(leaves.length, 101);
-assert.equal(unresolved.length, 87);
+assert.equal(leaves.length, 102);
+assert.equal(unresolved.length, 88);
 
 console.log("Catalog snapshot checkout simulation: PASS");
 console.log(JSON.stringify({

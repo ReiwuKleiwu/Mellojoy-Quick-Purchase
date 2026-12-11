@@ -47,7 +47,7 @@ function makeRoot(links) {
   };
 }
 const options = {
-  codeRegex: /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g,
+  codeRegex: /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g,
   soldOutRegex: /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i,
   addLabelRegex: /カートに追加|add\s*to\s*cart|購入する/i,
   visible: () => true,
@@ -59,18 +59,20 @@ const options = {
 };
 
 const cardA = makeCard({ paths: ["/products/a", "/products/a"], text: "A001 商品A 在庫あり", title: "商品A" });
+const cardBirthstone = makeCard({ paths: ["/products/b002"], text: "B002 誕生石ぬいぐるみマスコットシリーズ 在庫あり", title: "誕生石ぬいぐるみマスコットシリーズ" });
 const cardB = makeCard({ paths: ["/products/b"], text: "A002 商品B 売り切れ", title: "商品B" });
-const root = makeRoot([...cardA.anchors, ...cardB.anchors]);
+const root = makeRoot([...cardA.anchors, ...cardB.anchors, ...cardBirthstone.anchors]);
 options.documentRef = root;
 const metrics = {};
 const items = collector.collect(root, "https://www.mellojoyjapan.com/collections/all", metrics, options);
-assert.equal(items.length, 2, "隣接する2商品を別々に抽出する");
+assert.equal(items.length, 3, "隣接する3商品を別々に抽出する");
+assert.equal(items.find(item => item.code === "B002")?.state, "available", "Bシリーズの商品コードをDOM collectorで認識する");
 assert.equal(items.find(item => item.code === "A001")?.state, "available", "在庫あり表示を維持する");
 assert.equal(items.find(item => item.code === "A002")?.state, "sold-out", "売り切れ表示を維持する");
 assert.equal(items.find(item => item.code === "A001")?.productTitle, "商品A", "商品タイトルを抽出する");
 assert.equal(items.find(item => item.code === "A001")?.imageUrl, "https://cdn.shopify.com/s/files/test.jpg", "公式画像URLを抽出する");
 assert.equal(cardA.card.queryCount, 1, "同一カードのリンク解析を1回に抑える");
-assert.equal(metrics.cardLinkAnalysisCount, 2, "商品カードごとにリンク解析を1回行う");
+assert.equal(metrics.cardLinkAnalysisCount, 3, "商品カードごとにリンク解析を1回行う");
 
 const ambiguous = makeCard({ paths: ["/products/a", "/products/b"], text: "A003 商品A 商品B" });
 const ambiguousRoot = makeRoot(ambiguous.anchors);

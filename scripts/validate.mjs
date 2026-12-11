@@ -49,12 +49,12 @@ assert.ok(purchaseContentScript &&
   contentScript.includes("globalThis.MellojoyBatchPurchasePreflight.prepare") &&
   preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
   "購入前読み取り処理を独立モジュールとしてcontent.jsより先に読み込むこと");
-assert.ok(preflightScript.includes("^(?:A|D|Z)\\d{3}") &&
-  !preflightScript.includes("A|B|D|Z") &&
+assert.ok(preflightScript.includes("^(?:A|B|D|Z)\\d{3}") &&
+  !preflightScript.includes("A|D|Z") &&
   !preflightScript.includes("cart/add.js") &&
   !preflightScript.includes('method: "POST"') &&
   contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'),
-  "PreflightはA/D/Zの商品を読み取り専用で照合し、カート追加POSTはContent Scriptに残すこと");
+  "PreflightはA/B/D/Zの商品を読み取り専用で照合し、カート追加POSTはContent Scriptに残すこと");
 assert.ok(contentScript.includes("manualCancelRequested") &&
   contentScript.includes("preflightController.abort()") &&
   contentScript.includes("monitorRequestGate.begin(purchaseGeneration)") &&
@@ -415,8 +415,13 @@ assert.equal(d002?.enabledForPurchase, false, "D002は初期状態で購入OFF�
 assert.equal(d002?.imageUrl, "https://www.mellojoyjapan.com/cdn/shop/files/img_v3_02182_ebcb3c95-a4a5-4441-80b5-a7bbe4f4fdfg.png?v=1796433115&width=900", "D002の公式サムネイルURLを保持すること");
 assert.equal(d002?.manualImageUrl, d002?.imageUrl, "D002の手動サムネイル割り当てを自動取得から保護すること");
 assert.equal(d002?.thumbnailSource, "manual-library", "D002のサムネイル取得元を記録すること");
+const b002 = catalog.find(item => item.code === "B002");
+assert.equal(b002?.name, "誕生石ぬいぐるみマスコットシリーズ", "B002の登録名を保持すること");
+assert.equal(b002?.variantId, 51331910271216, "B002のURL観測Variant IDを保持すること");
+assert.equal(b002?.enabledForPurchase, false, "B002は初期状態で購入OFFにすること");
+assert.equal(b002?.status, "未確認", "B002の公式JSON照合前ステータスを維持すること");
 
-const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
+const documentedCodes = [...productCatalogDoc.matchAll(/^\|\s*((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)\s*\|/gm)].map(match => match[1]);
 assert.deepEqual([...documentedCodes].sort(), catalog.map(item => item.code).sort(), "商品カタログMarkdownとJSONのSKU一覧が完全一致すること");
 const productMemoIndex = fs.readFileSync("products/README.md", "utf8");
 const documentedUnregisteredParentCodes = new Set(
@@ -424,7 +429,7 @@ const documentedUnregisteredParentCodes = new Set(
 );
 for (const directory of ["products/items", "products/series"]) {
   for (const filename of fs.readdirSync(directory)) {
-    const match = filename.match(/^((?:A|D|Z)\d{3}(?:-\d{1,2})?)/i);
+    const match = filename.match(/^((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)/i);
     if (!match) continue;
     const code = match[1].toUpperCase();
     const memo = fs.readFileSync(directory + "/" + filename, "utf8");
@@ -444,7 +449,7 @@ for (const directory of ["products/items", "products/series"]) {
 
 const seen = new Set();
 for (const item of catalog) {
-  assert.match(item.code, /^(?:A|D|Z)\d{3}(?:-\d{1,2})?$/, `不正な商品コード: ${item.code}`);
+  assert.match(item.code, /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/, `不正な商品コード: ${item.code}`);
   assert.ok(item.name, `商品名が空: ${item.code}`);
   assert.ok(item.status, `確認ステータスが空: ${item.code}`);
   assert.equal(item.enabledForPurchase, false, `初期状態で自動購入対象になっている: ${item.code}`);
@@ -797,7 +802,7 @@ assert.ok(domProductCollectorAdapterScript.includes("function officialImageUrl")
   contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
   "公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
 assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
-assert.ok(thumbnailUtils.includes("(?:A|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
+assert.ok(thumbnailUtils.includes("(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
 assert.ok(thumbnailUtils.includes('thumbnailSource: "official-exact-sku"'), "公式画像のSKU完全一致取得元を記録すること");
 assert.ok(domProductCollectorScript.includes("variantLabels"), "公式商品フォームからバリエーション名を取得すること");
@@ -1010,7 +1015,7 @@ assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item
 assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
-assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A系・Z系の枝番付き個別商品コードを受け付けること");
+assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A/B/D/Z系の枝番付き個別商品コードを受け付けること");
 assert.ok(popupDiscoveryUI.includes('kind.value === "variant"'), "親シリーズから派生商品を登録できること");
 assert.ok(popupDiscoveryUI.includes('kind.value === "series"'), "親シリーズ単体を管理コードとして登録できること");
 assert.ok(popupScript.includes("productSeries: [...series.filter"), "親シリーズ情報を購入商品とは別に保存すること");
