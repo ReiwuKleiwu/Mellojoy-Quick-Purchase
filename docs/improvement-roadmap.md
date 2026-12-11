@@ -30,7 +30,7 @@
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
-| P1 | Product JSON画像・商品情報の回復 | 12/12：保存済み公式JSONから18購入対象レコードのURL・正式タイトル・Variant ID・Variant名を回復。公式画像URLを21レコードに正本保存 | 画像未取得のZ072-13・Z089-1/-2は公式商品ページからの手動画像取得待ち。raw imagesの型・件数は確認済みだがURL形式列が既存CSVに出ていないため、追加したraw format列を次回ログで確認 |
+| P1 | Product JSON画像・商品情報の回復 | 12/12：保存済み公式JSONから18購入対象レコードのURL・正式タイトル・Variant ID・Variant名を回復。公式画像URLを33レコードに正本保存 | 画像未取得のZ072-13・Z089-1/-2は公式商品ページからの手動画像取得待ち。raw imagesの型・件数は確認済みだがURL形式列が既存CSVに出ていないため、追加したraw format列を次回ログで確認 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
