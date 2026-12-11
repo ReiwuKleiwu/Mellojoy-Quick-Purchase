@@ -11,6 +11,7 @@ const htmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8"
 const diagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const preflightUtils = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const domCollector = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const domCollectorAdapter = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
 const parserStart = source.indexOf("const parseOfficialProductHandle =");
 const parserEnd = source.indexOf("\n  function collect(", parserStart);
 assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドルURL utility wrapperを本番コードから抽出できる");
@@ -22,7 +23,7 @@ const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message
 const cancelEnd = source.indexOf("\n  const shopifyAjaxPath", cancelStart);
 assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");
 const cancellationHelper = source.slice(cancelStart, cancelEnd).trim();
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
+const adapterBindings = `\nconst CODE_RE = /\\b(?:A|D|Z)\\d{3}(?:-\\d{1,2})?\\b/g;\nconst SOLD_OUT = /売り切れ|在庫切れ|sold\\s*out|out\\s*of\\s*stock/i;\nconst ADD_LABEL = /カートに追加|add\\s*to\\s*cart|購入する/i;\nconst location = { origin: "https://www.mellojoyjapan.com", href: "https://www.mellojoyjapan.com/" };\nconst document = {};\nconst CSS = { escape: value => value };\nfunction visible() { return true; }\nfunction buttonText() { return ""; }\n`;\nconst executable = identityUtils + "\\n" + purchaseDecisionUtils + "\\n" + identityBindings + "\\n" + networkUtils + "\\n" + htmlUtils + "\\n" + diagnostics + "\\n" + preflightUtils + "\\n" + domCollector + "\\n" + domCollectorAdapter + "\\n" + shopifyUrlUtils + "\\n" + adapterBindings + "let purchaseBusy = false;\\nlet activeBatchPurchase = null;\\n" + source.slice(parserStart, parserEnd) + "\\n" + cancellationHelper + "\\n" + source.slice(start, end) + "\\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
