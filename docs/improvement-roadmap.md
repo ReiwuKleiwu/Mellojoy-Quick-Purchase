@@ -591,3 +591,11 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 4. **P1-2 — Service Worker recovery:** test worker termination/restart and recovery of persisted state, generation ownership, and duplicate-action prevention with isolated fixtures.
 
 Safety: do not change purchase execution, cart / Checkout / order handling, product catalog, Variant mappings, or live-store request behavior as part of test-infrastructure work. Keep mock-only store-origin routing and the zero order-submission assertion. Monitor CI duration and artifact size; use small PRs and Squash Merge only after PR checks and main verification pass.
+
+
+### P1-1 Self-hosted Windows Chrome E2E
+- Add a separate manually dispatched workflow targeting the existing `[self-hosted, Windows, X64, mellojoy-ci]` runner labels.
+- Launch the existing offline-fixture Playwright extension E2E using the machine's installed Google Chrome stable (`PLAYWRIGHT_CHANNEL=chrome`); normal Ubuntu CI continues to use the pinned Playwright Chromium unchanged.
+- Keep the workflow manual-only, serialize it, require Chrome presence, and upload bounded screenshots / Trace only after failure (7-day retention).
+- The workflow is not run automatically on PRs or pushes. A first real Windows Chrome run requires the user's self-hosted runner to be online in an interactive Windows desktop session.
+- All store-origin requests remain locally fulfilled by the existing E2E route; no live cart, Checkout, order, or payment request is introduced.

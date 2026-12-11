@@ -1,0 +1,55 @@
+name: Self-hosted Windows Chrome E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-hosted-windows-chrome-e2e
+  cancel-in-progress: false
+
+jobs:
+  chromium-e2e:
+    name: Chromium extension E2E on installed Windows Chrome
+    runs-on: [self-hosted, Windows, X64, mellojoy-ci]
+    timeout-minutes: 15
+    steps:
+      - name: Check out trusted repository code
+        uses: actions/checkout@v7
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked development dependencies
+        run: npm ci
+        shell: pwsh
+      - name: Verify installed Google Chrome
+        run: |
+          $candidates = @(
+            (Join-Path $env:ProgramFiles "Google\Chrome\Application\chrome.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "Google\Chrome\Application\chrome.exe"),
+            (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe")
+          )
+          $chromePath = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $chromePath) { throw "Google Chrome stable was not found on this runner." }
+          $version = (Get-Item $chromePath).VersionInfo.ProductVersion
+          Write-Host "Installed Google Chrome: $version ($chromePath)"
+        shell: pwsh
+      - name: Run mocked Chromium extension E2E in installed Chrome
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}\mellojoy-e2e-diagnostics
+        run: npm run test:e2e
+        shell: pwsh
+      - name: Upload Windows Chrome E2E failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-chrome-e2e-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}\mellojoy-e2e-diagnostics\
+          if-no-files-found: ignore
+          retention-days: 7
