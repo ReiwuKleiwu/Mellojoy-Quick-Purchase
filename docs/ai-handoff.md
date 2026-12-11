@@ -13,7 +13,7 @@
 - PR #193: P1-3重複GET mock再現をSquash Merge済み、merge commit `c4cfec98dce7bb5f62e44c2d81f7cd2db01eb86a`。Run #1339でValidate / Chromium E2E / Package Extension success。
 - PR #194: P1-5 Product JSON画像監査をSquash Merge済み、merge commit `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`。Run #1369 / run ID `48678187218`でValidate / Chromium E2E / Package Extension success。
 - Run #1369 artifact: `Mellojoy-Quick-Purchase-0.1.7`、143,250 bytes、artifact ID `16469939565`、SHA-256 `fb5f19359de1506d940c5678bd8d1165b44d40cf241f916fb31c5b559ca07da2`。artifactはPR #194 head `02b3368b1bde91a85e05ad677e01d1a515efdcd5`で作成され、main merge後のtreeと同一。
-- P1-2作業ブランチ `refactor/p1-2-content-script-orchestration`：Popup discovery ViewModel / candidate準備を純粋utilityへ分離。PR作成・CI確認待ち。
+- P1-2作業ブランチ `refactor/p1-2-content-script-orchestration`：Popup discovery ViewModel / candidate準備を純粋utilityへ分離。PR #196 Open・CI確認待ち。
 ## P0の現在状態
 
 ### A041 Variant照合
@@ -37,7 +37,7 @@
 - 完了前に既存追跡データの削除・追跡解除・Git履歴変更を行わない。
 
 ### AUD-005 責務分離
-- Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。PR #195候補でPopup discovery ViewModel / candidate準備の純粋処理を分離中。
+- Popup、DOM collector、監視制御、Background検知判断、batch preflightの主要分割がmain反映済み（PR #150〜#174、#191）。PR #196候補でPopup discovery ViewModel / candidate準備の純粋処理を分離中。
 - MutationObserver・DOM scan scheduler/executorは専用モジュール化済み。残るContent Script orchestration、Background通知・ログ整形、Popup UI/Storage orchestration、Validate検査群は依存関係を調べ、小さな差分で進める。
 
 ### HTML重複取得・キャッシュ計測
@@ -53,7 +53,7 @@
 
 ## 次の作業順
 
-1. P1-2 PR #195候補のPopup discovery utility差分を確認し、Validate / Chromium E2E / Package Extensionが成功したらSquash Mergeする。
+1. P1-2 PR #196候補のPopup discovery utility差分を確認し、Validate / Chromium E2E / Package Extensionが成功したらSquash Mergeする。
 2. P1-2の次候補としてContent Scriptの状態を持たない処理を調査し、MutationObserver / 1秒監視 / generation / 中断条件を維持した小さな分離を進める。
 3. P1-5はPR #194で計測機能をmain反映済み。次回Product JSON取得ログでraw → normalized → sanitized → stored件数を比較し、欠落段階を特定する。
 4. P1-3はPR #193でmock再現・main反映済み。重複抑止はAbort ownership / inventory freshness / generation guardを維持できる場合だけ別PRで検討する。
