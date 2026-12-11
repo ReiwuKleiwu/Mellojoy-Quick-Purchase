@@ -44,9 +44,15 @@
     return withinWindow && globalThis.MellojoyMonitorControlUtils.isMonitorablePage(location.pathname, session.status) &&
       !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
   }
-  function invalidateMonitorRequests() {
-    monitorRequestGate.invalidate();
+  function invalidateMonitorRequests({ preserveFreshPrefetches = false } = {}) {
+    const previousGeneration = monitorRequestGate.getGeneration();
+    const nextGeneration = monitorRequestGate.invalidate();
+    const adoptedPrefetches = preserveFreshPrefetches
+      ? globalThis.MellojoyProductJsonPrefetchUtils.adoptFreshCompletedPrefetches(
+        recentProductJsonByHandle, previousGeneration, nextGeneration, Date.now(), INVENTORY_FRESHNESS_WINDOW_MS)
+      : new Map();
     recentProductJsonByHandle.clear();
+    for (const [handle, entry] of adoptedPrefetches) recentProductJsonByHandle.set(handle, entry);
     detectionDispatchController.reset();
     forceNextDispatch = true;
   }
@@ -173,7 +179,8 @@
           snapshotCaptureFailedAt.delete(task.handle);
           snapshotCaptureSaved.add(task.handle);
         } catch (error) {
-          recentProductJsonByHandle.delete(task.handle);
+          const cachedPrefetch = recentProductJsonByHandle.get(task.handle);
+          if (cachedPrefetch?.generation === task.generation) recentProductJsonByHandle.delete(task.handle);
           if (!request.isInvalidated()) {
             snapshotCaptureFailedAt.set(task.handle, Date.now());
             if (imageAudit) chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
@@ -664,7 +671,7 @@
       startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
-      invalidateMonitorRequests();
+      invalidateMonitorRequests({ preserveFreshPrefetches: true });
       startBatchPurchase(message.candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
