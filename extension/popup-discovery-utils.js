@@ -36,7 +36,7 @@
       if (candidate.parentCode && !entries.has(parent)) {
         entries.set(parent, {
           code: parent,
-          name: String(candidate.name || "").replace(/\\s+[A-Z]?\\d{3}-\\d+$/, ""),
+          name: String(candidate.name || "").replace(/\s+[A-Z]?\d{3}-\d+$/, ""),
           inferred: true
         });
       }
@@ -67,7 +67,7 @@
     };
   }
   function findCandidateMatches(query, candidates, discoveryUtils) {
-    const terms = String(query || "").split(/\\s+/)
+    const terms = String(query || "").split(/\s+/)
       .map(value => discoveryUtils.normalizeKeyword(value)).filter(value => value.length >= 2);
     return (Array.isArray(candidates) ? candidates : []).filter(candidate => terms.some(term =>
       discoveryUtils.normalizeKeyword(candidate.code).includes(term) ||
