@@ -2,15 +2,12 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-// Exercise the production page gate without Chrome, network, or store access.
-const source = fs.readFileSync("extension/content.js", "utf8");
-const start = source.indexOf("function isMonitorablePage(");
-const end = source.indexOf("\n  const { buildPageComparisonEvents }", start);
-assert.ok(start >= 0 && end > start, "本番の監視ページ判定関数を取得できる");
-const isMonitorablePage = vm.runInNewContext(
-  "(" + source.slice(start, end).trim() + ")",
-  {}
-);
+// Exercise the production monitor-control page gate without Chrome or store access.
+const source = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
+const context = vm.createContext({});
+vm.runInContext(source, context);
+const isMonitorablePage = context.MellojoyMonitorControlUtils.isMonitorablePage;
+assert.equal(typeof isMonitorablePage, "function", "本番monitor-control utilityの監視ページ判定を取得できる");
 
 const cases = [
   ["公式トップページ", "/", "idle", true],
@@ -28,4 +25,3 @@ for (const [name, path, status, expected] of cases) {
 console.log("監視ページ判定テスト: " + cases.length + "ケース PASS");
 console.log("トップページ / 比較専用の商品一覧タブ除外 / 購入中の商品ページを確認しました。");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");
-
