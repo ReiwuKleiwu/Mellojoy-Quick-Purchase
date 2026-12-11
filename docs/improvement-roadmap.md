@@ -27,11 +27,12 @@
 | P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | P1-2の当該境界分離は完了。旧PR #174/#165の残差分とBackground / Popup / Validateの独立候補は別途評価 |
-| P1 | HTML取得・Product JSON重複GET抑止 | PR #193のmockで同一URLへのGET 2回dispatchを再現、PR #210で完了済みfresh prefetch引継ぎをmain反映済み | in-flight snapshot GETとpreflight GETの共有・所有権移管は未実装。Abort ownership / 5秒鮮度 / generation guardを保つ設計を先に検証 |
-| P1 | キャッシュヒット計測の検証 | 12/9・12/10 JSONログを監査。cache hitは両カウンター0、card分析数とmetadata生成数は一致 | 同一カード複数リンクが観測されていない可能性が高く、現時点でcache不具合の根拠なし。PR #192後の新CSVで再確認 |
-| P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測はmain反映済み。既存ログはPR #194前のためraw監査行なし | 12/10ログはProduct JSON snapshot取得14件が404、image audit 0件。次回の成功取得を含む新ログでraw→normalized→storedを比較 |
-| P1 | GitHub Actions PR・main統合確認 | PR #191〜#201 main反映済み。main Run #1512でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（145,800 bytes、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`）を取得・検証済み |
+| P1 | AUD-005 大型ファイル責務分離 | Content Script監視制御・polling state・DOM collector adapterはPR #206〜#208でmain反映済み | 当該Content Script境界分離は完了。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
+| P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
+| P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
+| P1 | Product JSON画像情報欠落の調査 | PR #194の監査計測main反映済み。12/11実利用でimage audit 10件を取得 | raw images 6〜11件（配列・要素string）に対しnormalized / sanitized / storedは全件0。raw→normalized境界を重点調査。URL hostは記録なし |
+| P1 | Checkout順番待ち・準備完了時間の短縮 | 12/11実測で20分56秒／24分42秒。5分以内目標に未達 | queueWaitMsがnullのためキュー滞在時間を直接測れていない。キュー滞在と拡張機能側処理を分離計測し、正規キューを維持したまま改善 |
+| P1 | GitHub Actions PR・main統合確認 | PR #191〜#218の主要変更をmain反映。PR #218後のmain Run #1750成功 | PR単位のValidate / Chromium E2E / Package Extensionとmain artifactを確認。未完了PRは差分を個別監査 |
 | P2 | 検知差・MutationObserver計測の改善 | 未着手 | first-seen、observer検知、走査開始、対象件数を分離計測 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 未着手 | ベースライン後にMutation / inspect / text解析を最適化 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 未着手 | p50/p95と通信量を測定し、速度・安定性を比較 |
@@ -155,7 +156,8 @@
 - [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334・#1339でValidate / Chromium E2E success。Run #1339はPackage Extensionもsuccess。PR #193 Squash Merge済み。
 - [x] PR #210でSTART_BATCH_PURCHASE時にsnapshot保存確認済み・5秒鮮度内・旧generation一致のProduct JSONだけを新generationへ引き継ぐ。snapshot保存前のcache登録を禁止し、generation無効化後の遅延callbackから再登録しない。
 - [x] `scripts/test-product-json-overlap.mjs` を更新し、選択Handleの先読みGETだけを新generationへ移管、同じPromiseをpreflightと共有して同一URLのGETを1 dispatchに抑止することを確認。選択外通信はAbort。
-- [x] in-flight snapshot GETとpreflight GETの共有・所有権移管を実装（PR #218）。選択Handle・sessionId・startedAtを照合し、購入前照合のAbortを元GETへ伝播。owner/generation変更、手動キャンセル、通信失敗・timeout、5秒鮮度切れでは停止し、代替Product JSON GETを送らない。
+- [x] in-flight snapshot GETとpreflight GETの共有・所有権移管を実装（PR #218、Squash Merge済み）。選択Handle・sessionId・startedAtを照合し、購入前照合のAbortを元GETへ伝播。owner/generation変更、手動キャンセル、通信失敗・timeout、5秒鮮度切れでは停止し、代替Product JSON GETを送らない。
+- [ ] PR #218後の実利用ログで `productJsonInFlightHandoffCount` とProduct JSON GET dispatch数を確認する。12/11ログはPR #218 merge（03:40Z）前の出力（03:03Z）であり、CSVにもhandoff列がないため、実利用効果の判定には使わない。
 - PR #210 Squash Merge: `919e93bfa55301eb092d6e85ea3285727230dcea`。Push Run #1640とPR Run #1641のValidate / Chromium E2E / Package Extension（PR eventはskip）成功。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
@@ -171,12 +173,13 @@
 - [x] 12/9 performance JSON: 2,598件のDOM cache metric records、cardLinkCacheHits 0 / cardMetadataCacheHits 0、cardLinkAnalysisCount 35,009 / cardMetadataBuildCount 35,009。
 - [x] 12/10 performance JSON: 2,561件、cache hitsは両方0、cardLinkAnalysisCount 35,374 / cardMetadataBuildCount 35,374。全記録で分析数と生成数が一致し、同一カードの複数対象リンクが観測されていない条件と整合。
 - [x] JSONログにはcache counterがあるが、同時期CSVはPR #192 merge前（2026-12-10 23:49Z）にexportされておりcache columnsなし。
-- [ ] PR #192反映後の新CSVで列・値を再確認する。実際のキャッシュ効果と計測値を混同しない。
+- [x] 12/11 CSV（Performance JSON/CSVとも03:03Z出力）で124列・3,757行と新DOM計測列を確認。DOM collector計測1,265件、link分析数・metadata生成数は中央値12、cache hitは両方0。`collectMs`中央値1ms / p95 2ms / 最大7ms、`domCollectMs`中央値1ms / 最大5ms。
+- [ ] cache hit 0は直ちに不具合としない。同一カード複数リンクの実測条件を確認し、必要ならfixtureでWeakMap再利用条件を検証する。
 
 ### P1-5. Product JSON画像情報の欠落
 
-2026-12-10の追跡Full Backupでは23商品すべてのimagesが0件、featuredImageが空。raw responseは保存されていないため、実データの欠落段階は未確定。
-現行normalizerはURL文字列を受け付ける一方、images / featured_imageがobject型の場合は `String(value)` がURLにならず除外する。object fixtureでこの挙動を確認したが、実際のMellojoy Product JSONがobject型かどうかはまだ未確認。
+2026-12-11実利用ログではimage audit 10件を確認。全件でraw `images` はarray（6〜11要素）、要素型はstring、raw featured image fieldもstring型として存在。一方、raw image host情報は空で、normalized images / featured image、sanitized images / featured image、stored images / featured imageは全件0。Snapshot保存確認は全件trueだが、保存内容は画像0件。したがって欠落段階はraw取得後〜normalizationの境界まで絞れたが、raw stringの実値・形式を記録していないため、正確な原因はまだ未確定。12/11 snapshotは26商品・41 versions。
+現時点でobject型が実データ原因とは言えない。既存object fixtureの結果と実データのstring型観測を分け、URL hostが空になるraw string形式とnormalizerの受け入れ条件をコード・fixtureで照合する。
 
 - [x] raw imagesのfield type・件数・値の型・URL host、raw featured_imageの型・有無・hostを計測するhelperを追加（PR #194）。
 - [x] normalized images件数・featured image有無を計測する。
@@ -187,8 +190,9 @@
 - [x] PR #194をSquash Mergeし、main Run #1371でValidate / Chromium E2E / Package Extension success、ZIP artifactを確認。
 - [x] 既存12/10 snapshot exportは23商品・36 versionsで、全versionのimagesは空配列、featuredImageも空。performance exportには14件のproduct-json-snapshot取得失敗（HTTP 404）と0件のproduct-json-image-auditが記録されている。
 - [x] これらのログはPR #194 merge（2026-12-11 00:06Z）前のexport（2026-12-10 03:25Z）であり、raw監査がないこと自体は原因を示さない。
-- [ ] PR #194反映後、Product JSON取得成功を含む新ログでraw / normalized / sanitized / stored件数を比較し、実際の欠落段階を確定する。
-- [ ] 実データがobject形式であることを確認できた場合のみ、許可host・URL正規化条件の修正を別差分で検討する。
+- [x] PR #194反映後の12/11ログでraw / normalized / sanitized / stored件数を比較し、欠落がraw取得後〜normalizationまでの間にあることを確認。
+- [ ] raw stringの形式・URL hostが空になる理由をソースと安全なfixtureで確定する。
+- [ ] 根拠が取れた場合のみnormalizer修正を別PR化し、既存画像・手動割当・登録URLの非破壊テストを追加する。
 - [x] 既存カタログ画像・手動割当・登録済みURLは変更・上書きしていない。
 
 ### P1-6. GitHub Actions復旧後の統合確認
@@ -201,6 +205,28 @@
 - [ ] manifest.json / package.json / package-lock.jsonのバージョン一致を確認する。
 
 Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。Private repositoryを公開して枠を回避しない。
+
+### P1-7. Checkout順番待ち・準備完了時間の短縮
+
+**重要度:** 実用性に直結する最優先の性能課題。目標はカート検証完了からCheckout準備完了まで5分以内。ただし販売サイト側の正規キュー・購入制御に依存するため、拡張機能単独で達成を保証しない。キュー回避・多重セッション・過剰アクセスは行わない。
+
+**12/11実利用ベースライン:**
+- [x] カート検証成功2セッション（合計5商品）でCheckout準備完了まで進んだことを確認。
+- [x] `cartVerifiedToCheckoutReadyMs`: 1,255,880ms（20分55.880秒）と1,481,651ms（24分41.651秒）。表示上は約20分56秒／24分42秒。
+- [x] `checkoutRequestToArrivalMs`: 12,542msと17,982ms。
+- [x] `navigationTtfbMs`: 計測できた1件は約166ms。Checkout到着後の大部分はnavigation TTFBでは説明できない。
+- [x] `queueWaitMs`はnull、`queueIndicator`と推定待ち表示は空。1セッションの画面titleは「キュー - MellojoyJapan - チェックアウト」、もう1件は「お支払い - MellojoyJapan」。
+- [x] この区間値はカート検証完了からCheckout準備完了までの総経過であり、キュー滞在時間だけを直接測った値ではない。キュー待ちとCheckoutページ内準備時間を分離できていない。
+
+**次の対応:**
+- [ ] queue entered / queue released / checkout route arrived / checkout readyを別イベント・単調時計で記録し、`queueWaitMs`のnullを実測値と区別する。キュー文言・DOMの変化を読み取り専用で監視し、サイトの制御を変更しない。
+- [ ] navigation request / redirect / arrival / DOM ready / checkout-readyを同一session IDで関連付け、区間の開始・終了条件を固定する。
+- [ ] queueWaitMs、checkoutPreparationMs、checkoutRequestToArrivalMs、cartVerifiedToCheckoutReadyMsの定義・CSV列・null/0テストを整合させる。
+- [ ] 実利用ログでp50 / p95 / maxを算出できるだけの複数セッションを蓄積し、販売開始直後と通常時を分けて比較する。
+- [ ] 拡張機能側の遷移前処理・二重待機・不要な再描画・余分な通信を調べ、改善可能な時間だけを削減する。
+- [ ] 改善前後を同じ区間定義で比較する。5分以内を目標とするが、サイト側キューの時間は拡張機能の保証対象外。
+
+**受け入れ条件:** キュー滞在と拡張機能側の処理時間を分離して観測できる。正規キューを維持し、既存のカート検証・購入安全条件・ユーザー最終確認を壊さず、測定可能な拡張機能側の遅延を削減する。
 
 ## 5. P2 — 計測に基づく性能改善
 
@@ -250,7 +276,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 遷移タイムアウト・待機エラー・二重遷移を安全停止。
 - [ ] P0-2のnull / 0計測を修正する。
 - [ ] P0-3のCheckout URL等のログ保管を見直す。
-- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。
+- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じsession IDで記録する。
 
 ### 監視・実行制御
 - [ ] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する。
@@ -270,7 +296,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [ ] Discordチャンネルとスマートフォンへの実通知到達を確認する。
 
 ### ログ・診断・カタログ・画像
-- [ ] first-seenからCheckout到達／待機列通過／画面到達までの区間を計測する。
+- [ ] first-seenからCheckout到達／待機列通過／画面到達までの区間を計測する。Checkout区間はP1-7のキュー滞在・Checkout準備時間の分離定義を共用する。
 - [ ] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する。
 - [ ] 重要診断ログと通常性能ログを分離する。
 - [ ] 20,000件規模のログ保持・JSON/CSV出力を確認する。
@@ -346,9 +372,9 @@ npm run test:e2e
 - [ ] first-seenが約30秒おきに繰り返された事象。
 - [ ] 約4分10秒の監視中に通信エラーが2回発生した事象。
 - [ ] stock-state-changeの重複発生。
-- [ ] 今回の実利用ログで3商品のカート照合からCheckout到達まで進行した実績の再現性。
-- [ ] 23商品すべてで画像情報が空だったProduct JSONの取得・保存経路。
-- [ ] キャッシュヒット関連カウンターがすべて0だった原因。
+- [ ] 12/11実利用で2セッション・計5商品のカート検証成功を確認。Checkout準備完了まで20分56秒／24分42秒を要し、5分目標に未達。
+- [ ] 12/11 image audit 10件でraw images 6〜11件からnormalized / stored 0件となった原因。
+- [ ] 12/11 CSVでDOM cache hitは0。対象カード内の再利用機会が存在したかを確認。
 
 実測の事実・推定・コード上の懸念を区別する。3商品のCheckout到達実績は有益だが、A041の照合安全性やCheckout計測の正確性が解決したことを意味しない。
 
@@ -377,13 +403,13 @@ npm run test:e2e
 
 ## 12. 直近の実行順（2026-12-11更新）
 
-1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
-2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
-3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
-4. **P1-2はPR #197 / #199 / #201 / #204までmain反映済み。** ViewModel・candidate preparation・DOM UIに加え、PR #204でShopify URL純粋utilityを分離。Content Script / Preflightの両方から利用し、Manifest依存順・A035日本語Handle・locale root・batch communication / manual cancel fixtureを検証。main Run #1538のValidate / Chromium E2E / Package Extension成功。次は監視対象ページ判定をmonitor-control-utilsへ集約。polling state machineとDOM collector adapterの境界調査を継続する。
-5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
+1. **P1-7 Checkout順番待ちの分解・改善。** 12/11実測の20分56秒／24分42秒をベースラインとして、queue entered / releasedとCheckout準備時間を分離する。5分以内を目標とするが、正規キューの回避やサイト制御の迂回はしない。
+2. **P1-5 画像正規化の原因特定。** raw imagesがarray/stringで存在する一方normalized以降0件。raw string形式とnormalizerの条件を照合し、根拠を得てから最小修正する。
+3. **P1-3 PR #218の実利用効果確認。** 12/11ログはmerge前なので、次回のPR #218反映済みログでhandoff counter・Product JSON GET dispatch数・失敗率を確認する。
+4. **P1-4 CSV計測の継続確認。** 12/11 CSVで124列・3,757行・新DOM計測列を確認済み。cache hit 0は再利用機会の有無を調べるまで不具合と断定しない。
+5. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
-7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
+7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Scriptの今回の境界分離は完了。旧PR #174/#165、Background / Popup / Validateの残差分を評価する。
 8. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
 9. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
 
@@ -437,14 +463,14 @@ npm run test:e2e
 - PR #207: polling state machineを分離。Merge commit `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。1秒間隔・既存backoff・3回連続失敗停止・cross-channel stopを維持。
 - PR #208: DOM collector adapterを分離。Merge commit `264899375f1456dacb344987154dc44170685647`。official image allowlist、visible / buttonText共有、Variant ID parser、collector cache / metrics契約を維持。
 - main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
-- P1-2の今回の監視制御・polling state・DOM collector adapter境界分離は完了。次の優先課題はP1-3の既存重複GET対策を監査し、Abort ownership / 在庫鮮度 / generation guardを保つ追加改善の要否を判断する。
+- P1-2のContent Script監視制御・polling state・DOM collector adapter境界分離は完了。残作業は旧PR #174/#165の差分監査とBackground / Popup / Validateの独立候補評価。
 
 
 ### P1-3 fresh Product JSON prefetch引継ぎ（PR #210 main反映済み・2026-12-11）
 
 - Merge commit: `919e93bfa55301eb092d6e85ea3285727230dcea`。
 - START_BATCH_PURCHASEのみ、保存完了済み・5秒以内・旧generation一致のProduct JSONを新generationへretagして購入前照合に再利用。
-- in-flight snapshot GETは引き続きAbortされるため、dispatch済みGETと新generationのpreflight GETが重複するケースは未解決。request handoff / shared Abort ownershipは別途設計が必要。
+- PR #218でin-flight snapshot GETとpreflight GETのPromise共有・request ownership移管を実装済み。Abort ownership・generation guard・5秒鮮度条件を維持。実利用ログはPR #218 merge前のため、次回ログで効果を確認する。
 
 
 ### P1-3 in-flight Product JSON request handoff（PR #218・CI確認済み）
