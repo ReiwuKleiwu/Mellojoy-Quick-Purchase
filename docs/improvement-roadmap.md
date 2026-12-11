@@ -28,7 +28,7 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 古いPR #174は追加差分を最新mainと比較し、必要な変更だけ別途判断 |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | AUD-005 大型ファイル責務分離 | PR #197 ViewModel・PR #199 candidate preparation・PR #201 DOM描画UIをmain反映済み | Storage更新・候補登録/統合handlerはpopup.js側に維持。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を再評価 |
-| P1 | HTML取得・重複取得の原因分析 | PR #193 mock再現済み。PR #210で保存完了済みfresh prefetchの引継ぎを追加中 | 完了・5秒鮮度内のJSONだけ新generationへretag。in-flight GETは従来どおりAbortし、共有・所有権移管は別途評価 |
+| P1 | HTML取得・重複取得の原因分析 | PR #210で完了済み・保存確認済みfresh prefetchの再利用をmain反映。in-flight overlapは未解消 | main Run #1648成功。次は実利用ログで削減量を確認し、in-flight共有はAbort ownershipを保てる設計が証明できる場合のみ検討 |
 | P1 | キャッシュヒット計測の検証 | CSV出力修正をPR #192でmain反映済み | 実ログでhit値と0の意味を確認。0を直ちに不具合と断定しない |
 | P1 | Product JSON画像情報欠落の調査 | PR #194でraw→normalized→sanitized→stored監査をmain反映・main CI成功 | 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログで段階を確定し、object形式が確認された場合のみ正規化修正を検討 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#201 main反映済み。main Run #1512でValidate / Chromium E2E / Package Extension success | Artifact `Mellojoy-Quick-Purchase-0.1.7`（145,800 bytes、SHA-256 `8f765cae37e05c529ba1e5b0470e028430a349f07417e06228c6da5c2d77881d`）を取得・検証済み |
@@ -151,10 +151,13 @@
 - [x] HTML fallbackはProduct JSONの404時に限り、同一handleのpreflight取得処理内で実行する。認証拒否・レート制限等では追加HTML GETを行わず停止。
 - [x] `monitor-network-utils.js` / `purchase-network-utils.js` の本番request gate・retry utilityを使ったmock testで、先読みGET dispatch → generation invalidation / Abort → 新generationの購入前照合GETを再現。PR Run #1334・#1339でValidate / Chromium E2E success。Run #1339はPackage Extensionもsuccess。PR #193 Squash Merge済み。
 - [x] START_BATCH_PURCHASE時に、snapshot保存確認済み・5秒鮮度内・旧generation一致のProduct JSONだけを新generationへ引き継ぐ。snapshot保存前のcache登録を禁止し、generation無効化後の遅延callbackから再登録しない。
-- [ ] in-flight snapshot GETとpreflight GETの共有・所有権移管は未実装。Abort ownership / 在庫鮮度 / generation guardを保つ設計と、PR #193のin-flight重複mockを解消できるか別途判断する。
+- [x] in-flight snapshot GETとpreflight GETの共有は現行のAbort ownershipが異なるため採用しない。monitor側のGETは世代無効化時にAbortし、購入側は独立したAbort ownerで再取得する。PR #193のin-flight overlap fixtureはこの安全停止を維持。
+- [ ] in-flight共有を再検討する場合は、monitor owner変更・手動cancel・generation invalidation・retry / timeoutを含むAbort ownership設計を別途証明する。
 - [ ] DOM走査時間、HTML fetch待ち、HTML parse時間を別々に記録する。
 - [ ] 通信キャンセル・generation管理・キャッシュとの関係を確認する。
 - [ ] 変更前後の取得回数・p50/p95・失敗率を比較する。
+
+- PR #210: 完了済み・snapshot保存確認済み・5秒鮮度内Product JSONのbatch generation引継ぎを実装。main SHA `919e93bfa55301eb092d6e85ea3285727230dcea`、main Run #1648のValidate / Chromium E2E / Package Extension成功。
 
 ### P1-4. キャッシュヒット計測
 
