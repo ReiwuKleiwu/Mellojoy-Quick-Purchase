@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const MAX_BODY_PREVIEW_CHARS = 512;
+  const MAX_BODY_CLASSIFY_CHARS = 512;
 
   function classifyProductJsonUrl(value) {
     let url;
@@ -81,7 +81,7 @@
 
   async function createFailureMetric(input = {}) {
     const response = input.response || null;
-    const body = await readBoundedBody(response, MAX_BODY_PREVIEW_CHARS);
+    const body = await readBoundedBody(response, MAX_BODY_CLASSIFY_CHARS);
     const status = Number(response?.status);
     const safeStatus = Number.isFinite(status) && status > 0 ? status : null;
     const requestLocation = classifyProductJsonUrl(input.requestUrl);
@@ -107,7 +107,7 @@
   }
 
   root.MellojoyProductJsonDiagnostics = Object.freeze({
-    MAX_BODY_PREVIEW_CHARS,
+    MAX_BODY_CLASSIFY_CHARS,
     classifyProductJsonUrl,
     classifyResponseBody,
     classifyError,
