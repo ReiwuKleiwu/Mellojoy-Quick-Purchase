@@ -65,7 +65,7 @@
 
 ## 次の作業順
 
-1. P1-3: PR #193で同一URLへのGET dispatch 2回を本番request gate／retry utilityのmockで再現済み。重複抑止の実装は未着手。Abort ownership・在庫鮮度・generation guardを保てる設計だけ別PRで検討する。
+1. P1-3: PR #193でin-flight overlapを再現。今回、取得完了済み・5秒以内のProduct JSONのみをbatch purchase開始時に新generationへ引き継ぐutilityとfixtureを追加。in-flight GETはmonitor gateがAbortし、別ownerのpurchase GETを共有しない。実利用での削減量はログ待ち。
 2. P1-5: PR #194でraw → normalized → sanitized → storedの画像監査をmain反映済み。過去23件の欠落原因はraw response未保存のため未確定。次回の実利用ログで段階を確定し、実データがobject形式と確認されるまではnormalizerを変更しない。
 3. P1-2 AUD-005: PR #197 / #199 / #201 / #204 / #206 / #207 / #208までmain反映済み。監視ページ判定・polling state machine・DOM collector adapterの分離完了。Content Scriptはowner / generation / Abort / fetch / dispatchを保持し、collectorは抽出・Variant ID・WeakMap cache / metricsを保持する。次はP1-3の既存重複GET対策を監査する。
 4. P1-4: 新CSV列を使える実ログでDOM cache hit値を確認し、0を不具合と断定しない。
@@ -116,6 +116,6 @@
 
 ## 次の優先作業
 
-- P1-3: PR #193のmock再現を再確認し、既存GETのgeneration / Abort / freshness ownershipを監査。追加の重複抑止は実通信回数・在庫鮮度・キャンセル順序の契約をfixtureで証明できる範囲だけ実施。
+- P1-3: 取得完了済み・freshなProduct JSONだけを新しいbatch generationへ引き継ぐ。in-flight共有はせず、monitor Abort ownershipを維持。専用テストとPR CIで確認し、実利用の削減量はログで評価。
 - P1-5: 次回実利用ログでraw → normalized → sanitized → storedの件数を比較し、画像欠落原因を確定。raw応答がない過去ログから原因を推測しない。
 - P1-4: 実利用ログのDOM cache hit値を確認し、0を即不具合と断定しない。
