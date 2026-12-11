@@ -10,7 +10,7 @@
   }
   function extractProductCodes(...values) {
     const codes = new Set();
-    const pattern = /(?:^|[^A-Z0-9])((?:A|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
+    const pattern = /(?:^|[^A-Z0-9])((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
     for (const value of values) {
       for (const match of String(value || "").matchAll(pattern)) codes.add(match[1].toUpperCase());
     }
