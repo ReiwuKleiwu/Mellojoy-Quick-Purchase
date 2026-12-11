@@ -39,6 +39,13 @@ const performanceCsv = utils.buildPerformanceCsv([{
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
+assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
+  performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
+  performanceRows[0].includes("responseBodyClass") && performanceRows[0].includes("responseBodyLength") &&
+  performanceRows[0].includes("errorClass"), "秘密情報を含まないProduct JSON診断分類をCSVへ出力する");
+assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].includes("responseUrl") &&
+  !performanceRows[0].includes("responseBodyPreview") && !performanceRows[0].includes("errorMessage"),
+  "CSVヘッダーに生URL・レスポンス本文・例外メッセージを含めない");
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonRawImageValueTypes") &&
