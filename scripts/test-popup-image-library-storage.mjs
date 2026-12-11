@@ -64,6 +64,33 @@ const unofficial = await storageUtils.assignImage({
 assert.deepEqual(JSON.parse(JSON.stringify(unofficial)), { ok: false, reason: "unofficial-image" });
 assert.equal(writes.length, beforeUnofficial, "非公式画像ならStorageを変更しない");
 
+const concurrentImages = [
+  { url: "https://cdn.shopify.com/s/files/1/concurrent-a.png", title: "同時A" },
+  { url: "https://cdn.shopify.com/s/files/1/concurrent-b.png", title: "同時B" }
+];
+const concurrentState = {
+  candidates: [{ code: "B001", name: "同時商品A" }, { code: "B002", name: "同時商品B" }],
+  imageLibrary: [...concurrentImages]
+};
+const concurrentStorage = {
+  async get() {
+    return {
+      candidates: concurrentState.candidates.map(item => ({ ...item })),
+      imageLibrary: concurrentState.imageLibrary.map(item => ({ ...item }))
+    };
+  },
+  async set(value) { Object.assign(concurrentState, value); }
+};
+await Promise.all([
+  storageUtils.assignImage({ storage: concurrentStorage, image: concurrentImages[0], code: "B001", thumbnailUtils }),
+  storageUtils.assignImage({ storage: concurrentStorage, image: concurrentImages[1], code: "B002", thumbnailUtils })
+]);
+assert.equal(concurrentState.candidates.find(item => item.code === "B001").manualImageUrl, concurrentImages[0].url,
+  "同時割当Aを保持する");
+assert.equal(concurrentState.candidates.find(item => item.code === "B002").manualImageUrl, concurrentImages[1].url,
+  "同時割当BでAの更新を上書きしない");
+assert.equal(concurrentState.imageLibrary.length, 0, "同時割当後は両方の割当済み画像だけをpruneする");
+
 const popupSource = fs.readFileSync("extension/popup.js", "utf8");
 const renderStart = popupSource.indexOf("function renderImageLibrary(");
 const renderEnd = popupSource.indexOf("function renderCommunication(", renderStart);
