@@ -625,3 +625,25 @@ Merge commit: `ac67c82d61b4c6b2cc9be1cc30c72dfc71f525de`
 - 次回の実利用ログでraw / normalized / sanitized / storedの件数を比較し、実データで欠落箇所を確定する。
 - 実データがobject形式と確認された場合のみ、normalizer修正を別PRで検討する。
 - 次の構造改善はP1-2 AUD-005の残る責務分離。状態所有権・message contract・Storage schema・監視間隔・購入安全性を維持して小さく分割する。
+
+
+## 2026-12-11 — P1-2 Popup discovery ViewModel分離（PR #197）
+
+担当: ChatGPT  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/197  
+対象: `refactor/popup-discovery-view-model`
+
+### 変更
+- 発見候補カードのコード/商品名表示、在庫状態と一致キーワードの説明、URL確認、コード衝突・名称一致警告の表示データを `popup-discovery-view-utils.js` へ抽出。
+- `popup.js` はViewModelを受け取り、従来どおりDOMへ `textContent` と `dataset.risk` を設定。
+- `popup.html` の依存順、Manifest依存関係検証、Validateの静的条件、専用fixture testを追加。
+- Storage read/write、候補登録・統合・削除、tombstone、画像ライブラリ、カタログ、Variant mapping、prioritySlots、purchaseSession、購入判定、cart / Checkout flowは変更していない。
+
+### 初回head検証
+- PR初回head `3094e9c6d0dd6470e61a2cd8b27f51ddc16e3c16` のRun #1416: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- Push Run #1415: Validate success、Chromium E2E success、Package Extension success。
+- docs更新を同PRへ追加したため、最新headのCIを再確認してからSquash Mergeする。
+
+### 次
+- 最新head CIと差分を再確認し、問題がなければSquash Merge。
+- 次の小PRではカードDOM描画だけを専用Popup UI moduleへ抽出し、操作callback・Storage更新・商品登録処理はpopup.js側に残す。
