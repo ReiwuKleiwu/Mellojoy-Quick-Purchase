@@ -28,6 +28,23 @@ assert.ok(privacyText.includes("[redacted-email]"));
 assert.ok(privacyText.includes("https://www.mellojoyjapan.com/checkouts/[redacted]"));
 assert.ok(privacyText.includes("https://www.mellojoyjapan.com/products/a035.js"));
 assert.ok(!privacyText.includes("private-"));
+const edgeCasePrivacyText = api.sanitizeDiagnosticText(
+  "Authorization: plain-secret X-Auth: ignored-but-not-classified " +
+  "Webhook https://discordapp.com/api/webhooks/987654321/private-legacy-hook"
+);
+assert.ok(edgeCasePrivacyText.includes("Authorization=[redacted]"),
+  "AuthorizationヘッダーはBearer/Basic以外の形式でも値を保存しない");
+assert.ok(edgeCasePrivacyText.includes("[redacted-webhook-url]"),
+  "旧discordapp.com形式のWebhook URLもredactする");
+assert.ok(!edgeCasePrivacyText.includes("plain-secret"));
+assert.ok(!edgeCasePrivacyText.includes("private-legacy-hook"));
+const bodyFieldPrivacy = api.sanitizeDiagnosticValue({
+  responseBody: "private-response-body",
+  requestBody: "private-request-body",
+  nested: { rawResponse: "private-raw-response" }
+});
+assert.deepEqual(JSON.parse(JSON.stringify(bodyFieldPrivacy)), { nested: {} },
+  "response/request body系の値はログ・backupコピーから除去する");
 const privacyObject = api.sanitizeDiagnosticValue({
   discordWebhookUrl: "private-webhook",
   cookie: "private-cookie",
