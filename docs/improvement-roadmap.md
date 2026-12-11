@@ -274,9 +274,9 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 余計な商品・重複・数量違いでCheckoutを遮断。
 - [x] Checkout遷移要求・到達・待機開始・通過を記録。
 - [x] 遷移タイムアウト・待機エラー・二重遷移を安全停止。
-- [ ] P0-2のnull / 0計測を修正する。
-- [ ] P0-3のCheckout URL等のログ保管を見直す。
-- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じsession IDで記録する。
+- [x] P0-2のnull / 0計測を修正（PR #186 main反映済み）。
+- [x] P0-3の新規Checkout URL等のログ保管を修正（PR #187 main反映済み）。公開済みFull Backupの既存対応は別途ユーザー判断待ち。
+- [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じsession IDで記録する。P1-7のqueue entered / released計測と同じsession IDで記録する。
 
 ### 監視・実行制御
 - [ ] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する。
@@ -315,7 +315,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 | AUD-002 | 既存追跡データの保全 | 一部完了 | PR #135で新規ログのGit混入防止。既存4ファイルのPC別バックアップ・SHA-256・復元確認待ち |
 | AUD-003 | 仕様・テスト計画と実装の整合 | 完了 | PR #137・#138 |
 | AUD-004 | package.json / package-lock.json整備 | 完了 | Node.js 24 / Playwright固定、npm ci |
-| AUD-005 | 大型ファイル責務分離 | 進行中 | PR #150〜#174。PR #174未マージ・ローカル検証待ち。PR #165のMutationObserver案を再評価 |
+| AUD-005 | 大型ファイル責務分離 | 進行中 | Content Script監視ページ判定・polling state・DOM collector adapterはPR #206〜#208でmain反映済み。旧PR #174/#165、Background / Popup / Validateの残差分を個別評価 |
 | AUD-006 | JS構文・Manifest自動検証 | 完了 | 構文検査・依存関係検査 |
 | AUD-007 | Checkout Observer負荷改善 | 未着手 | 計測後に最小限の最適化 |
 | AUD-008 | 監視通信量・CPU・検知速度改善 | 未着手 | ベースライン計測後に最適化 |
