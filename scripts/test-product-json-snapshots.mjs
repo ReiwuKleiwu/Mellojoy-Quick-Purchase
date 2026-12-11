@@ -29,6 +29,44 @@ assert.equal(stringImageAudit.productJsonRawFeaturedImagePresent, true);
 assert.equal(stringImageAudit.productJsonNormalizedImagesCount, 1);
 assert.equal(stringImageAudit.productJsonNormalizedFeaturedImagePresent, true);
 assert.ok(!JSON.stringify(stringImageAudit).includes("/s/files/1/test.jpg"), "画像URL本体を診断値へ含めない");
+assert.equal(stringImageAudit.productJsonRawImageUrlFormats, "absolute-https");
+assert.equal(stringImageAudit.productJsonRawFeaturedImageFormat, "absolute-https");
+
+const protocolRelativeProduct = {
+  ...product,
+  images: ["//cdn.shopify.com/s/files/1/protocol-relative.jpg"],
+  featured_image: "//cdn.shopify.com/s/files/1/protocol-featured.jpg"
+};
+const protocolRelativeSnapshot = api.buildSnapshot(protocolRelativeProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1004
+});
+const protocolRelativeAudit = api.inspectImageFields(protocolRelativeProduct, protocolRelativeSnapshot);
+assert.equal(protocolRelativeSnapshot.images[0], "https://cdn.shopify.com/s/files/1/protocol-relative.jpg");
+assert.equal(protocolRelativeSnapshot.featuredImage, "https://cdn.shopify.com/s/files/1/protocol-featured.jpg");
+assert.equal(protocolRelativeAudit.productJsonRawImageUrlFormats, "protocol-relative");
+assert.equal(protocolRelativeAudit.productJsonRawFeaturedImageFormat, "protocol-relative");
+assert.equal(protocolRelativeAudit.productJsonRawImageHosts, "cdn.shopify.com");
+
+const rootRelativeProduct = {
+  ...product, images: ["/cdn/shop/files/root-relative.jpg"], featured_image: "/cdn/shop/files/root-featured.jpg"
+};
+const rootRelativeSnapshot = api.buildSnapshot(rootRelativeProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1005
+});
+assert.equal(rootRelativeSnapshot.images[0], "https://www.mellojoyjapan.com/cdn/shop/files/root-relative.jpg");
+assert.equal(rootRelativeSnapshot.featuredImage, "https://www.mellojoyjapan.com/cdn/shop/files/root-featured.jpg");
+assert.equal(api.inspectImageFields(rootRelativeProduct, rootRelativeSnapshot).productJsonRawImageUrlFormats, "root-relative");
+
+const untrustedImageProduct = {
+  ...product,
+  images: ["https://example.com/not-official.jpg", "http://cdn.shopify.com/insecure.jpg"],
+  featured_image: "https://example.com/not-official-featured.jpg"
+};
+const untrustedImageSnapshot = api.buildSnapshot(untrustedImageProduct, {
+  handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1006
+});
+assert.equal(untrustedImageSnapshot.images.length, 0, "外部host・HTTP画像は引き続き拒否する");
+assert.equal(untrustedImageSnapshot.featuredImage, "", "外部featured imageは拒否する");
 const objectImageProduct = { ...product, images: [{ src: "https://cdn.shopify.com/s/files/1/object.jpg" }],
   featured_image: { src: "https://cdn.shopify.com/s/files/1/object-featured.jpg" } };
 const objectImageSnapshot = api.buildSnapshot(objectImageProduct, {
@@ -38,9 +76,11 @@ const objectImageAudit = api.inspectImageFields(objectImageProduct, objectImageS
 assert.equal(objectImageAudit.productJsonRawImageValueTypes, "object");
 assert.equal(objectImageAudit.productJsonRawImageHosts, "cdn.shopify.com");
 assert.equal(objectImageAudit.productJsonRawFeaturedImageType, "object");
-assert.equal(objectImageAudit.productJsonNormalizedImagesCount, 0,
-  "raw imagesがobject形式なら現行snapshot normalizerが除外することを診断で識別する");
-assert.equal(objectImageAudit.productJsonNormalizedFeaturedImagePresent, false);
+assert.equal(objectImageAudit.productJsonNormalizedImagesCount, 1,
+  "objectのsrc URLも正規化してsnapshotへ保持する");
+assert.equal(objectImageAudit.productJsonNormalizedFeaturedImagePresent, true);
+assert.equal(objectImageSnapshot.images[0], "https://cdn.shopify.com/s/files/1/object.jpg");
+assert.equal(objectImageSnapshot.featuredImage, "https://cdn.shopify.com/s/files/1/object-featured.jpg");
 const emptyImageProduct = { ...product, images: [], featured_image: null };
 const emptyImageSnapshot = api.buildSnapshot(emptyImageProduct, {
   handle: product.handle, sourceUrl: "https://www.mellojoyjapan.com/products/mellojoy-z095-1", fetchedAt: 1002
