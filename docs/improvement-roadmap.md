@@ -564,3 +564,5 @@ npm run test:e2e
 - [ ] Review artifact contents and size after the first failure capture; adjust the 7-day retention or page-count bound only if evidence requires it.
 
 Safety: this changes test diagnostics and CI artifact handling only. The E2E continues to fulfill store-origin requests locally; no real cart, Checkout, order, or payment request is introduced. The diagnostic helper caps screenshots at eight open pages and reports capture errors without masking the original test failure.
+
+- PR #261 Run #2325: Validate success, Chromium E2E success, diagnostics helper test success; Package Extension skipped by the existing pull_request condition. The failure-only upload step was correctly skipped on a passing E2E. A failure artifact remains unobserved because no failure was intentionally injected.

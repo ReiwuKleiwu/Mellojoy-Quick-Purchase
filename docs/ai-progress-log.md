@@ -1038,3 +1038,7 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - E2E store-origin traffic remains locally fulfilled; no real shop request, order submission, payment, or Discord webhook is introduced.
 ### Verification
 - CI validation is pending on the dedicated PR. Record actual Validate / Chromium E2E results and artifact availability after GitHub Actions completes.
+
+### PR #261 initial CI
+- PR Run #2325 / run ID `48897976620`: Validate success; Chromium E2E success; `Test Playwright E2E failure diagnostics` success; Package Extension skipped by pull_request condition.
+- The failure-only Artifact upload step was skipped on the passing E2E, as designed. No forced failure or live-store traffic was introduced. Downloadable failure artifact contents/size remain pending a naturally occurring failure or a separately isolated failure-path test.

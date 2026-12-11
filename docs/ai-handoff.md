@@ -203,3 +203,5 @@
 - Add scripts/test-e2e-diagnostics.mjs to verify screenshot failure isolation and Trace saving using local fake pages/filesystem. No live store, cart, Checkout, order, payment, or Discord endpoint is contacted.
 - Purchase logic, product catalog, Variant mappings, AUD logs, performance CSV schema, and Storage schema are unchanged.
 - CI validation and PR review are pending. Do not describe the implementation as merged until the PR checks and main verification complete.
+
+- PR #261 Run #2325 (`48897976620`): Validate success; Chromium E2E success; diagnostics helper fixture success; Package Extension skipped as expected for pull_request. Failure-only upload step skipped because E2E passed. No intentional failure was injected; artifact contents/size remain unverified until a naturally occurring failure or separately approved isolated failure-path exercise.
