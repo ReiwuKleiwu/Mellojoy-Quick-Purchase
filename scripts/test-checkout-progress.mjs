@@ -77,8 +77,15 @@ assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
 observerCallback([{}, {}]);
+observerCallback([{}]);
 await waitForSent(() => sent.some(item => item.queueEstimateText === "14分"), "待ち時間更新イベントの送信が完了する");
 assert.equal(sent.at(-1).queueEstimateText, "14分", "待ち時間表示の更新を追跡する");
+assert.equal(sent.at(-1).checkoutObserverCallbackCount, 2,
+  "同一microtask前の複数Observer callbackを累積する");
+assert.equal(sent.at(-1).checkoutObserverRecordCount, 3,
+  "同一microtask前に届いた全recordを累積する");
+assert.equal(sent.at(-1).checkoutObserverInspectCount, 2,
+  "複数callbackを1回のinspectへcoalesceする");
 
 document.body.innerText = "Checkout";
 monotonicNow = 2100;
@@ -105,9 +112,9 @@ assert.equal(bodyTextReadCount, 4,
   "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
 assert.ok(source.includes("checkoutUiIsReady(pageText)"),
   "Checkout準備判定はinspect済みの本文文字列を再利用する");
-assert.equal(checkoutReadyProgress.checkoutObserverCallbackCount, 3,
+assert.equal(checkoutReadyProgress.checkoutObserverCallbackCount, 4,
   "MutationObserverのcallback回数を累積して状態遷移時に送信する");
-assert.equal(checkoutReadyProgress.checkoutObserverRecordCount, 6,
+assert.equal(checkoutReadyProgress.checkoutObserverRecordCount, 7,
   "MutationObserverが受け取ったrecord数を累積する");
 assert.equal(checkoutReadyProgress.checkoutObserverInspectCount, 4,
   "DOMContentLoadedとObserver後のinspect回数を記録する");
