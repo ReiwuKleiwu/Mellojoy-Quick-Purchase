@@ -34,6 +34,7 @@ const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnosti
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
+const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
 assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
   purchaseDecisionUtils.includes("variant-sold-out") &&
   purchaseDecisionUtils.includes("inventoryVerified !== true"), "売り切れだけを飛ばし、在庫不明・未検証候補は一括投入を止めること");
@@ -232,21 +233,35 @@ assert.ok(popupScript.includes("const { purchaseSession: ignoredPurchaseSession,
 assert.ok(backupUtils.includes("function buildCatalogProposal") && backupUtils.includes("enabledForPurchase: false"), "Gitカタログ候補は既存データを保持し購入OFFで生成すること");
 
  
-// Shopify商品ハンドルのURL解析テスト（通信・購入処理は行わない）。
-const handleParserStart = contentScript.indexOf("function parseOfficialProductHandle(");
-const handleParserEnd = contentScript.indexOf("\n  function parseOfficialVariantId", handleParserStart);
-assert.ok(handleParserStart >= 0 && handleParserEnd > handleParserStart, "商品ハンドル解析関数を独立してテストできること");
-const parseOfficialProductHandle = new Function("location", contentScript.slice(handleParserStart, handleParserEnd) + "\nreturn parseOfficialProductHandle;")({ origin: "https://www.mellojoyjapan.com" });
+// Shopify URL utilityの純粋関数テスト（通信・購入処理は行わない）。
+const shopifyUrlSandbox = {};
+new Function("globalThis", shopifyUrlUtilsScript)(shopifyUrlSandbox);
+const { parseOfficialProductHandle, shopifyAjaxPath } = shopifyUrlSandbox.MellojoyShopifyUrlUtils;
 const a035Handle = "mellojoy-qqq-12歳以上対象";
 const a035Url = "https://www.mellojoyjapan.com/products/mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50438587187440";
-assert.equal(parseOfficialProductHandle(a035Url, "https://www.mellojoyjapan.com"), a035Handle, "A035の日本語パーセントエンコードURLを正しくデコードすること");
-assert.equal(encodeURIComponent(parseOfficialProductHandle(a035Url, "https://www.mellojoyjapan.com")), "mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1", "商品JSON取得時にハンドルを一度だけURLエンコードできること");
+assert.equal(parseOfficialProductHandle(a035Url), a035Handle, "A035の日本語パーセントエンコードURLを正しくデコードすること");
+assert.equal(encodeURIComponent(parseOfficialProductHandle(a035Url)), "mellojoy-qqq-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1", "商品JSON取得時にハンドルを一度だけURLエンコードできること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035"), "mellojoy-a035", "通常の英数字ハンドルも引き続き受け付けること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/%E0%A4%A"), null, "不正なパーセントエンコードを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/%2Fadmin"), null, "デコード後にスラッシュを含むハンドルを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/../cart"), null, "商品パス以外への正規化を拒否すること");
 assert.equal(parseOfficialProductHandle("https://evil.example/products/mellojoy-a035"), null, "公式ストア以外のURLを拒否すること");
 assert.equal(parseOfficialProductHandle("https://www.mellojoyjapan.com/products/mellojoy-a035/extra"), null, "複数パスセグメントの商品URLを拒否すること");
+assert.equal(shopifyAjaxPath("products/" + encodeURIComponent(a035Handle) + ".js"), "/products/" + encodeURIComponent(a035Handle) + ".js", "従来のルートでProduct JSONパスを維持すること");
+assert.equal(shopifyAjaxPath("/cart.js", "/ja/"), "/ja/cart.js", "Shopify locale rootを反映すること");
+assert.equal(shopifyAjaxPath("//cart.js", "/ja/"), "/ja/cart.js", "先頭スラッシュを正規化すること");
+assert.equal(shopifyAjaxPath("cart.js", "//evil/"), "/cart.js", "不正なrootを既定ルートへフォールバックすること");
+assert.equal(shopifyAjaxPath("cart.js", "ja/"), "/cart.js", "先頭スラッシュのないrootを拒否すること");
+assert.ok(manifest.content_scripts.some(script => script.js?.indexOf("shopify-url-utils.js") >= 0 &&
+  script.js.indexOf("shopify-url-utils.js") < script.js.indexOf("batch-purchase-preflight-utils.js") &&
+  script.js.indexOf("shopify-url-utils.js") < script.js.indexOf("content.js")),
+  "Shopify URL utilityをPreflight / Content Scriptより先に読み込むこと");
+assert.ok(contentScript.includes("MellojoyShopifyUrlUtils.parseOfficialProductHandle") &&
+  contentScript.includes("MellojoyShopifyUrlUtils.shopifyAjaxPath"),
+  "Content Scriptは独立URL utilityへ委譲すること");
+assert.ok(preflightScript.includes("parseOfficialProductHandle, parseOfficialVariantId") &&
+  preflightScript.includes("shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId"),
+  "購入前照合へ既存のURL utility wrapperを注入すること");
 assert.ok(preflightScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
