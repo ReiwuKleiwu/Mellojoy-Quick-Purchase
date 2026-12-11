@@ -9,7 +9,9 @@ vm.runInNewContext(fs.readFileSync("extension/checkout-navigation-trace-utils.js
 vm.runInNewContext(fs.readFileSync("extension/backup-utils.js", "utf8"), context);
 const api = window.MellojoyBackupUtils;
 const popupScript = fs.readFileSync("extension/popup.js", "utf8");
-assert.ok(popupScript.includes("new Map((state.productSeries || []).map(entry => [entry.code, entry]))"), "復元後の商品登録UIは保存状態のproductSeriesを参照すること");
+const popupDiscoveryUtils = fs.readFileSync("extension/popup-discovery-utils.js", "utf8");
+assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildSeriesEntries(candidates, state.productSeries || [])") &&
+  popupDiscoveryUtils.includes("function buildSeriesEntries(candidates, productSeries = [])"), "復元後の商品登録UIは保存状態のproductSeriesを専用utilityへ渡すこと");
 const original = {
   enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
   purchaseSession: { status: "adding-to-cart" }, status: "監視中",
