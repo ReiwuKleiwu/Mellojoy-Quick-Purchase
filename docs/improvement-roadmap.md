@@ -304,7 +304,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける（`test-monitor-control-utils.mjs` / `test-dom-mutation-scheduler.mjs`で1秒間隔・Observer・フレーム重複抑止を検証）。
 - [x] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない（`test-monitor-network-cancellation.mjs` / Product JSON retry・handoff testsでAbort・旧応答破棄・再開後の世代分離を検証）。
 - [x] トップページと一覧ページの候補を統合する（`test-cross-page-aggregation.mjs` / `test-collection-detection.mjs`でTTL・重複排除・在庫矛盾時unknownを検証）。
-- [ ] first-seen重複発火・stock-state-change重複を抑止する。
+- [x] first-seen重複発火をContent Script再生成後も抑止する（Background session storageの永続キーと`test-page-comparison.mjs`の30秒間隔9回再検知シミュレーションで1件に抑止）。
+- [ ] stock-state-changeの同一商品・同一ページ・同一状態の短時間重複を抑止する（本PRは5秒窓・同時到着直列化を追加）。
 - [ ] サーバー時刻同期・PC時刻との差・発売時刻カウントダウンを検証する。
 
 ### UI・通知
@@ -389,7 +390,7 @@ npm run test:e2e
 - [ ] A039の `.js?variant=...` URLがHTTP 404となった件。
 - [ ] A040の登録コードとSKU不一致時の扱い。
 - [ ] Z072-2の登録名と公式タイトル不一致時の扱い。
-- [ ] first-seenが約30秒おきに繰り返された事象。
+- [x] first-seenが約30秒おきに繰り返された事象（Background session storageの永続重複抑止と`test-page-comparison.mjs`の4分相当シミュレーションで再検知9回を永続ログ1件へ抑止することを確認）。
 - [ ] 約4分10秒の監視中に通信エラーが2回発生した事象。
 - [ ] stock-state-changeの重複発生。
 - [ ] 12/11実利用で2セッション・計5商品のカート検証成功を確認。Checkout準備完了まで20分56秒／24分42秒を要し、5分目標に未達。
