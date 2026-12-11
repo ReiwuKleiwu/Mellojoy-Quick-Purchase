@@ -123,7 +123,7 @@ assert.deepEqual(groupSelect.children.slice(1).map(option => option.value), ["A0
 
 groupSelect.value = "A002";
 await groupSelect.listeners.change();
-assert.deepEqual(groupCalls[0], {
+assert.deepEqual(JSON.parse(JSON.stringify(groupCalls[0])), {
   index: 0, groupCode: "A002", autoVariant: "A002-1", previousGroupCode: "A001"
 });
 assert.equal(groupSelect.value, "A001", "rejected group selection restores the previous value");
@@ -152,7 +152,7 @@ await variantControl.listeners.change();
 assert.equal(variantControl.value, "A001-1", "rejected Variant selection restores the previous value");
 assert.equal(variantControl.validityMessage, "duplicate variant");
 assert.equal(variantControl.reportValidityCount, 1);
-assert.deepEqual(variantCalls.at(-1), {
+assert.deepEqual(JSON.parse(JSON.stringify(variantCalls.at(-1))), {
   index: 0, groupCode: "A001", variantCode: "A001-2", previousVariantCode: "A001-1"
 });
 
