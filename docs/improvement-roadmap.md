@@ -369,9 +369,20 @@ npm run test:e2e
 1. **A041公式照合はユーザー指示により一時保留。** A041は未確認・購入対象外のまま維持し、商品台帳・Variant ID・URL・画像は変更しない。
 2. **P1-3はPR #193でmock再現・main反映済み。** 先読みGET dispatch → generation invalidation / Abort → 新generation preflight GETの重複dispatchを確認。重複抑止はAbort ownership・在庫鮮度・generation guardを保てる設計だけ検討する。
 3. **P1-5はPR #194で画像監査計測をmain反映済み。** 過去23件の欠落原因はraw応答未保存のため未確定。次回の実利用ログでraw → normalized → sanitized → stored件数を比較する。
-4. **P1-2はPR #197 / #199 / #201までmain反映済み。** ViewModel・candidate preparation・DOM UIを分離。main Run #1512の3ジョブ成功、ZIP `0.1.7`（145,800 bytes）を確認。次はContent Script監視制御／DOM collector境界とBackground通知・ログ整形を小さく調査する。
+4. **P1-2はPR #197 / #199 / #201までmain反映済み。** ViewModel・candidate preparation・DOM UIを分離。次の小PRで `shopify-url-utils.js` に商品Handle解析とShopify Ajax path生成を分離し、Content Script / Preflightの両方から利用する。Manifest依存順・A035日本語Handle・locale root・既存batch communication fixtureを検証し、通信・購入処理の動作は変えない。
 5. **P1-4実ログのcache hit値を確認する。** 0を直ちに不具合と断定しない。
 6. **AUD-002のPC別バックアップ・SHA-256・復元確認。** ユーザーのPC操作が必要。確認前に既存追跡ファイルを削除・追跡解除・書換えしない。
 7. **AUD-005の残作業を最新main基準で小さく分離する。** Content Script・Background・Validateの責務境界を再評価し、状態所有権・Storage・購入handler・購入フローを維持する。
 8. P2のObserver・監視通信・CPU改善を変更前ベースラインに基づいて進める。
 9. 実機は検知のみモード・ユーザー操作で確認し、注文確定・本人認証・決済は手動のまま維持する。
+
+
+### P1-2 次の実装候補（2026-12-11）
+
+- 作業ブランチ: `refactor/p1-2-shopify-url-utils-mainline`（最新main `37392ccb761c5d3e3d0dbe658012fbe023ed9b79` 基準）。
+- `extension/shopify-url-utils.js` を追加し、純粋関数 `parseOfficialProductHandle` と `shopifyAjaxPath` を集約。
+- Content Scriptは薄いwrapperからutilityを呼び、購入前照合へ同じwrapperを注入する。Shopifyの `routes.root` は呼び出し時に読み、locale prefixを維持する。
+- ManifestでutilityをPreflight / Content Scriptより前にロード。ValidateとManifest dependency testに読み込み順を追加。
+- A035日本語Handle、URL拒否条件、Ajax root正規化、既存HTTP 404 fixture、batch communication fixtureを更新。
+- 監視周期、MutationObserver、Product JSON fetch / retry / abort、在庫鮮度、Variant照合、cart/add.js POST、Checkout遷移、Storage、カタログ・画像・Variant ID・既存backupは変更しない。
+- PR / CI未完了のためmain反映・ZIP更新は未実施。CI結果と差分レビュー後に判断する。
