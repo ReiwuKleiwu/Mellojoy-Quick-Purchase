@@ -166,7 +166,7 @@ dispatchController.dispatch([{ code: "A036", state: "available" }], {
 }, false);
 scheduledDispatchCallbacks.shift().callback();
 const afterDuplicateMessage = dispatchMessages.filter(message => message.type === "PRODUCT_DETECTIONS").at(-1);
-assert.deepEqual(afterDuplicateMessage.items.map(item => item.code), ["A036"]);
+assert.deepEqual(Array.from(afterDuplicateMessage.items, item => item.code), ["A036"]);
 assert.equal(afterDuplicateMessage.metrics.duplicateSuppressedCount, 1,
   "前回送信以降に抑止した重複候補数を次の実送信へ集約する");
 assert.equal(afterDuplicateMessage.metrics.detectionDispatchAttemptCount, 2,
