@@ -87,6 +87,20 @@
     return migrated;
   }
 
+  function sanitizeMetricEntries(records) {
+    return (Array.isArray(records) ? records : []).map(entry => {
+      if (!isObject(entry) || !isObject(entry.metrics) || entry.metrics.source !== "product-json-fetch") return entry;
+      const metrics = { ...entry.metrics };
+      const hadLegacyBody = typeof metrics.responseBodyPreview === "string" && metrics.responseBodyPreview.length > 0;
+      for (const key of ["requestUrl", "responseUrl", "responseBodyPreview", "errorName", "errorMessage"]) delete metrics[key];
+      if (typeof metrics.error === "string") metrics.error = Boolean(metrics.error);
+      if (hadLegacyBody && !metrics.responseBodyClass) metrics.responseBodyClass = "legacy-redacted";
+      if (!metrics.errorClass && metrics.error) metrics.errorClass = "legacy-redacted";
+      metrics.diagnosticPrivacyRedacted = true;
+      return { ...entry, metrics };
+    });
+  }
+
   function mergeForExport(storage) {
     const base = storage && typeof storage === "object" ? storage : {};
     const migrated = base.performanceMetricsSchemaVersion === SCHEMA_VERSION
@@ -95,8 +109,8 @@
           criticalPerformanceMetrics: Array.isArray(base.criticalPerformanceMetrics) ? base.criticalPerformanceMetrics : []
         }
       : partitionLegacyMetrics(base.performanceMetrics, base.criticalPerformanceMetrics);
-    return [...migrated.performanceMetrics, ...migrated.criticalPerformanceMetrics]
-      .sort((a, b) => Number(a?.at || 0) - Number(b?.at || 0));
+    return sanitizeMetricEntries([...migrated.performanceMetrics, ...migrated.criticalPerformanceMetrics]
+      .sort((a, b) => Number(a?.at || 0) - Number(b?.at || 0)));
   }
 
   function summarize(storage) {
@@ -113,6 +127,6 @@
 
   globalThis.MellojoyPerformanceLogUtils = Object.freeze({
     SCHEMA_VERSION, NORMAL_LIMIT, CRITICAL_LIMIT, NORMAL_BYTE_LIMIT, CRITICAL_BYTE_LIMIT,
-    isCriticalMetric, trimBucket, partitionLegacyMetrics, appendMetric, mergeForExport, summarize
+    isCriticalMetric, trimBucket, partitionLegacyMetrics, appendMetric, sanitizeMetricEntries, mergeForExport, summarize
   });
 })();
