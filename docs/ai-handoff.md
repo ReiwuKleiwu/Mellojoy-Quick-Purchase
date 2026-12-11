@@ -205,3 +205,12 @@
 - CI validation and PR review are pending. Do not describe the implementation as merged until the PR checks and main verification complete.
 
 - PR #261 Run #2325 (`48897976620`): Validate success; Chromium E2E success; diagnostics helper fixture success; Package Extension skipped as expected for pull_request. Failure-only upload step skipped because E2E passed. No intentional failure was injected; artifact contents/size remain unverified until a naturally occurring failure or separately approved isolated failure-path exercise.
+
+
+## 2026-12-12 PR #261 merged / main verification
+- PR #261: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/261 — Squash Merge complete. Merge commit `7835f38447d32f2edc8536fbd639fb2f3e827a30`.
+- PR Run #2325 (`48897976620`) and docs-only follow-up Run #2327 (`48898209536`): Validate / Chromium E2E success; Package Extension skipped by PR condition.
+- Main Run #2328 (`48898423283`): Validate / Chromium E2E / Package Extension all success.
+- Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes, SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
+- The failure-only upload step was skipped on all successful E2E runs. Actual downloadable failure artifact remains unobserved; no forced failure was injected.
+- PR #262 (`test/playwright-trace-archive-integration`) adds a real headless Playwright fixture to validate PNG screenshot and ZIP Trace creation with local-only content, plus the existing failure-isolation and eight-page-bound tests.

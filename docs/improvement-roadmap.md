@@ -566,3 +566,10 @@ npm run test:e2e
 Safety: this changes test diagnostics and CI artifact handling only. The E2E continues to fulfill store-origin requests locally; no real cart, Checkout, order, or payment request is introduced. The diagnostic helper caps screenshots at eight open pages and reports capture errors without masking the original test failure.
 
 - PR #261 Run #2325: Validate success, Chromium E2E success, diagnostics helper test success; Package Extension skipped by the existing pull_request condition. The failure-only upload step was correctly skipped on a passing E2E. A failure artifact remains unobserved because no failure was intentionally injected.
+
+
+### PR #261 main integration
+- PR #261 was Squash Merged as commit `7835f38447d32f2edc8536fbd639fb2f3e827a30`.
+- Main Run #2328 / `48898423283`: Validate / Chromium E2E / Package Extension all success. The failure-only diagnostic upload step was skipped because E2E passed, as intended.
+- Main extension artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes; SHA-256 `d3b1a33e8d4e264f254dca270bed9faf80b43cad7a0a46b0ad81155a4d923b95`.
+- Real failure-artifact download remains unobserved. PR #262 adds a headless, local-only Playwright integration fixture that verifies a genuine PNG screenshot and ZIP Trace archive without intentionally failing the main E2E or contacting the shop.
