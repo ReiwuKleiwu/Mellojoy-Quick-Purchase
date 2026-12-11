@@ -18,16 +18,16 @@
   function deriveCheckoutIntervals(session = {}) {
     const queueEnteredAt = toFiniteOrNull(session.queueStartedAt);
     const queueReleasedAt = toFiniteOrNull(session.queuePassedAt);
-    const checkoutReadyAt = toFiniteOrNull(session.checkoutReadyAt);
+    const queueWaitMonotonicMs = toNonNegativeOrNull(session.queueWaitMonotonicMs);
+    const checkoutReadyAfterQueueMonotonicMs = toNonNegativeOrNull(session.checkoutReadyAfterQueueMonotonicMs);
     const queueMeasurementStatus = queueEnteredAt === null ? "not-observed" :
-      queueReleasedAt === null ? "incomplete" :
-      queueReleasedAt < queueEnteredAt ? "invalid" : "complete";
+      queueReleasedAt === null || queueWaitMonotonicMs === null ? "incomplete" :
+      "complete";
     return {
       queueMeasurementStatus,
-      queueWaitMs: queueMeasurementStatus === "complete"
-        ? elapsedMs(queueEnteredAt, queueReleasedAt) : null,
+      queueWaitMs: queueMeasurementStatus === "complete" ? queueWaitMonotonicMs : null,
       checkoutReadyAfterQueueMs: queueMeasurementStatus === "complete"
-        ? elapsedMs(queueReleasedAt, checkoutReadyAt) : null,
+        ? checkoutReadyAfterQueueMonotonicMs : null,
       checkoutRequestToReadyMs: elapsedMs(session.checkoutNavigationRequestedAt, checkoutReadyAt),
       cartVerifiedToCheckoutReadyMs: elapsedMs(session.cartVerifiedAt, checkoutReadyAt)
     };
