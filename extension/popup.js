@@ -536,29 +536,8 @@ async function refreshPopup() {
   $("#discoveredList").replaceChildren();
   const textureChoices = ["もちもちもち", "ぱんぱんパンケーキ", "ムースクリーム", "ねっとりヨーグルト", "クリーミークリーム", "その他", "未分類"];
   for (const item of discoveries.slice(0, 40)) {
-    const row = document.createElement("article");
-    row.className = "candidate discovery-card";
-    const thumb = document.createElement("img");
-    thumb.className = "candidate-thumb";
-    thumb.alt = "";
-    thumb.loading = "lazy";
-    thumb.src = item.imageUrl || "";
-    thumb.hidden = !item.imageUrl;
-    const body = document.createElement("div");
-    body.className = "discovery-body";
-    const link = document.createElement("a");
-    link.className = "discovery-link";
-    link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
     const viewModel = MellojoyPopupDiscoveryViewUtils.buildDiscoveryCardViewModel(item, candidates, MellojoyDiscoveryUtils);
-    link.textContent = viewModel.linkText;
-    const detail = document.createElement("small");
-    detail.className = "discovery-state";
-    detail.textContent = viewModel.detailText;
-    const evidence = document.createElement("small");
-    evidence.className = "discovery-state";
-    evidence.textContent = viewModel.evidenceText;
-    evidence.dataset.risk = viewModel.evidenceRisk;
-    body.append(link, detail, evidence);
+    const { row } = MellojoyPopupDiscoveryCardUI.createDiscoveryCardHeader(document, item, viewModel);
 
     const controls = document.createElement("div");
     controls.className = "discovery-controls discovery-workflow";
@@ -906,7 +885,7 @@ async function refreshPopup() {
     actionGroup.classList.add("discovery-secondary-actions");
     actionGroup.append(hold, ignore, deleteDiscovery);
     controls.append(productInfoGroup, matchGroup, registerGroup, actionGroup);
-    row.append(thumb, body, controls);
+    row.append(controls);
     $("#discoveredList").append(row);
     refreshMatches();
   }
