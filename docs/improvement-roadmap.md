@@ -299,7 +299,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [ ] 実サイトの待機列表示と区間計測を検知のみ・安全な条件で確認する。P1-7のqueue entered / released計測と同じpurchase sessionで記録する。
 
 ### 監視・実行制御
-- [ ] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する。
+- [x] 日本時間11:55から監視し、毎日の作動はユーザーが明示的に確定する（Popupの明示ボタンがCONFIRM_DAILY_RUN / CANCEL_DAILY_RUNを送り、Backgroundは当日dailyConfirmedDateが一致しない限り監視しない。`test-monitor-control-utils.mjs`で11:55境界・12:10終了、`test-monitor-ownership.mjs`で当日確認済み条件を検証）。
 - [x] 監視所有者タブを一つに保ち、複数タブによる通信重複を避ける（`test-monitor-ownership.mjs`で複数タブ選択・古いイベント・購入中の所有者固定・直列化を検証）。
 - [x] 1秒ポーリング＋MutationObserverを維持し、不要な再読み込み・画面遷移を避ける（`test-monitor-control-utils.mjs` / `test-dom-mutation-scheduler.mjs`で1秒間隔・Observer・フレーム重複抑止を検証）。
 - [x] 通信キャンセル・generation管理で古い処理が新しい状態を上書きしない（`test-monitor-network-cancellation.mjs` / Product JSON retry・handoff testsでAbort・旧応答破棄・再開後の世代分離を検証）。
@@ -317,7 +317,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### ログ・診断・カタログ・画像
 - [ ] first-seenからCheckout到達／待機列通過／画面到達までの区間を計測する。Checkout区間はP1-7のキュー滞在・Checkout準備時間の分離定義を共用する。
-- [ ] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する。
+- [x] 通信エラー・HTTP状態・応答サイズ・失敗理由を記録する（`test-monitor-timing.mjs` / `test-product-json-diagnostics.mjs`でHTML通信状態・responseBytes・HTTP metadata・network failure・bounded response previewを検証）。
 - [x] 重要診断ログと通常性能ログを分離する（`test-performance-log-utils.mjs`で通常／重要枠の独立保持・統合exportを検証）。
 - [x] 20,000件規模のログ保持・JSON/CSV出力を確認する（`test-performance-log-utils.mjs` / `test-popup-export-utils.mjs`で20,000件上限・byte上限・JSON/CSV列を検証）。
 - [ ] 生のCheckout URL・Webhook秘密情報・Cookie・セッション識別子をログへ保存しない。
