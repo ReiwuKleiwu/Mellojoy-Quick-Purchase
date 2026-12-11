@@ -246,8 +246,8 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 ### P2-1. 検知差・MutationObserver計測
 
 - [x] homepage / collectionのfirst-seen時刻を別々に記録する（page-comparison-utils、Background永続重複抑止、ページ間delta metric、`test-page-comparison.mjs`で確認済み）。
-- [x] MutationObserverの発火時刻、DOM scan開始・完了時刻、record数、target数、追加node数を分離して計測する（本PR）。個別URL・DOM本文は保存しない。
-- [x] observer発火→scan開始／完了／検知dispatchまでの遅延を `domMutationToScanStartMs` / `domMutationToScanCompleteMs` / `domMutationToDetectionDispatchMs` として算出し、性能CSVへ出力する（本PR）。既存 `domMutationToScanMs` は後方互換で維持。
+- [x] MutationObserverの発火時刻、DOM scan開始・完了時刻、record数、target数、追加node数を分離して計測する（PR #231 Squash Merge済み）。個別URL・DOM本文は保存しない。
+- [x] observer発火→scan開始／完了／検知dispatchまでの遅延を `domMutationToScanStartMs` / `domMutationToScanCompleteMs` / `domMutationToDetectionDispatchMs` として算出し、性能CSVへ出力する（PR #231 Squash Merge済み）。既存 `domMutationToScanMs` は後方互換で維持。
 - [ ] ページ間の先行検知差を確認し、先行検知が実際の処理短縮につながっているか実利用ログで評価する。
 
 ### P2-2. AUD-007 Checkout Observer負荷改善
@@ -262,11 +262,12 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### P2-3. AUD-008 監視通信量・CPU・検知速度改善
 
-- [ ] 監視通信数・失敗数・応答サイズ・CPU負荷を計測する。
-- [ ] first-seenからProduct JSON取得開始までのp50/p95を記録する。
-- [ ] DOM解析・JSON化・Storage書き込み・重複送信のコストを分解する。
-- [ ] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
-- [ ] 速度と安定性の両方が改善した場合だけ採用する。
+- [x] HTML polling / collection polling / AJAX Product JSONのrequest回数（性能行数から集計可能）、HTTP状態、失敗理由、応答サイズをperformance logへ記録する（既存実装）。CPU使用率%は拡張APIから信頼して取得できないため、処理時間の代理指標をPR #238で追加。
+- [x] detection/page-state/merge-dispatchからProduct JSON開始までのper-session遅延を `detectionToJsonStartMs` / `pageStateToJsonStartMs` / `mergeDispatchToJsonStartMs` として記録済み。
+- [ ] first-seen起点のProduct JSON開始遅延を厳密に関連付け、実利用ログでp50/p95を集計する。
+- [x] Product JSONのfetch・body read/parse・snapshot build・image audit・Runtime save round-trip・Background queue wait・Storage read/write・sanitize/mergeと、重複検知dispatch抑止数を分解してperformance log / CSVへ出力する（PR #238）。
+- [x] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
+- [ ] 実利用ログのp50/p95・失敗率・検知遅延を比較し、速度と安定性の両方が改善した場合だけ最適化を採用する。
 
 ## 6. 機能領域別の継続要件
 
