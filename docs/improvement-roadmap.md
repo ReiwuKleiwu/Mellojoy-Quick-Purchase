@@ -405,16 +405,26 @@ npm run test:e2e
 - 詳細調査: `docs/aud005-content-monitor-boundary-investigation-2026-12-11.md`。
 
 
-### P1-2 polling state machineの純粋状態分離（PR準備中・2026-12-11）
+### P1-2 polling state machineの純粋状態分離（PR #207 main反映済み・2026-12-11）
 
 - 通常ページpoll / collection pollのin-flight、nextAt、failureCountを独立utilityへ分離。
 - fetch、request gate / Abort、owner、HTTP policy、DOMParser、dispatchはContent Script側に維持。
 - DOM scan executorのmonitorable page判定もmonitor-control-utilsへ委譲し、重複判定を解消。
-- 次はDOM collector環境adapter（regex / visibility / image URL / document / CSS.escapeの注入境界）を別の小PRで分離する。
+- PR #207 Squash Merge: `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。PR Run #1584 / Push Run #1583のValidate・Chromium E2E・Package Extension成功。
+- DOM scan executorのページ判定もmonitor-control-utilsへ統一。
 
 
-### P1-2 DOM collector adapterの環境依存境界分離（PR準備中・2026-12-11）
+### P1-2 DOM collector adapterの環境依存境界分離（PR #208 main反映済み・2026-12-11）
 
 - Content Script内のcollector設定組み立て（regex / visibility / button text / official image URL / origin / document / CSS.escape）を専用adapterへ移す。
 - visible / buttonTextはCheckout・購入処理でも使うためContent Scriptに残し、adapterへ注入する。
 - Variant ID parserは購入処理からの共有参照を維持し、collector本体の抽出規則・WeakMap cache・metricsは変更しない。
+
+
+### P1-2責務分離完了記録（2026-12-11）
+
+- PR #206: monitorable page gateをmonitor-control-utilsへ集約。Merge commit `6ff2cb53038aac7f435e9b17db1531b9f835f458`。PR Validate / Chromium E2E成功、Push Package Extension成功。main Run #1558の3ジョブ成功。
+- PR #207: polling state machineを分離。Merge commit `0e154a6abf8b07d602f0b43ca0db4f14cfc2f57e`。1秒間隔・既存backoff・3回連続失敗停止・cross-channel stopを維持。
+- PR #208: DOM collector adapterを分離。Merge commit `264899375f1456dacb344987154dc44170685647`。official image allowlist、visible / buttonText共有、Variant ID parser、collector cache / metrics契約を維持。
+- main Run #1607: Validate / Chromium E2E / Package Extensionすべて成功。
+- P1-2の今回の監視制御・polling state・DOM collector adapter境界分離は完了。次の優先課題はP1-3の既存重複GET対策を監査し、Abort ownership / 在庫鮮度 / generation guardを保つ追加改善の要否を判断する。
