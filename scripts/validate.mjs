@@ -94,6 +94,7 @@ const popupStateUtils = fs.readFileSync("extension/popup-state-utils.js", "utf8"
 const popupExportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
 const popupCommunicationUI = fs.readFileSync("extension/popup-communication-ui.js", "utf8");
 const popupSeriesUI = fs.readFileSync("extension/popup-series-ui.js", "utf8");
+const popupSeriesStorageUtils = fs.readFileSync("extension/popup-series-storage-utils.js", "utf8");
 const popupImageLibraryUI = fs.readFileSync("extension/popup-image-library-ui.js", "utf8");
 const popupImageLibraryStorageUtils = fs.readFileSync("extension/popup-image-library-storage-utils.js", "utf8");
 const popupDiscoveryViewUtils = fs.readFileSync("extension/popup-discovery-view-utils.js", "utf8");
@@ -126,6 +127,12 @@ assert.ok(popupScript.includes("MellojoyPopupSeriesUI.renderProductSeries") &&
   popupHtml.includes('<script src="popup-series-ui.js"></script>') &&
   popupSeriesUI.includes("function renderProductSeries"),
   "シリーズ一覧のDOM描画を独立Popup UIモジュールへ委譲すること");
+assert.ok(popupScript.includes("MellojoyPopupSeriesStorageUtils.renameSeries") &&
+  popupScript.includes("MellojoyPopupSeriesStorageUtils.removeSeries") &&
+  popupHtml.includes('<script src="popup-series-storage-utils.js"></script>') &&
+  popupSeriesStorageUtils.includes("async function renameSeries") &&
+  popupSeriesStorageUtils.includes("async function removeSeries"),
+  "シリーズ名変更・削除のStorage mutationを最新状態読み込みの専用utilityへ委譲すること");
 assert.ok(popupScript.includes("MellojoyPopupCommunicationUI.renderCommunication") &&
   popupHtml.includes('<script src="popup-communication-ui.js"></script>'),
   "通信ログUIをpopup.jsから独立モジュールとして読み込むこと");
