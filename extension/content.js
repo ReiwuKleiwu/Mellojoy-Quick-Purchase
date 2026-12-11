@@ -1,7 +1,7 @@
 (() => {
   if (window.__mellojoyQuickPurchaseLoaded) return;
   window.__mellojoyQuickPurchaseLoaded = true;
-  const CODE_RE = /\b(?:A|D|Z)\d{3}(?:-\d{1,2})?\b/g;
+  const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
   const SOLD_OUT = /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i;
   const ADD_LABEL = /カートに追加|add\s*to\s*cart|購入する/i;
   const CART_SUCCESS = /カートに追加されました|カートに追加しました|追加されました|added to your cart|view cart|カートを見る/i;
