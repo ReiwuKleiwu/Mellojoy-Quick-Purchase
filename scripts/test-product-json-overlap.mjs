@@ -67,6 +67,7 @@ const batchGeneration = gate.invalidate({ preserveKinds: ["product-json-snapshot
 assert.equal(snapshotRequest.controller.signal.aborted, false, "batch handoff does not abort the dispatched Product JSON GET");
 assert.equal(snapshotRequest.isCurrent(), true, "snapshot request is retagged to the new generation");
 assert.equal(snapshotRequest.generation, batchGeneration, "snapshot request reports its adopted generation");
+assert.equal(snapshotRequest.isHandoff(), true, "adopted snapshot request is explicitly marked as a batch handoff");
 assert.equal(collectionRequest.controller.signal.aborted, true, "unrelated collection polling is still aborted");
 assert.equal(collectionRequest.isInvalidated(), true, "unrelated collection request becomes stale");
 
@@ -94,6 +95,9 @@ assert.ok(contentSource.includes('begin(task.generation, { kind: "product-json-s
   "production snapshot GET is tagged for a controlled handoff");
 assert.ok(contentSource.includes('preserveKinds: ["product-json-snapshot"]'),
   "only batch start preserves in-flight snapshot requests across generation change");
+assert.ok(contentSource.includes('request.isHandoff?.() === true') &&
+  contentSource.includes('["adding-to-cart", "checking-cart"].includes(session.status)'),
+  "only explicitly handed-off read-only snapshot requests can finish during batch preflight");
 assert.ok(contentSource.includes("inFlightProductJsonByHandle") &&
   contentSource.includes("inFlightProductJsonByHandle,"),
   "Content Script exposes the active snapshot promise to batch preflight");
