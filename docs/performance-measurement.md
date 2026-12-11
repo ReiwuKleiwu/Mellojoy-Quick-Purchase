@@ -337,3 +337,14 @@ JSON scriptの追加・DOMContentLoaded・window loadをきっかけにスナッ
 - 両方の完了後にのみカート追加へ進む
 - カート追加後の全行・Variant ID・商品名・数量照合を維持する（SKU・variant title/optionsは診断情報）
 - POST応答不明時に再送しない
+
+## Product JSON画像URLの正規化監査
+
+Product JSONの `images` / `featured_image` は、値そのものをログへ出さず、型・件数・URL形式・hostのみを記録する。
+
+- `productJsonRawImageUrlFormats` / `productJsonRawFeaturedImageFormat`: `absolute-https` / `absolute-http` / `protocol-relative` / `root-relative` / `relative-path` / `other-scheme` / `empty` 等の形式分類。
+- `productJsonRawImageHosts` / `productJsonRawFeaturedImageHost`: 解析できたhostのみ。
+- `productJsonNormalizedImagesCount` / `productJsonNormalizedFeaturedImagePresent`: 正規化後に残った画像数・featured imageの有無。
+- 後続の `productJsonSanitized*` / `productJsonStored*` 列と合わせ、raw → normalized → sanitized → storedのどの境界で失われたかを確認する。
+
+正規化では、URLを `https://www.mellojoyjapan.com` 基準で解決した後、HTTPSかつ公式ストアまたは許可済みShopify hostであることを再確認する。protocol-relative URLはHTTPSへ解決し、root-relative / relative pathは公式ストアhostに限定する。既知のobject形式は `src` / `url` / `originalSrc` / `original_src` の値だけを候補にする。HTTP・外部host・未対応形式は引き続き除外する。フルURL・画像path・商品ページ本文は性能ログへ保存しない。

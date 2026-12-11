@@ -4,7 +4,17 @@
   const MAX_TOTAL_BYTES = 3 * 1024 * 1024, MAX_SNAPSHOT_BYTES = 32 * 1024;
   const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
   const integer = v => Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null;
-  const officialUrl = value => { try { const u = new URL(String(value || "")); return u.protocol === "https:" && (u.hostname === "www.mellojoyjapan.com" || u.hostname.endsWith(".shopify.com")) ? u.href : ""; } catch { return ""; } };
+  const officialUrl = value => {
+    const raw = String(imageSource(value) || "").trim();
+    if (!raw) return "";
+    try {
+      // Shopify may emit protocol-relative or store-relative image paths.
+      // Resolve only against the official storefront, then enforce HTTPS and the existing host allowlist.
+      const u = new URL(raw, "https://www.mellojoyjapan.com");
+      return u.protocol === "https:" && !u.username && !u.password && !u.port &&
+        (u.hostname === "www.mellojoyjapan.com" || u.hostname.endsWith(".shopify.com")) ? u.href : "";
+    } catch { return ""; }
+  };
   function sanitizeSnapshotRecord(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("商品JSONスナップショットの形式が不正です");
     const handle = clean(input.handle, 512), sourceUrl = officialUrl(input.sourceUrl), title = clean(input.title, 240), productId = integer(input.productId);
@@ -49,9 +59,20 @@
   }
   function imageHost(value) {
     try {
-      const url = new URL(String(imageSource(value) || ""));
+      const url = new URL(String(imageSource(value) || ""), "https://www.mellojoyjapan.com");
       return url.protocol === "https:" ? url.hostname.toLowerCase() : "";
     } catch { return ""; }
+  }
+  function imageValueFormat(value) {
+    const raw = String(imageSource(value) || "").trim();
+    if (!raw) return value && typeof value === "object" ? "object-unrecognized" :
+      value === undefined ? "undefined" : value === null ? "null" : "empty";
+    if (/^https:\/\//i.test(raw)) return "absolute-https";
+    if (/^http:\/\//i.test(raw)) return "absolute-http";
+    if (/^\/\//.test(raw)) return "protocol-relative";
+    if (/^\/(?!\/)/.test(raw)) return "root-relative";
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return "other-scheme";
+    return "relative-path";
   }
   // Raw values and normalized snapshot counts are kept separate so diagnostics
   // can identify whether the source response or normalization removed images.
@@ -60,15 +81,18 @@
     const rawImages = product?.images;
     const values = Array.isArray(rawImages) ? rawImages.slice(0, 12) : [];
     const valueTypes = [...new Set(values.map(imageFieldType))].sort();
+    const formats = [...new Set(values.map(imageValueFormat))].sort();
     const hosts = [...new Set(values.map(imageHost).filter(Boolean))].sort();
     const featured = product?.featured_image;
     return {
       productJsonRawImagesFieldType: imageFieldType(rawImages),
       productJsonRawImagesCount: Array.isArray(rawImages) ? rawImages.length : null,
       productJsonRawImageValueTypes: valueTypes.join("|"),
+      productJsonRawImageUrlFormats: formats.join("|"),
       productJsonRawImageHosts: hosts.join("|"),
       productJsonRawFeaturedImageType: imageFieldType(featured),
       productJsonRawFeaturedImagePresent: Boolean(featured),
+      productJsonRawFeaturedImageFormat: imageValueFormat(featured),
       productJsonRawFeaturedImageHost: imageHost(featured),
       productJsonNormalizedImagesCount: Array.isArray(snapshot?.images) ? snapshot.images.length : null,
       productJsonNormalizedFeaturedImagePresent: snapshot ? Boolean(snapshot.featuredImage) : null
