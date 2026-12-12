@@ -362,3 +362,13 @@
 - Existing in-flight handoff still requires exact Handle, current generation, purchase session identity, and <=5s freshness. Stale or mismatched data fails closed.
 - Validate + Chromium E2E passed on PR head. The next real log must verify productJsonRetryCount, productJsonPrefetchHitCount, productJsonInFlightHandoffCount, and final preflight result. No real-use success claim yet.
 - Next implementation priority: P1 #4 reduce monitoring HTML transfer and repeated detection dispatch. Measure separate homepage vs collection requests; do not assume same-URL duplication. Preserve 11:55–12:10 window and 1s monitor requirement; no bypass of rate limits or queue.
+
+
+## 2026-12-12 — P1 conditional HTML polling merged
+
+- PR #291 merged: d380daddf4cd1ba3752b191690af61488b5e6bcc.
+- Separate ETag / Last-Modified validator caches for homepage and collection. Explicit conditional headers; cache:no-store ensures fresh content-script instances start with 200. HTTP 304 reuses last parsed items and refreshes observedAt, skipping body read/DOMParser/collect while keeping source snapshots fresh.
+- New diagnostics capture 304 and response validator/cache metadata plus server Content-Length and decoded body bytes. No ETag values are stored in logs.
+- Dec 12's 320.67 MiB was decoded response body size, not wire transfer bytes. Actual wire volume was not recorded; do not conflate the two.
+- Validate and Chromium E2E passed. Real ETag/304 support remains unverified until next daily monitoring run. If server has no validators, optimization stays behavior-neutral but will not reduce body size.
+- Next priority P1 #5: separate product identity fields from card UI/action text and stabilize detection signatures. Preserve item identity and avoid false stock-state changes.
