@@ -52,6 +52,18 @@ assert.ok(singleStart >= 0 && batchStart > singleStart &&
 assert.ok(preflight.includes("prefetched.generation === currentGeneration") &&
   preflight.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"),
   "購入前照合の既存generation・5秒鮮度ガードを維持");
+const handoffStart = preflight.indexOf("const inFlight = inFlightProductJsonByHandle?.get(handle)");
+assert.ok(handoffStart >= 0 &&
+  preflight.slice(handoffStart, handoffStart + 2600).includes("inFlight.promise.then") &&
+  preflight.slice(handoffStart, handoffStart + 2600).includes("inFlight.handoffSessionId") &&
+  preflight.slice(handoffStart, handoffStart + 2600).includes("INVENTORY_FRESHNESS_WINDOW_MS") &&
+  preflight.slice(handoffStart, handoffStart + 2600).includes("product-json-inflight-handoff"),
+  "購入前照合は同一Handle・generation・sessionのin-flight snapshotだけを5秒以内で引き継ぐ");
+assert.ok(content.includes("preserveInFlightProductJsonHandles: handles") &&
+  content.includes("inFlightProductJsonByHandle.set(task.handle, entry)") &&
+  content.includes("entry.handoffRequested = true"),
+  "先読みをHandle単位で所有権付きhandoffにし、別候補や旧sessionへ流用しない");
+
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
