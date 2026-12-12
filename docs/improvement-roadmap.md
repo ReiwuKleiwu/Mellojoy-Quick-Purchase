@@ -29,7 +29,7 @@
 | P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
-| P0 | Product JSON監査と保存済みsnapshotの統合 | 監査102/102件not-found・publishedProductCount=0の一方、snapshot exportには9商品 | collection status / collectedHandles / snapshotsの時系列整合を修正。部分収集snapshotを監査へ反映し、未取得と未公開を分離する回帰テスト |
+| P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
 | P1 | 購入前照合とProduct JSON取得の共有 | 12/12はB002のpreflightでHTTP 404・HTML fallback後も商品ID未確認で停止。後続にB002を含む9 snapshotを保存 | canonical handle・fresh snapshot・in-flight requestの共有を検証。遅れて取得した情報で過去の停止判断を遡及解除しない |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、合計約320.7MiB。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
 | P1 | DOM検知metadataの署名安定化 | 商品カードnameに「追加」「追加済み」等のUI文言が混入。merged-detectionは4/13/14件を繰り返しchanged扱い | cardNameから操作UIを除外し、商品同一性署名を商品名・Handle・Variant・在庫情報に分離。UIボタン状態変化で全候補を再dispatchしないテスト
@@ -712,3 +712,15 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Actual alarm firing routes through the same recovery decision. Performance diagnostics record trigger/action/reason/alarm presence.
 - Offline decision tests cover missing/armed/future/due alarm, stale date, expired window, missing schedule time, cancelled/completed/running state. Validation and Chromium E2E passed.
 - Not yet proven on the user's physical PC or with the next actual daily run. Keep the operational verification pending; no claim that a real alarm fired successfully.
+
+
+### 2026-12-12 P0 saved Product JSON snapshot / catalog audit reconciliation
+
+- PR #286 merged: `0f8de40f8b0a79c0a2c2c19d5c4818f8fab9e54f`.
+- Root causes: Popup treated any array-valued `collectedHandles` (including empty array in `scheduled` state) as an authoritative allowlist and filtered out every saved snapshot. It also passed `productsFetched=0` as `publishedProductCount`, overriding the actual snapshot count.
+- Audit now uses all saved per-handle snapshots, selecting the newest version by `fetchedAt`; the collector's current `collectedHandles` is not used to exclude snapshots from independent preflight/page fetches.
+- Known snapshot count is `max(productsFetched, preparedSnapshots.length)` so a not-yet-run collection cannot report 0 when saved snapshots exist.
+- Collection is considered complete for absence decisions only when state=completed, complete=true, and the scheduled date is today in Asia/Tokyo. Otherwise missing candidates remain 要確認.
+- Snapshot freshness: 5-minute audit window. Older/missing/future-dated snapshots preserve identity evidence and historical observed availability, but current availability becomes 不明 and classification becomes 要確認; old available=true cannot be labeled 進行可能.
+- Tests cover empty-handle-list inclusion, newest version selection, snapshot count fallback, fresh match, and stale inventory downgrade. Validate and Chromium E2E passed.
+- Real user Popup/export against the 9 existing snapshots remains pending after updating/reloading the extension. Do not mark those 9 live records as re-audited until a new export confirms it.
