@@ -1484,7 +1484,7 @@ Squash Merge commit / main SHA: `26fd06f25c7b74e24234706199776ab3810d4361`
 ## 2026-12-12 — PR #300 Z002公式Product JSON根拠の補完
 
 担当: ChatGPT  
-状態: PR作成済み・CI確認中  
+状態: PR作成済み・Run #2674 CI成功・Squash Merge待ち  
 PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300  
 Branch: `fix/z002-official-title-identity`
 
@@ -1509,5 +1509,8 @@ Branch: `fix/z002-official-title-identity`
 ### 安全性・未確認
 - 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
 - テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
-- 初回CIでは既存negative testのofficialTitle未考慮と、cart validatorのofficialTitle未考慮を検出。negative testを更新し、cart validatorへofficialTitle照合と「officialTitleなしでは短い名前を通さない」回帰テストを追加。修正後CI結果、Squash Merge、main反映後の再実行は未確認。
+- 初回CIでは既存negative testのofficialTitle未考慮と、cart validatorのofficialTitle未考慮を検出。negative testを更新し、cart validatorへofficialTitle照合と「officialTitleなしでは短い名前を通さない」回帰テストを追加。
+- 修正後Run #2674 / run ID `48977618080` でValidate / Chromium E2E / Package Extensionすべてsuccess。113件Playwright testは100/102 checkout-ready、2件はZ002-1 / Z019-2のproduct-title-mismatchで停止、otherFailures 0、order/payment attempts 0。
+- Artifact `full-catalog-113-checkout-48977618080-1` / ID `16618197044`。offline timing: fastest 20.640ms, slowest 45.336ms, median 22.286ms, total per-product 2,281.178ms, suite 5,254.889ms。
+- 保存済み公式snapshot auditは進行可能6・要確認86・停止10。CI成功後のSquash Mergeとmain反映後再実行は未確認。
 - main baselineの97 unresolvedを、PR #300 branch previewでは96 unresolvedへ更新見込み。次はsnapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
