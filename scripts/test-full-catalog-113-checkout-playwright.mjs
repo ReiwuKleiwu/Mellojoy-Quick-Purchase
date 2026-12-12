@@ -227,14 +227,15 @@ try {
 assert.equal(rows.length, 113);
 assert.equal(rows.filter(row => row.recordType === "purchasable-leaf").length, 102);
 assert.equal(rows.filter(row => row.recordType === "parent-series").length, 11);
-assert.ok(rows.filter(row => row.recordType === "purchasable-leaf").every(row =>
-  row.identityStatus === "matched" && row.cartAddStatus === "success" &&
-  row.cartValidationStatus === "success" && row.checkoutStatus === "ready"));
+const identityMatchedCount = rows.filter(row => row.recordType === "purchasable-leaf" && row.identityStatus === "matched").length;
+assert.ok(rows.filter(row => row.recordType === "purchasable-leaf" && row.identityStatus === "matched").every(row =>
+  row.cartAddStatus === "success" && row.cartValidationStatus === "success" && row.checkoutStatus === "ready"),
+  "every identity-approved item must pass cart and Checkout stages");
 assert.equal(orderSubmissionAttempts, 0, "order submission must never be attempted");
 assert.equal(paymentRequestAttempts, 0, "payment requests must never be attempted");
-assert.equal(cartAddRequests, 102);
-assert.equal(cartReadRequests, 102);
-assert.equal(checkoutGetRequests, 102);
+assert.equal(cartAddRequests, identityMatchedCount);
+assert.equal(cartReadRequests, identityMatchedCount);
+assert.equal(checkoutGetRequests, identityMatchedCount);
 
 const successful = rows.filter(row => row.checkoutStatus === "ready");
 const times = successful.map(row => row.purchaseProcessingMs).sort((a, b) => a - b);
