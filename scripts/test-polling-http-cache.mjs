@@ -60,9 +60,9 @@ assert.ok((content.match(/response.status === 304/g) || []).length >= 2 &&
   content.includes("pollState.onSuccess(requestStartedAtEpoch)") &&
   content.includes("collectionPollState.onSuccess(startedAtEpoch)"),
   "304を失敗扱いせずpoll成功として処理");
-assert.ok(content.includes("responseBytesMeasurement") &&
-  content.includes("responseContentLengthHeaderBytes") &&
-  content.includes("responseContentEncodingClass"),
+assert.ok(utility.includes("responseBytesMeasurement") &&
+  utility.includes("responseContentLengthHeaderBytes") &&
+  utility.includes("responseContentEncodingClass"),
   "decoded body bytesとserver Content-Length/encodingを区別して計測");
 assert.ok(content.includes('cache: "no-store"') && content.includes("pollItemsByUrl.set(pollUrl, items)") &&
   content.includes("pollItemsByUrl.set(collectionUrl, items)") &&
