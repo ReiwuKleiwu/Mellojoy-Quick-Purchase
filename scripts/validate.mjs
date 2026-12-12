@@ -218,6 +218,7 @@ assert.ok(productJsonAlarmUtils.includes("function decideRecovery") &&
   productJsonAlarmTest.includes("cancelled"),
   "Product JSON収集Alarmの欠落・期限切れ・キャンセル・重複起動をfixtureで検証すること");
 execFileSync(process.execPath, ["scripts/test-product-json-collection-alarm.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-full-catalog-checkout-simulation.mjs"], { stdio: "inherit" });
 
 assert.ok(productJsonCollectionUtils.includes("function prepareAuditProducts") &&
   popupScript.includes("MellojoyProductJsonCollectionUtils.prepareAuditProducts") &&

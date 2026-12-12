@@ -40,7 +40,8 @@
     "test:background-purchase-result-guards": "node scripts/test-background-purchase-result-guards.mjs",
     "test:content-cart-add-attempt-guard": "node scripts/test-content-cart-add-attempt-guard.mjs",
     "test:product-json-collection-alarm": "node scripts/test-product-json-collection-alarm.mjs",
-    "test:polling-http-cache": "node scripts/test-polling-http-cache.mjs"
+    "test:polling-http-cache": "node scripts/test-polling-http-cache.mjs",
+    "test:full-catalog-checkout": "node scripts/test-full-catalog-checkout-simulation.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"

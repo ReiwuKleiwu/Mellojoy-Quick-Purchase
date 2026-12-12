@@ -427,6 +427,21 @@ try {
     Number.isFinite(checkoutTiming.checkoutReadyAfterQueueMs) &&
     Number.isFinite(checkoutTiming.cartVerifiedToCheckoutReadyMs),
     "待機通過後のCheckout準備とカート照合からの総時間を測定する");
+  const detectionToCheckoutArrivalMs = Number(checkoutTiming.checkoutPageArrivedAt) - detectionObservedAt;
+  assert.ok(Number.isFinite(detectionToCheckoutArrivalMs) && detectionToCheckoutArrivalMs >= 0,
+    "検知開始からCheckout画面到達までの総時間を測定する");
+  console.log("Mock E2E checkout timing (single selected fixture; ms):", JSON.stringify({
+    detectionToJsonStartMs: flowMetrics.detectionToJsonStartMs,
+    productJsonWallMs: flowMetrics.productJsonWallMs,
+    preCartAddReadyMs: flowMetrics.preCartAddReadyMs,
+    cartAddRequestMs: flowMetrics.cartAddRequestMs,
+    checkoutPreparationMs: checkoutTiming.checkoutPreparationMs,
+    checkoutRequestToArrivalMs: checkoutTiming.checkoutRequestToArrivalMs,
+    detectionToCheckoutArrivalMs,
+    cartVerifiedToCheckoutReadyMs: checkoutTiming.cartVerifiedToCheckoutReadyMs,
+    checkoutRequestToReadyMs: checkoutTiming.checkoutRequestToReadyMs,
+    queueWaitMs: checkoutTiming.queueWaitMs
+  }, null, 2));
   await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("順番待ち"));
   checkoutQueueScenario = "normal";
   assert.equal(productJsonRequestCount, 1, "The candidate must be identified from its official Product JSON");
@@ -476,6 +491,7 @@ try {
     cartScenario = "valid";
     await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
     const scenarioStartedAt = Date.now();
+    const scenarioDetectionObservedAt = Date.now();
     const scenarioSessionId = "e2e-a035-" + scenario + "-" + scenarioStartedAt;
     const scenarioTabId = await popup.evaluate(async () => {
       const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
@@ -493,13 +509,13 @@ try {
         variantMappings: {}
       }, resolve);
     }), { tabId, candidate: a035Candidate, startedAt: scenarioStartedAt, sessionId: scenarioSessionId });
-    await popup.evaluate(({ tabId, candidate, startedAt, sessionId }) => chrome.tabs.sendMessage(tabId, {
+    await popup.evaluate(({ tabId, candidate, startedAt, sessionId, detectionObservedAt }) => chrome.tabs.sendMessage(tabId, {
       type: "START_BATCH_PURCHASE",
       candidates: [candidate],
       sessionStartedAt: startedAt,
       sessionId,
-      detectionTiming: { detectionObservedAt: Date.now() }
-    }), { tabId, candidate: a035Candidate, startedAt: scenarioStartedAt, sessionId: scenarioSessionId });
+      detectionTiming: { detectionObservedAt }
+    }), { tabId, candidate: a035Candidate, startedAt: scenarioStartedAt, sessionId: scenarioSessionId, detectionObservedAt: scenarioDetectionObservedAt });
     if (scenario === "valid") {
       await popup.waitForFunction(async ({ startedAt, sessionId }) => {
         const state = await new Promise(resolve => chrome.storage.local.get("purchaseSession", resolve));
@@ -534,7 +550,7 @@ try {
             (scenario === "valid" && state.purchaseSession?.status === "checkout-ready"))) break;
       await page.waitForTimeout(100);
     }
-    return state.purchaseSession;
+    return { ...state.purchaseSession, testDetectionObservedAt: scenarioDetectionObservedAt };
   };
 
   const a035PostCountBefore = cartPostCount;
@@ -553,6 +569,10 @@ try {
   assert.equal(a035Success.cartQuantity, 1, "A035 cart verification must confirm exactly one item");
   assert.ok(a035Success.candidateResults?.some(item => item.code === "A035" && item.status === "checkout-ready"),
     "A035 candidate must reach checkout-ready only after successful cart verification");
+  const a035DetectionToCheckoutArrivalMs = Number(a035Success.checkoutPageArrivedAt) - a035Success.testDetectionObservedAt;
+  assert.ok(Number.isFinite(a035DetectionToCheckoutArrivalMs) && a035DetectionToCheckoutArrivalMs >= 0,
+    "A035 fallback detection-to-Checkout arrival time must be measured");
+  console.log("A035 404-to-HTML fallback detection-to-Checkout arrival (ms):", a035DetectionToCheckoutArrivalMs);
   // A visible error while the queue is active must stop the session without a retry.
   checkoutQueueScenario = "error";
   const postsBeforeQueueError = cartPostCount;
