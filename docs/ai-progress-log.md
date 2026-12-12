@@ -1412,3 +1412,13 @@ The browser E2E uses Playwright Chromium and fully mocked/intercepted store endp
 - Repeated mock Chromium E2E: Run #2597 detection→Checkout page arrival 124ms; final-head Run #2600 138ms. A035 404→retry→HTML fallback detection→Checkout page arrival was 509ms and 516ms respectively.
 - Final-head Run #2600 breakdown: detection→JSON start 17ms; Product JSON wall 6.7ms; pre-cart-ready 12ms; cart-add request 5.1ms; Checkout preparation 0ms; Checkout request→arrival 53ms; detection→Checkout arrival 138ms; simulated queue 1,503ms; Checkout request→ready 1,557ms.
 - Values are mock browser E2E timings only. The 1,503ms queue starts after Checkout page arrival and is not included in the 138ms detection→page-arrival interval.
+
+## 2026-12-12 — PR #295 Squash Merge完了
+
+- PR: [#295](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/295)
+- Squash Merge commit / main SHA: `9e9ddd6d4b273694afb57b08cdb03fe0f48f4058`
+- Final PR head: `72efeddbd471e83dca64020057e72c21e2f3d5bd`
+- Final-head Push Run #2603 / run ID `48943691726`: Validate success / Chromium E2E success / Package Extension success.
+- Final-head PR Run #2604 / run ID `48943695581`: Validate success / Chromium E2E success / Package Extension skipped as expected for pull_request.
+- Changes are test + documentation only: 102-item offline synthetic checkout simulation, mock browser timing output, validation wiring, handoff/progress records. No production purchase logic, catalog identity, Variant mapping, or Storage schema changes.
+- Remaining PC-side check: reload/update the extension and export the Popup audit again to confirm the saved 9-product snapshot is reflected in the user's active browser Storage. Live Mellojoy timing and queue duration remain unmeasured.
