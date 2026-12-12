@@ -65,7 +65,62 @@ try {
   traceStarted = true;
 
   const workers = context.serviceWorkers();
-  const serviceWorker = workers[0] || await context.waitForEvent("serviceworker", { timeout: 20000 });
+  let serviceWorker;
+  try {
+    serviceWorker = workers[0] || await context.waitForEvent("serviceworker", { timeout: 20000 });
+  } catch (startupError) {
+    // A blank about:blank screenshot cannot explain why Chrome did not load the
+    // unpacked MV3 extension. Capture Chrome's own extension diagnostics before
+    // rethrowing the original startup failure.
+    const startupDiagnostics = {
+      capturedAt: new Date().toISOString(),
+      browserVersion: context.browser()?.version?.() || null,
+      serviceWorkers: context.serviceWorkers().map(worker => worker.url()),
+      pages: context.pages().map(openPage => openPage.url()),
+      extensionDirectory: extensionDir,
+      manifest: null,
+      chromeExtensionsPage: null,
+      originalError: String(startupError?.stack || startupError)
+    };
+    try {
+      startupDiagnostics.manifest = JSON.parse(
+        fs.readFileSync(path.join(extensionDir, "manifest.json"), "utf8")
+      );
+    } catch (manifestError) {
+      startupDiagnostics.manifestReadError = String(manifestError?.message || manifestError);
+    }
+    let extensionsPage;
+    try {
+      extensionsPage = await context.newPage();
+      await extensionsPage.goto("chrome://extensions/", { waitUntil: "domcontentloaded", timeout: 10000 });
+      startupDiagnostics.chromeExtensionsPage = await extensionsPage.evaluate(() => {
+        const collect = root => {
+          if (!root) return "";
+          let output = root.textContent || "";
+          for (const element of root.querySelectorAll("*")) {
+            if (element.shadowRoot) output += "\\n" + collect(element.shadowRoot);
+          }
+          return output.replace(/\\s+/g, " ").trim().slice(0, 12000);
+        };
+        return {
+          url: location.href,
+          title: document.title,
+          bodyText: document.body?.innerText?.slice(0, 4000) || "",
+          shadowDomText: collect(document)
+        };
+      });
+    } catch (extensionsPageError) {
+      startupDiagnostics.chromeExtensionsPageError =
+        String(extensionsPageError?.stack || extensionsPageError);
+    } finally {
+      if (extensionsPage && !extensionsPage.isClosed()) await extensionsPage.close();
+    }
+    fs.mkdirSync(diagnosticsDir, { recursive: true });
+    const diagnosticPath = path.join(diagnosticsDir, "service-worker-startup.json");
+    fs.writeFileSync(diagnosticPath, JSON.stringify(startupDiagnostics, null, 2));
+    console.error("Service Worker startup diagnostics saved:", diagnosticPath);
+    throw startupError;
+  }
   assert.match(serviceWorker.url(), /^chrome-extension:\/\/[a-p]{32}\/background\.js$/, "Manifest V3 service worker must start");
   const extensionId = new URL(serviceWorker.url()).host;
 
