@@ -25,6 +25,37 @@ const notFound = await network.fetchReadWithRetry(async () => {
 assert.equal(calls, 1, "404は一度だけ取得し、再試行しない");
 assert.equal(notFound.response.status, 404);
 assert.equal(notFound.retryCount, 0);
+calls = 0;
+const recovered404 = await network.fetchReadWithRetry(async () => {
+  calls += 1;
+  return response(calls === 1 ? 404 : 200);
+}, "/products/test.js", {}, {
+  retryDelayMs: 1, retryableStatuses: [404]
+});
+assert.equal(calls, 2, "Product JSON専用の明示opt-in時だけ404を1回再試行する");
+assert.equal(recovered404.response.status, 200);
+assert.equal(recovered404.retryCount, 1);
+
+calls = 0;
+const persistent404 = await network.fetchReadWithRetry(async () => {
+  calls += 1;
+  return response(404);
+}, "/products/test.js", {}, {
+  retryDelayMs: 1, retryableStatuses: [404]
+});
+assert.equal(calls, 2, "404は最大2回で打ち切り、無制限再試行しない");
+assert.equal(persistent404.response.status, 404);
+assert.equal(persistent404.retryCount, 1);
+
+calls = 0;
+const optIn429 = await network.fetchReadWithRetry(async () => {
+  calls += 1;
+  return response(429);
+}, "/products/test.js", {}, {
+  retryDelayMs: 1, retryableStatuses: [404]
+});
+assert.equal(calls, 1, "404 opt-inでも429は再試行対象にしない");
+
 
 calls = 0;
 const recovered5xx = await network.fetchReadWithRetry(async () => {
@@ -89,10 +120,12 @@ const snapshotStart = contentSource.indexOf("const fetched = await MellojoyPurch
 const jsonStart = preflightSource.indexOf("const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 const htmlStart = preflightSource.indexOf("const htmlFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry");
 assert.ok(snapshotStart >= 0, "first-seen Product JSON snapshot取得にも同じ再試行制御を使う");
+assert.ok(contentSource.slice(snapshotStart).includes("retryableStatuses: [404]"), "first-seen Product JSON snapshotだけ404を最大1回再試行する");
 assert.ok(contentSource.slice(snapshotStart).includes("isProductJsonSnapshotRequestCurrent(entry)"),
   "first-seenの再試行は監視世代または購入引継ぎ所有権が失われたら中止する");
 const cartPostStart = contentSource.indexOf('fetch(shopifyAjaxPath("cart/add.js")');
 assert.ok(jsonStart >= 0 && htmlStart > jsonStart, "Product JSONとHTML代替GETに再試行関数を使う");
+assert.ok(preflightSource.slice(jsonStart, htmlStart).includes("retryableStatuses: [404]"), "購入前Product JSONも404を最大1回だけ再試行する");
 assert.ok(preflightSource.indexOf("response.status === 404", jsonStart) > jsonStart,
   "HTTP 404をHTTP状態として保持し、再試行対象から分ける");
 assert.ok(preflightSource.includes("error?.permanentHttpFailure && error.httpStatus !== 404"),
@@ -113,7 +146,7 @@ assert.ok(cartPostStart > 0 && contentSource.slice(cartPostStart, cartPostStart 
   !contentSource.slice(cartPostStart - 500, cartPostStart + 500).includes("fetchReadWithRetry"),
   "カート追加POSTには読み取り再試行を適用しない");
 
-console.log("Product JSON通信リトライ: PASS（404/429即時・一時障害/タイムアウトは最大1回再試行）");
+console.log("Product JSON通信リトライ: PASS（404は明示opt-in時だけ最大1回、429は即時停止、一時障害/タイムアウトも最大1回）");
 console.log("監視世代変更中断: PASS（再試行待機中に次のGETを送らない）");
 console.log("購入安全性: PASS（在庫鮮度・カートPOST非再送・世代確認を維持）");
 console.log("実ショップ・カート・注文・決済: 未実行（すべてモック）");
