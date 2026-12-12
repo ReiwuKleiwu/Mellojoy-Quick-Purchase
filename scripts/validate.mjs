@@ -203,7 +203,7 @@ assert.ok(background.includes('"product-json-collection-alarm-utils.js"') &&
   background.includes('reconcileProductJsonCollectionAlarm("alarm-fired")'),
   "Product JSON収集AlarmをService Worker起動・更新・発火時に再照合すること");
 assert.ok(productJsonAlarmUtils.includes("function decideRecovery") &&
-  productJsonAlarmTest.includes("missing-alarm-recovery") &&
+  productJsonAlarmTest.includes('action, "run-now"') &&
   productJsonAlarmTest.includes("12:10:00") &&
   productJsonAlarmTest.includes("cancelled"),
   "Product JSON収集Alarmの欠落・期限切れ・キャンセル・重複起動をfixtureで検証すること");
