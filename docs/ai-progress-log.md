@@ -1378,7 +1378,7 @@ PR: [#295](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/295)
 ### CI
 - 初回headでは候補抽出正規表現のエスケープ不備を検出（0件抽出）。修正後、短い商品名の候補（Z002）でsynthetic title aliasが不足する問題も検出。fixture内だけに完全なsynthetic aliasを追加し、公式catalogは変更していない。
 - 最終head `09daa8f173877813eaeeeb686b6a40d221e1b715`:
-  - Push Run #2589 / run ID `48943019513`: Validate success、Chromium E2E success、Package Extension success。
+  - Push Run #2590 / run ID `48943019513`: Validate success、Chromium E2E success、Package Extension success。
   - PR Run / run ID `48943023443`: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
 - 新テストのNode logic-only時間: snapshot audit 8.755ms、候補抽出0.097ms、fixture構築0.367ms、identity照合5.555ms、cart payload 0.370ms、cart validation 1.634ms、Checkout route assertion 0.062ms、合計16.902ms（0.016902秒）。
 - この値はオフラインのロジック処理時間のみ。ネットワーク、ブラウザ描画、Shopify queue、サーバーCheckout時間を含まず、実利用の検知→Checkout時間ではない。
