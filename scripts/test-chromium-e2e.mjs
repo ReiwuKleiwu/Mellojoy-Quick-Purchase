@@ -543,7 +543,7 @@ try {
   const a035Success = await runA035Scenario("valid");
   assert.equal(a035Success.status, "checkout-ready",
     "A035 must reach checkout only after its 404-to-HTML fallback verifies the registered Variant ID");
-  assert.equal(a035ProductJsonRequestCount - a035JsCountBefore, 1, "A035 Product JSON must be requested exactly once");
+  assert.equal(a035ProductJsonRequestCount - a035JsCountBefore, 2, "A035 Product JSON 404 must receive exactly one bounded retry before HTML fallback");
   assert.equal(a035HtmlRequestCount - a035HtmlCountBefore, 1, "A035 HTML fallback must be requested exactly once");
   assert.equal(cartPostCount - a035PostCountBefore, 1, "A035 fallback success must add exactly one cart item");
   assert.deepEqual(cartAddPayloads.at(-1), { items: [{ id: 49705257763056, quantity: 1 }] },
