@@ -1,6 +1,18 @@
 (() => {
   "use strict";
 
+  function getDetectionItemSignature(item = {}) {
+    return [
+      item.code,
+      String(item.productTitle || item.name || "").replace(/\s+/g, " ").trim(),
+      item.url,
+      item.state,
+      item.isProductPage,
+      item.imageUrl,
+      item.variantName
+    ].join("|");
+  }
+
   function createDetectionDispatchController({
     now = () => Date.now(),
     setTimeoutFn = setTimeout,
@@ -32,7 +44,7 @@
       const changed = [];
       for (const item of items) {
         const key = item.code ? "code:" + item.code : "url:" + item.url;
-        const signature = [item.code, item.name, item.url, item.state, item.isProductPage, item.imageUrl, item.variantName].join("|");
+        const signature = getDetectionItemSignature(item);
         if (force || lastItemSignatures.get(key) !== signature) changed.push(item);
         lastItemSignatures.set(key, signature);
       }
@@ -180,5 +192,5 @@
     return Object.freeze({ dispatch, reset });
   }
 
-  globalThis.MellojoyDetectionDispatchUtils = Object.freeze({ createDetectionDispatchController });
+  globalThis.MellojoyDetectionDispatchUtils = Object.freeze({ createDetectionDispatchController, getDetectionItemSignature });
 })();
