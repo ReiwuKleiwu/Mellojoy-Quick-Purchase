@@ -49,45 +49,36 @@ try {
     });
   }), persistedFixture);
 
-  const browserSession = await context.browser().newBrowserCDPSession();
-  const waitForVersion = (predicate, timeoutMs = 20000) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      browserSession.off("ServiceWorker.workerVersionUpdated", listener);
-      reject(new Error("Timed out waiting for MV3 Service Worker version update"));
-    }, timeoutMs);
-    const listener = event => {
-      const version = (event.versions || []).find(item =>
-        item.scriptURL === firstWorker.url() && predicate(item)
-      );
-      if (!version) return;
-      clearTimeout(timer);
-      browserSession.off("ServiceWorker.workerVersionUpdated", listener);
-      resolve(version);
-    };
-    browserSession.on("ServiceWorker.workerVersionUpdated", listener);
-  });
+  // Chromium does not expose the ServiceWorker CDP domain on the browser
+  // session used by Playwright. Use Chrome's own serviceworker-internals UI,
+  // the supported control surface documented for MV3 lifecycle tests.
+  const internalsPage = await context.newPage();
+  await internalsPage.goto("chrome://serviceworker-internals/");
+  await internalsPage.waitForLoadState("domcontentloaded");
 
-  const initialVersionPromise = waitForVersion(version =>
-    version.status === "activated" && version.runningStatus === "running"
-  );
-  await browserSession.send("ServiceWorker.enable");
-  const initialVersion = await initialVersionPromise;
-  assert.ok(initialVersion.versionId, "Chrome must expose the active MV3 Service Worker version");
+  const scopeUrl = `chrome-extension://${extensionId}/`;
+  const registration = internalsPage.locator(".serviceworker-registration").filter({
+    hasText: scopeUrl
+  }).first();
+  await registration.waitFor({ state: "visible", timeout: 15000 });
+  await registration.getByText(scopeUrl, { exact: true }).waitFor({ state: "visible" });
 
-  const stoppedVersionPromise = waitForVersion(version => version.runningStatus === "stopped");
-  await browserSession.send("ServiceWorker.stopWorker", { versionId: initialVersion.versionId });
-  const stoppedVersion = await stoppedVersionPromise;
-  assert.equal(stoppedVersion.versionId, initialVersion.versionId,
-    "the registered extension worker version must enter the stopped state");
+  const runningStatus = registration.locator(".serviceworker-running-status");
+  await runningStatus.getByText(/RUNNING/i).waitFor({ state: "visible", timeout: 15000 });
 
-  const restartedVersionPromise = waitForVersion(version =>
-    version.versionId === initialVersion.versionId && version.runningStatus === "running"
-  );
-  await browserSession.send("ServiceWorker.startWorker", { scopeURL: `chrome-extension://${extensionId}/` });
-  const restartedVersion = await restartedVersionPromise;
-  assert.equal(restartedVersion.scriptURL, firstWorker.url(),
-    "the same extension worker entrypoint must restart");
-  assert.equal(restartedVersion.status, "activated");
+  // Stop the exact unpacked extension registration and observe STOPPED in
+  // Chrome's own lifecycle diagnostics before issuing any wake-up event.
+  await registration.getByRole("button", { name: "Stop", exact: true }).click();
+  await runningStatus.getByText(/STOPPED/i).waitFor({ state: "visible", timeout: 15000 });
+  assert.match(await runningStatus.innerText(), /STOPPED/i,
+    "Chrome internals must report the target extension worker as STOPPED");
+
+  // Start through the same Chrome control surface, then verify the worker
+  // transitions back to RUNNING before reading persisted extension Storage.
+  await registration.getByRole("button", { name: "Start", exact: true }).click();
+  await runningStatus.getByText(/RUNNING/i).waitFor({ state: "visible", timeout: 20000 });
+  assert.match(await runningStatus.innerText(), /RUNNING/i,
+    "Chrome internals must report the target extension worker as RUNNING after restart");
 
 
   const recovered = await extensionPage.evaluate(() => new Promise((resolve, reject) => {
