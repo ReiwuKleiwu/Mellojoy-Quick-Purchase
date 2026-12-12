@@ -188,6 +188,18 @@ jobs:
         run: npm ci
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
+      - name: Run 113-record virtual-inventory Playwright Checkout verification
+        env:
+          FULL_CATALOG_REPORT_DIR: ${{ runner.temp }}/mellojoy-full-catalog-113
+        run: xvfb-run -a npm run test:full-catalog-checkout-113
+      - name: Upload 113-record product results and timing reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-catalog-113-checkout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mellojoy-full-catalog-113/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Test P1-2 Chromium MV3 Service Worker stop and Storage recovery
         run: xvfb-run -a npm run test:service-worker-browser-restart
       - name: Test Playwright E2E failure classification
