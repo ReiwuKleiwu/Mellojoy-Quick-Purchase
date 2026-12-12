@@ -64,7 +64,10 @@ assert.ok(content.includes("responseBytesMeasurement") &&
   content.includes("responseContentLengthHeaderBytes") &&
   content.includes("responseContentEncodingClass"),
   "decoded body bytesとserver Content-Length/encodingを区別して計測");
-assert.ok(content.includes('cache: "no-cache"'),
-  "既存の条件付き再検証ポリシーを維持");
+assert.ok(content.includes('cache: "no-store"') && content.includes("pollItemsByUrl.set(pollUrl, items)") &&
+  content.includes("pollItemsByUrl.set(collectionUrl, items)") &&
+  content.includes("dispatchCollectionDetections(cachedItems") &&
+  content.includes("dispatchDetections(cachedItems"),
+  "HTTP 304では保存済みitemsの観測時刻を更新し、browser cacheに依存せず手動validatorだけで再検証する");
 console.log("Conditional HTML polling cache tests: PASS");
 console.log("ETag / Last-Modified / 304 / decoded-byte diagnostics verified offline.");
