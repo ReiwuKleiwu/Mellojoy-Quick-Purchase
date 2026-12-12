@@ -638,3 +638,13 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Chromium E2E log: Service Worker stop/restart + Storage recovery PASS。実Content Script / Background / cart validation経由の初回およびA035 cart-add POSTをローカルfixtureで検証し、Checkoutページまで到達。注文送信・決済要求なし。
 - 全store-origin通信はPlaywright route mock。実ショップ、実カート、実Checkout、注文、決済、Discord通信なし。注文確定・決済の自動化は引き続き禁止。
 - PR #274は依頼どおり未マージのままOpen維持（PR #275の統合版に置き換わった旧試行）。P1-2はこのfixture / E2E範囲で完了。`cartAddAttemptGuard`はContent Scriptのページ寿命内のin-memory guardであり、ページ再読み込みを跨ぐ永続的なPOST履歴を保証するものではない。再読み込み後の再配送を対象にする場合は別途Background側session status gateのテストを追加する。
+
+
+## 2026-12-12 — P0-3 failure diagnostic Artifact upload verification (実行待ち)
+
+- 新しいmanual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` を追加。通常のChromium E2Eを失敗させず、別workflow内のoffline Playwright fixtureだけを意図的にexit 23で失敗させる。
+- fixtureは外部通信を拒否したローカルHTMLだけを使い、実PNG screenshot・Playwright Trace ZIP・SHA-256 manifestを生成する。fixture stepはcontinue-on-errorとし、`steps.fixture.outcome == 'failure'` のときだけArtifactをuploadする。
+- Artifact名はrun ID / attemptを含み、保存期間は7日。通常のValidate / Chromium E2E / Package Extension workflowや購入処理には影響しない。
+- Validateにもupload-ready bundle生成テストを追加し、PNG / ZIP signature・file size・manifestをPR CIで確認する。
+- **P0-3はまだ完了扱いにしない。** PR merge後にmanual workflowを1回実行し、ActionsのArtifact一覧に出現した実Artifactを取得・内容・サイズ確認するまで未完了。通常E2Eを強制失敗させずにfailure-only upload pathを検証する。
+- 安全境界: live shop / cart / Checkout / order / payment / Discord requestなし。注文確定・決済の自動化なし。
