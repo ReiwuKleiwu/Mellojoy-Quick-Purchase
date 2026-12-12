@@ -138,7 +138,7 @@ mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照�
 
 ## 次の補完方針
 
-1. snapshot未収録86件を、登録情報の充足状況でさらに分ける。現時点ではVariant ID未登録81件、URL未登録87件、officialTitle未登録87件（leaf全体の集計。各分類は重複）。
+1. snapshot未収録86件を、登録情報の充足状況でさらに分ける。現時点ではVariant ID未登録81件、URL未登録86件、officialTitle未登録86件（leaf全体の集計。各分類は重複）。
 2. snapshot未収録のうち、登録Variant ID・公式URL・officialTitleがそろう候補は、次回の実PC収集で同じHandleとVariant IDが返るか優先確認する。
 3. 登録Variant IDはあるがURL/titleが不足する候補は、Variant IDだけで別商品を逆引きせず、公式商品コード・正式タイトル・Handleの一致を得てから補完する。
 4. 取得済みJSONが別コードを示す候補（Z060-1）やVariant候補を一意にできない候補は、データを上書きせず停止を維持する。
