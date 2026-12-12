@@ -908,6 +908,8 @@
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     const pollState = globalThis.MellojoyPollingStateUtils.createPollingState();
     const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState();
+    const pollingHttpCache = globalThis.MellojoyPollingHttpCacheUtils.createValidatorCache();
+    const pollItemsByUrl = new Map();
     let ajaxProbeDone = false;
     async function probeAjaxProduct(items, generation) {
       if (ajaxProbeDone) return;
@@ -983,11 +985,13 @@
       let responseStatus = 0;
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
-        const response = await fetch(location.href, {
+        const pollUrl = location.href;
+        const conditionalRequest = pollingHttpCache.buildRequest(pollUrl, "text/html");
+        const response = await fetch(pollUrl, {
           method: "GET",
           credentials: "same-origin",
-          cache: "no-cache",
-          headers: { Accept: "text/html" },
+          cache: "no-store",
+          headers: conditionalRequest.headers,
           signal: controller.signal
         });
         if (!isMonitorRequestCurrent(request)) return;
@@ -998,6 +1002,22 @@
           const policyError = new Error(responsePolicy.reason);
           policyError.stopPolling = true;
           throw policyError;
+        }
+        if (response.status === 304) {
+          const cachedItems = pollItemsByUrl.get(pollUrl);
+          if (Array.isArray(cachedItems)) {
+            const observedAt = Date.now();
+            recordPageComparison("homepage", cachedItems, observedAt);
+            dispatchDetections(cachedItems, { source: "poll-html", status: 304, notModified: true }, false);
+          }
+          const cacheMetrics = pollingHttpCache.responseMetrics(response, conditionalRequest.validatorHeaderSent, 0);
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "poll-html", status: 304, fetchMs: performance.now() - requestStartedAt,
+            parseMs: 0, collectMs: 0, responseBytes: 0, totalCount: Array.isArray(cachedItems) ? cachedItems.length : null,
+            notModified: true, ...cacheMetrics
+          }}).catch(() => {});
+          pollState.onSuccess(requestStartedAtEpoch);
+          return;
         }
         if (!response.ok) throw new Error("公式ページの取得に失敗");
         const html = await response.text();
@@ -1013,13 +1033,18 @@
         const items = collect(parsed, location.href, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
+        pollItemsByUrl.set(pollUrl, items);
+        pollingHttpCache.rememberResponse(pollUrl, response);
         failureStage = "dispatch";
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
           ...collectMetrics,
           responseBytes: new TextEncoder().encode(html).byteLength,
-          totalCount: items.length
+          totalCount: items.length,
+          ...pollingHttpCache.responseMetrics(
+            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+          )
         };
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
@@ -1077,9 +1102,10 @@
       let responseStatus = 0;
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
+        const conditionalRequest = pollingHttpCache.buildRequest(collectionUrl, "text/html");
         const response = await fetch(collectionUrl, {
-          method: "GET", credentials: "same-origin", cache: "no-cache",
-          headers: { Accept: "text/html" }, signal: controller.signal
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: conditionalRequest.headers, signal: controller.signal
         });
         if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
@@ -1089,6 +1115,22 @@
           const policyError = new Error(responsePolicy.reason);
           policyError.stopPolling = true;
           throw policyError;
+        }
+        if (response.status === 304) {
+          const cachedItems = pollItemsByUrl.get(collectionUrl);
+          const observedAt = Date.now();
+          if (Array.isArray(cachedItems)) {
+            dispatchCollectionDetections(cachedItems, { source: "collection-html", status: 304, notModified: true }, observedAt);
+          }
+          const cacheMetrics = pollingHttpCache.responseMetrics(response, conditionalRequest.validatorHeaderSent, 0);
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "page-comparison-poll", pageType: "collection", pageUrl: collectionUrl,
+            status: 304, fetchMs: performance.now() - startedAt, parseMs: 0, collectMs: 0,
+            responseBytes: 0, totalCount: Array.isArray(cachedItems) ? cachedItems.length : null, observedAt,
+            notModified: true, ...cacheMetrics
+          }}).catch(() => {});
+          collectionPollState.onSuccess(startedAtEpoch);
+          return;
         }
         if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
         const html = await response.text();
@@ -1104,12 +1146,17 @@
         const items = collect(parsed, collectionUrl, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
+        pollItemsByUrl.set(collectionUrl, items);
+        pollingHttpCache.rememberResponse(collectionUrl, response);
         failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
           collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
-          totalCount: items.length, pageUrl: collectionUrl
+          totalCount: items.length, pageUrl: collectionUrl,
+          ...pollingHttpCache.responseMetrics(
+            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+          )
         }, observedAt);
         if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);
         chrome.runtime.sendMessage({
@@ -1118,7 +1165,10 @@
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
             collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
-            totalCount: items.length, observedAt
+            totalCount: items.length, observedAt,
+            ...pollingHttpCache.responseMetrics(
+              response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+            )
           }
         }).catch(() => {});
         collectionPollState.onSuccess(startedAtEpoch);
