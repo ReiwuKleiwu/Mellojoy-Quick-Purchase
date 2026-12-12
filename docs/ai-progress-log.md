@@ -1218,3 +1218,12 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension success.
 - `Offline Playwright diagnostic artifact fixture: PASS`; main E2E produced `failure-page-01.png` (15,915 bytes, SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` (11,695 bytes, SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). Manifest is generated with both file hashes.
 - The main E2E passed; its failure-only upload was skipped as intended. Manual workflow run and downloadable Artifact inspection remain outstanding. P0-3 is not yet complete.
+
+
+## 2026-12-12 — P0-3 manual Artifact upload and contents verified
+
+- Manual workflow Run `48926758692` (workflow_dispatch) completed successfully: isolated fixture failure was contained, the failure-only upload step succeeded, and the final assertion confirmed the intended failure path.
+- Downloaded Artifact `chromium-e2e-diagnostics-fixture-48926758692-1`, 23,528 bytes; archive SHA-256 `adab00a6b9a47f3e4677d3132476c9c39d23a71519fa057daf96e85aeade1c59`.
+- Inspected `artifact-manifest.json`, PNG screenshot (15,915 bytes, valid PNG signature, manifest SHA-256 match), and Trace ZIP (18,815 bytes, valid ZIP signature, manifest SHA-256 match). Nested trace archive opens and contains trace/network/screenshot/source resources. Manifest states `externalRequestsAllowed: false`; screenshot is the local offline diagnostic fixture.
+- Run `48926530497` was a second successful manual dispatch; Run `48926758692` is the artifact inspected for closure evidence.
+- P0-3 failure-only upload path and actual downloadable Artifact inspection are complete. No live shop/cart/Checkout/order/payment/Discord requests; no purchase flow changes.
