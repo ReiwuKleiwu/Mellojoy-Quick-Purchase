@@ -5,6 +5,15 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（CI確認中）
+
+- PR #300: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300。branch `fix/z002-official-title-identity`、base main `b423144135b523dc5a98a329c0b2b14b8552c69f`。
+- 保存済みProduct JSON snapshotから、Z002の公式商品名・公式商品URL（観測されたvariant queryを含む）・Variant名をカタログへ補完。Variant ID `47712223985904` はsnapshotの唯一のVariant IDと一致。
+- Purchase identity resolverとProduct JSON auditの両方で、カタログの `officialTitle` を厳格な商品名照合根拠に追加。類似度判定・短い名前の無条件許可は追加していない。
+- 113件Playwright fixtureは登録済みofficialTitleがある場合にその値を使用。Z002は公式商品名・商品コード・登録Variant IDの一致を確認し、Z002-1とZ019-2は公式商品名等の根拠が不足するため `product-title-mismatch` で停止する回帰assertを追加。
+- 公式snapshotの在庫値は履歴として扱い、現在在庫の根拠にしない。Z002を含め `enabledForPurchase: false` は維持。実サイトへのカート・Checkout・注文・決済通信は行わない。
+- CIとPR reviewが完了するまでmain反映・マージ済みとは扱わない。
+
 ## 2026-12-12 — PR #298 全113レコード仮想Checkout検証（main反映済み）
 
 ### 最新main / PR / CI
