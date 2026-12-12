@@ -9,8 +9,10 @@
     function getSessionKey(sessionId, startedAt) {
       const id = String(sessionId || "").trim();
       const timestamp = Number(startedAt);
-      if (!id || !Number.isFinite(timestamp) || timestamp <= 0) return "";
-      return id + ":" + timestamp;
+      if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+      // Older stored sessions may not have a sessionId; startedAt still gives
+      // them a stable generation key and preserves one-shot POST behavior.
+      return id ? id + ":" + timestamp : "started:" + timestamp;
     }
 
     function claim(sessionId, startedAt) {
