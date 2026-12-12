@@ -28,7 +28,7 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 旧PR #174は追加差分監査済み・クローズ。重複コード等の追加取り込み不要 |
 | P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
-| P0 | 全商品Product JSON収集Alarmの実行・復旧 | 12/12ログでscheduled状態が予定時刻11:55 JST経過後も継続。収集開始ログなし | Alarm発火・Service Worker起動・予定時刻超過時の状態遷移を可視化。期限内の遅延復旧と期限後expiredをテスト。未実行をcompleted扱いしない |
+| P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | 監査102/102件not-found・publishedProductCount=0の一方、snapshot exportには9商品 | collection status / collectedHandles / snapshotsの時系列整合を修正。部分収集snapshotを監査へ反映し、未取得と未公開を分離する回帰テスト |
 | P1 | 購入前照合とProduct JSON取得の共有 | 12/12はB002のpreflightでHTTP 404・HTML fallback後も商品ID未確認で停止。後続にB002を含む9 snapshotを保存 | canonical handle・fresh snapshot・in-flight requestの共有を検証。遅れて取得した情報で過去の停止判断を遡及解除しない |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、合計約320.7MiB。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
@@ -701,3 +701,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 5. P1: DOMカード名から購入ボタン等のUI文言を分離し、商品同一性署名を安定化。
 
 安全判定: このログのpurchase flowはカート追加前に停止し、cart-add POSTは0。注文送信・決済なし。保存済み在庫は取得時点の観測であり、現在在庫を保証しない。
+
+
+### 2026-12-12 P0 Product JSON collection Alarm recovery implementation
+
+- PR #284 merged: `369d5e2b0ba1bbd4cc78015ec8858036fe3479b3`.
+- Added `extension/product-json-collection-alarm-utils.js` and imported it in Background Service Worker.
+- Reservation state is now persisted before creating the Chrome alarm. On extension install/update and browser startup, Background compares the saved date/state/scheduledFor with `chrome.alarms.get()`.
+- A missing future alarm is re-created. A due-but-unfired reservation is recovered only inside 11:55–12:10 JST. After 12:10 it is marked expired; old-day, cancelled, completed, partial and error states are not rerun.
+- Actual alarm firing routes through the same recovery decision. Performance diagnostics record trigger/action/reason/alarm presence.
+- Offline decision tests cover missing/armed/future/due alarm, stale date, expired window, missing schedule time, cancelled/completed/running state. Validation and Chromium E2E passed.
+- Not yet proven on the user's physical PC or with the next actual daily run. Keep the operational verification pending; no claim that a real alarm fired successfully.
