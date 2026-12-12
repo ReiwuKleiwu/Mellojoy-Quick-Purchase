@@ -908,6 +908,7 @@
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     const pollState = globalThis.MellojoyPollingStateUtils.createPollingState();
     const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState();
+    const pollingHttpCache = globalThis.MellojoyPollingHttpCacheUtils.createValidatorCache();
     let ajaxProbeDone = false;
     async function probeAjaxProduct(items, generation) {
       if (ajaxProbeDone) return;
@@ -983,11 +984,13 @@
       let responseStatus = 0;
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
-        const response = await fetch(location.href, {
+        const pollUrl = location.href;
+        const conditionalRequest = pollingHttpCache.buildRequest(pollUrl, "text/html");
+        const response = await fetch(pollUrl, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-cache",
-          headers: { Accept: "text/html" },
+          headers: conditionalRequest.headers,
           signal: controller.signal
         });
         if (!isMonitorRequestCurrent(request)) return;
@@ -999,7 +1002,18 @@
           policyError.stopPolling = true;
           throw policyError;
         }
+        if (response.status === 304) {
+          const cacheMetrics = pollingHttpCache.responseMetrics(response, conditionalRequest.validatorHeaderSent, 0);
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "poll-html", status: 304, fetchMs: performance.now() - requestStartedAt,
+            parseMs: 0, collectMs: 0, responseBytes: 0, totalCount: null,
+            notModified: true, ...cacheMetrics
+          }}).catch(() => {});
+          pollState.onSuccess(requestStartedAtEpoch);
+          return;
+        }
         if (!response.ok) throw new Error("公式ページの取得に失敗");
+        pollingHttpCache.rememberResponse(pollUrl, response);
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - requestStartedAt;
@@ -1019,7 +1033,10 @@
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
           ...collectMetrics,
           responseBytes: new TextEncoder().encode(html).byteLength,
-          totalCount: items.length
+          totalCount: items.length,
+          ...pollingHttpCache.responseMetrics(
+            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+          )
         };
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
