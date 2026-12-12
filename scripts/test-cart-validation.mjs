@@ -49,6 +49,21 @@ for (const [name, cart, expected] of cases) {
   if (!expected) assert.ok(result.reason, name + "の停止理由");
 }
 
+const z002Candidate = {
+  code: "Z002", name: "バター",
+  officialTitle: "Mellojoy-もちもちもち -バター【Z002】【 開封後のキャンセルができません】",
+  variantId: 47712223985904
+};
+const z002Cart = {
+  item_count: 1,
+  items: [{ sku: "", product_title: z002Candidate.officialTitle, title: z002Candidate.officialTitle,
+    variant_title: "1 * ボックス", variant_id: 47712223985904, quantity: 1 }]
+};
+assert.equal(validateCartSnapshot(z002Cart, z002Candidate).ok, true,
+  "Z002は短い登録名だけでなく、保存済みofficialTitleとVariant IDが一致する場合にカート検証を通過する");
+assert.equal(validateCartSnapshot(z002Cart, { ...z002Candidate, officialTitle: "" }).ok, false,
+  "Z002はofficialTitleがなければ短い登録名だけでカート検証を通過しない");
+
 console.log("本番カート検証テスト: " + cases.length + "ケース PASS");
 console.log("variant ID・商品名・数量は必須 / SKU・variant titleの欠落・不一致は許容");
 console.log("オフライン実行: 公式サイト・カート・チェックアウト・決済には接続していません。");

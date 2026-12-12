@@ -68,6 +68,7 @@ function normalizeBatchText(value) {
     const expectedTitles = [
       candidate.name,
       candidate.parentName,
+      candidate.officialTitle,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])
     ].map(title => normalizeBatchText(extractOfficialProductIdentity(title).productName)).filter(title => title.length >= 4);
     const productCodes = officialIdentity.productCodes;
@@ -217,8 +218,8 @@ function normalizeBatchText(value) {
       productTitle: String(product?.title || "").slice(0, 240),
       expectedName: String(candidate?.name || "").slice(0, 180),
       officialProductIdentity: extractOfficialProductIdentity(product?.title || ""),
-      expectedTitleAliases: (Array.isArray(candidate?.productTitleAliases) ? candidate.productTitleAliases : [])
-        .slice(0, 4).map(value => String(value || "").slice(0, 120)),
+      expectedTitleAliases: [candidate?.officialTitle, ...(Array.isArray(candidate?.productTitleAliases) ? candidate.productTitleAliases : [])]
+        .filter(Boolean).slice(0, 4).map(value => String(value || "").slice(0, 120)),
       expectedVariantId: Number(expectedVariantId) || null,
       expectedVariantName: String(candidate?.variantName || "").slice(0, 180),
       variantCount: variants.length,

@@ -33,6 +33,15 @@ assert.equal(audit.summary.stopped, 2, "商品名不一致と在庫なしVariant
 assert.equal(audit.summary.publishedProductCount, products.length, "公開Product JSONの総数を監査件数として保持する");
 assert.ok(audit.results.find(x=>x.code==="A041").handles.includes("mellojoy-a041"), "曖昧候補の商品Handleを保存対象として返す");
 assert.equal(audit.results.find(x=>x.code==="Z002").classification, "停止", "短すぎる商品名だけでは厳格な商品名照合を通過させない");
+const z002OfficialEvidence = api.resolveVariant({
+  code:"Z002", name:"バター", officialTitle:"Mellojoy-もちもちもち -バター【Z002】【 開封後のキャンセルができません】",
+  variantId:47712223985904
+}, {
+  id:9523683393776, handle:"mellojoy-12歳以上対象",
+  title:"Mellojoy-もちもちもち -バター【Z002】【 開封後のキャンセルができません】",
+  variants:[{id:47712223985904,sku:"",title:"1 * ボックス",options:["1 * ボックス"],available:true}]
+}, 47712223985904);
+assert.equal(z002OfficialEvidence.status, "matched", "短い登録名でも、保存済み公式商品名・公式コード・登録Variant IDがすべて一致する場合は厳格照合できる");
 assert.equal(audit.results.find(x=>x.code==="D002").availability, "売り切れ", "在庫状態は識別判定と分けて記録する");
 assert.equal(audit.results.find(x=>x.code==="D002").classification, "停止", "識別できても選択Variantが売り切れなら進行不可にする");
 const unknownAvailabilityAudit = api.auditCatalog(

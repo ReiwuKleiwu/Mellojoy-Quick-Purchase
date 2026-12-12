@@ -1479,3 +1479,38 @@ Squash Merge commit / main SHA: `26fd06f25c7b74e24234706199776ab3810d4361`
 - 次の候補（提案）: 最新の公式Product JSONを取得して102 leafの要確認86・停止11の理由を商品単位で精査し、商品名・公式URL・Handle・全Variant IDの不足を補う。曖昧さが残る商品は引き続き停止。
 - Codex自己評価: 該当なし（本作業はChatGPTが直接実装）。
 - ChatGPT独立監査: PR diff、main反映、CI run/job、artifactのJSON / CSV / Markdownを確認。今回のPR範囲に限る独立確認は完了。
+
+
+## 2026-12-12 — PR #300 Z002公式Product JSON根拠の補完
+
+担当: ChatGPT  
+状態: PR作成済み・Run #2674 CI成功・Squash Merge待ち  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300  
+Branch: `fix/z002-official-title-identity`
+
+### 監査根拠
+- 公式Product JSON snapshot export（2026-12-12 12:03:35 JST）内のZ002 Product titleは `Mellojoy-もちもちもち -バター【Z002】【 開封後のキャンセルができません】`。
+- Product handleは `mellojoy-12歳以上対象`、source URLはvariant query `47712223985904` を含む。
+- Product JSONのVariantは1件で、ID `47712223985904`。既存カタログの登録Variant IDと完全一致。variant titleは `1 * ボックス`。
+- snapshotは履歴データ。記録時点以降の在庫を保証しないため、在庫値をカタログへ固定せず、購入対象も有効化していない。
+
+### 変更
+- catalogのZ002へofficialTitle / productUrl / variantNameを補完。
+- purchase identity resolver・Product JSON audit・cart validatorの期待商品名へofficialTitleを追加。登録された公式タイトルが実際の公式商品名／カート商品名と一致する場合のみ証拠として利用する。
+- 113件Playwright fixtureはofficialTitle登録済み候補について、合成titleではなく保存済み公式titleを使用。
+- Z002はofficialTitle + 商品コード + 登録Variant IDが一致するため通過。Z002-1 / Z019-2は短い名前以外の公式商品名・Variant ID等が不足するため、product-title-mismatchで停止を維持する回帰assertを追加。
+- Product JSON audit testにZ002の公式title・code・Variant ID一致ケースを追加。
+
+### 商品コード別棚卸し
+- `docs/product-json-coverage-audit-2026-12-12.md` を追加。102 leaf全件を登録Variant ID・URL/officialTitle有無・snapshot収録有無・厳格照合結果で一覧化。
+- PR #300ブランチ上のpreviewは進行可能6 / 要確認86 / 停止10。未収録86件はcollection incompleteのため未公開と断定しない。
+- 停止10件の内訳は、商品名不一致8（Z001-1〜6、Z079-3/-4）、公式コード不一致1（Z060-1）、売り切れ1（Z089-1）。Z002は公式title・code・Variant ID一致でbranch preview上は進行可能。
+
+### 安全性・未確認
+- 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
+- テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
+- 初回CIでは既存negative testのofficialTitle未考慮と、cart validatorのofficialTitle未考慮を検出。negative testを更新し、cart validatorへofficialTitle照合と「officialTitleなしでは短い名前を通さない」回帰テストを追加。
+- 修正後Run #2674 / run ID `48977618080` でValidate / Chromium E2E / Package Extensionすべてsuccess。113件Playwright testは100/102 checkout-ready、2件はZ002-1 / Z019-2のproduct-title-mismatchで停止、otherFailures 0、order/payment attempts 0。
+- Artifact `full-catalog-113-checkout-48977618080-1` / ID `16618197044`。offline timing: fastest 20.640ms, slowest 45.336ms, median 22.286ms, total per-product 2,281.178ms, suite 5,254.889ms。
+- 保存済み公式snapshot auditは進行可能6・要確認86・停止10。CI成功後のSquash Mergeとmain反映後再実行は未確認。
+- main baselineの97 unresolvedを、PR #300 branch previewでは96 unresolvedへ更新見込み。次はsnapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
