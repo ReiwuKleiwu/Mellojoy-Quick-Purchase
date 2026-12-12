@@ -147,13 +147,14 @@ try {
     row.purchaseStartedAt = new Date().toISOString();
     const parent = source.parentCode ? byCode.get(String(source.parentCode).toUpperCase()) : null;
     const parentName = String(source.parentName || parent?.name || "");
+    const officialFixtureName = [String(source.name || "Catalog item"), parentName].filter(Boolean).join(" ");
     const variantId = Number(source.variantId) || (9_000_000_000_000 + index);
     const handle = "offline-113-" + code.toLowerCase() + "-" + index;
     const productUrl = officialOrigin + "/products/" + handle;
     const optionName = String(source.variantName || source.texture || "1 * ボックス");
     const product = {
       handle,
-      title: "Mellojoy - " + (parentName || String(source.name || "Catalog item")) + " 【" + String(source.parentCode || code) + "】",
+      title: "Mellojoy - " + officialFixtureName + " 【" + String(source.parentCode || code) + "】",
       variants: [{ id: variantId, sku: code, title: optionName, options: [optionName], available: true, price: 1 }]
     };
     const candidate = {
