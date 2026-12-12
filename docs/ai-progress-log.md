@@ -1496,7 +1496,7 @@ Branch: `fix/z002-official-title-identity`
 
 ### 変更
 - catalogのZ002へofficialTitle / productUrl / variantNameを補完。
-- purchase identity resolverとProduct JSON auditの期待商品名へofficialTitleを追加。登録された公式タイトルが実際の商品JSON titleと一致する場合のみ証拠として利用する。
+- purchase identity resolver・Product JSON audit・cart validatorの期待商品名へofficialTitleを追加。登録された公式タイトルが実際の公式商品名／カート商品名と一致する場合のみ証拠として利用する。
 - 113件Playwright fixtureはofficialTitle登録済み候補について、合成titleではなく保存済み公式titleを使用。
 - Z002はofficialTitle + 商品コード + 登録Variant IDが一致するため通過。Z002-1 / Z019-2は短い名前以外の公式商品名・Variant ID等が不足するため、product-title-mismatchで停止を維持する回帰assertを追加。
 - Product JSON audit testにZ002の公式title・code・Variant ID一致ケースを追加。
@@ -1509,5 +1509,5 @@ Branch: `fix/z002-official-title-identity`
 ### 安全性・未確認
 - 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
 - テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
-- PR #300のCI結果、Squash Merge、main反映後の再実行は未確認。
+- 初回CIでは既存negative testのofficialTitle未考慮と、cart validatorのofficialTitle未考慮を検出。negative testを更新し、cart validatorへofficialTitle照合と「officialTitleなしでは短い名前を通さない」回帰テストを追加。修正後CI結果、Squash Merge、main反映後の再実行は未確認。
 - main baselineの97 unresolvedを、PR #300 branch previewでは96 unresolvedへ更新見込み。次はsnapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
