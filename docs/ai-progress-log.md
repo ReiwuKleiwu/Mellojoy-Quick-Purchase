@@ -1514,3 +1514,19 @@ Branch: `fix/z002-official-title-identity`
 - Artifact `full-catalog-113-checkout-48977618080-1` / ID `16618197044`。offline timing: fastest 20.640ms, slowest 45.336ms, median 22.286ms, total per-product 2,281.178ms, suite 5,254.889ms。
 - 保存済み公式snapshot auditは進行可能6・要確認86・停止10。CI成功後のSquash Mergeとmain反映後再実行は未確認。
 - main baselineの97 unresolvedを、PR #300 branch previewでは96 unresolvedへ更新見込み。次はsnapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
+
+
+## 2026-12-12 — PR #300 Squash Merge・main post-merge CI確認
+
+担当: ChatGPT  
+状態: main反映済み・post-merge CI成功  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300  
+Squash commit / main SHA: `a73a6a06e3ad638d20aa26ff511f213f1ae14b43`
+
+- main post-merge Run #2682 / run ID `48978024630`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- Artifact `full-catalog-113-checkout-48978024630-1` / ID `16618118489`。
+- 113件Playwright結果: 100/102 Checkout-ready、virtual identity stop 2（Z002-1 / Z019-2）、other failures 0。cart add/read/checkout GET各100。order submission / payment requestは各0。
+- offline timing（ms）: fastest 32.330 / slowest 65.696 / median 36.554 / sum per-product 3,702.644 / suite wall-clock 4,067.164。
+- 保存済み公式snapshot audit: 6 proceedable / 86 review / 10 stopped（unresolved 96）。snapshot時刻は2026-12-12 12:03 JSTであり、現時点の在庫を保証しない。
+- Z002は公式title・コード・登録Variant IDの一致を確認し、catalogにofficialTitle / productUrl / variantNameを補完。Z002-1 / Z019-2は短い登録名以外の公式根拠不足により仮想identity testで引き続き停止。
+- 102 leafのコード別一覧は `docs/product-json-coverage-audit-2026-12-12.md`。次の実作業は未収録86件の公式Product JSONを実PC収集で更新し、実機ログの時間をoffline fixtureとは別に測定する。

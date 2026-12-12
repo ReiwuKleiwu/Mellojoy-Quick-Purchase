@@ -6,7 +6,7 @@
 - 公式snapshot: `review-upload/mellojoy-product-json-snapshots-2026-12-12.json`（export時刻 2026-12-12 12:03:35 JST、9商品・9 versions・16 Variants）。
 - 監査は保存済みsnapshotと登録情報の照合。collection stateは未完了のため、snapshotに存在しないことを「未公開」とは判定しない。
 - 在庫値はsnapshot取得時点の履歴であり、現在在庫を示さない。5分鮮度条件はsnapshot export時点で評価。
-- この表はPR #300の変更ブランチ上のカタログを対象とした監査結果。Run #2674（2026-12-12）でValidate・Chromium E2E・Package Extensionが成功し、6/86/10のbranch結果を確認済み。mainへのSquash Mergeは未実施。
+- この表はPR #300でmainへ反映されたカタログを対象とした監査結果。main post-merge Run #2682（2026-12-12）でValidate・Chromium E2E・Package Extensionが成功し、6/86/10を確認済み。
 
 ## 集計
 
@@ -19,7 +19,7 @@
 | 停止 | 10 |
 | 未解決（要確認＋停止） | 96 |
 
-mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照合で停止し、5進行可能・86要確認・11停止（未解決97件）。PR #300では保存済み公式title・Handle/URL・Variant IDが一致するZ002を補完したため、branch previewでは6進行可能・86要確認・10停止（未解決96件）となる見込み。Run #2674の113件Playwright CIで再計算され、branch previewの6/86/10を確認済み。main反映後も同じ結果になるかはmerge後に再確認する。
+mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照合で停止し、5進行可能・86要確認・11停止（未解決97件）。PR #300で保存済み公式title・Handle/URL・Variant IDが一致するZ002を補完し、main post-merge Run #2682で6進行可能・86要確認・10停止（未解決96件）を確認した。
 
 ### 既知の停止・未解決理由
 
@@ -27,7 +27,7 @@ mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照�
 - **商品名不一致 8件:** Z001-1〜Z001-6、Z079-3、Z079-4。保存済みJSONは親シリーズ商品名までで、各登録候補名と選択Variantを厳密に結び付ける根拠が不足。
 - **公式コード不一致 1件:** Z060-1。取得JSONはZ060-2を示すため、別コードとして停止。
 - **売り切れ 1件:** Z089-1。登録Variant IDは一致するが、snapshot取得時点でそのVariantはavailable=false。Z089-2への自動代替は禁止。
-- **PR #300で解消を試みる1件:** Z002。短い登録名「バター」だけでは照合できなかったが、公式titleにZ002コードが含まれ、登録Variant ID 47712223985904がsnapshot唯一のVariant IDと一致。officialTitleを明示的な照合根拠に加える。Z002-1とZ019-2はProduct JSON未収録のため監査表では要確認のまま。仮想identity fixtureでは正式商品名等の根拠不足によりproduct-title-mismatchで停止を維持する。
+- **PR #300で補完済み:** Z002。短い登録名「バター」だけでは照合できなかったが、公式titleにZ002コードが含まれ、登録Variant ID 47712223985904がsnapshot唯一のVariant IDと一致。officialTitleを明示的な照合根拠に加える。Z002-1とZ019-2はProduct JSON未収録のため監査表では要確認のまま。仮想identity fixtureでは正式商品名等の根拠不足によりproduct-title-mismatchで停止を維持する。
 
 ## 商品コード別一覧
 
@@ -142,5 +142,5 @@ mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照�
 2. snapshot未収録のうち、登録Variant ID・公式URL・officialTitleがそろう候補は、次回の実PC収集で同じHandleとVariant IDが返るか優先確認する。
 3. 登録Variant IDはあるがURL/titleが不足する候補は、Variant IDだけで別商品を逆引きせず、公式商品コード・正式タイトル・Handleの一致を得てから補完する。
 4. 取得済みJSONが別コードを示す候補（Z060-1）やVariant候補を一意にできない候補は、データを上書きせず停止を維持する。
-5. 113件のPlaywrightテストは、PR #300 CI後に再実行結果を基準化する。実PCログのネットワーク・Checkout時間はoffline fixtureの時間と別集計する。
+5. 113件のPlaywrightテストはmain post-merge Run #2682で100/102 Checkout-readyを確認済み。実PCログのネットワーク・Checkout時間はoffline fixtureの時間と別集計する。
 

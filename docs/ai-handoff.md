@@ -5,20 +5,21 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（CI成功・Squash Merge待ち）
+## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 
 - PR #300: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300。branch `fix/z002-official-title-identity`、base main `b423144135b523dc5a98a329c0b2b14b8552c69f`。
 - 保存済みProduct JSON snapshotから、Z002の公式商品名・公式商品URL（観測されたvariant queryを含む）・Variant名をカタログへ補完。Variant ID `47712223985904` はsnapshotの唯一のVariant IDと一致。
 - Purchase identity resolver・Product JSON audit・cart validatorの3か所で、カタログの `officialTitle` を厳格な商品名照合根拠に追加。類似度判定・短い名前の無条件許可は追加していない。
 - 113件Playwright fixtureは登録済みofficialTitleがある場合にその値を使用。Z002は公式商品名・商品コード・登録Variant IDの一致を確認し、Z002-1とZ019-2は公式商品名等の根拠が不足するため `product-title-mismatch` で停止する回帰assertを追加。
 - 公式snapshotの在庫値は履歴として扱い、現在在庫の根拠にしない。Z002を含め `enabledForPurchase: false` は維持。実サイトへのカート・Checkout・注文・決済通信は行わない。
-- 商品コード別102件のsnapshot照合表: `docs/product-json-coverage-audit-2026-12-12.md`。PR #300ブランチpreviewは6進行可能・86要確認・10停止。main baselineの5/86/11とは区別する。
-- Run #2674 / run ID `48977618080`: Validate / Chromium E2E / Package Extensionすべてsuccess。113件Playwright testもsuccess。
-- CI artifact: `full-catalog-113-checkout-48977618080-1`（artifact ID `16618197044`、30日保持）。
-- 最新113件テスト: Checkout到達100/102、identity停止2（Z002-1・Z019-2）、その他失敗0。cart add/read/checkout GET各100、注文送信0・決済要求0。
-- offline timing（ms）: 最速20.640、最遅45.336、中央値22.286、商品別処理時間合計2,281.178、suite wall-clock 5,254.889。実サイト通信・Shopify待機列時間ではない。
+- 商品コード別102件のsnapshot照合表: `docs/product-json-coverage-audit-2026-12-12.md`。PR #300 main反映後は6進行可能・86要確認・10停止。main適用前baselineの5/86/11からZ002を補完。
+- PR #300 Squash Merge commit / main SHA: `a73a6a06e3ad638d20aa26ff511f213f1ae14b43`。
+- main post-merge Run #2682 / run ID `48978024630`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- main CI artifact: `full-catalog-113-checkout-48978024630-1`（artifact ID `16618118489`、30日保持）。
+- main上の113件Playwright: Checkout到達100/102、identity停止2（Z002-1・Z019-2）、その他失敗0。cart add/read/checkout GET各100、注文送信0・決済要求0。
+- main offline timing（ms）: 最速32.330、最遅65.696、中央値36.554、商品別処理時間合計3,702.644、suite wall-clock 4,067.164。実サイト通信・Shopify待機列時間ではない。
 - 保存済み公式snapshot audit: 進行可能6・要確認86・停止10（未解決96）。12:03 JST snapshot時点の監査であり、現在在庫を示さない。
-- PR #300はCI成功・Squash Merge待ち。main反映済みとは扱わない。
+- PR #300はmain反映済み。実PCでの公式Product JSON再収集・本番時間計測は別途必要。
 
 ## 2026-12-12 — PR #298 全113レコード仮想Checkout検証（main反映済み）
 
