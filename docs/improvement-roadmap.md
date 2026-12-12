@@ -592,7 +592,7 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 1. [x] **P0-1 — failure-cause classification:** classify known E2E failures into service-worker / popup / product detection / Product JSON communication / Variant identity / cart verification / Checkout navigation / generic communication. Keep the original assertion, stack, screenshots, Trace, and existing AUD diagnostics as detailed evidence; classification is a compact index, not a replacement.
 2. [x] **P0-2 — detection-to-Product-JSON timing:** extend the offline-fixture E2E to assert detection-to-JSON start latency, Product JSON request durations, request / retry counts, and pre-cart / cart-add timing from the existing persisted critical purchase-flow metric. Preserve production timing semantics and avoid duplicate AUD or performance-log records.
 3. [ ] **P1-1 — Windows Chrome E2E:** GitHub-hosted `windows-latest` manual workflow added; first cloud Windows Chrome run pending. Self-hosted PR #266 workflow remains optional for physical-PC validation.
-4. [ ] **P1-2 — Service Worker recovery:** test worker termination/restart and recovery of persisted state, generation ownership, and duplicate-action prevention with isolated fixtures after P1-1 verification.
+4. [x] **P1-2 — Service Worker recovery:** Chromium MV3 Worker stop/restart + Storage recovery, Background stale-generation / duplicate-message handling, and Content Script one-shot cart-add POST guard verified with isolated fixtures.
 
 Safety: do not change purchase execution, cart / Checkout / order handling, product catalog, Variant mappings, or live-store request behavior as part of test-infrastructure work. Keep mock-only store-origin routing and the zero order-submission assertion. Monitor CI duration and artifact size; use small PRs and Squash Merge only after PR checks and main verification pass.
 
@@ -626,3 +626,15 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Existing `test-monitor-network-cancellation.mjs` already covers generation invalidation, abort, delayed old-response discard, and fresh-generation response acceptance; existing `test-purchase-session-queue.mjs` covers the shared single-writer queue. These are complementary tests, not a claim that real Chrome forcibly terminated and restarted the worker during E2E.
 - No production code, Storage schema, catalog, Variant mapping, or purchase execution behavior changed. Tests use mock storage only; no live store, real cart, Checkout, order, payment, or Discord traffic.
 - **P1-2 remains in progress.** Remaining: real Chromium extension E2E that explicitly terminates/restarts the MV3 Service Worker and checks persisted recovery; end-to-end generation ownership across worker restart; duplicate runtime message/action delivery guard including proof that cart-add dispatch count remains zero in duplicate/stale cases. Keep all network paths mocked and preserve the no-order/no-payment boundary.
+
+
+## 2026-12-12 — P1-2 Service Worker recovery / generation / duplicate cart-add guard 完了
+
+- PR #275: Chromium MV3 Service WorkerをChrome internals UIで明示的にStop→STOPPED観測→Start→RUNNING観測し、`chrome.storage.local`の`enabled` / `dailyConfirmedDate` / `purchaseSession`が維持される実ブラウザーfixtureを追加。Squash Merge commit: `30daff67fb9bc79e499dd0ed2af3b706efbb5bd5`。
+- PR #276: Backgroundの実`PURCHASE_RESULT`分岐をmock Chrome Storage / tabsで実行し、旧`sessionId`・旧`startedAt`応答の破棄、同一結果メッセージ同時配送時の状態遷移1回・カート画面遷移要求1回を検証。Squash Merge commit: `92a267c66c4444174928e44552b95cd7a27b2951`。
+- PR #277: Content Scriptにsession generation単位のone-shot cart-add POST guardを追加。現行monitor generation assertion後にclaimし、同じsessionの重複POSTおよび曖昧なPOST応答後の再送を拒否。重複起動は先行処理の`PURCHASE_RESULT`を上書きしない。旧session generationはPOST前に拒否。Squash Merge commit: `8178001810e314900449b06346bbc91f04ace86b`。
+- PR #277 Push Run `48922981560`: Validate / Chromium E2E / Package Extension success。PR Run `48922986384`: Validate success。
+- Validateの既存batch communication fixtureも新guard utilityを読み込み、session identityを明示して実行するよう更新。Content Script専用fixtureはmock POST counterで、同一generationは1回、duplicate / ambiguous retryは追加0回、stale generationはPOST 0回、次世代は1回を確認。
+- Chromium E2E log: Service Worker stop/restart + Storage recovery PASS。実Content Script / Background / cart validation経由の初回およびA035 cart-add POSTをローカルfixtureで検証し、Checkoutページまで到達。注文送信・決済要求なし。
+- 全store-origin通信はPlaywright route mock。実ショップ、実カート、実Checkout、注文、決済、Discord通信なし。注文確定・決済の自動化は引き続き禁止。
+- PR #274は依頼どおり未マージのままOpen維持（PR #275の統合版に置き換わった旧試行）。P1-2はこのfixture / E2E範囲で完了。`cartAddAttemptGuard`はContent Scriptのページ寿命内のin-memory guardであり、ページ再読み込みを跨ぐ永続的なPOST履歴を保証するものではない。再読み込み後の再配送を対象にする場合は別途Background側session status gateのテストを追加する。

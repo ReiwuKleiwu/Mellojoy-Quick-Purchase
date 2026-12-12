@@ -1174,3 +1174,27 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - P1-2は未完了。次はPlaywright ChromiumでMV3 workerを明示停止→event/messageでwake→Storage recoveryを検証する。
 - 続けてBackground message boundaryで旧generation response / duplicate messageを再現し、二重処理・cart-add dispatchが0回であることをmockで検証する。
 - 実ショップ・実カート・Checkout・注文・決済・Discord通信なし。注文確定・決済は自動化しない。
+
+
+## 2026-12-12 — P1-2 Service Worker / generation / Content Script cart-add guard 完了
+
+担当: ChatGPT  
+状態: 実装・CI・Chromium E2E成功。PR #275〜#277 Squash Merge済み。
+
+### 変更とMerge
+- PR #275 — Merge 30daff67fb9bc79e499dd0ed2af3b706efbb5bd5。chrome://serviceworker-internals/ のStop / Startを使い、STOPPED / RUNNINGを画面上で観測するPlaywright Chromium fixtureと、再起動後のStorage復旧assertionを追加。
+- PR #276 — Merge 92a267c66c4444174928e44552b95cd7a27b2951。Backgroundの実PURCHASE_RESULT分岐をmock Chrome Storage / tabs APIで実行。旧sessionId / startedAtの破棄、重複メッセージ同時配送時に状態遷移1回・cart navigation 1回を検証。
+- PR #277 — Merge 8178001810e314900449b06346bbc91f04ace86b。Content Scriptにsession generation単位のone-shot POST guardを追加し、同一session再送・曖昧応答後の再送を防止。重複起動時は先行処理の結果をstoppedで上書きしない。
+- PR #274は依頼どおりOpen / unmerged維持。
+
+### 検証
+- PR #277 Push Run 48922981560: Validate / Chromium E2E / Package Extension success。
+- PR #277 PR Run 48922986384: Validate success。
+- test:batch-communication PASS。既存fixtureにguard utilityとsession identityを追加し、batch communication regressionを維持。
+- test:content-cart-add-attempt-guard PASS。mock POST counterで同一generation 1回、duplicate / ambiguous retry追加0回、stale generation 0回、次generation 1回を確認。
+- Chromium E2E PASS。Chrome internalsでWorker停止・再起動とStorage復旧を観測。実Content Script / Backgroundのmock store flowで初回およびA035のcart-add POSTをcart検証後にCheckoutへ遷移。注文送信・決済要求なし。
+
+### 安全境界・残る制限
+- 全store-origin requestはPlaywright route mock。実ショップ、実カート、実Checkout、注文、決済、Discord通信なし。
+- cartAddAttemptGuardはContent Scriptのページ寿命内で保持するin-memory guard。ページ再読み込みを跨いだ永続POST履歴を保証しない。再読み込み後の同一session再配送を追加で扱う場合はBackground側status gateを独立テストする。
+- P1-2の今回の定義（Worker stop/restart + Storage recovery + generation / stale response + duplicate Background message + Content Script duplicate cart-add dispatch防止）は完了。注文確定・決済の自動化は引き続き禁止。
