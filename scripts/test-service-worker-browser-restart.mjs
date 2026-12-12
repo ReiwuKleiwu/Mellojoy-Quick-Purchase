@@ -63,20 +63,21 @@ try {
   await registration.waitFor({ state: "visible", timeout: 15000 });
   await registration.getByText(scopeUrl, { exact: true }).waitFor({ state: "visible" });
 
-  const runningStatus = registration.locator(".serviceworker-running-status");
-  await runningStatus.getByText(/RUNNING/i).waitFor({ state: "visible", timeout: 15000 });
+  // The internals page renders a label and a separate value span; target only the value.
+  const runningStatus = registration.locator(".serviceworker-running-status .value");
+  await runningStatus.filter({ hasText: /^RUNNING$/i }).waitFor({ state: "visible", timeout: 15000 });
 
   // Stop the exact unpacked extension registration and observe STOPPED in
   // Chrome's own lifecycle diagnostics before issuing any wake-up event.
   await registration.getByRole("button", { name: "Stop", exact: true }).click();
-  await runningStatus.getByText(/STOPPED/i).waitFor({ state: "visible", timeout: 15000 });
+  await runningStatus.filter({ hasText: /^STOPPED$/i }).waitFor({ state: "visible", timeout: 15000 });
   assert.match(await runningStatus.innerText(), /STOPPED/i,
     "Chrome internals must report the target extension worker as STOPPED");
 
   // Start through the same Chrome control surface, then verify the worker
   // transitions back to RUNNING before reading persisted extension Storage.
   await registration.getByRole("button", { name: "Start", exact: true }).click();
-  await runningStatus.getByText(/RUNNING/i).waitFor({ state: "visible", timeout: 20000 });
+  await runningStatus.filter({ hasText: /^RUNNING$/i }).waitFor({ state: "visible", timeout: 20000 });
   assert.match(await runningStatus.innerText(), /RUNNING/i,
     "Chrome internals must report the target extension worker as RUNNING after restart");
 
