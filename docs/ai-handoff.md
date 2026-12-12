@@ -394,3 +394,10 @@
 - PR #295の仮想シミュレーションは、合成ID・合成URL・合成title aliasをテスト実行中のメモリだけで生成。公式カタログ、Variant mapping、Storageへ書き込まない。全102候補のstrict identity照合、在庫あり、3商品単位34グループ、102 cart itemsのread-back validation、34 Checkout route assertionsがPASS。注文確定・決済・live store requestは0。
 - PR #295 Run #48943019513（push）: Validate success / Chromium E2E success / Package Extension success。PR Run #48943023443: Validate success / Chromium E2E success / Package Extension skipped（PR workflow条件）。仮想テストのNode logic-only elapsedは16.902496ms（0.016902秒）。ネットワーク、ブラウザ描画、Shopify順番待ち、Checkoutサーバー処理を含まないため、実際の検知→Checkout所要時間として扱わない。
 - 次: PR #295の差分最終確認後Squash Merge。実PCでの9 snapshot Popup再exportは別途確認事項。実時間計測では検知、Product JSON取得、Variant照合、cart POST、cart read-back、Checkout navigationの各区間をブラウザE2Eで測り、logic-only値と分離する。注文確定・決済は自動化しない。
+
+### 2026-12-12 — Mock browser E2E timing capture added
+- PR #295 now prints the existing successful Playwright Chromium E2E timing fields instead of only asserting that they exist.
+- Single selected synthetic fixture: detection→Checkout page arrival **124ms (0.124s)**; detection→first Product JSON start 16ms; Product JSON wall 6.7ms; pre-cart-ready 12.6ms; cart-add request 4ms; Checkout request→page arrival 48ms.
+- After Checkout page arrival, the isolated mock queue waited 1,502.7ms; Checkout request→ready was 1,552ms. Queue wait is separate from detection→Checkout page arrival.
+- A035 404→bounded retry→HTML fallback: detection→Checkout page arrival **509ms (0.509s)**.
+- These are Playwright Chromium browser E2E values against fully intercepted/mock store routes, not live Mellojoy latency. They demonstrate timing instrumentation and mocked-flow behavior; do not treat them as a production guarantee or as a 102-item single-cart timing.
