@@ -139,6 +139,8 @@ jobs:
         run: node scripts/test-purchase-session-queue.mjs
       - name: Test P1-2 Service Worker restart and Storage recovery
         run: npm run test:service-worker-recovery
+      - name: Test P1-2 Background purchase result generation and duplicate guards
+        run: npm run test:background-purchase-result-guards
       - name: Test Checkout queue and access-challenge diagnostics
         run: node scripts/test-checkout-queue-diagnostics.mjs
       - name: Test early Checkout progress observer
