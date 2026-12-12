@@ -48,6 +48,29 @@
     if (!Number.isSafeInteger(variantId) || variantId <= 0) return result("failed", "invalid-variant-id", "Variant IDを確認できません");
     return { status: "matched", reasonCode: "matched", reason: "", variant, variantId, matchMode };
   }
+  function prepareAuditProducts(snapshotEntries, options = {}) {
+    const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+    const maxAgeMs = options.maxAgeMs === undefined ? Infinity : Number(options.maxAgeMs);
+    const entries = Array.isArray(snapshotEntries) ? snapshotEntries : [];
+    return entries.flatMap(entry => {
+      const versions = Array.isArray(entry?.versions) ? entry.versions : [];
+      const latest = versions.reduce((best, version) =>
+        !best || (Number(version?.fetchedAt) || 0) > (Number(best?.fetchedAt) || 0) ? version : best, null);
+      if (!latest) return [];
+      const fetchedAt = Number(latest.fetchedAt);
+      const ageMs = Number.isFinite(fetchedAt) && fetchedAt > 0 ? now - fetchedAt : null;
+      const fresh = Number.isFinite(maxAgeMs)
+        ? ageMs !== null && ageMs >= 0 && ageMs <= maxAgeMs
+        : true;
+      return [{
+        ...latest,
+        handle: String(entry?.handle || latest.handle || ""),
+        snapshotFetchedAt: ageMs === null ? null : fetchedAt,
+        snapshotAgeMs: ageMs,
+        snapshotFresh: fresh
+      }];
+    });
+  }
   function auditCatalog(catalog, products, publishedProductCount = null, variantMappings = {}, options = {}) {
     const all = Array.isArray(catalog) ? catalog : [];
     const published = Array.isArray(products) ? products : [];
@@ -98,10 +121,14 @@
       const resolved = resolveVariant(prepared, product, expectedId);
       const variant = resolved.variant;
       // 商品単位のavailableではなく、選択したVariant自身のavailableで購入可否を判定する。
-      const available = typeof variant?.available === "boolean" ? variant.available : null;
+      const observedAvailable = typeof variant?.available === "boolean" ? variant.available : null;
+      const snapshotFresh = product.snapshotFresh !== false;
+      const available = snapshotFresh ? observedAvailable : null;
       const classification = resolved.status !== "matched" ? (resolved.status === "ambiguous" ? "要確認" : "停止") :
+        !snapshotFresh ? "要確認" :
         available === true ? "進行可能" : available === false ? "停止" : "要確認";
-      const availabilityReason = available === true ? "" :
+      const availabilityReason = !snapshotFresh ? "保存済みProduct JSONが古いため最新の在庫を確認してください" :
+        available === true ? "" :
         available === false ? "選択したVariantは売り切れです" : "選択したVariantの在庫状態が不明です";
       return {
         code, name: candidate.name, classification,
@@ -111,6 +138,10 @@
         handle: String(product.handle || ""), variantId: resolved.variantId || null,
         sku: String(variant?.sku || ""), variantTitle: String(variant?.title || ""),
         availability: available === true ? "販売可能" : available === false ? "売り切れ" : "不明",
+        observedAvailability: observedAvailable === true ? "販売可能" : observedAvailable === false ? "売り切れ" : "不明",
+        snapshotFetchedAt: Number(product.snapshotFetchedAt || product.fetchedAt) || null,
+        snapshotAgeMs: Number.isFinite(Number(product.snapshotAgeMs)) ? Number(product.snapshotAgeMs) : null,
+        snapshotFresh,
         matchReason
       };
     });
@@ -126,5 +157,5 @@
     };
     return { generatedAt: Date.now(), assumption: "進行可能は商品・Variantを一意に識別でき、選択Variant自身のavailable=trueを確認できた場合に限る。available=falseは停止、在庫不明は要確認とする。", summary, results };
   }
-  globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({ auditCatalog, resolveVariant });
+  globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({ auditCatalog, resolveVariant, prepareAuditProducts });
 })();
