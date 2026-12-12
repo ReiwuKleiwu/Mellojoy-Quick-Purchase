@@ -342,3 +342,14 @@
 - Offline tests and full Validate + Chromium E2E passed on PR #284. Real physical-PC alarm behavior and next daily collection window still require observation; do not mark operational verification complete yet.
 - Next task in priority order remains P0 #2: fix the 9 saved Product JSON snapshots being excluded from catalog audit (102/102 not-found while snapshots exist). Reproduce empty/partial/non-empty collectedHandles semantics offline; keep "uncollected" distinct from "unpublished".
 - No real purchase or live-store request was used in the recovery tests.
+
+
+## 2026-12-12 — P0 snapshot/audit reconciliation merged
+
+- PR #286 merged: `0f8de40f8b0a79c0a2c2c19d5c4818f8fab9e54f`.
+- Popup audit no longer treats empty `collectedHandles` as "exclude all saved snapshots". It audits newest saved version per handle regardless of whether the snapshot originated in bulk collection or preflight/page fetch.
+- Count fallback uses max(productsFetched, prepared snapshots). Collection absence decisions require same-day JST completion; otherwise missing candidates remain 要確認.
+- Snapshots older than five minutes are historical evidence only: availability is 不明 and classification 要確認. Do not treat an old available=true as current stock.
+- Offline regression tests and Validate / Chromium E2E passed. User must update/reload extension and export a new audit to verify the nine existing saved snapshots are counted in actual Popup behavior.
+- Next priority: P1 preflight + fresh snapshot/in-flight Product JSON sharing. Keep strict product/Variant ID identity, generation ownership and fail-closed behavior. No unbounded 404 retries.
+- P1 follow-ups after that: HTML request/dispatch reduction, then DOM identity signature separation from UI labels.
