@@ -9,8 +9,18 @@ const createController = context.MellojoyDetectionDispatchUtils.createDetectionD
 assert.equal(typeof createController, "function");
 
 const messages = [];
+const timers = new Map();
+let nextTimerId = 0;
+const runPendingTimer = () => {
+  const entry = timers.entries().next().value;
+  assert.ok(entry, "settle timer should be scheduled");
+  timers.delete(entry[0]);
+  entry[1]();
+};
 const controller = createController({
   now: () => 10_000,
+  setTimeoutFn: callback => { const id = ++nextTimerId; timers.set(id, callback); return id; },
+  clearTimeoutFn: id => timers.delete(id),
   sendMessage: async message => { messages.push(message); return { ok: true, ms: 2 }; },
   hasFreshDetectionSourcePair: () => true,
   mergeDetectionSnapshots: snapshots => snapshots.flatMap(snapshot => snapshot.items)
@@ -25,10 +35,12 @@ const base = {
 controller.dispatch([base], { source: "homepage", observedAt: 10_000 });
 controller.dispatch([{ ...base, name: "A040 Official Product 追加済み 数量1" }],
   { source: "homepage", observedAt: 10_000 });
+runPendingTimer();
 assert.equal(messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
   "商品identityが同じなら操作UI文言だけの変化で再dispatchしない");
 
 controller.dispatch([{ ...base, state: "sold-out" }], { source: "homepage", observedAt: 10_000 });
+runPendingTimer();
 const detections = messages.filter(message => message.type === "PRODUCT_DETECTIONS");
 assert.equal(detections.length, 2, "実際の在庫状態変化はdispatchする");
 assert.equal(detections[1].items[0].state, "sold-out");
@@ -43,6 +55,7 @@ assert.ok(messages.some(message => message.type === "PERFORMANCE_METRICS"),
   "dispatch後のperformance metricsをBackgroundへ送信する");
 controller.reset();
 controller.dispatch([base], { source: "homepage", observedAt: 10_000 });
+runPendingTimer();
 assert.equal(messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 3,
   "reset後は新しい監視世代として同一商品を再dispatchできる");
 
