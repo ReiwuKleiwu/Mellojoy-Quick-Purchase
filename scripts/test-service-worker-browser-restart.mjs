@@ -50,45 +50,45 @@ try {
   }), persistedFixture);
 
   const browserSession = await context.browser().newBrowserCDPSession();
-  await browserSession.send("Target.setDiscoverTargets", { discover: true });
-  const targetsBefore = await browserSession.send("Target.getTargets");
-  const workerTarget = targetsBefore.targetInfos.find(target =>
-    target.type === "service_worker" && target.url === firstWorker.url()
-  );
-  assert.ok(workerTarget, "Chrome DevTools must expose the MV3 Service Worker target");
-
-  const waitForTarget = (eventName, predicate, timeoutMs = 20000) => new Promise((resolve, reject) => {
+  const waitForVersion = (predicate, timeoutMs = 20000) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      browserSession.off(eventName, listener);
-      reject(new Error(`Timed out waiting for CDP ${eventName}`));
+      browserSession.off("ServiceWorker.workerVersionUpdated", listener);
+      reject(new Error("Timed out waiting for MV3 Service Worker version update"));
     }, timeoutMs);
     const listener = event => {
-      if (!predicate(event)) return;
+      const version = (event.versions || []).find(item =>
+        item.scriptURL === firstWorker.url() && predicate(item)
+      );
+      if (!version) return;
       clearTimeout(timer);
-      browserSession.off(eventName, listener);
-      resolve(event);
+      browserSession.off("ServiceWorker.workerVersionUpdated", listener);
+      resolve(version);
     };
-    browserSession.on(eventName, listener);
+    browserSession.on("ServiceWorker.workerVersionUpdated", listener);
   });
 
-  const destroyedPromise = waitForTarget("Target.targetDestroyed", event =>
-    event.targetId === workerTarget.targetId
+  const initialVersionPromise = waitForVersion(version =>
+    version.status === "activated" && version.runningStatus === "running"
   );
-  const closed = await browserSession.send("Target.closeTarget", { targetId: workerTarget.targetId });
-  assert.equal(closed.success, true, "the MV3 Service Worker target must be explicitly stopped");
-  await destroyedPromise;
+  await browserSession.send("ServiceWorker.enable");
+  const initialVersion = await initialVersionPromise;
+  assert.ok(initialVersion.versionId, "Chrome must expose the active MV3 Service Worker version");
 
-  const restartedTargetPromise = waitForTarget("Target.targetCreated", event =>
-    event.targetInfo?.type === "service_worker" && event.targetInfo?.url === firstWorker.url()
+  const stoppedVersionPromise = waitForVersion(version => version.runningStatus === "stopped");
+  await browserSession.send("ServiceWorker.stopWorker", { versionId: initialVersion.versionId });
+  const stoppedVersion = await stoppedVersionPromise;
+  assert.equal(stoppedVersion.versionId, initialVersion.versionId,
+    "the registered extension worker version must enter the stopped state");
+
+  const restartedVersionPromise = waitForVersion(version =>
+    version.versionId === initialVersion.versionId && version.runningStatus === "running"
   );
-  await extensionPage.evaluate(() => {
-    chrome.runtime.sendMessage({ type: "P1_2_WAKE_AFTER_RESTART" }).catch(() => {});
-  });
-  const restartedTarget = await restartedTargetPromise;
-  assert.notEqual(restartedTarget.targetInfo.targetId, workerTarget.targetId,
-    "restart must create a new Chrome Service Worker target");
-  assert.equal(restartedTarget.targetInfo.url, firstWorker.url(),
+  await browserSession.send("ServiceWorker.startWorker", { scopeURL: `chrome-extension://${extensionId}/` });
+  const restartedVersion = await restartedVersionPromise;
+  assert.equal(restartedVersion.scriptURL, firstWorker.url(),
     "the same extension worker entrypoint must restart");
+  assert.equal(restartedVersion.status, "activated");
+
 
   const recovered = await extensionPage.evaluate(() => new Promise((resolve, reject) => {
     chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession"], values => {
@@ -103,7 +103,7 @@ try {
     "chrome.storage.local data must survive forced Service Worker termination and restart");
 
   console.log("P1-2 Chromium MV3 Service Worker stop/restart + Storage recovery: PASS");
-  console.log("Verified: explicit Target.closeTarget, runtime-message wake, new worker instance, persisted Storage recovery.");
+  console.log("Verified: ServiceWorker.stopWorker, ServiceWorker.startWorker, activated worker restart, persisted Storage recovery.");
   console.log("Local extension only; no live store, cart, Checkout, order, payment, or Discord traffic.");
 } finally {
   if (context) await context.close();
