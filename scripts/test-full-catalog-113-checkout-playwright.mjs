@@ -115,7 +115,8 @@ try {
     const startedAt = performance.now();
     const row = {
       index: index + 1, code, catalogName: String(source.name || ""), recordType: "",
-      officialEvidence: "", officialMatchReason: "", virtualInventory: "not-applicable",
+      officialEvidence: "", officialEvidenceReason: "", officialMatchReason: "",
+      testProductDataSource: "synthetic-offline-fixture", virtualInventory: "not-applicable",
       identityStatus: "not-run", identityReason: "", cartAddStatus: "not-run",
       cartValidationStatus: "not-run", checkoutStatus: "not-run",
       purchaseStartedMs: null, cartAddStartedMs: null, cartVerifiedMs: null,
@@ -125,6 +126,7 @@ try {
     };
     const auditItem = auditByCode.get(code);
     row.officialEvidence = auditItem ? String(auditItem.classification || auditItem.status || "audited") : "not-in-audit";
+    row.officialEvidenceReason = auditItem ? String(auditItem.reason || "") : "公式Product JSONの監査結果なし";
     row.officialMatchReason = auditItem ? String(auditItem.matchReason || "") : "";
     if (parentCodes.has(code) || !/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code)) {
       row.recordType = "parent-series";
@@ -252,7 +254,8 @@ const report = {
   purchasableLeafRecords: 102,
   parentSeriesRecords: 11,
   successfulCheckoutRecords: successful.length,
-  informationInsufficientStops: rows.filter(row => row.identityStatus !== "matched" && row.recordType === "purchasable-leaf").length,
+  informationInsufficientStops: audit.results.filter(item => item.classification !== "進行可能").length,
+  virtualIdentityStops: rows.filter(row => row.identityStatus !== "matched" && row.recordType === "purchasable-leaf").length,
   otherFailures: rows.filter(row => row.recordType === "purchasable-leaf" && row.checkoutStatus !== "ready" && row.identityStatus === "matched").length,
   virtualInventoryAvailableTrue: rows.filter(row => row.recordType === "purchasable-leaf").length,
   cartAddRequests, cartReadRequests, checkoutGetRequests,
@@ -274,6 +277,9 @@ const report = {
     products: snapshotExport.summary.products,
     candidateCount: audit.summary.candidateCount,
     publishedProductCount: audit.summary.publishedProductCount,
+    proceedable: audit.summary.proceedable,
+    review: audit.summary.review,
+    stopped: audit.summary.stopped,
     unresolved: Number(audit.summary.review || 0) + Number(audit.summary.stopped || 0)
   },
   rows
@@ -287,7 +293,8 @@ const markdown = [
   "- Mode: offline Playwright with fully intercepted fixture endpoints.",
   "- Catalog records: " + rows.length + " (102 purchasable leaf records; 11 parent/series records).",
   "- Checkout-ready: " + successful.length + "/102 leaf records.",
-  "- Information-insufficient stops: " + report.informationInsufficientStops,
+  "- Actual saved-snapshot audit not proceedable (要確認 + 停止): " + report.informationInsufficientStops,
+  "- Synthetic-fixture identity stops: " + report.virtualIdentityStops,
   "- Other failures: " + report.otherFailures,
   "- Virtual Variant availability: available=true for all 102 leaf fixtures.",
   "- Cart add/read/checkout GET requests: " + cartAddRequests + "/" + cartReadRequests + "/" + checkoutGetRequests,
