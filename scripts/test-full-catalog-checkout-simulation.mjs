@@ -64,12 +64,8 @@ const fixtures = candidates.map((candidate, index) => {
   const variantId = Number(candidate.variantId) || (9_000_000_000_000 + index);
   const handle = "offline-fixture-" + code.toLowerCase() + "-" + index;
   const productUrl = "https://www.mellojoyjapan.com/products/" + handle;
-  const officialTitle = [
-    "Mellojoy -",
-    parentName,
-    candidate.name,
-    "【" + code + "】"
-  ].filter(Boolean).join(" ");
+  const syntheticProductName = "Offline fixture " + code + " " + String(candidate.name || "product");
+  const officialTitle = "Mellojoy - " + syntheticProductName + " 【" + code + "】";
   const variantTitle = code + " " + String(candidate.variantName || candidate.name || "fixture variant");
   const product = {
     handle,
@@ -87,6 +83,7 @@ const fixtures = candidates.map((candidate, index) => {
     candidate: {
       ...candidate,
       parentName,
+      productTitleAliases: [...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : []), syntheticProductName],
       officialTitle,
       variantId,
       productUrl,
