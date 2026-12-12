@@ -277,10 +277,12 @@ async function runScenario(name, options = {}) {
       })
     });
   }
+  const defaultSessionStartedAt = Date.now();
+  const defaultSessionId = "batch-test-" + name;
   if (options.concurrentStart) {
     await Promise.all([
-      context.__runBatch(scenarioCandidates, detectionTiming),
-      context.__runBatch(scenarioCandidates, detectionTiming)
+      context.__runBatch(scenarioCandidates, detectionTiming, defaultSessionStartedAt, defaultSessionId),
+      context.__runBatch(scenarioCandidates, detectionTiming, defaultSessionStartedAt, defaultSessionId)
     ]);
   } else if (options.manualCancelDuringBatch) {
     const sessionStartedAt = Date.now();
@@ -293,7 +295,7 @@ async function runScenario(name, options = {}) {
   } else if (options.inFlightCodes?.length) {
     await context.__runBatch(scenarioCandidates, detectionTiming, inFlightSessionStartedAt, inFlightSessionId);
   } else {
-    await context.__runBatch(scenarioCandidates, detectionTiming);
+    await context.__runBatch(scenarioCandidates, detectionTiming, defaultSessionStartedAt, defaultSessionId);
   }
 
   const result = messages.find(message => message.type === "PURCHASE_RESULT");
