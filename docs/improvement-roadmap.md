@@ -614,3 +614,15 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Checkout遷移未到達のAlarm timeout、明示待機エラー時の停止、Checkout二重遷移抑止もPASS。注文送信・決済要求は0。
 - すべてPlaywright local mock / fixture内で実施。実ショップ・実カート・実Checkout・注文・決済・Discord通信なし。
 - P1-1のWindows-hosted mock E2Eゲートを達成。次はP1-2 Service Worker termination/restart、persisted state recovery、generation ownership、duplicate-action preventionのfixture設計・実装へ進む。
+
+
+## 2026-12-12 — P1-2 Service Worker recovery fixture first milestone
+
+- PR #271 was Squash Merged after Validate / Chromium E2E success. Merge commit: `0b44929919845685032a7615af06d55d386e45b0`.
+- PR #272 added `scripts/test-service-worker-recovery.mjs`, registered `npm run test:service-worker-recovery`, and wired it into `.github/workflows/validate.yml`.
+- PR #272 Squash Merge: `8c1f6d1a55d4d6b8562bad044e02a85a78f1fa52`. PR head: `d2b27e7c8dbe43104868edc5ebbafc40274299ec`.
+- PR Run #2385 / run ID `48919653019`: Validate success, Chromium E2E success, Package Extension skipped by PR event condition. Push Run #2384 / run ID `48919647654`: Validate / Chromium E2E / Package Extension all success.
+- New fixture creates fresh worker-scoped VM globals, queue, and purchase-session store while retaining a shared mock persistent Storage area. It verifies persisted purchase session / enabled / daily confirmation recovery, stale session response rejection, and exactly one successful preflight-to-adding-to-cart state claim under concurrent calls.
+- Existing `test-monitor-network-cancellation.mjs` already covers generation invalidation, abort, delayed old-response discard, and fresh-generation response acceptance; existing `test-purchase-session-queue.mjs` covers the shared single-writer queue. These are complementary tests, not a claim that real Chrome forcibly terminated and restarted the worker during E2E.
+- No production code, Storage schema, catalog, Variant mapping, or purchase execution behavior changed. Tests use mock storage only; no live store, real cart, Checkout, order, payment, or Discord traffic.
+- **P1-2 remains in progress.** Remaining: real Chromium extension E2E that explicitly terminates/restarts the MV3 Service Worker and checks persisted recovery; end-to-end generation ownership across worker restart; duplicate runtime message/action delivery guard including proof that cart-add dispatch count remains zero in duplicate/stale cases. Keep all network paths mocked and preserve the no-order/no-payment boundary.
