@@ -35,7 +35,8 @@
     "test:popup-series-storage": "node scripts/test-popup-series-storage.mjs",
     "test:background-monitor-ownership": "node scripts/test-background-monitor-ownership.mjs",
     "test:e2e-failure-classifier": "node scripts/test-e2e-failure-classifier.mjs",
-    "test:service-worker-recovery": "node scripts/test-service-worker-recovery.mjs"
+    "test:service-worker-recovery": "node scripts/test-service-worker-recovery.mjs",
+    "test:service-worker-browser-restart": "node scripts/test-service-worker-browser-restart.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
