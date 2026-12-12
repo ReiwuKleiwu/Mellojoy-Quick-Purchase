@@ -698,6 +698,8 @@
         }
       }).catch(() => {});
     } catch (error) {
+      // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
+      if (error?.code === "duplicate-cart-add-attempt") return;
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
       if (!addAttempted && preflightController) preflightController.abort();
       const reason = manualCancelRequested
