@@ -1501,6 +1501,11 @@ Branch: `fix/z002-official-title-identity`
 - Z002はofficialTitle + 商品コード + 登録Variant IDが一致するため通過。Z002-1 / Z019-2は短い名前以外の公式商品名・Variant ID等が不足するため、product-title-mismatchで停止を維持する回帰assertを追加。
 - Product JSON audit testにZ002の公式title・code・Variant ID一致ケースを追加。
 
+### 商品コード別棚卸し
+- `docs/product-json-coverage-audit-2026-12-12.md` を追加。102 leaf全件を登録Variant ID・URL/officialTitle有無・snapshot収録有無・厳格照合結果で一覧化。
+- PR #300ブランチ上のpreviewは進行可能6 / 要確認86 / 停止10。未収録86件はcollection incompleteのため未公開と断定しない。
+- 停止10件の内訳は、商品名不一致8（Z001-1〜6、Z079-3/-4）、公式コード不一致1（Z060-1）、売り切れ1（Z089-1）。Z002は公式title・code・Variant ID一致でbranch preview上は進行可能。
+
 ### 安全性・未確認
 - 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
 - テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
