@@ -37,7 +37,7 @@ function validateCartSnapshot(cart, candidates) {
     seen.add(code);
     const quantity = Number(item.quantity);
     if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
-    const expectedNames = [candidate.name, candidate.parentName,
+    const expectedNames = [candidate.name, candidate.parentName, candidate.officialTitle,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
       .map(normalize).filter(value => value.length >= 4);
     const actualName = normalize(item.product_title || item.title);
