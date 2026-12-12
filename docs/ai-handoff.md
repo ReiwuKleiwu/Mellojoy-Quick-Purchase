@@ -332,3 +332,13 @@
 - Purchase flow stopped safely before cart add: batchCount=0, cartAddStatus=0, cartAddResponseItems=0. No order or payment.
 - Performance records end at 12:03:18 JST; there is no evidence for 12:03–12:10 monitoring or automatic stop. Keep this unverified.
 - All follow-up tests must be offline/mock-only. Preserve strict Variant identity and fail-closed behavior; no live order/payment. The next work is not a retry loop against the store.
+
+
+## 2026-12-12 — P0 Product JSON collection Alarm recovery updated
+
+- PR #284 merged to main: `369d5e2b0ba1bbd4cc78015ec8858036fe3479b3`.
+- On extension install/update and browser startup, Background now reconciles persisted Product JSON collection schedule with the actual Chrome Alarm. It re-arms a missing future alarm, recovers a due alarm only within 11:55–12:10 JST, and expires stale/late schedules.
+- Reservation state is persisted before Alarm creation. Alarm-fired handling shares the same decision helper. New recovery metrics record trigger/action/reason.
+- Offline tests and full Validate + Chromium E2E passed on PR #284. Real physical-PC alarm behavior and next daily collection window still require observation; do not mark operational verification complete yet.
+- Next task in priority order remains P0 #2: fix the 9 saved Product JSON snapshots being excluded from catalog audit (102/102 not-found while snapshots exist). Reproduce empty/partial/non-empty collectedHandles semantics offline; keep "uncollected" distinct from "unpublished".
+- No real purchase or live-store request was used in the recovery tests.
