@@ -88,6 +88,10 @@ assert.equal(cartAddPostCount, 3);
 
 assert.equal(guard.hasAttempted(active.sessionId, active.startedAt), true);
 assert.equal(guard.hasAttempted("missing-session-id", 0), false);
+assert.equal(guard.claim("", 1765500005000), true,
+  "legacy sessions without sessionId must still use startedAt as a stable generation key");
+assert.equal(guard.claim("", 1765500005000), false,
+  "legacy session generation must remain one-shot");
 assert.equal(guard.claim("", 0), false, "missing generation identity must fail closed");
 
 console.log("P1-2 Content Script cart-add POST generation/duplicate guard: PASS");
