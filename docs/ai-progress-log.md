@@ -1347,3 +1347,14 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - 200 response validators are stored only after successful parse/collect. ETag values are never logged. New metrics: validatorHeaderSent, responseNotModified, responseEtagPresent, responseLastModifiedPresent, responseContentLengthHeaderBytes, responseContentEncodingClass, responseCacheControlClass, decodedResponseBytes, responseBytesMeasurement.
 - Correction to Dec 12 traffic interpretation: old responseBytes was calculated from response.text() then TextEncoder, so 320.67 MiB is decoded body bytes, not wire transfer. Old logs lack Content-Length / Content-Encoding, so actual network bytes are unknown.
 - Offline tests + Validate + Chromium E2E passed on PR head. Actual server ETag/304 support and body-size savings must be measured on next real monitoring window; no live request was used in tests.
+
+
+## 2026-12-12 — P1 DOM identity/signature stabilization (PR #293)
+
+- PR #293 merged: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/293
+- Squash merge: bbd4f678dc248ae75b2a942712df6848960eae16.
+- Dec 12 DOM collector used card.innerText as cardName; button labels such as add / added / quantity could enter item.name and detection signature. The repeated changedCount 4/13/14 pattern was consistent with this risk but did not prove it as the only cause.
+- Fix: derive identityText from a clone after removing buttons, submit inputs, role=button controls, selects, and cart/add forms. Prefer title node; fallback to action-stripped identity text. Product page name uses heading/stable identity instead of full product form text.
+- Keep fullText for stockState, including enabled add-button and sold-out labels. Detection signature prefers productTitle and still includes product code, URL, state, page type, image, and variantName.
+- Regression tests: action UI excluded from identity text; action label-only changes produce same signature; stock-state changes produce different signature. Validate and Chromium E2E success.
+- Real-use effectiveness remains pending; compare next log's merged-detection changedCount, duplicateSuppressedCount, and DOM scan metrics.
