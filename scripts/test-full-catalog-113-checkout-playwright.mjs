@@ -19,6 +19,7 @@ const cartUtils = context.MellojoyCartValidationUtils;
 const collectionUtils = context.MellojoyProductJsonCollectionUtils;
 const officialOrigin = "https://www.mellojoyjapan.com";
 const outputDir = path.resolve(process.env.FULL_CATALOG_REPORT_DIR || "artifacts/full-catalog-checkout-113");
+const suiteStartedAt = performance.now();
 const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
 const leaves = catalog.filter(item => /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(String(item.code || "").toUpperCase()) &&
   !parentCodes.has(String(item.code || "").toUpperCase()));
@@ -119,6 +120,8 @@ try {
       testProductDataSource: "synthetic-offline-fixture", virtualInventory: "not-applicable",
       identityStatus: "not-run", identityReason: "", cartAddStatus: "not-run",
       cartValidationStatus: "not-run", checkoutStatus: "not-run",
+      purchaseStartedAt: "", cartAddStartedAt: "", cartVerifiedAt: "",
+      checkoutRequestedAt: "", checkoutReadyAt: "",
       purchaseStartedMs: null, cartAddStartedMs: null, cartVerifiedMs: null,
       checkoutRequestedMs: null, checkoutReadyMs: null,
       purchaseProcessingMs: null, cartProcessingMs: null, checkoutNavigationMs: null,
@@ -141,6 +144,7 @@ try {
     }
     row.recordType = "purchasable-leaf";
     row.purchaseStartedMs = performance.now();
+    row.purchaseStartedAt = new Date().toISOString();
     const variantId = Number(source.variantId) || (9_000_000_000_000 + index);
     const handle = "offline-113-" + code.toLowerCase() + "-" + index;
     const productUrl = officialOrigin + "/products/" + handle;
@@ -189,6 +193,7 @@ try {
     activeCart = [];
     const cartAddStarted = performance.now();
     row.cartAddStartedMs = cartAddStarted;
+    row.cartAddStartedAt = new Date().toISOString();
     const productResponse = await page.goto(productUrl, { waitUntil: "domcontentloaded" });
     assert.equal(productResponse.status(), 200);
     const addResult = await page.evaluate(async item => {
@@ -207,14 +212,17 @@ try {
     assert.equal(cartValidation.ok, true, code + " cart must match expected Variant and quantity: " + cartValidation.reason);
     row.cartValidationStatus = "success";
     row.cartVerifiedMs = performance.now();
+    row.cartVerifiedAt = new Date().toISOString();
     row.cartProcessingMs = Number((row.cartVerifiedMs - row.cartAddStartedMs).toFixed(3));
 
     const checkoutRequested = performance.now();
     row.checkoutRequestedMs = checkoutRequested;
+    row.checkoutRequestedAt = new Date().toISOString();
     const checkoutResponse = await page.goto(officialOrigin + "/checkout", { waitUntil: "domcontentloaded" });
     assert.equal(checkoutResponse.status(), 200);
     await page.locator("#checkout-ready").waitFor({ state: "visible" });
     row.checkoutReadyMs = performance.now();
+    row.checkoutReadyAt = new Date().toISOString();
     row.checkoutStatus = "ready";
     row.checkoutNavigationMs = Number((row.checkoutReadyMs - row.checkoutRequestedMs).toFixed(3));
     row.purchaseProcessingMs = Number((row.checkoutReadyMs - row.purchaseStartedMs).toFixed(3));
@@ -244,6 +252,7 @@ const times = successful.map(row => row.purchaseProcessingMs).sort((a, b) => a -
 const median = times.length ? (times.length % 2 ? times[(times.length - 1) / 2] :
   (times[times.length / 2 - 1] + times[times.length / 2]) / 2) : null;
 const totalElapsedMs = rows.reduce((sum, row) => sum + (row.purchaseProcessingMs || 0), 0);
+const suiteWallClockMs = performance.now() - suiteStartedAt;
 const csvEscape = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
 const columns = Object.keys(rows[0]);
 const csv = [columns.join(","), ...rows.map(row => columns.map(key => csvEscape(row[key])).join(","))].join("\n") + "\n";
@@ -264,7 +273,8 @@ const report = {
     fastestPurchaseProcessing: times.length ? times[0] : null,
     slowestPurchaseProcessing: times.length ? times[times.length - 1] : null,
     medianPurchaseProcessing: median,
-    sumOfPerProductProcessing: Number(totalElapsedMs.toFixed(3))
+    sumOfPerProductProcessing: Number(totalElapsedMs.toFixed(3)),
+    suiteWallClock: Number(suiteWallClockMs.toFixed(3))
   },
   timingDefinition: {
     purchaseProcessing: "identity-ready/purchase-start to checkout DOM ready",
