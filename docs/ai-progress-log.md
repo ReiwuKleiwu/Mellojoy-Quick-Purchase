@@ -1479,3 +1479,30 @@ Squash Merge commit / main SHA: `26fd06f25c7b74e24234706199776ab3810d4361`
 - 次の候補（提案）: 最新の公式Product JSONを取得して102 leafの要確認86・停止11の理由を商品単位で精査し、商品名・公式URL・Handle・全Variant IDの不足を補う。曖昧さが残る商品は引き続き停止。
 - Codex自己評価: 該当なし（本作業はChatGPTが直接実装）。
 - ChatGPT独立監査: PR diff、main反映、CI run/job、artifactのJSON / CSV / Markdownを確認。今回のPR範囲に限る独立確認は完了。
+
+
+## 2026-12-12 — PR #300 Z002公式Product JSON根拠の補完
+
+担当: ChatGPT  
+状態: PR作成済み・CI確認中  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300  
+Branch: `fix/z002-official-title-identity`
+
+### 監査根拠
+- 公式Product JSON snapshot export（2026-12-12 12:03:35 JST）内のZ002 Product titleは `Mellojoy-もちもちもち -バター【Z002】【 開封後のキャンセルができません】`。
+- Product handleは `mellojoy-12歳以上対象`、source URLはvariant query `47712223985904` を含む。
+- Product JSONのVariantは1件で、ID `47712223985904`。既存カタログの登録Variant IDと完全一致。variant titleは `1 * ボックス`。
+- snapshotは履歴データ。記録時点以降の在庫を保証しないため、在庫値をカタログへ固定せず、購入対象も有効化していない。
+
+### 変更
+- catalogのZ002へofficialTitle / productUrl / variantNameを補完。
+- purchase identity resolverとProduct JSON auditの期待商品名へofficialTitleを追加。登録された公式タイトルが実際の商品JSON titleと一致する場合のみ証拠として利用する。
+- 113件Playwright fixtureはofficialTitle登録済み候補について、合成titleではなく保存済み公式titleを使用。
+- Z002はofficialTitle + 商品コード + 登録Variant IDが一致するため通過。Z002-1 / Z019-2は短い名前以外の公式商品名・Variant ID等が不足するため、product-title-mismatchで停止を維持する回帰assertを追加。
+- Product JSON audit testにZ002の公式title・code・Variant ID一致ケースを追加。
+
+### 安全性・未確認
+- 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
+- テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
+- PR #300のCI結果、Squash Merge、main反映後の再実行は未確認。
+- 次は97 unresolvedをコード別に分類し、snapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
