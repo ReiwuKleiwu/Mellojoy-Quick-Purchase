@@ -29,8 +29,8 @@
 | P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | Windows Chrome E2E（GitHub-hosted優先） | GitHub-hosted workflow追加／初回run待ち | PC不要の `windows-latest` でChrome stable・mock-only E2Eを手動実行。Self-hosted workflowは任意の実機検証用に保持 |
-| P1 | Service Worker restart / recovery E2E | 未着手 | Windows Chrome run確認後、worker restart・Storage復旧・generation ownership・二重実行防止をfixtureで検証 |
+| P1 | Windows環境 E2E（GitHub-hosted Windows + Playwright Chromium） | Run #5 success／Service Worker起動〜Checkout遷移のmock E2E確認済み | PR #270をSquash Merge済み。実Google Chrome本体での拡張機能実行ではなく、Windows runner上のPlaywright Chromiumで検証。必要ならSelf-hosted実機確認を別途実施 |
+| P1 | Service Worker restart / recovery E2E | 着手可能（P1-1 mock E2E成功後） | worker termination/restart、Storage復旧、generation ownership、二重実行防止をoffline fixtureで検証。実ショップ通信は禁止 |
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
@@ -603,3 +603,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - [x] Both Windows workflows verify installed Google Chrome stable, use `PLAYWRIGHT_CHANNEL=chrome`, run the existing offline/mock E2E, and upload diagnostics only after failure (7-day retention). Normal Ubuntu CI remains unchanged.
 - [ ] First GitHub-hosted Windows Chrome run is pending; dispatch it from Actions after this PR is merged. Self-hosted validation is optional and no longer blocks P1-1 cloud verification.
 - [x] All store-origin requests remain locally fulfilled by the existing E2E route; no live cart, Checkout, order, or payment request is introduced.
+
+
+## 2026-12-12 — P1-1 Windows-hosted Chromium E2E成功・P1-2開始条件達成
+
+- PR #270「Fix Windows extension E2E browser selection」をCI成功後にSquash Merge。Merge commit / main SHA: `1046b307d2644b61d1f1a1e5ee32e85bdabbeebd`。
+- GitHub-hosted Windows workflow Run #5 / run ID `48918837701`、job ID `150452605418`、branch `main`、head SHA `1046b307d2644b61d1f1a1e5ee32e85bdabbeebd`: overall success。
+- Runner: Windows Server 2025。Google Chrome stable 158.0.8127.108の存在を確認。拡張機能E2E自体はPlaywright Chromium 143.0.7499.4（PLAYWRIGHT_CHANNEL=chromium）で実行。Chrome本体での拡張機能起動検証とは区別する。
+- E2E log: Manifest V3 Service Worker / Popup起動、MAIN-world bridge、Content Scriptの商品JSON取得、Product / Variant ID照合、A035 HTTP 404時のHTML fallback、誤Variant・誤商品コード・HTML failure時のcart追加前停止、cart内容検証、Checkout前処理・遷移・模擬待機計測を確認。
+- Checkout遷移未到達のAlarm timeout、明示待機エラー時の停止、Checkout二重遷移抑止もPASS。注文送信・決済要求は0。
+- すべてPlaywright local mock / fixture内で実施。実ショップ・実カート・実Checkout・注文・決済・Discord通信なし。
+- P1-1のWindows-hosted mock E2Eゲートを達成。次はP1-2 Service Worker termination/restart、persisted state recovery、generation ownership、duplicate-action preventionのfixture設計・実装へ進む。
