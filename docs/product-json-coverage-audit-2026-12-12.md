@@ -27,7 +27,7 @@ mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照�
 - **商品名不一致 8件:** Z001-1〜Z001-6、Z079-3、Z079-4。保存済みJSONは親シリーズ商品名までで、各登録候補名と選択Variantを厳密に結び付ける根拠が不足。
 - **公式コード不一致 1件:** Z060-1。取得JSONはZ060-2を示すため、別コードとして停止。
 - **売り切れ 1件:** Z089-1。登録Variant IDは一致するが、snapshot取得時点でそのVariantはavailable=false。Z089-2への自動代替は禁止。
-- **PR #300で解消を試みる1件:** Z002。短い登録名「バター」だけでは照合できなかったが、公式titleにZ002コードが含まれ、登録Variant ID 47712223985904がsnapshot唯一のVariant IDと一致。officialTitleを明示的な照合根拠に加える。Z002-1とZ019-2は別候補として引き続き停止。
+- **PR #300で解消を試みる1件:** Z002。短い登録名「バター」だけでは照合できなかったが、公式titleにZ002コードが含まれ、登録Variant ID 47712223985904がsnapshot唯一のVariant IDと一致。officialTitleを明示的な照合根拠に加える。Z002-1とZ019-2はProduct JSON未収録のため監査表では要確認のまま。仮想identity fixtureでは正式商品名等の根拠不足によりproduct-title-mismatchで停止を維持する。
 
 ## 商品コード別一覧
 
