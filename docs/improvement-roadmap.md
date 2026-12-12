@@ -657,3 +657,13 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension all success.
 - The new upload-ready bundle test passed in push, PR, and main Chromium E2E jobs. Main E2E logs recorded screenshot `failure-page-01.png` 15,915 bytes (SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` 11,695 bytes (SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). The fixture also writes `artifact-manifest.json`.
 - Ordinary E2E passed, so its failure-only upload step was correctly skipped. The dedicated manual workflow has not yet been dispatched; downloadable Artifact verification and P0-3 closure remain pending.
+
+
+## 2026-12-12 — P0-3 manual failure-only Artifact upload verified
+
+- Manual workflow run #2: [Run 48926758692](https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48926758692), event `workflow_dispatch`, conclusion `success`. The dedicated `diagnostic-artifact` job completed every step successfully, including isolated fixture failure, failure-only Artifact upload, and assertion that the intended failure path was exercised.
+- Downloaded Artifact `chromium-e2e-diagnostics-fixture-48926758692-1` (23,528 bytes; expires 2026-12-19). Archive SHA-256: `adab00a6b9a47f3e4677d3132476c9c39d23a71519fa057daf96e85aeade1c59`.
+- Archive contents verified: `artifact-manifest.json` (411 bytes), `failure-page-01.png` (15,915 bytes; PNG signature valid; SHA-256 matches manifest: `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`), and `trace.zip` (18,815 bytes; ZIP signature valid; SHA-256 matches manifest: `5aec19e3da30d74b4643d19527aafbbaf28c306a400751776caf294a36e76d78`). The nested Trace ZIP opens and contains trace, network, screenshot resources, stacks, and source resources.
+- Manifest confirms fixture `offline-playwright-diagnostics` and `externalRequestsAllowed: false`. Screenshot visually shows the intended local diagnostic fixture, not a live shop.
+- A second manual dispatch, Run `48926530497`, also completed successfully; Run #2 above is the inspected artifact proof.
+- **P0-3 failure-only Artifact upload verification is complete.** No live store / cart / Checkout / order / payment / Discord requests; no purchase-flow changes. The seven-day Artifact retention is temporary; hashes and verification evidence are recorded here.
