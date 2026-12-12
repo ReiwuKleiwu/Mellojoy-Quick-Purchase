@@ -55,7 +55,6 @@ assert.ok(messages.some(message => message.type === "PERFORMANCE_METRICS"),
   "dispatch後のperformance metricsをBackgroundへ送信する");
 controller.reset();
 controller.dispatch([base], { source: "homepage", observedAt: 10_000 });
-runPendingTimer();
 assert.equal(messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 3,
   "reset後は新しい監視世代として同一商品を再dispatchできる");
 
