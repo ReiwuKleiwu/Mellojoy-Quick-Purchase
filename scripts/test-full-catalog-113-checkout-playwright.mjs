@@ -145,18 +145,21 @@ try {
     row.recordType = "purchasable-leaf";
     row.purchaseStartedMs = performance.now();
     row.purchaseStartedAt = new Date().toISOString();
+    const parent = source.parentCode ? byCode.get(String(source.parentCode).toUpperCase()) : null;
+    const parentName = String(source.parentName || parent?.name || "");
     const variantId = Number(source.variantId) || (9_000_000_000_000 + index);
     const handle = "offline-113-" + code.toLowerCase() + "-" + index;
     const productUrl = officialOrigin + "/products/" + handle;
     const optionName = String(source.variantName || source.texture || "1 * ボックス");
     const product = {
       handle,
-      title: "Mellojoy - " + String(source.name || "Catalog item") + " 【" + code + "】",
+      title: "Mellojoy - " + (parentName || String(source.name || "Catalog item")) + " 【" + String(source.parentCode || code) + "】",
       variants: [{ id: variantId, sku: code, title: optionName, options: [optionName], available: true, price: 1 }]
     };
     const candidate = {
       ...source,
       code,
+      parentName,
       name: String(source.name || ""),
       variantName: optionName,
       variantId,
@@ -319,6 +322,7 @@ const markdown = [
   "| Slowest | " + (times.at(-1) ?? "N/A") + " |",
   "| Median | " + (median ?? "N/A") + " |",
   "| Sum of per-product durations | " + totalElapsedMs.toFixed(3) + " |",
+  "| Overall suite wall-clock | " + suiteWallClockMs.toFixed(3) + " |",
   "",
   "## Timing boundary",
   "",
