@@ -98,9 +98,9 @@ try {
           if (!root) return "";
           let output = root.textContent || "";
           for (const element of root.querySelectorAll("*")) {
-            if (element.shadowRoot) output += "\\n" + collect(element.shadowRoot);
+            if (element.shadowRoot) output += "\n" + collect(element.shadowRoot);
           }
-          return output.replace(/\\s+/g, " ").trim().slice(0, 12000);
+          return output.replace(/\s+/g, " ").trim().slice(0, 12000);
         };
         return {
           url: location.href,
