@@ -6,7 +6,7 @@
 - 公式snapshot: `review-upload/mellojoy-product-json-snapshots-2026-12-12.json`（export時刻 2026-12-12 12:03:35 JST、9商品・9 versions・16 Variants）。
 - 監査は保存済みsnapshotと登録情報の照合。collection stateは未完了のため、snapshotに存在しないことを「未公開」とは判定しない。
 - 在庫値はsnapshot取得時点の履歴であり、現在在庫を示さない。5分鮮度条件はsnapshot export時点で評価。
-- この表はPR #300の変更ブランチ上のカタログを対象とした監査preview。PR CI・main反映前のため、結果は確定値ではない。
+- この表はPR #300の変更ブランチ上のカタログを対象とした監査結果。Run #2674（2026-12-12）でValidate・Chromium E2E・Package Extensionが成功し、6/86/10のbranch結果を確認済み。mainへのSquash Mergeは未実施。
 
 ## 集計
 
@@ -19,7 +19,7 @@
 | 停止 | 10 |
 | 未解決（要確認＋停止） | 96 |
 
-mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照合で停止し、5進行可能・86要確認・11停止（未解決97件）。PR #300では保存済み公式title・Handle/URL・Variant IDが一致するZ002を補完したため、branch previewでは6進行可能・86要確認・10停止（未解決96件）となる見込み。CIでの再実行前のpreviewであり、成功確定として扱わない。
+mainのPR #300適用前は、Z002がofficialTitle未登録により商品名照合で停止し、5進行可能・86要確認・11停止（未解決97件）。PR #300では保存済み公式title・Handle/URL・Variant IDが一致するZ002を補完したため、branch previewでは6進行可能・86要確認・10停止（未解決96件）となる見込み。Run #2674の113件Playwright CIで再計算され、branch previewの6/86/10を確認済み。main反映後も同じ結果になるかはmerge後に再確認する。
 
 ### 既知の停止・未解決理由
 
