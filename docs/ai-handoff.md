@@ -300,3 +300,12 @@
 - Added the artifact bundle generator to the normal Validate job in non-failing mode.
 - Remaining user-facing gate: after PR merge, dispatch `.github/workflows/e2e-diagnostics-artifact-verification.yml` once and inspect the uploaded artifact. P0-3 must remain pending until the artifact is actually listed and its contents / size are verified.
 - No live shop, cart, Checkout, order, payment, or Discord traffic. No purchase flow changes.
+
+
+## 2026-12-12 — PR #279 merged; only manual Artifact proof remains
+
+- PR #279 Squash Merge: `d3914d468d79866fd902e53bf6fa4a25b61e92ce`.
+- Push Run `48924661997`, PR Run `48924676709`, and main Run `48924863641`: all required checks passed (Validate / Chromium E2E; Package Extension passed on push and main, skipped on PR as expected).
+- The upload-ready local fixture passed. Main E2E logs show a valid PNG screenshot (15,915 bytes) and Trace ZIP (11,695 bytes), plus SHA-256 manifest generation.
+- The regular E2E was successful, so the real failure-only upload step remained skipped by design.
+- Remaining: run the manual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` and inspect its downloadable Artifact. Do not mark P0-3 complete before that evidence exists.
