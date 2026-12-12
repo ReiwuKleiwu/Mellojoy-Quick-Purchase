@@ -1208,3 +1208,13 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Added manual-only `.github/workflows/e2e-diagnostics-artifact-verification.yml`: the fixture step is `continue-on-error`; upload occurs only when its outcome is failure; artifact retention 7 days; final step confirms the fixture failed as expected and the three files exist.
 - Added the non-failing generator run to `.github/workflows/validate.yml` so normal PR CI verifies the bundle itself.
 - P0-3 is deliberately still pending until the manual workflow is run after merge and the downloadable Artifact is inspected. No live store / cart / Checkout / order / payment / Discord requests; no production purchase code changes.
+
+
+## 2026-12-12 — PR #279 merged / CI verified
+
+- PR #279 Squash Merge: `d3914d468d79866fd902e53bf6fa4a25b61e92ce`.
+- Push Run #2448 / `48924661997`: Validate / Chromium E2E / Package Extension success.
+- PR Run #2449 / `48924676709`: Validate / Chromium E2E success; Package Extension skipped as expected.
+- Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension success.
+- `Offline Playwright diagnostic artifact fixture: PASS`; main E2E produced `failure-page-01.png` (15,915 bytes, SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` (11,695 bytes, SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). Manifest is generated with both file hashes.
+- The main E2E passed; its failure-only upload was skipped as intended. Manual workflow run and downloadable Artifact inspection remain outstanding. P0-3 is not yet complete.

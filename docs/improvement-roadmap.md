@@ -648,3 +648,12 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Validateにもupload-ready bundle生成テストを追加し、PNG / ZIP signature・file size・manifestをPR CIで確認する。
 - **P0-3はまだ完了扱いにしない。** PR merge後にmanual workflowを1回実行し、ActionsのArtifact一覧に出現した実Artifactを取得・内容・サイズ確認するまで未完了。通常E2Eを強制失敗させずにfailure-only upload pathを検証する。
 - 安全境界: live shop / cart / Checkout / order / payment / Discord requestなし。注文確定・決済の自動化なし。
+
+
+### PR #279 CI / main verification
+- PR #279: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/279 — Squash Merge commit `d3914d468d79866fd902e53bf6fa4a25b61e92ce`.
+- Branch Push Run #2448 / `48924661997`: Validate / Chromium E2E / Package Extension all success.
+- PR Run #2449 / `48924676709`: Validate / Chromium E2E success; Package Extension skipped by pull_request condition.
+- Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension all success.
+- The new upload-ready bundle test passed in push, PR, and main Chromium E2E jobs. Main E2E logs recorded screenshot `failure-page-01.png` 15,915 bytes (SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` 11,695 bytes (SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). The fixture also writes `artifact-manifest.json`.
+- Ordinary E2E passed, so its failure-only upload step was correctly skipped. The dedicated manual workflow has not yet been dispatched; downloadable Artifact verification and P0-3 closure remain pending.
