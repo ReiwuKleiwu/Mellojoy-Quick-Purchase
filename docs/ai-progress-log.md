@@ -1404,3 +1404,11 @@ Latest measured mock Chromium E2E values:
 - Simulated queue after Checkout page arrival: 1,502.7ms; Checkout request→ready: 1,552ms.
 
 The browser E2E uses Playwright Chromium and fully mocked/intercepted store endpoints. No live store, order, or payment request was made. Queue time is reported separately and is not included in the 124ms page-arrival figure. The 102-item synthetic all-in-stock test remains an offline logic simulation split into 34 carts; it is not a single 102-item purchase.
+
+### 2026-12-12 — Final-head repeat timing and CI
+
+- Final-head Push Run #2600 / run ID `48943523764`: Validate success, Chromium E2E success, Package Extension success.
+- Final-head PR Run #2601 / run ID `48943528226`: Validate success, Chromium E2E success; Package Extension skipped by PR workflow condition.
+- Repeated mock Chromium E2E: Run #2597 detection→Checkout page arrival 124ms; final-head Run #2600 138ms. A035 404→retry→HTML fallback detection→Checkout page arrival was 509ms and 516ms respectively.
+- Final-head Run #2600 breakdown: detection→JSON start 17ms; Product JSON wall 6.7ms; pre-cart-ready 12ms; cart-add request 5.1ms; Checkout preparation 0ms; Checkout request→arrival 53ms; detection→Checkout arrival 138ms; simulated queue 1,503ms; Checkout request→ready 1,557ms.
+- Values are mock browser E2E timings only. The 1,503ms queue starts after Checkout page arrival and is not included in the 138ms detection→page-arrival interval.
