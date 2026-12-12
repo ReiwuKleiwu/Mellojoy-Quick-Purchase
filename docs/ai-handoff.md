@@ -255,3 +255,13 @@
 - Main Run #2332 (`48899036886`): Validate / Chromium E2E / Package Extension all success.
 - Main artifact `Mellojoy-Quick-Purchase-0.1.9`: 159,061 bytes, SHA-256 `97b499e721ed8ca7bb94fe1950bc8b47af8aaff847356d098eeb270ccee08dee`.
 - The test generated and validated a real PNG and ZIP Trace archive using local-only page content. The failure-only upload step was skipped on successful E2E runs; no forced failure or live-store request was introduced.
+
+
+## 2026-12-12 — Latest Windows Chromium E2E / P1-2 handoff
+
+- Latest main: `1046b307d2644b61d1f1a1e5ee32e85bdabbeebd`（PR #270 Squash Merge）。
+- PR #270 CI: Validate / Chromium extension E2E / Package Extension success。変更対象はWindows E2E workflowのみ。
+- GitHub-hosted Windows workflow Run #5: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48918837701 — success。RunnerはWindows Server 2025。Google Chrome stable 158.0.8127.108を検出したが、拡張機能テストはPlaywright Chromium 143.0.7499.4で実行（Chrome本体での拡張機能実行と混同しない）。
+- Log confirms Manifest V3 Service Worker and popup startup; product JSON bridge / Content Script; Product / Variant identity; A035 404 HTML fallback; strict stop before cart add on mismatches; cart verification; checkout preparation and navigation; simulated queue measurement; timeout / duplicate navigation guards. Order submission and payment requests: none.
+- Scope remains offline mock only. No live store, real cart / Checkout, order, payment, or Discord traffic.
+- P1-1 Windows-hosted mock E2E gate is satisfied. P1-2 may now begin: isolate Service Worker termination/restart, persisted Storage recovery, generation ownership, and duplicate-action prevention fixtures. Preserve production purchase flow and all safety boundaries; no order/payment automation.
