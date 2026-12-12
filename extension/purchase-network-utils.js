@@ -55,6 +55,8 @@
     const maxAttempts = Math.min(2, Math.max(1, Math.floor(Number(options.maxAttempts) || 2)));
     const timeoutMs = Math.max(100, Number(options.timeoutMs) || 5000);
     const retryDelayMs = Math.max(0, Number(options.retryDelayMs) || 350);
+    const retryableStatuses = new Set((Array.isArray(options.retryableStatuses) ? options.retryableStatuses : [])
+      .map(Number).filter(status => Number.isInteger(status) && status >= 400 && status <= 599));
     let retryCount = 0;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       if (signal?.aborted || !isCurrent()) {
@@ -79,7 +81,7 @@
           throw abortError("監視世代が変更されたため応答を破棄しました",
             isCurrent() ? "request-aborted" : "monitor-generation-changed");
         }
-        if (isRetryableStatus(response?.status) && attempt < maxAttempts) {
+        if ((isRetryableStatus(response?.status) || retryableStatuses.has(Number(response?.status))) && attempt < maxAttempts) {
           try { await response.body?.cancel?.(); } catch {}
           shouldRetry = true;
         } else {
