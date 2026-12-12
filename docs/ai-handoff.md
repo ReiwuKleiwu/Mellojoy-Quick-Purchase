@@ -372,3 +372,13 @@
 - Dec 12's 320.67 MiB was decoded response body size, not wire transfer bytes. Actual wire volume was not recorded; do not conflate the two.
 - Validate and Chromium E2E passed. Real ETag/304 support remains unverified until next daily monitoring run. If server has no validators, optimization stays behavior-neutral but will not reduce body size.
 - Next priority P1 #5: separate product identity fields from card UI/action text and stabilize detection signatures. Preserve item identity and avoid false stock-state changes.
+
+
+## 2026-12-12 — P1 DOM identity/signature stabilization merged
+
+- PR #293 merged: bbd4f678dc248ae75b2a942712df6848960eae16.
+- Product card identity text now excludes buttons, submit controls, role=button, selects and cart/add forms. Product title node is preferred; fallback text is action-stripped. Product page name uses heading/stable identity.
+- StockState still reads full visible text and enabled add button, so removing UI text from identity does not discard availability evidence.
+- Detection signature prefers productTitle and retains code, URL, stock state, page type, image and variantName. UI label-only changes no longer trigger a changed signature; real stock-state changes remain significant.
+- Offline tests + Validate + Chromium E2E passed. Next real-use log must compare changedCount / duplicateSuppressedCount to confirm reduction; Dec 12's 4/13/14 pattern was only a plausible symptom.
+- P1 #4 conditional HTML polling is code-complete; actual server ETag/304 support and response savings still need next monitoring-window evidence. P0 alarm actual physical-PC run and P0 snapshot audit actual 9-item re-export also remain pending.
