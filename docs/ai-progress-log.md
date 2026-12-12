@@ -1430,3 +1430,52 @@ The browser E2E uses Playwright Chromium and fully mocked/intercepted store endp
 - Added a focused dispatch-controller regression test to verify action-label-only changes are suppressed, actual stock-state changes are still dispatched, duplicate suppression counters are retained, and reset permits a fresh-generation dispatch. This closes the gap between identity-signature unit coverage and dispatch-controller behavior.
 - Physical-PC / live-shop verification remains separate and pending. Next export must establish real Product JSON retry / prefetch / in-flight handoff outcomes, HTTP status, homepage and collection validator headers / 304 rates / Content-Length and decoded body bytes, changedCount / duplicateSuppressedCount, and detection-to-Checkout timing. Mock tests do not prove live-site behavior.
 - All added tests remain offline/mock-only. No live cart, order submission, or payment.
+
+
+## 2026-12-12 — PR #298 全113レコード仮想Checkout Playwright検証（Squash Merge完了）
+
+担当: ChatGPT  
+PR: [#298](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/298)  
+作業ブランチ: `test/full-catalog-113-checkout-evidence`  
+最終PR head: `805014d56a03b607531d8d1728c67e123f806bcc`  
+Squash Merge commit / main SHA: `26fd06f25c7b74e24234706199776ab3810d4361`
+
+### 実施済み
+- `scripts/test-full-catalog-113-checkout-playwright.mjs`を追加。113件全行をCSV / JSONへ記録し、102 leafは1商品ずつ独立した仮想カートでPlaywright Chromiumを実行。11 parent/seriesは購入対象外として明示的に記録。
+- 実際の `MellojoyProductIdentityUtils`、`buildBatchCartPayload`、`MellojoyCartValidationUtils.validateCartSnapshot`を使用。各leafのfixture Variantを `available=true` とし、cart/add.js POST、cart.js GET、Checkout GETはすべてPlaywright routeでintercept。
+- 注文・Checkout送信・決済に該当するPOSTはrouteで遮断し、回数を計測。実ショップへの通信は行わない。
+- 商品別に購入処理開始、カート追加開始、カート照合完了、Checkout要求、Checkout DOM-readyの時刻と、購入処理 / カート処理 / Checkout遷移の各durationを記録。最速・最遅・中央値、商品別duration合計、suite wall-clockを集計。
+- 保存済み公式Product JSON snapshotは既存の `prepareAuditProducts` / `auditCatalog` で別途監査。合成fixtureの仮想Checkout結果と公式snapshotの証拠状態を混ぜない。
+- `package.json`に `test:full-catalog-checkout-113` を追加し、Validate workflowのChromium jobから実行。成果物3ファイルを30日保持のActions artifactとして保存。
+- `docs/full-catalog-113-checkout-verification.md`にテスト境界・出力・解釈方法を記録。
+
+### 検証済み結果
+- Canonical catalog: 113件（leaf 102、parent/series 11）。
+- 全102 leaf fixture Variantが `available=true`。
+- 仮想Checkout DOM-ready: 99/102 leaf。
+- 仮想identity停止: 3件（Z002「バター」、Z002-1「バター」、Z019-2「お餅」）。短い商品名だけではstrict identityの全文一致を証明できないため停止。照合ルールを緩和していない。
+- その他のカート / Checkout失敗: 0件。cart/add.js POST / cart.js GET / Checkout GETは各99回。
+- 注文送信attempt: 0回。決済request attempt: 0回。
+- 最新main Run #2634 / run ID `48969150636`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #2633 / run ID `48968990245`: Validate / Chromium E2E success、Package Extension skipped（pull_request条件）。
+- Final-head Push Run #2632 / run ID `48968985826`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- Test command: `npm run test:full-catalog-checkout-113`。CI runtime Node.js 24、Playwright 1.57.0、headless Chromium。
+- Merge後main artifact: `full-catalog-113-checkout-48969150636-1`、artifact ID `16614905887`。CSV / JSON / Markdownを含み、保持期限30日。
+- Latest artifact timing (ms): fastest 33.507、slowest 67.903、median 35.911、per-product duration sum 3,616.405、suite wall-clock 3,954.634。
+
+### 公式snapshot監査（仮想Checkoutとは別指標）
+- Snapshot export: 2026-12-12 12:03:35 JST、9商品。
+- 102 leaf audit: 進行可能5、要確認86、停止11。要確認＋停止は97。
+- この97件は保存済み公式snapshotに基づく現時点の証拠不足・停止分類であり、仮想Checkout失敗数ではない。逆に99件のsynthetic fixture Checkout成功も、実商品の公式照合完了を意味しない。
+
+### 変更ファイル・非変更領域
+- 追加: `scripts/test-full-catalog-113-checkout-playwright.mjs`、`docs/full-catalog-113-checkout-verification.md`。
+- 更新: `package.json`、`.github/workflows/validate.yml`。
+- 商品台帳、Variant mapping、Storage schema、production purchase code、画像データは変更なし。Synthetic Product JSON / title / Handle / 未登録Variant IDはテスト実行中のメモリ内のみ。
+- PR #298はSquash Merge済み。Merge commitはmain先頭で、post-merge CIも3 jobすべてsuccess。
+
+### 未検証・次の候補
+- 実PC / 実サイトのProduct JSON取得、最新available状態、実サイトCheckout所要時間、Shopify待機列時間は未検証。今回の計測値はintercept済みoffline Playwright fixtureの値。
+- 次の候補（提案）: 最新の公式Product JSONを取得して102 leafの要確認86・停止11の理由を商品単位で精査し、商品名・公式URL・Handle・全Variant IDの不足を補う。曖昧さが残る商品は引き続き停止。
+- Codex自己評価: 該当なし（本作業はChatGPTが直接実装）。
+- ChatGPT独立監査: PR diff、main反映、CI run/job、artifactのJSON / CSV / Markdownを確認。今回のPR範囲に限る独立確認は完了。
