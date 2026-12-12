@@ -81,7 +81,6 @@ try {
   assert.match(await runningStatus.innerText(), /RUNNING/i,
     "Chrome internals must report the target extension worker as RUNNING after restart");
 
-
   const recovered = await extensionPage.evaluate(() => new Promise((resolve, reject) => {
     chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession"], values => {
       const error = chrome.runtime.lastError;
@@ -95,7 +94,7 @@ try {
     "chrome.storage.local data must survive forced Service Worker termination and restart");
 
   console.log("P1-2 Chromium MV3 Service Worker stop/restart + Storage recovery: PASS");
-  console.log("Verified: ServiceWorker.stopWorker, ServiceWorker.startWorker, activated worker restart, persisted Storage recovery.");
+  console.log("Verified: Chrome internals Stop/Start controls, observed STOPPED/RUNNING states, persisted Storage recovery.");
   console.log("Local extension only; no live store, cart, Checkout, order, payment, or Discord traffic.");
 } finally {
   if (context) await context.close();
