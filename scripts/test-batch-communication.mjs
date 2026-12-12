@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/content.js", "utf8");
 const shopifyUrlUtils = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
+const cartAddAttemptGuardUtils = fs.readFileSync("extension/cart-add-attempt-guard-utils.js", "utf8");
 const identityUtils = fs.readFileSync("extension/product-identity-utils.js", "utf8");
 const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils.js", "utf8");
 const networkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
@@ -27,7 +28,7 @@ const handoffCancelEnd = source.indexOf("\n  function visible(", handoffCancelSt
 assert.ok(handoffCancelStart >= 0 && handoffCancelEnd > handoffCancelStart,
   "Product JSON handoff cancellation helperを本番コードから抽出できる");
 const handoffCancellationHelper = source.slice(handoffCancelStart, handoffCancelEnd).trim();
-const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + handoffCancellationHelper + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
+const executable = identityUtils + "\n" + purchaseDecisionUtils + "\n" + identityBindings + "\n" + networkUtils + "\n" + htmlUtils + "\n" + diagnostics + "\n" + preflightUtils + "\n" + domCollector + "\n" + shopifyUrlUtils + "\n" + cartAddAttemptGuardUtils + "\nlet purchaseBusy = false;\nlet activeBatchPurchase = null;\nconst cartAddAttemptGuard = globalThis.MellojoyCartAddAttemptGuardUtils.createCartAddAttemptGuard();\n" + source.slice(parserStart, parserEnd) + "\nconst domProductCollector = globalThis.MellojoyDomProductCollector;\nfunction parseOfficialVariantId(rawUrl, expectedOrigin = location.origin) { return domProductCollector.parseOfficialVariantId(rawUrl, expectedOrigin); }\n" + handoffCancellationHelper + "\n" + cancellationHelper + "\n" + source.slice(start, end) + "\nglobalThis.__cancelActiveBatchPurchase = cancelActiveBatchPurchase;\nglobalThis.__runBatch = startBatchPurchase;";
 
 const candidates = [
   { code: "Z071-6", name: "Sakura Series", variantName: "Sakura", url: "https://www.mellojoyjapan.com/products/sakura-a" },
