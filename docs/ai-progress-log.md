@@ -1246,3 +1246,57 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - P0-3「失敗時診断アーティファクトのアップロード経路」は、実際のGitHub Actions failure-only条件、Artifact生成・upload、download、内部ファイル検査まで実証できたため完了。
 - 実行対象は外部通信を遮断したoffline Playwright fixtureのみ。実ショップ・cart・Checkout・order・payment・Discord通信なし。注文確定・決済自動化なし。
 - Artifactは2026-12-19 03:44:59 UTCに期限切れ予定。必要なら期限前にGitHub Actionsから再取得する。
+
+
+## 2026-12-12 — 実利用ログ6ファイルの詳細分析
+
+担当: ChatGPT  
+状態: 6ファイルの相互照合・時系列分析を実施。原因仮説と改善項目を統合ロードマップへ追加（実装は未着手）。
+
+### 対象データ
+- Upload commit: `22c735ef0bed337c1d2a2868447c42321811ab5a`。
+- Full Backup: `mellojoy-full-backup-2026-12-12T03-03-27-834Z.json`。
+- Performance JSON / CSV: `mellojoy-performance-2026-12-12T03-03-52-665Z.json` / `mellojoy-performance-2026-12-12T03-03-55-487Z.csv`。
+- Product JSON catalog audit JSON / CSV: `mellojoy-product-json-catalog-audit-2026-12-12T03-03-40-313Z.json` / CSV。
+- Product JSON snapshots: `mellojoy-product-json-snapshots-2026-12-12.json`。
+
+### 主要な分析結果
+1. **全商品Product JSON収集Alarmが実行された証拠なし（P0）**
+   - Full Backup 12:03:27 JST時点でstatus=`scheduled`、scheduledFor=11:55 JST、updatedAtは予約時刻のまま。
+   - Full Backup内communicationLogs（保持100件）に収集開始・終了メッセージなし。
+   - Alarm履歴は保存されていないため、原因（Alarm不発・SW起動・日付条件等）は確定しない。状態遷移とAlarm firedAt / startAt / endAt / reasonの計測を追加する。
+2. **監査と保存snapshotの不整合（P0）**
+   - audit summary: catalogCount=113、parentSeriesCount=11、candidateCount=102、publishedProductCount=0、collectionComplete=false、102件すべてnot-found / 要確認。
+   - snapshot export: 9 products / 9 versions。A039、A040、B002、Z001、Z002、Z060-2、Z072-12、Z079、Z089を保存。
+   - 監査の実入力productsが0件だったことはsummaryから分かる。Popup監査コードにはcollectedHandles Setによるsnapshot filterがある。収集状態が空配列・部分状態の時に保存済みsnapshotを誤って全除外していないか、別時点のexportかも含めて再現テストする。
+3. **購入前照合がProduct JSON取得より先に停止（P1）**
+   - purchase-flow: 12:00:22.508 JST、status=stopped、reasonはB002のselected Variant在庫未確認。3 requests、0 retries、total 2,543ms、prefetchHit=0、inFlightHandoff=0、batchCount=0。
+   - 事前取得はHTTP 404（snapshot 6件 / product-json-fetch 2件）。A040 HTML fallback 404、B002 HTML fallback 200だがproductIdAvailable=false。
+   - その後、image-auditで9商品がHTTP 200となり、snapshot保存確認true。B002の200取得は12:00:52.206 JSTでpurchase-flow停止後。
+   - 安全停止は正しい。改善はcanonical handleの共通化、fresh snapshot / in-flightの再利用、収集結果が到着するまでの明確な期限付き待機・停止理由の改善。404の無条件retryや曖昧なVariant進行は禁止。
+4. **Variant在庫の実測**
+   - 優先slotはB002 / Z079-3 / A040。snapshot時点でB002 variant 51331910271216=true、A040 variant 50159556395248=true。
+   - Z079-3 variant 50408637661424=false。Z079-4 variant 50408637694192=true。自動で別Variantに切替えない。取得時刻を併記し、過去ログを現在在庫として扱わない。
+5. **監視通信量**
+   - 観測期間 11:55:01〜12:03:18 JST、約8分17秒。poll-html 326件 / 151.51 MiB、page-comparison-poll 327件 / 169.16 MiB、合計653 full-HTML responses / 約320.67 MiB。
+   - median fetch約824〜832ms、p95約858〜868ms。2つはhomepageとcollectionの別URL取得であり、同一URLの二重取得とは断定しない。ETag/304等の実サポートを測ってから削減策を選ぶ。
+6. **検知再dispatchとDOM metadata**
+   - merged-detection 744件。changedCountは4/13/14が繰り返し、HTML poll側では0/13件変化の計測例もある。再dispatchの発生源と署名差分を切り分ける。
+   - 733 metric rowsでcard link analysis / metadata buildは各14回、cache hitsはいずれも0。DOM collectorのcardNameはcard.innerText全体で、追加ボタンなどUI文言を含む。商品識別signatureにUI操作文言を含めない設計・テストを追加する。
+7. **画像保存は今回正常**
+   - 9/9 snapshotsでraw / normalized / sanitized / stored画像件数が一致（6〜12）。featured image 9/9、Shopify CDNのprotocol-relative URL。保存確認true。
+8. **観測範囲の限界**
+   - 最終Performance recordは12:03:18 JST。12:10までの後半ログがないため、12:10停止・通信停止・監視終了要件は未検証。
+
+### 安全・購入結果
+- 優先商品B002の照合で停止し、batchCount=0、cartAddStatus=0、cartAddResponseItems=0。カート追加POSTは観測されていない。
+- 注文送信・決済なし。ログ上のavailableはsnapshot取得時点の値で、現在在庫の保証ではない。
+- 実店舗通信を伴う再現試験は行わず、次工程はoffline mockでAlarm・audit・prefetch・signatureの回帰テストを追加する。
+
+### ロードマップ反映
+- P0: Product JSON collection Alarmの実行・復旧可視化。
+- P0: 保存snapshotとcatalog auditの統合・部分収集状態の判定。
+- P1: purchase preflightとsnapshot/in-flight request共有。
+- P1: 2ページHTML通信量と検知再dispatchの削減。
+- P1: DOM metadataからUI文言を分離し署名安定化。
+- 既存P1-2はPR #275〜#277で完了しているため、ロードマップsummaryも完了に修正。

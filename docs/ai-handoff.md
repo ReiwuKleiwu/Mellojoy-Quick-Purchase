@@ -318,3 +318,17 @@
 - **P0-3「失敗時診断アーティファクトのアップロード経路」は完了。** Artifact保持期限は2026-12-19T03:44:59Z。
 - 次は統合ロードマップの次優先項目へ進む。P0-3を再開するのは、CIでupload失敗・破損・欠落など新しい証拠が出た場合のみ。
 - 安全境界: offline fixtureのみ。実ショップ / cart / Checkout / order / payment / Discord通信なし。注文確定・決済自動化なし。
+
+
+## 2026-12-12 — 最新実利用ログ分析と次の優先作業
+
+- 最新ログはupload commit `22c735ef0bed337c1d2a2868447c42321811ab5a`。詳細分析: `docs/runtime-log-analysis-2026-12-12.md`。優先順位の正本は `docs/improvement-roadmap.md`。
+- P0 next: (1) 11:55 JSTに予約された全商品Product JSON collection Alarmが12:03:27 JST時点でもscheduledのままで、開始ログがない問題の原因調査とSW restart mock test、(2) catalog auditが102候補すべてnot-found / publishedProductCount=0とする一方、9 snapshotsが保存されている不整合の再現・修正。
+- P1 next: purchase preflightとcanonical handle / fresh snapshot / in-flight fetch共有。今回B002はpreflightでHTTP 404・HTML fallback後もproductId未確認のため安全停止。200 snapshotは後続取得だった。prefetchHit=0 / inFlightHandoff=0。
+- P1 next: monitoring request load optimization. 11:55:01〜12:03:18 JSTの8m17sでhomepage HTML 326 responses / 151.51 MiBとcollection HTML 327 / 169.16 MiB、合計約320.67 MiB。2 URLの別取得なので同一URL重複とは断定しない。ETag / 304 supportを計測してから最適化。
+- P1 next: stabilize DOM product signatures. 733 metrics rows show both cache-hit counters zero; 744 merged-detection dispatches with repeated changedCount 4/13/14. Collector cardName includes whole card.innerText, including action UI labels; isolate UI text from product identity signature.
+- Product JSON image pipeline appears healthy in this sample: 9/9 raw/normalized/sanitized/stored image counts match, featured image 9/9, save confirmed.
+- Priority slot Z079-3 was sold out in its snapshot (variant 50408637661424 false); Z079-4 was available but must not be substituted automatically. B002 and A040 snapshots were available=true, but those snapshots were saved after the purchase-flow stop.
+- Purchase flow stopped safely before cart add: batchCount=0, cartAddStatus=0, cartAddResponseItems=0. No order or payment.
+- Performance records end at 12:03:18 JST; there is no evidence for 12:03–12:10 monitoring or automatic stop. Keep this unverified.
+- All follow-up tests must be offline/mock-only. Preserve strict Variant identity and fail-closed behavior; no live order/payment. The next work is not a retry loop against the store.
