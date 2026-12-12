@@ -30,7 +30,7 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 公式Product JSON不足情報のコード別補完 | 進行中（PR #300でZ002を根拠付き補完） | 9 snapshot・7 Variant ID一致・14登録ID未収録を起点に、未取得／カタログ不足／ID不一致／鮮度切れをコード別に分類。厳格照合を維持し、実PC再exportを別途確認 |
+| P1 | 公式Product JSON不足情報のコード別補完 | PR #300 main反映済み（Z002を根拠付き補完、6/86/10） | 9 snapshot・7 Variant ID一致・14登録ID未収録を起点に、未取得／カタログ不足／ID不一致／鮮度切れをコード別に分類。厳格照合を維持し、実PC再exportを別途確認 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
@@ -57,7 +57,7 @@
 - snapshot内のVariant IDと登録Variant IDが一致する候補は7件。登録Variant IDがsnapshotに見つからない候補は14件。後者のうち9件は登録Variant IDと公式URLを持つが、今回のsnapshot集合には商品が含まれていない。
 - 12:03 JST時点のsnapshot auditは進行可能5・要確認86・停止11。これはその時点のsnapshot鮮度を含む監査結果であり、現在在庫や99件の仮想Checkout成功とは別指標。
 
-**商品コード別棚卸し:** `docs/product-json-coverage-audit-2026-12-12.md`。102 leafすべてを一覧化し、PR #300ブランチpreviewの6/86/10とmain baselineの5/86/11を区別する。
+**商品コード別棚卸し:** `docs/product-json-coverage-audit-2026-12-12.md`。102 leafすべてを一覧化。PR #300 main反映後の6/86/10をpost-merge CIで確認済み。
 
 **PR #300:**
 - Z002の公式title / source URL / Variant titleを保存済みsnapshotから補完。登録Variant ID `47712223985904` とsnapshot唯一のVariant IDが一致する。
@@ -66,7 +66,7 @@
 - `enabledForPurchase: false` は維持。snapshotの在庫値を現在在庫として扱わない。
 
 **次の作業:**
-1. main baselineの97件（PR #300 branch previewでは96件）を、snapshot未取得・公式名不足・Handle/URL不足・Variant ID未登録・Variant ID不一致・snapshot staleへ分類する。
+1. main post-merge時点の96件（要確認86・停止10）を、snapshot未取得・公式名不足・Handle/URL不足・Variant ID未登録・Variant ID不一致・snapshot staleへ分類する。
 2. 保存済みsnapshotに存在する公式データを先にcatalogへ反映し、登録情報と矛盾する場合は自動上書きせず停止理由として記録する。
 3. snapshotに存在しない商品は、実PCでの次回Product JSON収集・export待ちとし、架空IDや類似商品からの補完をしない。
 4. 113件の仮想Checkoutテストで改善数と厳格停止数を比較する。
