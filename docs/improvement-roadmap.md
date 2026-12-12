@@ -757,3 +757,16 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Detection signature prefers productTitle over name while retaining product code, URL, stock state, page type, image URL and variantName. Button label changes alone do not create a new product signature; real stock state changes still do.
 - Offline tests prove action-control text removal, stable product name fallback, no signature change for add/add-added text, and signature change for stock state. Validate and Chromium E2E passed.
 - Real-use verification pending: next performance export should compare merged-detection changedCount / duplicateSuppressedCount, DOM scan counts, and product/state changes. Dec 12's repeated 4/13/14 changedCount was a plausible UI-text signature source, not proven as the only cause.
+
+
+## 2026-12-12 — P1 全113レコード仮想Checkout検証（PR #298 main反映済み）
+
+- PR #298をSquash Merge。main SHA: `26fd06f25c7b74e24234706199776ab3810d4361`。
+- Canonical catalog 113件を全件レポート化。内訳はpurchasable leaf 102件、parent/series 11件。親seriesは単独Variantとしてカート投入しない。
+- Offline Playwright fixtureで全102 leafのVariantを `available=true` として作成。Production identity resolver、cart payload builder、cart snapshot validatorを通し、99/102がCheckout DOM-readyまで到達。仮想identityの停止はZ002、Z002-1、Z019-2の3件。短い商品名でstrict title identityが成立しないため停止し、照合条件は緩和しない。
+- Cart add / cart read / Checkout GETは各99回。その他の失敗0。注文送信attempt 0、決済request attempt 0。
+- 商品別購入処理時間: fastest 33.507ms、slowest 67.903ms、median 35.911ms。商品別時間合計3,616.405ms、suite wall-clock 3,954.634ms。すべて完全intercept済みoffline fixtureの計測であり、実サイト通信・サーバー・待機列時間ではない。
+- 保存済み公式Product JSON snapshot auditは別集計: 9商品snapshotを使い、102 leaf中 進行可能5 / 要確認86 / 停止11。要確認＋停止97。Synthetic Checkout成功数と公式情報の充足数を混同しない。
+- CI: PR Run #2633 / `48968990245` Validate・Chromium E2E success、Package Extension skipped（PR条件）。Push Run #2632 / `48968985826` 3 jobs success。Merge後main Run #2634 / `48969150636` 3 jobs success。
+- CI artifact: `full-catalog-113-checkout-48969150636-1`（artifact ID `16614905887`、30日保持）。CSV / JSON / Markdown。
+- 実PCの最新公式Product JSON、実在庫、実サイトCheckout時間、Shopify queue時間は未検証。次の候補は公式Product JSONの追加取得と、要確認86・停止11の根拠を商品単位で補完すること。ユーザー選択を伴うVariantの曖昧さは停止を維持。
