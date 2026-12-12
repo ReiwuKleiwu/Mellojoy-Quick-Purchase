@@ -152,9 +152,11 @@ try {
     const handle = "offline-113-" + code.toLowerCase() + "-" + index;
     const productUrl = officialOrigin + "/products/" + handle;
     const optionName = String(source.variantName || source.texture || "1 * ボックス");
+    const fixtureTitle = String(source.officialTitle ||
+      ("Mellojoy - " + officialFixtureName + " 【" + String(source.parentCode || code) + "】"));
     const product = {
       handle,
-      title: "Mellojoy - " + officialFixtureName + " 【" + String(source.parentCode || code) + "】",
+      title: fixtureTitle,
       variants: [{ id: variantId, sku: code, title: optionName, options: [optionName], available: true, price: 1 }]
     };
     const candidate = {
@@ -172,6 +174,12 @@ try {
     const identityResult = identity.resolvePurchasableProductVariantWithLearnedId(
       candidate, product, variantId, null, handle, inventoryCheckedAt, inventoryCheckedAt
     );
+    if (code === "Z002") {
+      assert.equal(identityResult.status, "matched", "Z002 must match using the saved official title, registered Variant ID, and official product code");
+    }
+    if (code === "Z002-1" || code === "Z019-2") {
+      assert.equal(identityResult.reasonCode, "product-title-mismatch", code + " must remain fail-closed while only a short registered name is available");
+    }
     row.identityStatus = identityResult.status;
     row.identityReason = identityResult.reasonCode || "";
     if (identityResult.status !== "matched") {
