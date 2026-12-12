@@ -130,6 +130,7 @@ const loadProductJson = (handle, productCode) => {
           headers: { Accept: "application/json" }
         }, {
           signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+          retryableStatuses: [404],
           isCurrent: () => purchaseRequest?.isCurrent() === true &&
             purchaseRequest.generation === purchaseGeneration
         });

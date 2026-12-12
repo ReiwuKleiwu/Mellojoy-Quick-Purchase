@@ -191,6 +191,7 @@
             headers: { Accept: "application/json" }
           }, {
             signal: request.controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            retryableStatuses: [404],
             isCurrent: () => isProductJsonSnapshotRequestCurrent(entry)
           });
           response = fetched.response;
