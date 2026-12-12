@@ -42,6 +42,7 @@
     "test:product-json-collection-alarm": "node scripts/test-product-json-collection-alarm.mjs",
     "test:polling-http-cache": "node scripts/test-polling-http-cache.mjs",
     "test:full-catalog-checkout": "node scripts/test-full-catalog-checkout-simulation.mjs",
+    "test:full-catalog-checkout-113": "node scripts/test-full-catalog-113-checkout-playwright.mjs",
     "test:detection-dispatch": "node scripts/test-detection-dispatch-controller.mjs"
   },
   "devDependencies": {
