@@ -29,7 +29,7 @@
 | P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | Self-hosted Windows Chrome E2E | 手動workflowをmain反映済み／Windows実機run待ち | Runnerをinteractive sessionで起動し、Actionsから手動実行。Chrome stableでmock-only E2Eを確認 |
+| P1 | Windows Chrome E2E（GitHub-hosted優先） | GitHub-hosted workflow追加／初回run待ち | PC不要の `windows-latest` でChrome stable・mock-only E2Eを手動実行。Self-hosted workflowは任意の実機検証用に保持 |
 | P1 | Service Worker restart / recovery E2E | 未着手 | Windows Chrome run確認後、worker restart・Storage復旧・generation ownership・二重実行防止をfixtureで検証 |
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
@@ -591,15 +591,15 @@ Safety: this changes test diagnostics and CI artifact handling only. The E2E con
 
 1. [x] **P0-1 — failure-cause classification:** classify known E2E failures into service-worker / popup / product detection / Product JSON communication / Variant identity / cart verification / Checkout navigation / generic communication. Keep the original assertion, stack, screenshots, Trace, and existing AUD diagnostics as detailed evidence; classification is a compact index, not a replacement.
 2. [x] **P0-2 — detection-to-Product-JSON timing:** extend the offline-fixture E2E to assert detection-to-JSON start latency, Product JSON request durations, request / retry counts, and pre-cart / cart-add timing from the existing persisted critical purchase-flow metric. Preserve production timing semantics and avoid duplicate AUD or performance-log records.
-3. [ ] **P1-1 — Self-hosted Windows Chrome:** manual workflow merged in PR #266; first installed-Chrome run pending the user's interactive self-hosted runner session.
+3. [ ] **P1-1 — Windows Chrome E2E:** GitHub-hosted `windows-latest` manual workflow added; first cloud Windows Chrome run pending. Self-hosted PR #266 workflow remains optional for physical-PC validation.
 4. [ ] **P1-2 — Service Worker recovery:** test worker termination/restart and recovery of persisted state, generation ownership, and duplicate-action prevention with isolated fixtures after P1-1 verification.
 
 Safety: do not change purchase execution, cart / Checkout / order handling, product catalog, Variant mappings, or live-store request behavior as part of test-infrastructure work. Keep mock-only store-origin routing and the zero order-submission assertion. Monitor CI duration and artifact size; use small PRs and Squash Merge only after PR checks and main verification pass.
 
 
-### P1-1 Self-hosted Windows Chrome E2E
-- [x] PR #266 adds a separate manually dispatched workflow targeting the existing `[self-hosted, Windows, X64, mellojoy-ci]` runner labels.
-- [x] Launch configuration uses the machine's installed Google Chrome stable (`PLAYWRIGHT_CHANNEL=chrome`); normal Ubuntu CI continues to use pinned Playwright Chromium unchanged.
-- [x] Workflow is manual-only, serialized, verifies Chrome presence, and uploads bounded screenshots / Trace only after failure (7-day retention).
-- [ ] The workflow is not run automatically on PRs or pushes. First real Windows Chrome run requires the user's self-hosted runner online in an interactive Windows desktop session; no Windows run has been dispatched yet.
+### P1-1 Windows Chrome E2E（GitHub-hosted優先）
+- [x] PR #266 adds the optional manual self-hosted workflow for `[self-hosted, Windows, X64, mellojoy-ci]` physical-PC Chrome validation.
+- [x] This branch adds `.github/workflows/github-hosted-windows-chrome-e2e.yml`, a manual-only `windows-latest` workflow that runs without the user's PC or self-hosted runner.
+- [x] Both Windows workflows verify installed Google Chrome stable, use `PLAYWRIGHT_CHANNEL=chrome`, run the existing offline/mock E2E, and upload diagnostics only after failure (7-day retention). Normal Ubuntu CI remains unchanged.
+- [ ] First GitHub-hosted Windows Chrome run is pending; dispatch it from Actions after this PR is merged. Self-hosted validation is optional and no longer blocks P1-1 cloud verification.
 - [x] All store-origin requests remain locally fulfilled by the existing E2E route; no live cart, Checkout, order, or payment request is introduced.
