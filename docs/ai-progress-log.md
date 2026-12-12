@@ -1095,3 +1095,23 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 ### ChatGPT independent review
 - PR diffs and related E2E / workflow files were inspected independently. Classification remains a stage/signature index; original assertion, stack, screenshots, Trace, and existing AUD diagnostics remain authoritative.
 - PRs were merged only after PR checks passed and main verification succeeded.
+
+
+## 2026-12-12 — GitHub-hosted Windows Chrome E2E path
+
+担当: ChatGPT  
+状態: 実装・文書更新を専用branchへ反映。PR / CI確認待ち。
+
+### 背景
+- 既存Self-hosted Windows Chrome workflowはユーザーPC上のRunner起動が必要で、現在のPCには案内済みの `C:\\actions-runner` が存在しなかった。
+- ユーザーがPCを使わず次へ進めるよう、GitHub-hosted Windows runnerを追加する方針に変更。
+
+### 実施
+- `.github/workflows/github-hosted-windows-chrome-e2e.yml` を追加。manual-only `workflow_dispatch`、`runs-on: windows-latest`、Node 24、npm ci、installed Google Chrome stable確認、`PLAYWRIGHT_CHANNEL=chrome` で既存 `npm run test:e2e` を実行。
+- 失敗時だけ診断artifactを7日保持。通常Ubuntu CIと既存Self-hosted workflowは変更・削除しない。
+- E2EのMellojoy-origin通信は既存Playwright route mock内に限定。実ショップ、cart、Checkout、注文、決済、Discordへの通信は追加しない。
+- Roadmap / handoffにPC不要のクラウドWindows経路を追記。
+
+### 未確認
+- GitHub-hosted Windows runner上でChrome stableが存在することとE2E実行結果は、workflowをmerge後に手動dispatchして初めて確認できる。PR CIのUbuntu E2EはWindows実行証拠として扱わない。
+- Self-hosted workflowは物理PCでの追加確認用として残すが、クラウドWindows確認の前提条件から外す。
