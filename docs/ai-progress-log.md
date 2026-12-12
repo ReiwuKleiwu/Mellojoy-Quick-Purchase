@@ -1115,3 +1115,28 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 ### 未確認
 - GitHub-hosted Windows runner上でChrome stableが存在することとE2E実行結果は、workflowをmerge後に手動dispatchして初めて確認できる。PR CIのUbuntu E2EはWindows実行証拠として扱わない。
 - Self-hosted workflowは物理PCでの追加確認用として残すが、クラウドWindows確認の前提条件から外す。
+
+
+## 2026-12-12 — PR #270 merge / Windows Chromium E2E success / P1-2 gate
+
+担当: ChatGPT  
+状態: PR #270 Squash Merge済み。Windows-hosted mock E2E成功。P1-2開始条件達成。
+
+### PR #270
+- PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/270
+- 修正: branded Chrome 137+で拡張機能sideload flagsが使えない問題を避け、Windows workflowの拡張機能テストをPlaywright bundled Chromiumへ切替。Google Chrome stable検出は環境情報として維持。
+- PR CI: Validate / Chromium extension E2E / Package Extension success。
+- Squash Merge commit: `1046b307d2644b61d1f1a1e5ee32e85bdabbeebd`。
+
+### Windows E2E
+- Workflow Run #5: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/48918837701
+- Run ID `48918837701`、job ID `150452605418`、Windows Server 2025、Node 24。
+- Installed Google Chrome stable: 158.0.8127.108。実際の拡張機能E2E browser: Playwright Chromium 143.0.7499.4（`PLAYWRIGHT_CHANNEL=chromium`）。
+- Result: overall success。LogにManifest V3 Service Worker / Popup startup、商品JSON bridge、Content Script、Product / Variant照合、A035 404 HTML fallback、誤照合時のcart追加前停止、cart verification、Checkout準備・遷移、模擬待機計測、timeout / duplicate navigation guardのPASSを確認。
+- 注文送信・決済要求なし。実ショップ・実カート・Checkout・Discord通信なし。
+
+### 次の順番
+1. P1-1 Windows-hosted mock E2Eを成功として記録。
+2. P1-2 Service Worker termination/restartとpersisted-state recoveryのfixture設計へ進む。
+3. generation ownership・旧応答破棄・duplicate action preventionを独立検証。
+4. production purchase code / Storage schema変更は必要性を証明するテストが先。offline mock onlyを維持。
