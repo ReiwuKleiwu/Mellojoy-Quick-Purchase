@@ -14,6 +14,11 @@ const postIndex = contentSource.indexOf('await fetch(shopifyAjaxPath("cart/add.j
 assert.ok(generationCheckIndex >= 0 && claimIndex > generationCheckIndex && postIndex > claimIndex,
   "Content Script must reject stale generations and claim the session before cart/add.js POST");
 
+const duplicateCatchIndex = contentSource.indexOf('if (error?.code === "duplicate-cart-add-attempt") return;');
+const stoppedResultIndex = contentSource.indexOf('type: "PURCHASE_RESULT", status: "stopped"', duplicateCatchIndex);
+assert.ok(duplicateCatchIndex >= 0 && stoppedResultIndex > duplicateCatchIndex,
+  "duplicate invocation must return before emitting a stopped result that could overwrite the first attempt");
+
 const context = vm.createContext({ Set, String, Number, Object, Boolean });
 vm.runInContext(guardSource, context, { timeout: 1000 });
 const guard = vm.runInContext(
