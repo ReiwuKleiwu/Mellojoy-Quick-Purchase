@@ -5,6 +5,41 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 2026-12-12 — PR #298 全113レコード仮想Checkout検証（main反映済み）
+
+### 最新main / PR / CI
+- 最新main: `26fd06f25c7b74e24234706199776ab3810d4361`（PR #298 Squash Merge）。
+- PR #298: [113-record virtual-inventory Checkout verification](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/298)、Squash Merge済み。最終PR head `805014d56a03b607531d8d1728c67e123f806bcc`。
+- Merge後main Run #2634 / run ID `48969150636`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #2633 / run ID `48968990245`: Validate success、Chromium E2E success、Package Extension skipped（pull_request条件）。
+- Final-head push Run #2632 / run ID `48968985826`: Validate success、Chromium E2E success、Package Extension success。
+- Test command: `npm run test:full-catalog-checkout-113`。CI runtime: Node.js 24、Playwright 1.57.0、headless Chromium。
+- CI artifact: `full-catalog-113-checkout-48969150636-1`（artifact ID `16614905887`、30日保持）。CSV / JSON / Markdownの3ファイルを含む。
+
+### 113件の仮想Checkout結果
+- 正本 `extension/catalog.json`: 113レコード。内訳は購入可能leaf 102件、親series 11件。親seriesは単独Variantとしてカート投入せず、レポートには明示的な非購入対象行として残す。
+- 仮想在庫は102 leafすべてのfixture Variantで `available=true`。
+- 99/102 leafがProduction identity resolver → cart payload → cart read-back validation → Checkout DOM-readyまで到達。カート追加・カート読戻し・Checkout GETは各99回。
+- 仮想identity照合停止は3件: Z002「バター」、Z002-1「バター」、Z019-2「お餅」。商品名が短く、resolverの完全一致条件で公式商品名を十分に識別できないため停止。厳格照合を緩和しない。
+- その他のカート / Checkout失敗は0件。注文送信0回、決済要求0回。
+- 商品処理時間（ms）: 最速33.507、最遅67.903、中央値35.911。商品別処理時間合計3,616.405ms、テスト全体wall-clock 3,954.634ms。
+- これらはPlaywrightの完全intercept済みoffline fixtureの時間。実サイト通信、Shopifyサーバー処理、Checkout描画、待機列時間の実測ではない。
+
+### 保存済み公式snapshotの別監査
+- snapshot export: 2026-12-12 12:03:35 JST、9商品。
+- 102 leafのaudit結果: 進行可能5、要確認86、停止11（要確認＋停止97）。
+- この公式snapshot監査と99件のsynthetic virtual Checkout成功は別指標。合成Product JSON / title / Handle / 未登録Variant IDはテストメモリ内だけで生成し、カタログ・Storage・公式Variant mappingへ保存しない。99件を実商品の公式照合完了数と解釈しない。
+- 3つのレポート: `113-product-results.csv`、`113-product-diagnostics.json`、`113-product-timing-report.md`。
+- 実PCでの最新公式Product JSON再収集、実在庫、実サイトのCheckout所要時間は未検証。注文確定・決済は引き続き自動化しない。
+
+### 変更範囲
+- 追加: `scripts/test-full-catalog-113-checkout-playwright.mjs`、`docs/full-catalog-113-checkout-verification.md`。
+- 更新: `package.json`、`.github/workflows/validate.yml`。
+- 商品台帳、Variant mapping、Storage schema、実購入ロジック、画像データは変更なし。
+- 次の候補（提案）: 公式Product JSONの実データを追加取得し、102 leafの要確認・停止理由を商品単位で補完。曖昧な商品名・Variant IDは厳格停止を維持する。実PCの新規exportが得られるまでは実利用成功と扱わない。
+
+---
+
 ## 2026-12-12 Windows Chrome E2E cloud execution update
 
 - PC-free path added on branch `test/github-hosted-windows-chrome-e2e`: `.github/workflows/github-hosted-windows-chrome-e2e.yml` uses GitHub-hosted `windows-latest`, verifies installed Google Chrome stable, and runs the existing mock-only Playwright E2E.
