@@ -50,7 +50,7 @@
 
 ### P1. 公式Product JSON不足情報のコード別補完
 
-**現状（2026-12-12の保存済みデータを基準）:**
+**PR #300適用前のmain baseline（2026-12-12保存済みデータ）:**
 - カタログ113レコードのうち購入候補leafは102件、親seriesは11件。
 - 保存済み公式Product JSON snapshotは9商品・9 versions。含まれるVariantは16件。
 - 102 leaf中、登録Variant IDあり21件／なし81件、公式商品URLあり15件／なし87件、officialTitleあり15件／なし87件（不足項目は重複する）。
