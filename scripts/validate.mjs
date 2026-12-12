@@ -23,6 +23,7 @@ const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
+const domProductIdentityTest = fs.readFileSync("scripts/test-dom-product-identity.mjs", "utf8");
 const domProductCollectorAdapterScript = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
 const monitorControlUtils = fs.readFileSync("extension/monitor-control-utils.js", "utf8");
 const domMutationObserverScript = fs.readFileSync("extension/dom-mutation-observer.js", "utf8");
@@ -330,6 +331,13 @@ assert.equal(parseOfficialVariantId("https://evil.example/?variant=4970525776305
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=abc"), null, "数値以外のvariant IDを拒否すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056&variant=47712223985904"), null, "重複したvariant IDを拒否すること");
 assert.ok(domProductCollectorScript.includes('a[href*="variant="]'), "variant IDのみのリンクも検知対象に含めること");
+assert.ok(domProductCollectorScript.includes("identityTextWithoutActions") &&
+  domProductCollectorScript.includes("stableProductName(productTitle, identityText)") &&
+  detectionDispatchUtils.includes("getDetectionItemSignature") &&
+  domProductIdentityTest.includes("商品カードのボタン/操作UI文言を商品identity textから除外する"),
+  "DOM商品identityと操作UI文言を分離し、安定したproductTitleでsignatureを作ること");
+execFileSync(process.execPath, ["scripts/test-dom-product-identity.mjs"], { stdio: "inherit" });
+
 assert.ok(domProductCollectorScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
 
 for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832 })) {
