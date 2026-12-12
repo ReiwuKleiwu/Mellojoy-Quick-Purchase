@@ -338,6 +338,7 @@ assert.ok(domProductCollectorScript.includes("identityTextWithoutActions") &&
   domProductIdentityTest.includes("商品カードのボタン/操作UI文言を商品identity textから除外する"),
   "DOM商品identityと操作UI文言を分離し、安定したproductTitleでsignatureを作ること");
 execFileSync(process.execPath, ["scripts/test-dom-product-identity.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-detection-dispatch-controller.mjs"], { stdio: "inherit" });
 
 assert.ok(domProductCollectorScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
 
