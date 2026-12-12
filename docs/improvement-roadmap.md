@@ -57,6 +57,8 @@
 - snapshot内のVariant IDと登録Variant IDが一致する候補は7件。登録Variant IDがsnapshotに見つからない候補は14件。後者のうち9件は登録Variant IDと公式URLを持つが、今回のsnapshot集合には商品が含まれていない。
 - 12:03 JST時点のsnapshot auditは進行可能5・要確認86・停止11。これはその時点のsnapshot鮮度を含む監査結果であり、現在在庫や99件の仮想Checkout成功とは別指標。
 
+**商品コード別棚卸し:** `docs/product-json-coverage-audit-2026-12-12.md`。102 leafすべてを一覧化し、PR #300ブランチpreviewの6/86/10とmain baselineの5/86/11を区別する。
+
 **PR #300:**
 - Z002の公式title / source URL / Variant titleを保存済みsnapshotから補完。登録Variant ID `47712223985904` とsnapshot唯一のVariant IDが一致する。
 - identity resolverとProduct JSON auditで `officialTitle` を厳格照合根拠として使用する。officialTitleが登録され、公式Product JSON titleと一致する場合に限る。
