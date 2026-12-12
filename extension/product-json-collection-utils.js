@@ -140,7 +140,7 @@
         availability: available === true ? "販売可能" : available === false ? "売り切れ" : "不明",
         observedAvailability: observedAvailable === true ? "販売可能" : observedAvailable === false ? "売り切れ" : "不明",
         snapshotFetchedAt: Number(product.snapshotFetchedAt || product.fetchedAt) || null,
-        snapshotAgeMs: Number.isFinite(Number(product.snapshotAgeMs)) ? Number(product.snapshotAgeMs) : null,
+        snapshotAgeMs: product.snapshotAgeMs !== null && product.snapshotAgeMs !== undefined && Number.isFinite(Number(product.snapshotAgeMs)) ? Number(product.snapshotAgeMs) : null,
         snapshotFresh,
         matchReason
       };
