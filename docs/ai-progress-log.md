@@ -1338,3 +1338,12 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Existing in-flight handoff remains Handle/session/generation-bound; preflight verifies result freshness within 5 seconds before using it. No stale response or alternate Variant can pass.
 - Regression coverage: default 404 no retry; explicit 404 one retry; persistent 404 max two; 429 no retry; generation cancellation; in-flight ownership/session/freshness handoff. CI: Validate and Chromium E2E success.
 - Real-world effectiveness not yet measured. Next upload must compare prefetch hits, in-flight handoff, 404 retry counts, Product JSON success rate, and preflight stopped/checkout-ready. The tests did not contact live store/cart/checkout/order/payment/Discord.
+
+
+## 2026-12-12 — P1 conditional HTML polling (PR #291)
+
+- PR #291 merged: d380daddf4cd1ba3752b191690af61488b5e6bcc.
+- Homepage and collection polls use independent ETag / Last-Modified validators. Requests use explicit conditional headers and cache:no-store. On 304, parsed items are reused with refreshed observedAt; no body read, DOMParser, or collect is performed. The 1-second poll cadence, two URL coverage, monitoring window, and MutationObserver path remain unchanged.
+- 200 response validators are stored only after successful parse/collect. ETag values are never logged. New metrics: validatorHeaderSent, responseNotModified, responseEtagPresent, responseLastModifiedPresent, responseContentLengthHeaderBytes, responseContentEncodingClass, responseCacheControlClass, decodedResponseBytes, responseBytesMeasurement.
+- Correction to Dec 12 traffic interpretation: old responseBytes was calculated from response.text() then TextEncoder, so 320.67 MiB is decoded body bytes, not wire transfer. Old logs lack Content-Length / Content-Encoding, so actual network bytes are unknown.
+- Offline tests + Validate + Chromium E2E passed on PR head. Actual server ETag/304 support and body-size savings must be measured on next real monitoring window; no live request was used in tests.
