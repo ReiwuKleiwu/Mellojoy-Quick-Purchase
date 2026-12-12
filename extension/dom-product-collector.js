@@ -9,6 +9,22 @@
     const id = Number(values[0]);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   }
+  function identityTextWithoutActions(scope) {
+    const fallback = String(scope?.innerText || scope?.textContent || "").trim();
+    if (!scope?.cloneNode) return fallback;
+    try {
+      const clone = scope.cloneNode(true);
+      for (const node of clone.querySelectorAll(
+        'button, input[type="submit"], [role="button"], select, form[action*="/cart/add"]'
+      )) node.remove();
+      return String(clone.innerText || clone.textContent || "").trim() || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function stableProductName(productTitle, identityText) {
+    return String(productTitle || identityText || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  }
   function collect(root, pageUrl, metrics, options) {
     const { codeRegex, soldOutRegex, addLabelRegex, visible, buttonText,
       officialImageUrl, expectedOrigin, documentRef, cssEscape } = options;
@@ -84,17 +100,19 @@
       if (cardData) {
         if (metrics) metrics.cardMetadataCacheHits += 1;
       } else {
-        const text = (card.innerText || card.textContent || "").trim();
+        const fullText = (card.innerText || card.textContent || "").trim();
+        const identityText = identityTextWithoutActions(card);
         const titleNode = card.querySelector("h1, h2, h3, [class*=product-title], [class*=card__heading]");
+        const productTitle = String(titleNode?.innerText || titleNode?.textContent ||
+          link.getAttribute("aria-label") || link.innerText || link.textContent ||
+          card?.querySelector("img")?.getAttribute("alt") || "")
+          .replace(/\s+/g, " ").trim().slice(0, 160);
         cardData = {
-          text, codes: [...new Set(text.match(codeRegex) || [])],
-          stock: stockState(card, text, root !== documentRef),
+          text: identityText, codes: [...new Set(identityText.match(codeRegex) || [])],
+          stock: stockState(card, fullText, root !== documentRef),
           imageUrl: officialImageUrl(card?.querySelector("img"), pageUrl),
-          cardName: text.replace(/\s+/g, " ").slice(0, 160),
-          productTitle: String(link.getAttribute("aria-label") || titleNode?.innerText ||
-            titleNode?.textContent || link.innerText || link.textContent ||
-            card?.querySelector("img")?.getAttribute("alt") || "")
-            .replace(/\s+/g, " ").trim().slice(0, 160)
+          cardName: stableProductName(productTitle, identityText),
+          productTitle
         };
         cardDataCache.set(card, cardData);
         if (metrics) metrics.cardMetadataBuildCount += 1;
@@ -115,9 +133,10 @@
       const form = root.querySelector('form[action*="/cart/add"]') || root.querySelector("[data-product-form]");
       const area = form?.closest("section") || form || root.querySelector(".product__info-container") ||
         h1?.closest("section") || h1?.parentElement;
-      const text = area?.innerText || area?.textContent || heading;
-      const codes = [...new Set((heading + " " + text + " " + decodeURIComponent(page.pathname)).match(codeRegex) || [])];
-      const stock = stockState(area, text, root !== documentRef);
+      const fullText = area?.innerText || area?.textContent || heading;
+      const identityText = identityTextWithoutActions(area);
+      const codes = [...new Set((heading + " " + identityText + " " + decodeURIComponent(page.pathname)).match(codeRegex) || [])];
+      const stock = stockState(area, fullText, root !== documentRef);
       const image = root.querySelector('media-gallery img, .product__media img, [class*="product-media"] img, img[src*="cdn.shopify.com"]');
       const imageUrl = officialImageUrl(image, pageUrl), variantLabels = new Map();
       for (const option of form?.querySelectorAll("select option") || []) {
@@ -130,18 +149,18 @@
         for (const code of textLabel.match(codeRegex) || []) variantLabels.set(code, textLabel);
       }
       for (const code of codes) found.set(code, {
-        code, name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
+        code, name: stableProductName(heading, identityText),
         productTitle: String(heading || "").replace(/\s+/g, " ").trim().slice(0, 160),
         url: pageUrl, variantId: parseOfficialVariantId(pageUrl, expectedOrigin), imageUrl,
         variantName: variantLabels.get(code) || "", ...stock, isProductPage: true
       });
       if (!codes.length) found.set("product:" + page.pathname, {
-        code: "", name: (heading + " " + text).replace(/\s+/g, " ").trim().slice(0, 180),
+        code: "", name: stableProductName(heading, identityText),
         url: pageUrl, productTitle: String(heading || "").replace(/\s+/g, " ").trim().slice(0, 160),
         variantId: parseOfficialVariantId(pageUrl, expectedOrigin), imageUrl, ...stock, isProductPage: true
       });
     }
     return [...found.values()];
   }
-  globalThis.MellojoyDomProductCollector = Object.freeze({ collect, parseOfficialVariantId });
+  globalThis.MellojoyDomProductCollector = Object.freeze({ collect, parseOfficialVariantId, identityTextWithoutActions, stableProductName });
 })();
