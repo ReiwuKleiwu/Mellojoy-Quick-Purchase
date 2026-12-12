@@ -1198,3 +1198,13 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - 全store-origin requestはPlaywright route mock。実ショップ、実カート、実Checkout、注文、決済、Discord通信なし。
 - cartAddAttemptGuardはContent Scriptのページ寿命内で保持するin-memory guard。ページ再読み込みを跨いだ永続POST履歴を保証しない。再読み込み後の同一session再配送を追加で扱う場合はBackground側status gateを独立テストする。
 - P1-2の今回の定義（Worker stop/restart + Storage recovery + generation / stale response + duplicate Background message + Content Script duplicate cart-add dispatch防止）は完了。注文確定・決済の自動化は引き続き禁止。
+
+
+## 2026-12-12 — P0-3 diagnostic Artifact upload proof implementation
+
+状態: 専用branchへ実装。PR CI / manual Artifact upload未確認。
+
+- Added `scripts/generate-e2e-diagnostics-artifact.mjs`: local-only Playwright page, blocked external requests, real PNG screenshot, Trace ZIP, file size / signature assertions, SHA-256 manifest. With explicit fixture env only, exits 23 after successful generation to exercise the isolated failure path.
+- Added manual-only `.github/workflows/e2e-diagnostics-artifact-verification.yml`: the fixture step is `continue-on-error`; upload occurs only when its outcome is failure; artifact retention 7 days; final step confirms the fixture failed as expected and the three files exist.
+- Added the non-failing generator run to `.github/workflows/validate.yml` so normal PR CI verifies the bundle itself.
+- P0-3 is deliberately still pending until the manual workflow is run after merge and the downloadable Artifact is inspected. No live store / cart / Checkout / order / payment / Discord requests; no production purchase code changes.
