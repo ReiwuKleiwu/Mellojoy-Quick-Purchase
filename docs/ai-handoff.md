@@ -309,3 +309,12 @@
 - The upload-ready local fixture passed. Main E2E logs show a valid PNG screenshot (15,915 bytes) and Trace ZIP (11,695 bytes), plus SHA-256 manifest generation.
 - The regular E2E was successful, so the real failure-only upload step remained skipped by design.
 - Remaining: run the manual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` and inspect its downloadable Artifact. Do not mark P0-3 complete before that evidence exists.
+
+ 
+## 2026-12-12 — P0-3 failure diagnostic Artifact upload 検証完了 / 次工程へ
+
+- P0-3のmanual workflow Run `48926758692` はsuccess。offline fixture failureを起点にfailure-only uploadが実行され、Artifact `chromium-e2e-diagnostics-fixture-48926758692-1`（ID `16595064777`、23,528 bytes）が実際に作成された。
+- Artifactをdownloadし、外側ZIP、PNG screenshot、Trace ZIP、SHA-256 manifestの整合性を検証済み。PNG 15,915 bytes、Trace ZIP 18,815 bytes。詳細hashは `docs/ai-progress-log.md` の実測記録を参照。
+- **P0-3「失敗時診断アーティファクトのアップロード経路」は完了。** Artifact保持期限は2026-12-19T03:44:59Z。
+- 次は統合ロードマップの次優先項目へ進む。P0-3を再開するのは、CIでupload失敗・破損・欠落など新しい証拠が出た場合のみ。
+- 安全境界: offline fixtureのみ。実ショップ / cart / Checkout / order / payment / Discord通信なし。注文確定・決済自動化なし。

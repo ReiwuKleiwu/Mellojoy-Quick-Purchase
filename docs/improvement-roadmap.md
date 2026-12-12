@@ -640,13 +640,13 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - PR #274は依頼どおり未マージのままOpen維持（PR #275の統合版に置き換わった旧試行）。P1-2はこのfixture / E2E範囲で完了。`cartAddAttemptGuard`はContent Scriptのページ寿命内のin-memory guardであり、ページ再読み込みを跨ぐ永続的なPOST履歴を保証するものではない。再読み込み後の再配送を対象にする場合は別途Background側session status gateのテストを追加する。
 
 
-## 2026-12-12 — P0-3 failure diagnostic Artifact upload verification (実行待ち)
+## 2026-12-12 — P0-3 failure diagnostic Artifact upload verification (実測完了)
 
 - 新しいmanual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` を追加。通常のChromium E2Eを失敗させず、別workflow内のoffline Playwright fixtureだけを意図的にexit 23で失敗させる。
 - fixtureは外部通信を拒否したローカルHTMLだけを使い、実PNG screenshot・Playwright Trace ZIP・SHA-256 manifestを生成する。fixture stepはcontinue-on-errorとし、`steps.fixture.outcome == 'failure'` のときだけArtifactをuploadする。
 - Artifact名はrun ID / attemptを含み、保存期間は7日。通常のValidate / Chromium E2E / Package Extension workflowや購入処理には影響しない。
 - Validateにもupload-ready bundle生成テストを追加し、PNG / ZIP signature・file size・manifestをPR CIで確認する。
-- **P0-3はまだ完了扱いにしない。** PR merge後にmanual workflowを1回実行し、ActionsのArtifact一覧に出現した実Artifactを取得・内容・サイズ確認するまで未完了。通常E2Eを強制失敗させずにfailure-only upload pathを検証する。
+- [x] manual-only workflowをdispatchし、failure-only upload経路で生成された実Artifactを取得・内容・サイズ・SHA-256まで検証（Run `48926758692`）。
 - 安全境界: live shop / cart / Checkout / order / payment / Discord requestなし。注文確定・決済の自動化なし。
 
 
@@ -656,4 +656,18 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - PR Run #2449 / `48924676709`: Validate / Chromium E2E success; Package Extension skipped by pull_request condition.
 - Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension all success.
 - The new upload-ready bundle test passed in push, PR, and main Chromium E2E jobs. Main E2E logs recorded screenshot `failure-page-01.png` 15,915 bytes (SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` 11,695 bytes (SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). The fixture also writes `artifact-manifest.json`.
-- Ordinary E2E passed, so its failure-only upload step was correctly skipped. The dedicated manual workflow has not yet been dispatched; downloadable Artifact verification and P0-3 closure remain pending.
+- Ordinary E2Eではfailure-only uploadがskipされることを確認。別のmanual workflowでoffline fixtureだけを意図的に失敗させ、実Artifactのupload / download / integrityを検証済み。
+
+ 
+## 2026-12-12 — P0-3 failure diagnostic Artifact upload 実測完了
+
+- PR #279で追加したmanual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` をmainからdispatch。
+- Workflow Run: `48926758692`（workflow ID `450662237`）、job `150479036137`。結論 `success`。
+- offline diagnostic fixture生成・意図的なfixture failure、failure-only Artifact upload、failure path assertionの全てsuccess。通常のChromium E2Eを失敗させず、独立fixture内だけでfailureを発生させた。
+- Artifact: `chromium-e2e-diagnostics-fixture-48926758692-1`、artifact ID `16595064777`、23,528 bytes。作成 `2026-12-12T03:45:00Z`、期限 `2026-12-19T03:44:59Z`。GitHub API digest `sha256:adab00a6b9a47f3e4677d3132476c9c39d23a71519fa057daf96e85aeade1c59`。
+- 実ダウンロードZIPのtestzip()はNone。内容は `artifact-manifest.json` / `failure-page-01.png` / `trace.zip`。
+- PNG: 15,915 bytes、SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`。manifestと一致し、PNG signature valid。offline fixture画面を目視確認。
+- Trace ZIP: 18,815 bytes、SHA-256 `5aec19e3da30d74b4643d19527aafbbaf28c306a400751776caf294a36e76d78`。manifestと一致し、ZIP signature / testzip() valid。
+- manifest SHA-256: `5d25c2ebe717c4b77baefbd6ca9fc7692893f66c39b70c4d34e9e446a0ea00`。
+- 結論: P0-3「失敗時診断アーティファクトのアップロード経路」はGitHub Actions実行・実Artifact取得・内部ファイル整合性確認まで完了。保持期間は7日。
+- 安全境界: 外部通信を遮断したoffline fixtureのみ。実ショップ / cart / Checkout / order / payment / Discord通信なし。注文確定・決済の自動化なし。

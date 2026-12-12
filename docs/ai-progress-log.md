@@ -1202,12 +1202,12 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 
 ## 2026-12-12 — P0-3 diagnostic Artifact upload proof implementation
 
-状態: 専用branchへ実装。PR CI / manual Artifact upload未確認。
+状態: PR #279 main反映済み。manual workflow dispatch・実Artifact download・内部整合性検査まで完了。
 
 - Added `scripts/generate-e2e-diagnostics-artifact.mjs`: local-only Playwright page, blocked external requests, real PNG screenshot, Trace ZIP, file size / signature assertions, SHA-256 manifest. With explicit fixture env only, exits 23 after successful generation to exercise the isolated failure path.
 - Added manual-only `.github/workflows/e2e-diagnostics-artifact-verification.yml`: the fixture step is `continue-on-error`; upload occurs only when its outcome is failure; artifact retention 7 days; final step confirms the fixture failed as expected and the three files exist.
 - Added the non-failing generator run to `.github/workflows/validate.yml` so normal PR CI verifies the bundle itself.
-- P0-3 is deliberately still pending until the manual workflow is run after merge and the downloadable Artifact is inspected. No live store / cart / Checkout / order / payment / Discord requests; no production purchase code changes.
+- 当時はmanual workflow実行・Artifact検査待ち。後続の2026-12-12実測記録で完了に更新。No live store / cart / Checkout / order / payment / Discord requests; no production purchase code changes.
 
 
 ## 2026-12-12 — PR #279 merged / CI verified
@@ -1217,4 +1217,32 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - PR Run #2449 / `48924676709`: Validate / Chromium E2E success; Package Extension skipped as expected.
 - Main Run #2450 / `48924863641`: Validate / Chromium E2E / Package Extension success.
 - `Offline Playwright diagnostic artifact fixture: PASS`; main E2E produced `failure-page-01.png` (15,915 bytes, SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`) and `trace.zip` (11,695 bytes, SHA-256 `2f45fedc851a87fad330690465a3430199e766a085a6daf38cef69bb2e2cd1f2`). Manifest is generated with both file hashes.
-- The main E2E passed; its failure-only upload was skipped as intended. Manual workflow run and downloadable Artifact inspection remain outstanding. P0-3 is not yet complete.
+- 通常main E2Eではfailure-only uploadがskipされることを確認。manual workflowによる実Artifact検査は後続の「P0-3 failure diagnostic Artifact upload 実測完了」記録を参照。
+
+ 
+## 2026-12-12 — P0-3 failure diagnostic Artifact upload 実測完了
+
+担当: ChatGPT  
+状態: GitHub Actions manual workflow成功。実Artifactをdownloadし、ZIP / PNG / Trace / manifestの整合性確認済み。
+
+### GitHub Actions実行
+- Workflow: `.github/workflows/e2e-diagnostics-artifact-verification.yml`（workflow ID `450662237`）。
+- Run ID `48926758692`、job ID `150479036137`、結論 `success`。
+- offline diagnostic fixtureを意図的に失敗させるstep、failure-only upload step、failure path assertionがすべてsuccess。通常E2Eジョブは変更・失敗させていない。
+
+### 実Artifact
+- Artifact名: `chromium-e2e-diagnostics-fixture-48926758692-1`。
+- Artifact ID: `16595064777`、size: `23,528 bytes`。
+- Created: `2026-12-12T03:45:00Z`。Expires: `2026-12-19T03:44:59Z`（7日保持）。
+- GitHub API digest: `sha256:adab00a6b9a47f3e4677d3132476c9c39d23a71519fa057daf96e85aeade1c59`。
+- ダウンロードした外側ZIPは破損なし。内部ファイルはmanifest / screenshot / traceの3点。
+
+### 内部ファイル検査
+- `failure-page-01.png`: 15,915 bytes。PNG signature valid。SHA-256 `b9cc66e6f855be795a9eafc5d522606056d08653b9618ef34947426e0c891327`。manifestと実ファイル一致。offline fixture画面を目視確認。
+- `trace.zip`: 18,815 bytes。ZIP signature / archive integrity valid。SHA-256 `5aec19e3da30d74b4643d19527aafbbaf28c306a400751776caf294a36e76d78`。manifestと実ファイル一致。
+- `artifact-manifest.json`: SHA-256 `5d25c2ebe717c4b77baefbd6ca9fc7692893f66c39b70c4d34e9e446a0ea00`。
+
+### 判定
+- P0-3「失敗時診断アーティファクトのアップロード経路」は、実際のGitHub Actions failure-only条件、Artifact生成・upload、download、内部ファイル検査まで実証できたため完了。
+- 実行対象は外部通信を遮断したoffline Playwright fixtureのみ。実ショップ・cart・Checkout・order・payment・Discord通信なし。注文確定・決済自動化なし。
+- Artifactは2026-12-19 03:44:59 UTCに期限切れ予定。必要なら期限前にGitHub Actionsから再取得する。
