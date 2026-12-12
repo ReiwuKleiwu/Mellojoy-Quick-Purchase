@@ -28,13 +28,18 @@
 | P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 旧PR #174は追加差分監査済み・クローズ。重複コード等の追加取り込み不要 |
 | P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
+| P0 | 全商品Product JSON収集Alarmの実行・復旧 | 12/12ログでscheduled状態が予定時刻11:55 JST経過後も継続。収集開始ログなし | Alarm発火・Service Worker起動・予定時刻超過時の状態遷移を可視化。期限内の遅延復旧と期限後expiredをテスト。未実行をcompleted扱いしない |
+| P0 | Product JSON監査と保存済みsnapshotの統合 | 監査102/102件not-found・publishedProductCount=0の一方、snapshot exportには9商品 | collection status / collectedHandles / snapshotsの時系列整合を修正。部分収集snapshotを監査へ反映し、未取得と未公開を分離する回帰テスト |
+| P1 | 購入前照合とProduct JSON取得の共有 | 12/12はB002のpreflightでHTTP 404・HTML fallback後も商品ID未確認で停止。後続にB002を含む9 snapshotを保存 | canonical handle・fresh snapshot・in-flight requestの共有を検証。遅れて取得した情報で過去の停止判断を遡及解除しない |
+| P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、合計約320.7MiB。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
+| P1 | DOM検知metadataの署名安定化 | 商品カードnameに「追加」「追加済み」等のUI文言が混入。merged-detectionは4/13/14件を繰り返しchanged扱い | cardNameから操作UIを除外し、商品同一性署名を商品名・Handle・Variant・在庫情報に分離。UIボタン状態変化で全候補を再dispatchしないテスト
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | Windows環境 E2E（GitHub-hosted Windows + Playwright Chromium） | Run #5 success／Service Worker起動〜Checkout遷移のmock E2E確認済み | PR #270をSquash Merge済み。実Google Chrome本体での拡張機能実行ではなく、Windows runner上のPlaywright Chromiumで検証。必要ならSelf-hosted実機確認を別途実施 |
-| P1 | Service Worker restart / recovery E2E | 着手可能（P1-1 mock E2E成功後） | worker termination/restart、Storage復旧、generation ownership、二重実行防止をoffline fixtureで検証。実ショップ通信は禁止 |
+| P1 | Service Worker restart / recovery E2E | 完了（PR #275〜#277 main反映・CI成功） | SW stop/restart・Storage復旧・generation stale response・重複runtime message・Content Script cart-add one-shotをoffline fixtureで確認。ページreload跨ぎの永続POST履歴は保証外 |
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
-| P1 | キャッシュヒット計測の検証 | 12/11 CSV（3,757行・124列）で新計測列を確認。DOM cache hitは両カウンター0 | DOM解析数とmetadata生成数は一致。平均的な再利用対象がなかった可能性を含め、現時点でcache不具合とは断定しない |
-| P1 | Product JSON画像情報欠落の調査 | PR #223 main反映（v0.1.9）。相対URL正規化・形式分類を実装 | 12/11のraw形式は未確定。v0.1.9実利用ログでraw format / hostとnormalized / sanitized / stored件数を確認 |
+| P1 | キャッシュヒット計測の検証 | 12/12も733計測行でlink / metadata cache hitとも0。各回14 link解析・14 metadata build | WeakMapはcollect呼出し内限定。複数リンクを持たないカード構造なら0は自然だが、poll間の再解析削減は未達。安定識別子ベースの不変metadata cacheを評価 |
+| P1 | Product JSON画像情報欠落の調査 | 12/12実利用ログで9商品分のraw→normalized→sanitized→storedが全件一致・featured image保存確認 | 9/9で画像件数6〜12、Shopify CDN・protocol-relative URL。現時点で画像欠落の再現なし。回帰テスト維持 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
@@ -671,3 +676,28 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - manifest SHA-256: `5d25c2ebe717c4b77baefbd6ca9fc7692893f66c39b70c4d34e9e446a0ea00`。
 - 結論: P0-3「失敗時診断アーティファクトのアップロード経路」はGitHub Actions実行・実Artifact取得・内部ファイル整合性確認まで完了。保持期間は7日。
 - 安全境界: 外部通信を遮断したoffline fixtureのみ。実ショップ / cart / Checkout / order / payment / Discord通信なし。注文確定・決済の自動化なし。
+
+
+## 2026-12-12 — 実利用ログ詳細分析（11:55〜12:03 JST）
+
+対象: commit `22c735ef0bed337c1d2a2868447c42321811ab5a` で追加されたFull Backup / Performance JSON・CSV / Product JSON catalog audit JSON・CSV / Product JSON snapshots。詳細は `docs/runtime-log-analysis-2026-12-12.md`。
+
+### 確認できた事実
+- Performance JSONは1,460 records。記録範囲は2026-12-12 11:55:01〜12:03:18 JST（約8分17秒）。12:03:18以降〜12:10の記録はなく、監視窓全体の完了・停止挙動は評価できない。
+- Full Backup時点（12:03:27 JST）でProduct JSON collection statusは `scheduled` のまま。予定時刻は11:55 JST、updatedAtも予約時刻のまま。通信ログ100件内に全商品収集の開始・終了記録がない。Alarm未発火または処理開始に至らなかった可能性が高いが、ブラウザー側Alarm履歴はログにないため原因は未確定。
+- Catalog auditはcatalog 113件（親series 11件を除く候補102件）すべて「要確認 / not-found」、publishedProductCount=0、collectionComplete=false。一方snapshot exportは9商品・9 versionで、A039/A040/B002/Z001/Z002/Z060-2/Z072-12/Z079/Z089の公式JSONが保存されている。監査入力がsnapshotを取り込めていない。Popup監査コードのcollectedHandlesフィルターと収集状態の時系列を重点調査する。
+- Purchase flowは1回、status=stopped。優先候補B002のavailable=trueを確認できず停止。productJsonRequestCount=3、retry=0、productJsonTotalMs=2,543ms、prefetchHit=0、inFlightHandoff=0、batchCount=0、cartAddStatus=0。カート追加POSTなし。B002のProduct JSON 200 snapshotは購入停止後の12:00:52 JSTに保存されており、取得タイミングが間に合っていない。
+- 初回Product JSON系はHTTP 404が8件（snapshot 6、fetch 2）。A040のHTML fallbackも404、B002はHTML 200だがproductIdAvailable=false。後続のimage-auditは9商品すべてHTTP 200、保存確認true。
+- Z079のsnapshotでは選択slot Z079-3のVariant ID `50408637661424` はavailable=false。Z079-4 `50408637694192` はtrue。ユーザー選択のZ079-3を自動でZ079-4へ切り替えず、停止条件を維持する。
+- 画像は9/9商品でraw / normalized / sanitized / storedの件数が一致（6〜12枚）、featured imageも9/9保存。protocol-relativeのShopify CDN URL。今回のログでは画像保存欠落は再現していない。
+- HTML監視は `poll-html` 326件（151.51 MiB）と `page-comparison-poll` 327件（169.16 MiB）、計653件・約320.67 MiB。fetch時間medianは約824〜832ms、p95は約858〜868ms。2ページを別々に取得しているため、同一URL重複と断定はしないが、転送量削減が必要。
+- DOM metrics 733行でlink cache hit / metadata cache hitはともに0。merged-detectionは744行、changedCountは4/13/14件が反復。cardNameはcard.innerText全体を採用し、ボタン等のUI文言を含むため、署名の不安定化要因になり得る。
+
+### 優先アクション
+1. P0: collection Alarmの発火・実行・期限切れを時系列で記録し、SW休止・再起動時の回復をmockで検証。
+2. P0: catalog auditが保存済み9 snapshotを受け取れなかった原因を特定。未収集・未公開・部分収集・保存済みを別状態にする。
+3. P1: preflightとsnapshot collectorのcanonical handle / in-flight / fresh snapshot共有を検証。古い・別Variant・曖昧な情報は必ず停止。
+4. P1: 2ページのHTML通信量、DOM再解析、検知再dispatchを減らす。サイト側のアクセス制限や待機列を回避せず、監視窓・ユーザー指定の監視間隔を守る。
+5. P1: DOMカード名から購入ボタン等のUI文言を分離し、商品同一性署名を安定化。
+
+安全判定: このログのpurchase flowはカート追加前に停止し、cart-add POSTは0。注文送信・決済なし。保存済み在庫は取得時点の観測であり、現在在庫を保証しない。
