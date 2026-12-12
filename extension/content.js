@@ -1094,9 +1094,10 @@
       let responseStatus = 0;
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
+        const conditionalRequest = pollingHttpCache.buildRequest(collectionUrl, "text/html");
         const response = await fetch(collectionUrl, {
           method: "GET", credentials: "same-origin", cache: "no-cache",
-          headers: { Accept: "text/html" }, signal: controller.signal
+          headers: conditionalRequest.headers, signal: controller.signal
         });
         if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
@@ -1107,7 +1108,19 @@
           policyError.stopPolling = true;
           throw policyError;
         }
+        if (response.status === 304) {
+          const cacheMetrics = pollingHttpCache.responseMetrics(response, conditionalRequest.validatorHeaderSent, 0);
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "page-comparison-poll", pageType: "collection", pageUrl: collectionUrl,
+            status: 304, fetchMs: performance.now() - startedAt, parseMs: 0, collectMs: 0,
+            responseBytes: 0, totalCount: null, observedAt: Date.now(),
+            notModified: true, ...cacheMetrics
+          }}).catch(() => {});
+          collectionPollState.onSuccess(startedAtEpoch);
+          return;
+        }
         if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
+        pollingHttpCache.rememberResponse(collectionUrl, response);
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - startedAt;
@@ -1126,7 +1139,10 @@
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
           collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
-          totalCount: items.length, pageUrl: collectionUrl
+          totalCount: items.length, pageUrl: collectionUrl,
+          ...pollingHttpCache.responseMetrics(
+            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+          )
         }, observedAt);
         if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);
         chrome.runtime.sendMessage({
@@ -1135,7 +1151,10 @@
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
             collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
-            totalCount: items.length, observedAt
+            totalCount: items.length, observedAt,
+            ...pollingHttpCache.responseMetrics(
+              response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+            )
           }
         }).catch(() => {});
         collectionPollState.onSuccess(startedAtEpoch);
