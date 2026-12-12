@@ -141,6 +141,8 @@ jobs:
         run: npm run test:service-worker-recovery
       - name: Test P1-2 Background purchase result generation and duplicate guards
         run: npm run test:background-purchase-result-guards
+      - name: Test P1-2 Content Script cart-add POST generation and duplicate guard
+        run: npm run test:content-cart-add-attempt-guard
       - name: Test Checkout queue and access-challenge diagnostics
         run: node scripts/test-checkout-queue-diagnostics.mjs
       - name: Test early Checkout progress observer
