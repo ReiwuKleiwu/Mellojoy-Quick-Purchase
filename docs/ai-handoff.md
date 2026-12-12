@@ -9,7 +9,7 @@
 
 - PR #300: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/300。branch `fix/z002-official-title-identity`、base main `b423144135b523dc5a98a329c0b2b14b8552c69f`。
 - 保存済みProduct JSON snapshotから、Z002の公式商品名・公式商品URL（観測されたvariant queryを含む）・Variant名をカタログへ補完。Variant ID `47712223985904` はsnapshotの唯一のVariant IDと一致。
-- Purchase identity resolverとProduct JSON auditの両方で、カタログの `officialTitle` を厳格な商品名照合根拠に追加。類似度判定・短い名前の無条件許可は追加していない。
+- Purchase identity resolver・Product JSON audit・cart validatorの3か所で、カタログの `officialTitle` を厳格な商品名照合根拠に追加。類似度判定・短い名前の無条件許可は追加していない。
 - 113件Playwright fixtureは登録済みofficialTitleがある場合にその値を使用。Z002は公式商品名・商品コード・登録Variant IDの一致を確認し、Z002-1とZ019-2は公式商品名等の根拠が不足するため `product-title-mismatch` で停止する回帰assertを追加。
 - 公式snapshotの在庫値は履歴として扱い、現在在庫の根拠にしない。Z002を含め `enabledForPurchase: false` は維持。実サイトへのカート・Checkout・注文・決済通信は行わない。
 - 商品コード別102件のsnapshot照合表: `docs/product-json-coverage-audit-2026-12-12.md`。PR #300ブランチpreviewは6進行可能・86要確認・10停止。main baselineの5/86/11とは区別する。
