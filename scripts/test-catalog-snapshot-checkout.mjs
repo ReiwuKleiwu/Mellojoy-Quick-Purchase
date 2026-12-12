@@ -134,8 +134,9 @@ assert.equal(identity.resolveProductVariant(sample, sampleProduct, Number(sample
   "variant-id-mismatch");
 assert.equal(identity.resolveProductVariant({ ...sample, code: "Z999-1" }, sampleProduct, sample.variantId, sampleHandle).status,
   "failed");
-assert.equal(identity.resolveProductVariant({ ...sample, name: "完全に別の商品名" }, sampleProduct, sample.variantId, sampleHandle).reasonCode,
-  "product-title-mismatch");
+assert.equal(identity.resolveProductVariant({
+  ...sample, name: "完全に別の商品名", parentName: "", officialTitle: "完全に別の商品名", productTitleAliases: []
+}, sampleProduct, sample.variantId, sampleHandle).reasonCode, "product-title-mismatch");
 assert.equal(identity.resolveProductVariant({ ...sample, registeredProductUrl: "https://www.mellojoyjapan.com/products/wrong-handle" },
   sampleProduct, sample.variantId, sampleHandle).reasonCode, "registered-product-url-mismatch");
 
