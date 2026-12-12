@@ -184,6 +184,8 @@ jobs:
         run: npm ci
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
+      - name: Test P1-2 Chromium MV3 Service Worker stop and Storage recovery
+        run: xvfb-run -a npm run test:service-worker-browser-restart
       - name: Test Playwright E2E failure classification
         run: npm run test:e2e-failure-classifier
       - name: Test Playwright E2E failure diagnostics
