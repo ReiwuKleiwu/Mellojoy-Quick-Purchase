@@ -61,7 +61,7 @@
 
 **PR #300:**
 - Z002の公式title / source URL / Variant titleを保存済みsnapshotから補完。登録Variant ID `47712223985904` とsnapshot唯一のVariant IDが一致する。
-- identity resolverとProduct JSON auditで `officialTitle` を厳格照合根拠として使用する。officialTitleが登録され、公式Product JSON titleと一致する場合に限る。
+- identity resolver・Product JSON audit・cart validatorで `officialTitle` を厳格照合根拠として使用する。officialTitleが登録され、公式Product JSON title／cart titleと一致する場合に限る。officialTitleがない短い名前は引き続き停止。
 - Z002-1 / Z019-2は短い登録名以外の独立した公式商品名・Variant ID根拠が不足するため停止を維持する。
 - `enabledForPurchase: false` は維持。snapshotの在庫値を現在在庫として扱わない。
 
