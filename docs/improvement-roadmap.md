@@ -31,7 +31,7 @@
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
-| P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、合計約320.7MiB。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
+| P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、decoded response body合計約320.7MiB（wire bytesではない）。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
 | P1 | DOM検知metadataの署名安定化 | 商品カードnameに「追加」「追加済み」等のUI文言が混入。merged-detectionは4/13/14件を繰り返しchanged扱い | cardNameから操作UIを除外し、商品同一性署名を商品名・Handle・Variant・在庫情報に分離。UIボタン状態変化で全候補を再dispatchしないテスト
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | Windows環境 E2E（GitHub-hosted Windows + Playwright Chromium） | Run #5 success／Service Worker起動〜Checkout遷移のmock E2E確認済み | PR #270をSquash Merge済み。実Google Chrome本体での拡張機能実行ではなく、Windows runner上のPlaywright Chromiumで検証。必要ならSelf-hosted実機確認を別途実施 |
@@ -690,7 +690,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 初回Product JSON系はHTTP 404が8件（snapshot 6、fetch 2）。A040のHTML fallbackも404、B002はHTML 200だがproductIdAvailable=false。後続のimage-auditは9商品すべてHTTP 200、保存確認true。
 - Z079のsnapshotでは選択slot Z079-3のVariant ID `50408637661424` はavailable=false。Z079-4 `50408637694192` はtrue。ユーザー選択のZ079-3を自動でZ079-4へ切り替えず、停止条件を維持する。
 - 画像は9/9商品でraw / normalized / sanitized / storedの件数が一致（6〜12枚）、featured imageも9/9保存。protocol-relativeのShopify CDN URL。今回のログでは画像保存欠落は再現していない。
-- HTML監視は `poll-html` 326件（151.51 MiB）と `page-comparison-poll` 327件（169.16 MiB）、計653件・約320.67 MiB。fetch時間medianは約824〜832ms、p95は約858〜868ms。2ページを別々に取得しているため、同一URL重複と断定はしないが、転送量削減が必要。
+- HTML監視は `poll-html` 326件（151.51 MiB）と `page-comparison-poll` 327件（169.16 MiB）、計653件・decoded body bytes約320.67 MiB（wire bytesではない。Content-Length / Content-Encoding未記録）。fetch時間medianは約824〜832ms、p95は約858〜868ms。2ページを別々に取得しているため、同一URL重複と断定はしないが、転送量削減が必要。
 - DOM metrics 733行でlink cache hit / metadata cache hitはともに0。merged-detectionは744行、changedCountは4/13/14件が反復。cardNameはcard.innerText全体を採用し、ボタン等のUI文言を含むため、署名の不安定化要因になり得る。
 
 ### 優先アクション
