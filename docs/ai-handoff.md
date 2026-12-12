@@ -382,3 +382,15 @@
 - Detection signature prefers productTitle and retains code, URL, stock state, page type, image and variantName. UI label-only changes no longer trigger a changed signature; real stock-state changes remain significant.
 - Offline tests + Validate + Chromium E2E passed. Next real-use log must compare changedCount / duplicateSuppressedCount to confirm reduction; Dec 12's 4/13/14 pattern was only a plausible symptom.
 - P1 #4 conditional HTML polling is code-complete; actual server ETag/304 support and response savings still need next monitoring-window evidence. P0 alarm actual physical-PC run and P0 snapshot audit actual 9-item re-export also remain pending.
+
+## 2026-12-12 — 全102商品Checkout仮想検証・Windows Chrome診断の整理
+
+- 対象PR: [#295](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/295)（全102商品・全在庫あり仮想Checkoutシミュレーション）。mainへの反映はCI確認後。
+- 正式ロードマップのP1 Windows E2E条件はPR #270 / Run #5（run ID `48918837701`）で完了済み。Windows Server 2025上でPlaywright Chromium 143によりManifest V3 Service Worker起動、商品照合、カート検証、Checkout遷移までmock E2E成功。Google Chrome stable 158は検出したが、このRunの拡張機能テスト実行エンジンではない。
+- 別のGoogle Chrome stable 158実行Run #48918017150はService Worker未登録で失敗。Artifactの`service-worker-startup.json`ではChrome 158.0.8127.108、manifest読込成功、Service Worker 0件、`chrome://extensions/`に「This setting is managed by your administrator」の表示を確認。拡張機能自体がChromeにロードされていないため、Backgroundコード実行後のService Worker障害とは区別する。管理ポリシーが原因候補だが、具体的なpolicy名は未確認。P1-1の成功済みChromium gateを未完了へ戻さない。
+- Snapshot export `review-upload/mellojoy-product-json-snapshots-2026-12-12.json` は12:03:35 JST、9商品・9 versions。従来のaudit JSONは11:50:42 JST生成で、Snapshot exportより約12分53秒古い。したがってpublishedProductCount=0の旧audit結果は、最新9件を取り込んだ後の監査結果ではない。
+- PR #286の実装どおり、Popupは保存済みsnapshotを`prepareAuditProducts`経由で監査する。PR #295の新規offline testは実際の`prepareAuditProducts` / `auditCatalog`を最新snapshot exportに対して実行し、102候補・公開Product JSON 9件・登録Variant ID一致7候補・未解決97候補を確認。5分超の過去snapshotを現在在庫として扱わない。実PCで拡張機能を更新／再読込した後のPopup再exportは別途未確認。
+- カタログの不足項目は102 leaf候補中、Variant ID未登録81、公式商品URL未登録87、officialTitle未登録87。最新9 snapshotのVariant IDに含まれない登録IDは14候補（そのうち9候補は登録Variant IDと公式URLを持つがsnapshot未収録）。これらの数は重複する分類。
+- PR #295の仮想シミュレーションは、合成ID・合成URL・合成title aliasをテスト実行中のメモリだけで生成。公式カタログ、Variant mapping、Storageへ書き込まない。全102候補のstrict identity照合、在庫あり、3商品単位34グループ、102 cart itemsのread-back validation、34 Checkout route assertionsがPASS。注文確定・決済・live store requestは0。
+- PR #295 Run #48943019513（push）: Validate success / Chromium E2E success / Package Extension success。PR Run #48943023443: Validate success / Chromium E2E success / Package Extension skipped（PR workflow条件）。仮想テストのNode logic-only elapsedは16.902496ms（0.016902秒）。ネットワーク、ブラウザ描画、Shopify順番待ち、Checkoutサーバー処理を含まないため、実際の検知→Checkout所要時間として扱わない。
+- 次: PR #295の差分最終確認後Squash Merge。実PCでの9 snapshot Popup再exportは別途確認事項。実時間計測では検知、Product JSON取得、Variant照合、cart POST、cart read-back、Checkout navigationの各区間をブラウザE2Eで測り、logic-only値と分離する。注文確定・決済は自動化しない。
