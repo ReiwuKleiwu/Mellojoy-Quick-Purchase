@@ -51,7 +51,7 @@ const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").tr
 const byCode = new Map(catalog.map(item => [String(item.code || "").toUpperCase(), item]));
 const candidates = catalog.filter(item => {
   const code = String(item.code || "").toUpperCase();
-  return /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/.test(code) && !parentCodes.has(code);
+  return /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) && !parentCodes.has(code);
 });
 assert.equal(candidates.length, 102, "all 102 purchasable leaf catalog entries must be included");
 const candidateSelectionMs = performance.now() - candidateStartedAt;
