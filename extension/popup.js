@@ -873,20 +873,27 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
   button.disabled = true;
   status.textContent = "保存済みProduct JSONと正式カタログを照合しています…";
   try {
-    const [{ productJsonSnapshots = [], variantMappings = [] , productJsonCollectionStatus = {} }, response] = await Promise.all([
-      chrome.storage.local.get(["productJsonSnapshots", "variantMappings", "productJsonCollectionStatus"]),
+    const [{ productJsonSnapshots = [], variantMappings = [] , productJsonCollectionStatus = {}, productJsonCollectionScheduledDate = "" }, response] = await Promise.all([
+      chrome.storage.local.get(["productJsonSnapshots", "variantMappings", "productJsonCollectionStatus", "productJsonCollectionScheduledDate"]),
       fetch(chrome.runtime.getURL("catalog.json"))
     ]);
     if (!response.ok) throw new Error("正式カタログを読み込めませんでした");
     const catalog = await response.json();
-    const currentHandles = Array.isArray(productJsonCollectionStatus.collectedHandles) ? new Set(productJsonCollectionStatus.collectedHandles) : null;
-    const products = productJsonSnapshots.flatMap(entry => {
-      if (currentHandles && !currentHandles.has(entry.handle)) return [];
-      const latest = Array.isArray(entry.versions) ? entry.versions.at(-1) : null;
-      return latest ? [{ ...latest, handle: entry.handle || latest.handle }] : [];
+    // 保存済みsnapshotは全取得元（全商品収集・購入前確認など）から監査する。
+    // collectedHandlesは今回の一括収集対象だけを示すため、空配列を全snapshot除外条件に使わない。
+    const auditNow = Date.now();
+    const products = MellojoyProductJsonCollectionUtils.prepareAuditProducts(productJsonSnapshots, {
+      now: auditNow, maxAgeMs: 5 * 60 * 1000
     });
-    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, productJsonCollectionStatus.productsFetched, variantMappings, {
-      collectionComplete: productJsonCollectionStatus.complete === true
+    const todayJst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(auditNow));
+    const collectionComplete = productJsonCollectionStatus.state === "completed" &&
+      productJsonCollectionStatus.complete === true && productJsonCollectionScheduledDate === todayJst;
+    const fetchedCount = Math.max(
+      Number(productJsonCollectionStatus.productsFetched) || 0,
+      products.length
+    );
+    const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, fetchedCount, variantMappings, {
+      collectionComplete
     });
     await chrome.storage.local.set({ productJsonCatalogAudit: audit });
     const s = audit.summary;

@@ -35,6 +35,7 @@ const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
+const productJsonCollectionUtils = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
@@ -209,6 +210,13 @@ assert.ok(productJsonAlarmUtils.includes("function decideRecovery") &&
   "Product JSON収集Alarmの欠落・期限切れ・キャンセル・重複起動をfixtureで検証すること");
 execFileSync(process.execPath, ["scripts/test-product-json-collection-alarm.mjs"], { stdio: "inherit" });
 
+assert.ok(productJsonCollectionUtils.includes("function prepareAuditProducts") &&
+  popupScript.includes("MellojoyProductJsonCollectionUtils.prepareAuditProducts") &&
+  !popupScript.includes("currentHandles && !currentHandles.has(entry.handle)") &&
+  popupScript.includes("Math.max(") &&
+  popupScript.includes('productJsonCollectionScheduledDate === todayJst') &&
+  popupScript.includes("maxAgeMs: 5 * 60 * 1000"),
+  "監査はcollectedHandlesが空でも保存snapshotを含め、同日完了状態とsnapshot鮮度を分けて判定すること");
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
   background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
