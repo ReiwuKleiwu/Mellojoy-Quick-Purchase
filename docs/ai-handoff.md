@@ -397,7 +397,8 @@
 
 ### 2026-12-12 — Mock browser E2E timing capture added
 - PR #295 now prints the existing successful Playwright Chromium E2E timing fields instead of only asserting that they exist.
-- Single selected synthetic fixture: detection→Checkout page arrival **124ms (0.124s)**; detection→first Product JSON start 16ms; Product JSON wall 6.7ms; pre-cart-ready 12.6ms; cart-add request 4ms; Checkout request→page arrival 48ms.
-- After Checkout page arrival, the isolated mock queue waited 1,502.7ms; Checkout request→ready was 1,552ms. Queue wait is separate from detection→Checkout page arrival.
-- A035 404→bounded retry→HTML fallback: detection→Checkout page arrival **509ms (0.509s)**.
+- Repeated mock Chromium E2E runs: Run #2597 measured single-item detection→Checkout page arrival **124ms (0.124s)**; final-head Run #2600 measured **138ms (0.138s)**. This gives a mock-run range of 124–138ms, not a live-site guarantee.
+- Final-head Run #2600 breakdown: detection→first Product JSON start 17ms; Product JSON wall 6.7ms; pre-cart-ready 12ms; cart-add request 5.1ms; Checkout preparation 0ms; Checkout request→page arrival 53ms; total detection→Checkout page arrival 138ms.
+- After Checkout page arrival, the isolated mock queue waited 1,503ms; Checkout request→ready was 1,557ms. Queue wait is separate from detection→Checkout page arrival.
+- A035 404→bounded retry→HTML fallback: Run #2597 measured detection→Checkout page arrival **509ms (0.509s)**; final-head Run #2600 measured **516ms (0.516s)**.
 - These are Playwright Chromium browser E2E values against fully intercepted/mock store routes, not live Mellojoy latency. They demonstrate timing instrumentation and mocked-flow behavior; do not treat them as a production guarantee or as a 102-item single-cart timing.
