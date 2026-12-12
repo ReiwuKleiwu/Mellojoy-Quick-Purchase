@@ -1388,3 +1388,19 @@ PR: [#295](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/295)
 - 既存のWindows Chromium E2E成功Run #5（48918837701）と、Google Chrome stable 158で拡張機能未ロードとなったRun #48918017150を区別。後者のArtifactにはChrome管理者ポリシー表示があるが、具体的policy名は未確認。
 - 実PCで拡張機能を更新／再読込した後のPopup audit再exportは未確認。
 - 注文確定・決済は自動化しない。
+
+### 2026-12-12 — Mock browser E2E Checkout timing output
+
+PR #295 extends `scripts/test-chromium-e2e.mjs` to print already-recorded timing metrics and explicitly assert detection→Checkout page arrival time.
+
+Latest measured mock Chromium E2E values:
+- One selected synthetic fixture: detection→Checkout page arrival **124ms / 0.124s**.
+- Detection→first Product JSON start: 16ms.
+- Product JSON wall: 6.7ms.
+- Pre-cart-add ready: 12.6ms.
+- Cart-add request: 4ms.
+- Checkout request→page arrival: 48ms.
+- A035 Product JSON 404→one retry→HTML fallback→Checkout page arrival: **509ms / 0.509s**.
+- Simulated queue after Checkout page arrival: 1,502.7ms; Checkout request→ready: 1,552ms.
+
+The browser E2E uses Playwright Chromium and fully mocked/intercepted store endpoints. No live store, order, or payment request was made. Queue time is reported separately and is not included in the 124ms page-arrival figure. The 102-item synthetic all-in-stock test remains an offline logic simulation split into 34 carts; it is not a single 102-item purchase.
