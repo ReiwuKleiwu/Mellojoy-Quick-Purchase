@@ -1140,3 +1140,37 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 2. P1-2 Service Worker termination/restartとpersisted-state recoveryのfixture設計へ進む。
 3. generation ownership・旧応答破棄・duplicate action preventionを独立検証。
 4. production purchase code / Storage schema変更は必要性を証明するテストが先。offline mock onlyを維持。
+
+
+## 2026-12-12 — P1-2 Service Worker recovery fixture / PR #272 merged
+
+担当: ChatGPT  
+状態: PR #272 Squash Merge済み。最初のStorage復旧・stale session・二重claim fixtureをmainへ反映。
+
+### 先行PR
+- PR #271: roadmap / handoff / progress record update。PR CI success後Squash Merge。Merge commit `0b44929919845685032a7615af06d55d386e45b0`。
+- PR #270 Windows-hosted E2E gateを前提にP1-2へ着手。
+
+### PR #272 実装
+- PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/272
+- Branch: `test/p1-2-service-worker-recovery-fixtures`
+- Head: `d2b27e7c8dbe43104868edc5ebbafc40274299ec`
+- Squash Merge commit: `8c1f6d1a55d4d6b8562bad044e02a85a78f1fa52`
+- Added `scripts/test-service-worker-recovery.mjs`.
+- Added package script `test:service-worker-recovery`.
+- Added explicit Validate workflow step: “Test P1-2 Service Worker restart and Storage recovery”.
+- Validate script asserts the fixture remains wired to the MV3 manifest / Background session-store loading.
+
+### 検証結果
+- PR Run #2385 / run ID `48919653019`: Validate success、Chromium E2E success、Package Extension skipped（pull_request条件）。
+- Push Run #2384 / run ID `48919647654`: Validate / Chromium E2E / Package Extension success。
+- Fixture: shared mock persistent Storageを維持し、VM worker globals・queue・storeを破棄して再生成。purchaseSession / enabled / dailyConfirmedDate復旧、旧session response rejection、同時preflight claimのmutatorが1回だけ実行されることを確認。
+- Existing `test-monitor-network-cancellation.mjs`: generation invalidation、Abort、旧世代の遅延成功応答破棄、遅延失敗の非加算、新世代応答の受理を既にfixture検証。
+- Existing `test-purchase-session-queue.mjs`: purchaseSession single-writer queue / stale-session guardを既存fixtureで検証。
+- 今回はproduction code / Storage schema / catalog / Variant mapping / purchase behaviorを変更していない。
+
+### 限界・次の作業
+- 今回のWorker restartはStorageを共有したVM runtime再生成。実ChromeのService Workerを強制終了し、再起動イベントから復旧するbrowser E2Eではない。
+- P1-2は未完了。次はPlaywright ChromiumでMV3 workerを明示停止→event/messageでwake→Storage recoveryを検証する。
+- 続けてBackground message boundaryで旧generation response / duplicate messageを再現し、二重処理・cart-add dispatchが0回であることをmockで検証する。
+- 実ショップ・実カート・Checkout・注文・決済・Discord通信なし。注文確定・決済は自動化しない。

@@ -265,3 +265,15 @@
 - Log confirms Manifest V3 Service Worker and popup startup; product JSON bridge / Content Script; Product / Variant identity; A035 404 HTML fallback; strict stop before cart add on mismatches; cart verification; checkout preparation and navigation; simulated queue measurement; timeout / duplicate navigation guards. Order submission and payment requests: none.
 - Scope remains offline mock only. No live store, real cart / Checkout, order, payment, or Discord traffic.
 - P1-1 Windows-hosted mock E2E gate is satisfied. P1-2 may now begin: isolate Service Worker termination/restart, persisted Storage recovery, generation ownership, and duplicate-action prevention fixtures. Preserve production purchase flow and all safety boundaries; no order/payment automation.
+
+
+## 2026-12-12 — P1-2 first recovery fixture merged
+
+- Latest main after PR #272: `8c1f6d1a55d4d6b8562bad044e02a85a78f1fa52`.
+- PR #272: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/272 — Squash Merged after PR Run #2385 success (Validate / Chromium E2E; Package Extension skipped as expected for pull_request). Push Run #2384 passed Validate / Chromium E2E / Package Extension.
+- Added `scripts/test-service-worker-recovery.mjs`, package script `test:service-worker-recovery`, and a dedicated Validate workflow step.
+- The mock retains persistent Storage while recreating VM worker globals, queue, and store. It checks recovery of `purchaseSession`, `enabled`, and `dailyConfirmedDate`; rejects an old-session update after a newer session is persisted; and proves concurrent preflight-to-cart state claims allow exactly one mutator to run.
+- Existing `test-monitor-network-cancellation.mjs` independently covers generation invalidation / abort / delayed stale response discard / fresh response acceptance. Existing purchase-session queue fixture covers single-writer serialization.
+- Important limitation: this is a worker-runtime recreation fixture over a mock Storage adapter, not yet a browser-driven forced Service Worker termination/restart test. Do not mark P1-2 complete.
+- Next: add a Playwright Chromium extension test that explicitly stops the MV3 worker, wakes it through a registered event/message, and verifies state recovery; then test stale generation / duplicate message replay through the real Background message boundary with mocked Chrome APIs and assert no duplicate cart-add dispatch.
+- Keep mock-only routing. No real store/cart/Checkout/order/payment/Discord requests. Do not automate order submission or payment. No production code or Storage schema change without a failing fixture proving necessity.
