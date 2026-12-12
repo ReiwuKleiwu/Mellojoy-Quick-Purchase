@@ -8,7 +8,7 @@
     if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate?.status === "コード不一致") return result("failed", "invalid-code", "商品コードが不正です");
     if (!product || !Array.isArray(product.variants) || !product.variants.length) return result("failed", "missing-variants", "バリエーション情報を確認できません");
     const actualTitle = normalize(product.title);
-    const expectedTitles = [candidate.name, candidate.parentName, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
+    const expectedTitles = [candidate.name, candidate.parentName, candidate.officialTitle, ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
       .map(normalize).filter(title => title.length >= 4);
     if (!actualTitle || !expectedTitles.some(title => actualTitle === title || actualTitle.includes(title))) {
       return result("failed", "product-title-mismatch", "登録商品名または親シリーズ名の全文を公式商品名で確認できません");
