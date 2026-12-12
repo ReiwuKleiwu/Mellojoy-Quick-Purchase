@@ -191,11 +191,11 @@ try {
 
     activeFixture = { product, variantId };
     activeCart = [];
+    const productResponse = await page.goto(productUrl, { waitUntil: "domcontentloaded" });
+    assert.equal(productResponse.status(), 200);
     const cartAddStarted = performance.now();
     row.cartAddStartedMs = cartAddStarted;
     row.cartAddStartedAt = new Date().toISOString();
-    const productResponse = await page.goto(productUrl, { waitUntil: "domcontentloaded" });
-    assert.equal(productResponse.status(), 200);
     const addResult = await page.evaluate(async item => {
       const response = await fetch("/cart/add.js", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(item)
