@@ -1,5 +1,6 @@
 importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
+importScripts("product-json-collection-alarm-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
@@ -431,11 +432,13 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
   await chrome.alarms.clear("mellojoy-minute-check");
   if (current.enabled) await scheduleDailyStart(true);
+  await reconcileProductJsonCollectionAlarm("extension-installed");
 });
 chrome.runtime.onStartup.addListener(async () => {
   await sanitizeStoredCheckoutProgressDiagnostics();
   await chrome.alarms.clear("mellojoy-minute-check");
   await scheduleDailyStart(true);
+  await reconcileProductJsonCollectionAlarm("browser-startup");
 });
 let communicationLogQueue = Promise.resolve();
 let pageComparisonMetricQueue = Promise.resolve();
@@ -1558,11 +1561,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (clock >= "12:10:00") return { ok: false, reason: "本日の収集時間は終了しています" };
       if (clock < "11:55:00") {
         const when = nextJapanStartEpoch();
-        await chrome.alarms.create(PRODUCT_JSON_COLLECTION_ALARM, { when });
         await chrome.storage.local.set({
           productJsonCollectionScheduledDate: today,
           productJsonCollectionStatus: { state: "scheduled", scheduledAt: Date.now(), scheduledFor: when, updatedAt: Date.now() }
         });
+        await chrome.alarms.create(PRODUCT_JSON_COLLECTION_ALARM, { when });
         return { ok: true, scheduled: true };
       }
       await chrome.storage.local.set({ productJsonCollectionScheduledDate: today });
@@ -1578,14 +1581,74 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+async function reconcileProductJsonCollectionAlarm(trigger) {
+  const state = await chrome.storage.local.get([
+    "productJsonCollectionScheduledDate", "productJsonCollectionStatus"
+  ]);
+  const status = state.productJsonCollectionStatus || {};
+  const alarm = await chrome.alarms.get(PRODUCT_JSON_COLLECTION_ALARM);
+  const decision = globalThis.MellojoyProductJsonCollectionAlarmUtils.decideRecovery({
+    scheduledDate: state.productJsonCollectionScheduledDate,
+    today: japanDate(),
+    clock: japanClock(),
+    state: status.state,
+    scheduledFor: status.scheduledFor,
+    now: Date.now(),
+    alarmExists: Boolean(alarm)
+  });
+  addPerformanceMetric({
+    source: "product-json-collection-alarm-recovery",
+    trigger, action: decision.action, reason: decision.reason,
+    scheduledState: status.state || "none",
+    scheduledFor: Number.isFinite(Number(status.scheduledFor)) ? Number(status.scheduledFor) : null,
+    alarmExists: Boolean(alarm)
+  }).catch(() => {});
+
+  if (decision.action === "none") return decision;
+  if (decision.action === "clear-stale" || decision.action === "expire") {
+    await chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM);
+    await chrome.storage.local.set({
+      productJsonCollectionScheduledDate: "",
+      productJsonCollectionStatus: {
+        ...status, state: "expired", complete: false,
+        error: decision.reason === "scheduled-date-mismatch"
+          ? "予約日が本日ではないため収集を開始しませんでした"
+          : "本日の収集時間外または予約情報不足のため開始しませんでした",
+        recoveryAt: Date.now(), recoveryTrigger: trigger, recoveryReason: decision.reason,
+        updatedAt: Date.now()
+      }
+    });
+    addCommunicationLog({
+      direction: "収集", message: "Product JSON収集Alarmを期限切れとして整理: " + decision.reason
+    }).catch(() => {});
+    return decision;
+  }
+  if (decision.action === "ensure-alarm") {
+    await chrome.alarms.create(PRODUCT_JSON_COLLECTION_ALARM, { when: decision.when });
+    await setProductJsonCollectionStatus({
+      recoveryAt: Date.now(), recoveryTrigger: trigger,
+      recoveryReason: decision.reason, scheduledFor: decision.when
+    });
+    addCommunicationLog({
+      direction: "収集", message: "Product JSON収集Alarmを再設定: " + decision.reason
+    }).catch(() => {});
+    return decision;
+  }
+  if (decision.action === "run-now") {
+    await chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM);
+    await setProductJsonCollectionStatus({
+      recoveryAt: Date.now(), recoveryTrigger: trigger, recoveryReason: decision.reason
+    });
+    addCommunicationLog({
+      direction: "収集", message: "Product JSON収集Alarmの未実行を検知し、監視時間内のため復旧実行"
+    }).catch(() => {});
+    return await runProductJsonCollection();
+  }
+  return decision;
+}
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== PRODUCT_JSON_COLLECTION_ALARM) return;
-  const state = await chrome.storage.local.get("productJsonCollectionScheduledDate");
-  if (state.productJsonCollectionScheduledDate !== japanDate() || japanClock() >= "12:10:00") {
-    await setProductJsonCollectionStatus({ state: "expired", error: "本日の収集時間外のため開始しませんでした" });
-    return;
-  }
-  await runProductJsonCollection();
+  await reconcileProductJsonCollectionAlarm("alarm-fired");
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
