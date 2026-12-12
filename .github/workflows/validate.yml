@@ -194,6 +194,8 @@ jobs:
         run: npm run test:e2e-failure-classifier
       - name: Test Playwright E2E failure diagnostics
         run: node scripts/test-e2e-diagnostics.mjs
+      - name: Test upload-ready Playwright diagnostic artifact bundle
+        run: node scripts/generate-e2e-diagnostics-artifact.mjs
       - name: Run Chromium extension E2E
         env:
           PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics

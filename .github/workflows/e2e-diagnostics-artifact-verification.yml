@@ -1,0 +1,48 @@
+name: Verify Playwright E2E failure diagnostic artifact upload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic-artifact:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked development dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Generate offline diagnostics and simulate an isolated fixture failure
+        id: fixture
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics-artifact
+          E2E_DIAGNOSTICS_FIXTURE_FORCE_FAILURE: "1"
+        run: node scripts/generate-e2e-diagnostics-artifact.mjs
+      - name: Upload diagnostics through the failure-only path
+        if: steps.fixture.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: chromium-e2e-diagnostics-fixture-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mellojoy-e2e-diagnostics-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Confirm the isolated failure path was exercised
+        if: always()
+        run: |
+          if [ "${{ steps.fixture.outcome }}" != "failure" ]; then
+            echo "Expected the isolated fixture to fail after writing diagnostics."
+            exit 1
+          fi
+          test -s "${{ runner.temp }}/mellojoy-e2e-diagnostics-artifact/failure-page-01.png"
+          test -s "${{ runner.temp }}/mellojoy-e2e-diagnostics-artifact/trace.zip"
+          test -s "${{ runner.temp }}/mellojoy-e2e-diagnostics-artifact/artifact-manifest.json"
+          echo "Failure-only artifact upload path prepared successfully."

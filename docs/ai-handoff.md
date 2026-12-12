@@ -291,3 +291,12 @@
 - Safety: all store-origin traffic is Playwright route-mocked. No live shop, cart, Checkout, order, payment, or Discord traffic. Do not automate final order submission or payment.
 - Scope caveat: Content Script cartAddAttemptGuard is in-memory for the lifetime of that Content Script page. It is not a persistent POST ledger across page reloads. If reload/re-delivery becomes a target, separately test and strengthen the Background session-status gate before claiming cross-reload exactly-once behavior.
 - P1-2 sequence is complete for the defined browser/Background/Content Script fixtures. Next roadmap work should move to the next priority item, not reopen P1-2 unless new evidence appears.
+
+
+## 2026-12-12 — Next task: P0-3 diagnostic Artifact upload proof
+
+- Branch: `test/e2e-diagnostics-artifact-upload-20261212`.
+- Added an isolated manual workflow that intentionally fails only its offline diagnostic fixture after generating a real PNG screenshot, Playwright Trace ZIP, and SHA-256 manifest. The failure is contained with `continue-on-error`; upload runs only when that fixture step outcome is failure.
+- Added the artifact bundle generator to the normal Validate job in non-failing mode.
+- Remaining user-facing gate: after PR merge, dispatch `.github/workflows/e2e-diagnostics-artifact-verification.yml` once and inspect the uploaded artifact. P0-3 must remain pending until the artifact is actually listed and its contents / size are verified.
+- No live shop, cart, Checkout, order, payment, or Discord traffic. No purchase flow changes.
