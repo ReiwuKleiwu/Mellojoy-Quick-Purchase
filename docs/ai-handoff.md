@@ -309,3 +309,12 @@
 - The upload-ready local fixture passed. Main E2E logs show a valid PNG screenshot (15,915 bytes) and Trace ZIP (11,695 bytes), plus SHA-256 manifest generation.
 - The regular E2E was successful, so the real failure-only upload step remained skipped by design.
 - Remaining: run the manual-only workflow `.github/workflows/e2e-diagnostics-artifact-verification.yml` and inspect its downloadable Artifact. Do not mark P0-3 complete before that evidence exists.
+
+
+## 2026-12-12 — P0-3 manual Artifact upload and contents verified
+
+- Manual workflow Run `48926758692` (workflow_dispatch) completed successfully: isolated fixture failure was contained, the failure-only upload step succeeded, and the final assertion confirmed the intended failure path.
+- Downloaded Artifact `chromium-e2e-diagnostics-fixture-48926758692-1`, 23,528 bytes; archive SHA-256 `adab00a6b9a47f3e4677d3132476c9c39d23a71519fa057daf96e85aeade1c59`.
+- Inspected `artifact-manifest.json`, PNG screenshot (15,915 bytes, valid PNG signature, manifest SHA-256 match), and Trace ZIP (18,815 bytes, valid ZIP signature, manifest SHA-256 match). Nested trace archive opens and contains trace/network/screenshot/source resources. Manifest states `externalRequestsAllowed: false`; screenshot is the local offline diagnostic fixture.
+- Run `48926530497` was a second successful manual dispatch; Run `48926758692` is the artifact inspected for closure evidence.
+- P0-3 failure-only upload path and actual downloadable Artifact inspection are complete. No live shop/cart/Checkout/order/payment/Discord requests; no purchase flow changes.
