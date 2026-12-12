@@ -1358,3 +1358,33 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - Keep fullText for stockState, including enabled add-button and sold-out labels. Detection signature prefers productTitle and still includes product code, URL, state, page type, image, and variantName.
 - Regression tests: action UI excluded from identity text; action label-only changes produce same signature; stock-state changes produce different signature. Validate and Chromium E2E success.
 - Real-use effectiveness remains pending; compare next log's merged-detection changedCount, duplicateSuppressedCount, and DOM scan metrics.
+
+## 2026-12-12 — PR #295 全102商品・全在庫ありCheckoutシミュレーション
+
+担当: ChatGPT  
+PR: [#295](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/295)  
+作業ブランチ: `test/full-catalog-checkout-simulation-20261212`  
+最終確認head: `09daa8f173877813eaeeeb686b6a40d221e1b715`
+
+### 実施内容
+- `scripts/test-full-catalog-checkout-simulation.mjs`を追加し、`npm run test:full-catalog-checkout`を追加。Validate workflowから実行するよう`scripts/validate.mjs`へ組み込んだ。
+- 実際の`prepareAuditProducts` / `auditCatalog`で最新Snapshot exportを監査。Snapshot exportは12:03:35 JST（9商品・9 versions）、旧audit exportは11:50:42 JSTで約12分53秒先行していた。
+- Snapshot auditは102候補・公開Product JSON 9件・登録Variant ID一致7候補・未解決97候補を返した。
+- 102 leaf候補に対し、テスト内限定の合成公式title alias / URL / Variant IDを構築。既存登録Variant IDがある候補はそのIDをfixtureで使用し、未登録候補にはメモリ内だけのsynthetic IDを使用。商品台帳・Variant mapping・Storageへ保存しない。
+- production identity resolverで102/102照合成功、available=trueを確認。3商品単位34グループに分け、payload生成、cart read-back validation 102件、Checkout route assertion 34件が成功。
+- Variant ID不一致1件、cart内容／数量不一致2件のfail-closed回帰チェックも成功。
+- 最終注文・決済0件、live store request 0件。
+
+### CI
+- 初回headでは候補抽出正規表現のエスケープ不備を検出（0件抽出）。修正後、短い商品名の候補（Z002）でsynthetic title aliasが不足する問題も検出。fixture内だけに完全なsynthetic aliasを追加し、公式catalogは変更していない。
+- 最終head `09daa8f173877813eaeeeb686b6a40d221e1b715`:
+  - Push Run #2589 / run ID `48943019513`: Validate success、Chromium E2E success、Package Extension success。
+  - PR Run / run ID `48943023443`: Validate success、Chromium E2E success、Package Extension skipped（PR event条件）。
+- 新テストのNode logic-only時間: snapshot audit 8.755ms、候補抽出0.097ms、fixture構築0.367ms、identity照合5.555ms、cart payload 0.370ms、cart validation 1.634ms、Checkout route assertion 0.062ms、合計16.902ms（0.016902秒）。
+- この値はオフラインのロジック処理時間のみ。ネットワーク、ブラウザ描画、Shopify queue、サーバーCheckout時間を含まず、実利用の検知→Checkout時間ではない。
+
+### 変更範囲・未確認
+- 変更はテストスクリプト、package script、Validateへのテスト接続のみ。実行時購入ロジック、商品カタログ、Variant mapping、Storage schemaは変更していない。
+- 既存のWindows Chromium E2E成功Run #5（48918837701）と、Google Chrome stable 158で拡張機能未ロードとなったRun #48918017150を区別。後者のArtifactにはChrome管理者ポリシー表示があるが、具体的policy名は未確認。
+- 実PCで拡張機能を更新／再読込した後のPopup audit再exportは未確認。
+- 注文確定・決済は自動化しない。
