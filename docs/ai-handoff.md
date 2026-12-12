@@ -277,3 +277,17 @@
 - Important limitation: this is a worker-runtime recreation fixture over a mock Storage adapter, not yet a browser-driven forced Service Worker termination/restart test. Do not mark P1-2 complete.
 - Next: add a Playwright Chromium extension test that explicitly stops the MV3 worker, wakes it through a registered event/message, and verifies state recovery; then test stale generation / duplicate message replay through the real Background message boundary with mocked Chrome APIs and assert no duplicate cart-add dispatch.
 - Keep mock-only routing. No real store/cart/Checkout/order/payment/Discord requests. Do not automate order submission or payment. No production code or Storage schema change without a failing fixture proving necessity.
+
+
+## 2026-12-12 — Latest handoff: P1-2 completed
+
+- Main after PR #277: 8178001810e314900449b06346bbc91f04ace86b.
+- PR #275 merged: 30daff67fb9bc79e499dd0ed2af3b706efbb5bd5. Chrome internals Stop / Start visibly observed STOPPED -> RUNNING; persisted chrome.storage.local enabled / dailyConfirmedDate / purchaseSession recovered.
+- PR #276 merged: 92a267c66c4444174928e44552b95cd7a27b2951. Actual Background PURCHASE_RESULT branch fixture rejects stale sessionId and startedAt, and concurrent duplicate cart-added messages cause one state transition and one cart navigation.
+- PR #277 merged: 8178001810e314900449b06346bbc91f04ace86b. Content Script now claims one cart-add POST per purchase session generation after assertPurchaseGeneration. Duplicate and ambiguous-response retries are blocked. Duplicate invocation returns silently so it cannot overwrite the first attempt with a stopped result.
+- PR #277 Push Run 48922981560: Validate / Chromium E2E / Package Extension success. PR Run 48922986384: Validate success.
+- Chromium E2E output explicitly reports Service Worker stop/restart + Storage recovery PASS and Chromium extension E2E PASS. Initial and A035 cart-add POSTs were validated against the local mocked cart before Checkout. No order submission or payment request.
+- PR #274 remains Open / unmerged per user request. It is the earlier superseded attempt; do not merge it.
+- Safety: all store-origin traffic is Playwright route-mocked. No live shop, cart, Checkout, order, payment, or Discord traffic. Do not automate final order submission or payment.
+- Scope caveat: Content Script cartAddAttemptGuard is in-memory for the lifetime of that Content Script page. It is not a persistent POST ledger across page reloads. If reload/re-delivery becomes a target, separately test and strengthen the Background session-status gate before claiming cross-reload exactly-once behavior.
+- P1-2 sequence is complete for the defined browser/Background/Content Script fixtures. Next roadmap work should move to the next priority item, not reopen P1-2 unless new evidence appears.
