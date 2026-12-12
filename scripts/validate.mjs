@@ -35,6 +35,7 @@ const purchaseDecisionUtils = fs.readFileSync("extension/purchase-decision-utils
 const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
+const productJsonCollectionUtils = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
