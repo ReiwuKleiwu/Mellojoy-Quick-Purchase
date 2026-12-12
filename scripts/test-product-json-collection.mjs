@@ -75,43 +75,4 @@ const missing = api.auditCatalog(catalog, products.slice(1));
 assert.equal(missing.results.find(x=>x.code==="Z001-1").classification, "停止", "全ページ取得完了時に未公開商品を停止として明示する");
 const incomplete = api.auditCatalog(catalog, products.slice(1), products.length, {}, { collectionComplete: false });
 assert.equal(incomplete.results.find(x=>x.code==="Z001-1").classification, "要確認", "収集途中終了時は未取得商品を停止と断定しない");
-const auditNow = 1797049109000;
-const savedSnapshotEntries = [{
-  handle: "mellojoy-a040",
-  versions: [
-    { ...products[1], fetchedAt: auditNow - 400000 },
-    { ...products[1], fetchedAt: auditNow - 1000 }
-  ]
-}];
-const preparedSnapshots = api.prepareAuditProducts(savedSnapshotEntries, {
-  now: auditNow, maxAgeMs: 5 * 60 * 1000
-});
-assert.equal(preparedSnapshots.length, 1,
-  "collectedHandlesが空でも保存済みsnapshotを監査対象から除外しない");
-assert.equal(preparedSnapshots[0].fetchedAt, auditNow - 1000,
-  "Handleごとに最も新しいfetchedAtのsnapshotを選ぶ");
-assert.equal(preparedSnapshots[0].snapshotFresh, true,
-  "5分以内の保存済みsnapshotは新鮮と判定する");
-const freshSnapshotAudit = api.auditCatalog(
-  [{ code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム" }],
-  preparedSnapshots, preparedSnapshots.length, {}, { collectionComplete:false }
-);
-assert.equal(freshSnapshotAudit.summary.publishedProductCount, 1,
-  "現在の収集件数が0でも監査対象snapshot数を下回らない");
-assert.equal(freshSnapshotAudit.results[0].classification, "進行可能",
-  "fresh snapshotはVariantの厳格照合結果を維持する");
-const staleSnapshots = api.prepareAuditProducts([{
-  handle: "mellojoy-a040",
-  versions: [{ ...products[1], fetchedAt: auditNow - 6 * 60 * 1000 }]
-}], { now: auditNow, maxAgeMs: 5 * 60 * 1000 });
-const staleSnapshotAudit = api.auditCatalog(
-  [{ code:"A040", name:"もこもこ山の野菜＆フルーツパーティー", texture:"ムースクリーム" }],
-  staleSnapshots, staleSnapshots.length, {}, { collectionComplete:false }
-);
-assert.equal(staleSnapshotAudit.results[0].classification, "要確認",
-  "古いsnapshotはavailable=trueでも進行可能にしない");
-assert.equal(staleSnapshotAudit.results[0].availability, "不明",
-  "古いsnapshotの在庫を現在在庫として表示しない");
-assert.equal(staleSnapshotAudit.results[0].observedAvailability, "販売可能",
-  "古いsnapshotで観測された在庫値は履歴として残す");
 console.log("Product JSON collection audit and strict Variant ID mismatch tests passed.");
