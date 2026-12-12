@@ -12,6 +12,7 @@
 - Purchase identity resolverとProduct JSON auditの両方で、カタログの `officialTitle` を厳格な商品名照合根拠に追加。類似度判定・短い名前の無条件許可は追加していない。
 - 113件Playwright fixtureは登録済みofficialTitleがある場合にその値を使用。Z002は公式商品名・商品コード・登録Variant IDの一致を確認し、Z002-1とZ019-2は公式商品名等の根拠が不足するため `product-title-mismatch` で停止する回帰assertを追加。
 - 公式snapshotの在庫値は履歴として扱い、現在在庫の根拠にしない。Z002を含め `enabledForPurchase: false` は維持。実サイトへのカート・Checkout・注文・決済通信は行わない。
+- 商品コード別102件のsnapshot照合表: `docs/product-json-coverage-audit-2026-12-12.md`。PR #300ブランチpreviewは6進行可能・86要確認・10停止。main baselineの5/86/11とは区別する。
 - CIとPR reviewが完了するまでmain反映・マージ済みとは扱わない。
 
 ## 2026-12-12 — PR #298 全113レコード仮想Checkout検証（main反映済み）
