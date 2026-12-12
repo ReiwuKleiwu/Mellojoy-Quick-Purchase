@@ -5,6 +5,14 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 2026-12-12 Windows Chrome E2E cloud execution update
+
+- PC-free path added on branch `test/github-hosted-windows-chrome-e2e`: `.github/workflows/github-hosted-windows-chrome-e2e.yml` uses GitHub-hosted `windows-latest`, verifies installed Google Chrome stable, and runs the existing mock-only Playwright E2E.
+- Manual-only `workflow_dispatch`; no PR/push execution or recurring runner cost. It does not require the user's PC, local runner process, or local Chrome installation.
+- Existing `.github/workflows/self-hosted-chromium-e2e.yml` is retained as an optional physical-PC validation path, not a blocker for cloud Windows validation.
+- First GitHub-hosted Windows run is pending merge and manual dispatch. A passing Ubuntu Chromium run is not counted as Windows Chrome evidence.
+- Safety unchanged: only local Playwright fixtures, zero order submissions, no live Mellojoy cart / Checkout / order / payment requests.
+
 ## 2026-12-12 Playwright E2E diagnostics current status
 
 ### Main / latest CI
