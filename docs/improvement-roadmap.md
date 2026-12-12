@@ -32,7 +32,7 @@
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
-| P1 | DOM検知metadataの署名安定化 | 商品カードnameに「追加」「追加済み」等のUI文言が混入。merged-detectionは4/13/14件を繰り返しchanged扱い | cardNameから操作UIを除外し、商品同一性署名を商品名・Handle・Variant・在庫情報に分離。UIボタン状態変化で全候補を再dispatchしないテスト
+| P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
 | P1 | Windows環境 E2E（GitHub-hosted Windows + Playwright Chromium） | Run #5 success／Service Worker起動〜Checkout遷移のmock E2E確認済み | PR #270をSquash Merge済み。実Google Chrome本体での拡張機能実行ではなく、Windows runner上のPlaywright Chromiumで検証。必要ならSelf-hosted実機確認を別途実施 |
 | P1 | Service Worker restart / recovery E2E | 完了（PR #275〜#277 main反映・CI成功） | SW stop/restart・Storage復旧・generation stale response・重複runtime message・Content Script cart-add one-shotをoffline fixtureで確認。ページreload跨ぎの永続POST履歴は保証外 |
@@ -746,3 +746,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Important correction: Dec 12 responseBytes (151.51 + 169.16 = 320.67 MiB) was measured from response.text() via TextEncoder, i.e. decoded response body size, not actual wire transfer bytes. Content-Length / Content-Encoding were not captured in the old logs, so do not claim 320.67 MiB of network transfer.
 - Offline tests cover validator lifecycle, 304 handling, cached item timestamp refresh, and metric labels. PR head 832f813bbadebeed6fe2e2defda70eed2363c5d6: Validate and Chromium E2E passed.
 - Real store behavior remains unverified until next daily run shows whether the server provides ETag/Last-Modified and returns 304. If absent, the poll remains correct but this optimization yields no response-body savings.
+
+
+### 2026-12-12 P1 DOM product identity / dispatch signature stabilization
+
+- PR #293 merged: bbd4f678dc248ae75b2a942712df6848960eae16.
+- DOM collector now clones the card/product info area and removes buttons, submit inputs, role=button controls, selects, and cart/add forms before deriving identity text. Product title node is preferred; action-stripped text is only fallback.
+- Stock-state evaluation continues to use the original full visible text and enabled add-button state, so availability evidence is not lost.
+- Product-page name now uses the heading/stable identity text rather than concatenating the entire form and controls.
+- Detection signature prefers productTitle over name while retaining product code, URL, stock state, page type, image URL and variantName. Button label changes alone do not create a new product signature; real stock state changes still do.
+- Offline tests prove action-control text removal, stable product name fallback, no signature change for add/add-added text, and signature change for stock state. Validate and Chromium E2E passed.
+- Real-use verification pending: next performance export should compare merged-detection changedCount / duplicateSuppressedCount, DOM scan counts, and product/state changes. Dec 12's repeated 4/13/14 changedCount was a plausible UI-text signature source, not proven as the only cause.
