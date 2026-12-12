@@ -1510,4 +1510,4 @@ Branch: `fix/z002-official-title-identity`
 - 類似度しきい値の導入、SKU不一致の許容、Variant ID fallback、購入対象ONへの変更は行っていない。
 - テストはCIのoffline/mock fixtureのみ。live cart / Checkout / order / payment requestは行わない。
 - PR #300のCI結果、Squash Merge、main反映後の再実行は未確認。
-- 次は97 unresolvedをコード別に分類し、snapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
+- main baselineの97 unresolvedを、PR #300 branch previewでは96 unresolvedへ更新見込み。次はsnapshotに存在するがcatalogにないofficialTitle/URL/Variant mappingと、snapshot未取得の候補を分離する。
