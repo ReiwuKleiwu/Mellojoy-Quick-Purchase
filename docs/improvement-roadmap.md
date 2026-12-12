@@ -30,7 +30,7 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 購入前照合とProduct JSON取得の共有 | 12/12はB002のpreflightでHTTP 404・HTML fallback後も商品ID未確認で停止。後続にB002を含む9 snapshotを保存 | canonical handle・fresh snapshot・in-flight requestの共有を検証。遅れて取得した情報で過去の停止判断を遡及解除しない |
+| P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | 8分17秒でpoll-html 326件 + collection poll 327件、合計約320.7MiB。merged-detection 744件 | 2ページのフルHTML再取得を計測・最適化。ETag/304対応可否、差分取得、不要な再dispatchをmock/実測で比較。監視窓と1秒要件は維持 |
 | P1 | DOM検知metadataの署名安定化 | 商品カードnameに「追加」「追加済み」等のUI文言が混入。merged-detectionは4/13/14件を繰り返しchanged扱い | cardNameから操作UIを除外し、商品同一性署名を商品名・Handle・Variant・在庫情報に分離。UIボタン状態変化で全候補を再dispatchしないテスト
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
@@ -724,3 +724,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Snapshot freshness: 5-minute audit window. Older/missing/future-dated snapshots preserve identity evidence and historical observed availability, but current availability becomes 不明 and classification becomes 要確認; old available=true cannot be labeled 進行可能.
 - Tests cover empty-handle-list inclusion, newest version selection, snapshot count fallback, fresh match, and stale inventory downgrade. Validate and Chromium E2E passed.
 - Real user Popup/export against the 9 existing snapshots remains pending after updating/reloading the extension. Do not mark those 9 live records as re-audited until a new export confirms it.
+
+
+### 2026-12-12 P1 preflight / Product JSON snapshot handoff
+
+- PR #288 merged:  f00648236ef494d061b58df6c22b6affa9ef72bd.
+- Dec 12 B002 chronology: first-seen at 12:00:18.945 JST; Product JSON .js returned 404 at 12:00:21.904; HTML fallback returned 200 but could not establish Product ID; preflight safely stopped at 12:00:22.508; a later snapshot attempt succeeded after the stop.
+- Shared read-only fetch helper now accepts an explicit retryableStatuses opt-in. Default 404 behavior remains no-retry; only official Product JSON .js snapshot and preflight GETs opt in to one retry after 350ms (maximum two attempts total). 429 remains non-retryable.
+- Existing Handle + generation + session-bound in-flight handoff remains intact, including five-second inventory freshness check. A completed but stale request is rejected; no fallback to another Variant.
+- Tests prove default 404 no retry, explicit 404 one retry, persistent 404 stops after two attempts, 429 no retry, generation cancellation, and selective in-flight handoff.
+- PR head c71cb0903619c47697959a4856bc812f030233f2: Validate success, Chromium E2E success, Package skipped as expected.
+- Real-use proof pending: inspect next performance export for productJsonRetryCount, productJsonPrefetchHitCount, productJsonInFlightHandoffCount, Product JSON HTTP statuses, and purchase-flow result. Do not claim a real B002 retry recovered until observed.
