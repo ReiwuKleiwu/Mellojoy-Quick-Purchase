@@ -30,8 +30,8 @@ assert.equal(decide({ ...base, clock: "11:55:00", alarmExists: false }).action, 
   "開始時刻を過ぎてAlarmがなければ監視窓内で回復実行する");
 assert.equal(decide({ ...base, clock: "12:09:59", alarmExists: true }).action, "run-now",
   "Alarmが残っていても予定時刻を過ぎた起動時は一度だけ回復実行する");
-assert.equal(decide({ ...base, clock: "11:55:00", scheduledFor: base.now + 1000 }).action, "none",
-  "予定時刻より前に誤って即時実行しない");
+assert.equal(decide({ ...base, clock: "11:55:00", scheduledFor: base.now + 1000 }).action, "ensure-alarm",
+  "予定時刻より前に誤って即時実行せず、未来のAlarmを維持する");
 assert.equal(decide({ ...base, clock: "11:54:59", scheduledFor: base.now + 1000 }).action, "ensure-alarm",
   "未来の予定時刻を維持してAlarmを設定する");
 assert.equal(decide({ ...base, state: "cancelled" }).action, "none",
