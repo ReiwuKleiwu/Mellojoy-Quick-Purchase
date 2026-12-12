@@ -50,27 +50,45 @@ try {
   }), persistedFixture);
 
   const browserSession = await context.browser().newBrowserCDPSession();
+  await browserSession.send("Target.setDiscoverTargets", { discover: true });
   const targetsBefore = await browserSession.send("Target.getTargets");
   const workerTarget = targetsBefore.targetInfos.find(target =>
     target.type === "service_worker" && target.url === firstWorker.url()
   );
   assert.ok(workerTarget, "Chrome DevTools must expose the MV3 Service Worker target");
 
+  const waitForTarget = (eventName, predicate, timeoutMs = 20000) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      browserSession.off(eventName, listener);
+      reject(new Error(`Timed out waiting for CDP ${eventName}`));
+    }, timeoutMs);
+    const listener = event => {
+      if (!predicate(event)) return;
+      clearTimeout(timer);
+      browserSession.off(eventName, listener);
+      resolve(event);
+    };
+    browserSession.on(eventName, listener);
+  });
+
+  const destroyedPromise = waitForTarget("Target.targetDestroyed", event =>
+    event.targetId === workerTarget.targetId
+  );
   const closed = await browserSession.send("Target.closeTarget", { targetId: workerTarget.targetId });
   assert.equal(closed.success, true, "the MV3 Service Worker target must be explicitly stopped");
+  await destroyedPromise;
 
-  const restartedWorkerPromise = context.waitForEvent("serviceworker", { timeout: 20000 });
-  await extensionPage.evaluate(async () => {
-    try {
-      await chrome.runtime.sendMessage({ type: "P1_2_WAKE_AFTER_RESTART" });
-    } catch {
-      // No production message handler is added for this test-only wake signal.
-      // Sending it still wakes the registered MV3 extension Service Worker.
-    }
+  const restartedTargetPromise = waitForTarget("Target.targetCreated", event =>
+    event.targetInfo?.type === "service_worker" && event.targetInfo?.url === firstWorker.url()
+  );
+  await extensionPage.evaluate(() => {
+    chrome.runtime.sendMessage({ type: "P1_2_WAKE_AFTER_RESTART" }).catch(() => {});
   });
-  const restartedWorker = await restartedWorkerPromise;
-  assert.equal(restartedWorker.url(), firstWorker.url(), "the same extension worker entrypoint must restart");
-  assert.notEqual(restartedWorker, firstWorker, "restart must create a new Playwright Worker instance");
+  const restartedTarget = await restartedTargetPromise;
+  assert.notEqual(restartedTarget.targetInfo.targetId, workerTarget.targetId,
+    "restart must create a new Chrome Service Worker target");
+  assert.equal(restartedTarget.targetInfo.url, firstWorker.url(),
+    "the same extension worker entrypoint must restart");
 
   const recovered = await extensionPage.evaluate(() => new Promise((resolve, reject) => {
     chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession"], values => {
