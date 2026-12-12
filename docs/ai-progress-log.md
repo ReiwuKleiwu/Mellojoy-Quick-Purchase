@@ -1422,3 +1422,11 @@ The browser E2E uses Playwright Chromium and fully mocked/intercepted store endp
 - Final-head PR Run #2604 / run ID `48943695581`: Validate success / Chromium E2E success / Package Extension skipped as expected for pull_request.
 - Changes are test + documentation only: 102-item offline synthetic checkout simulation, mock browser timing output, validation wiring, handoff/progress records. No production purchase logic, catalog identity, Variant mapping, or Storage schema changes.
 - Remaining PC-side check: reload/update the extension and export the Popup audit again to confirm the saved 9-product snapshot is reflected in the user's active browser Storage. Live Mellojoy timing and queue duration remain unmeasured.
+
+
+## 2026-12-12 — P1 real-use reliability verification gates
+
+- Existing offline coverage confirmed on main: Product JSON bounded retry / 404 opt-in / 429 stop / generation cancellation (scripts/test-product-json-retry.mjs); selected in-flight Product JSON Promise handoff and cancellation (scripts/test-product-json-overlap.mjs); ETag / Last-Modified / 304 and response-byte classification (scripts/test-polling-http-cache.mjs); DOM identity text isolation and stock-state-sensitive signatures (scripts/test-dom-product-identity.mjs).
+- Added a focused dispatch-controller regression test to verify action-label-only changes are suppressed, actual stock-state changes are still dispatched, duplicate suppression counters are retained, and reset permits a fresh-generation dispatch. This closes the gap between identity-signature unit coverage and dispatch-controller behavior.
+- Physical-PC / live-shop verification remains separate and pending. Next export must establish real Product JSON retry / prefetch / in-flight handoff outcomes, HTTP status, homepage and collection validator headers / 304 rates / Content-Length and decoded body bytes, changedCount / duplicateSuppressedCount, and detection-to-Checkout timing. Mock tests do not prove live-site behavior.
+- All added tests remain offline/mock-only. No live cart, order submission, or payment.
