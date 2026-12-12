@@ -36,6 +36,7 @@ const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-d
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productJsonCollectionUtils = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
+const pollingHttpCacheScript = fs.readFileSync("extension/polling-http-cache-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
 const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", "utf8");
@@ -45,6 +46,13 @@ assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
 assert.ok(preflightScript.includes("selectPriorityCandidates") &&
   preflightScript.includes("productAvailability: product.available") &&
   preflightScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
+const pollingContentScripts = manifest.content_scripts.find(item => item.js?.includes("content.js"))?.js || [];
+assert.ok(pollingContentScripts.indexOf("polling-http-cache-utils.js") >= 0 &&
+  pollingContentScripts.indexOf("polling-http-cache-utils.js") < pollingContentScripts.indexOf("content.js") &&
+  pollingHttpCacheScript.includes("function createValidatorCache") &&
+  fs.readFileSync("scripts/test-polling-http-cache.mjs", "utf8").includes("response.status === 304"),
+  "HTML poll validator cache utility is loaded before content.js and covered by offline tests");
+execFileSync(process.execPath, ["scripts/test-polling-http-cache.mjs"], { stdio: "inherit" });
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") >= 0 &&
