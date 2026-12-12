@@ -10,9 +10,9 @@
 ### 最新main / PR / CI
 - 最新main: `26fd06f25c7b74e24234706199776ab3810d4361`（PR #298 Squash Merge）。
 - PR #298: [113-record virtual-inventory Checkout verification](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/298)、Squash Merge済み。最終PR head `805014d56a03b607531d8d1728c67e123f806bcc`。
-- Merge後main Run #? / run ID `48969150636`: Validate success、Chromium E2E実行中、Package Extension success（最終状態はGitHub Actionsで再確認する）。
-- PR Run #? / run ID `48968990245`: Validate success、Chromium E2E success、Package Extension skipped（pull_request条件）。
-- Final-head push Run #? / run ID `48968985826`: Validate success、Chromium E2E success、Package Extension success。
+- Merge後main Run #2634 / run ID `48969150636`: Validate / Chromium E2E / Package Extensionすべてsuccess。
+- PR Run #2633 / run ID `48968990245`: Validate success、Chromium E2E success、Package Extension skipped（pull_request条件）。
+- Final-head push Run #2632 / run ID `48968985826`: Validate success、Chromium E2E success、Package Extension success。
 - Test command: `npm run test:full-catalog-checkout-113`。CI runtime: Node.js 24、Playwright 1.57.0、headless Chromium。
 - CI artifact: `full-catalog-113-checkout-48969150636-1`（artifact ID `16614905887`、30日保持）。CSV / JSON / Markdownの3ファイルを含む。
 
