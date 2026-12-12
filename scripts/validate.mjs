@@ -1072,6 +1072,15 @@ assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
 assert.ok(!popupHtml.includes('id="addForm"'), "商品登録導線を旧コードのみの簡易登録フォームに分散させないこと");
 console.log("商品登録UI: PASS（既存候補のコード・名称検索、画像付き照合、親シリーズ画像選択、枝番プルダウン・手入力、種類選択、登録後の検出欄除外）");
 
+const serviceWorkerRecoveryTest = fs.readFileSync("scripts/test-service-worker-recovery.mjs", "utf8");
+assert.ok(manifest.background?.service_worker === "background.js" &&
+  background.includes('importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js"') &&
+  serviceWorkerRecoveryTest.includes("workerAfterRestart") &&
+  serviceWorkerRecoveryTest.includes("stale-session") &&
+  serviceWorkerRecoveryTest.includes("duplicate cart-add transition"),
+  "P1-2 Service Worker restart・Storage復旧・旧応答破棄・二重実行fixtureを維持すること");
+
+
 // Keep Checkout progress and navigation-trace persistence on the shared purchase queue.
 
 assert.ok(popupScript.includes("displayedPurchaseSessionIdentity") &&
