@@ -1327,3 +1327,14 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
 - CI on PR head `b1a1b0340abc6dca2ff0860284215c1be427a7f0`: Validate success, Chromium E2E success, Package skipped as expected.
 - Actual 9-snapshot audit on the user's updated extension remains pending. The next real export should show saved snapshots counted, and old snapshots clearly marked stale if over five minutes.
 - No live store/cart/checkout/order/payment/Discord requests were used for tests.
+
+
+## 2026-12-12 — P1 Product JSON preflight retry/handoff hardening (PR #288)
+
+- PR #288: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/288
+- Squash merge: f00648236ef494d061b58df6c22b6affa9ef72bd.
+- Dec 12 log chronology for B002: first-seen 12:00:18.945 JST; Product JSON .js 404 12:00:21.904; HTML fallback 200 but productIdAvailable=false; purchase-flow stopped 12:00:22.508; later Product JSON snapshot was successfully acquired after the stop.
+- Added opt-in retry statuses to shared read-only GET helper. 404 remains non-retryable by default and 429 remains non-retryable. Only official Product JSON .js snapshot capture and purchase preflight enable exactly one 404 retry after 350ms (two attempts max).
+- Existing in-flight handoff remains Handle/session/generation-bound; preflight verifies result freshness within 5 seconds before using it. No stale response or alternate Variant can pass.
+- Regression coverage: default 404 no retry; explicit 404 one retry; persistent 404 max two; 429 no retry; generation cancellation; in-flight ownership/session/freshness handoff. CI: Validate and Chromium E2E success.
+- Real-world effectiveness not yet measured. Next upload must compare prefetch hits, in-flight handoff, 404 retry counts, Product JSON success rate, and preflight stopped/checkout-ready. The tests did not contact live store/cart/checkout/order/payment/Discord.

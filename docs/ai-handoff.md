@@ -353,3 +353,12 @@
 - Offline regression tests and Validate / Chromium E2E passed. User must update/reload extension and export a new audit to verify the nine existing saved snapshots are counted in actual Popup behavior.
 - Next priority: P1 preflight + fresh snapshot/in-flight Product JSON sharing. Keep strict product/Variant ID identity, generation ownership and fail-closed behavior. No unbounded 404 retries.
 - P1 follow-ups after that: HTML request/dispatch reduction, then DOM identity signature separation from UI labels.
+
+
+## 2026-12-12 — P1 Product JSON preflight/snapshot retry hardening merged
+
+- PR #288 merged: f00648236ef494d061b58df6c22b6affa9ef72bd.
+- Official Product JSON .js read-only GETs (snapshot prefetch and purchase preflight only) now opt into one 404 retry after 350ms. Default read requests still do not retry 404; 429 remains non-retryable. Maximum two attempts.
+- Existing in-flight handoff still requires exact Handle, current generation, purchase session identity, and <=5s freshness. Stale or mismatched data fails closed.
+- Validate + Chromium E2E passed on PR head. The next real log must verify productJsonRetryCount, productJsonPrefetchHitCount, productJsonInFlightHandoffCount, and final preflight result. No real-use success claim yet.
+- Next implementation priority: P1 #4 reduce monitoring HTML transfer and repeated detection dispatch. Measure separate homepage vs collection requests; do not assume same-URL duplication. Preserve 11:55–12:10 window and 1s monitor requirement; no bypass of rate limits or queue.
