@@ -1278,7 +1278,7 @@ Code/test head: `a12e08b8793b2483935feb506662d76fc0082a11`
    - 優先slotはB002 / Z079-3 / A040。snapshot時点でB002 variant 51331910271216=true、A040 variant 50159556395248=true。
    - Z079-3 variant 50408637661424=false。Z079-4 variant 50408637694192=true。自動で別Variantに切替えない。取得時刻を併記し、過去ログを現在在庫として扱わない。
 5. **監視通信量**
-   - 観測期間 11:55:01〜12:03:18 JST、約8分17秒。poll-html 326件 / 151.51 MiB、page-comparison-poll 327件 / 169.16 MiB、合計653 full-HTML responses / 約320.67 MiB。
+   - 観測期間 11:55:01〜12:03:18 JST、約8分17秒。poll-html 326件 / 151.51 MiB、page-comparison-poll 327件 / 169.16 MiB、合計653 full-HTML responses / decoded body bytes約320.67 MiB（response.text()後のTextEncoder値であり、実wire transfer bytesではない）。
    - median fetch約824〜832ms、p95約858〜868ms。2つはhomepageとcollectionの別URL取得であり、同一URLの二重取得とは断定しない。ETag/304等の実サポートを測ってから削減策を選ぶ。
 6. **検知再dispatchとDOM metadata**
    - merged-detection 744件。changedCountは4/13/14が繰り返し、HTML poll側では0/13件変化の計測例もある。再dispatchの発生源と署名差分を切り分ける。
