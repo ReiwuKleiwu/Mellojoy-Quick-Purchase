@@ -30,6 +30,7 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
+| P1 | 公式Product JSON不足情報のコード別補完 | 進行中（PR #300でZ002を根拠付き補完） | 9 snapshot・7 Variant ID一致・14登録ID未収録を起点に、未取得／カタログ不足／ID不一致／鮮度切れをコード別に分類。厳格照合を維持し、実PC再exportを別途確認 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
@@ -46,6 +47,28 @@
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
 | P3 | 実機検知のみモード・通知・リリース運用確認 | ユーザー操作待ち | 実注文を行わず実機の検知・通知・ログを確認 |
+
+### P1. 公式Product JSON不足情報のコード別補完
+
+**現状（2026-12-12の保存済みデータを基準）:**
+- カタログ113レコードのうち購入候補leafは102件、親seriesは11件。
+- 保存済み公式Product JSON snapshotは9商品・9 versions。含まれるVariantは16件。
+- 102 leaf中、登録Variant IDあり21件／なし81件、公式商品URLあり15件／なし87件、officialTitleあり15件／なし87件（不足項目は重複する）。
+- snapshot内のVariant IDと登録Variant IDが一致する候補は7件。登録Variant IDがsnapshotに見つからない候補は14件。後者のうち9件は登録Variant IDと公式URLを持つが、今回のsnapshot集合には商品が含まれていない。
+- 12:03 JST時点のsnapshot auditは進行可能5・要確認86・停止11。これはその時点のsnapshot鮮度を含む監査結果であり、現在在庫や99件の仮想Checkout成功とは別指標。
+
+**PR #300:**
+- Z002の公式title / source URL / Variant titleを保存済みsnapshotから補完。登録Variant ID `47712223985904` とsnapshot唯一のVariant IDが一致する。
+- identity resolverとProduct JSON auditで `officialTitle` を厳格照合根拠として使用する。officialTitleが登録され、公式Product JSON titleと一致する場合に限る。
+- Z002-1 / Z019-2は短い登録名以外の独立した公式商品名・Variant ID根拠が不足するため停止を維持する。
+- `enabledForPurchase: false` は維持。snapshotの在庫値を現在在庫として扱わない。
+
+**次の作業:**
+1. 97 unresolved候補をコード別に、snapshot未取得・公式名不足・Handle/URL不足・Variant ID未登録・Variant ID不一致・snapshot staleへ分類する。
+2. 保存済みsnapshotに存在する公式データを先にcatalogへ反映し、登録情報と矛盾する場合は自動上書きせず停止理由として記録する。
+3. snapshotに存在しない商品は、実PCでの次回Product JSON収集・export待ちとし、架空IDや類似商品からの補完をしない。
+4. 113件の仮想Checkoutテストで改善数と厳格停止数を比較する。
+5. 実PCログの時間計測はoffline fixture時間と分離する。
 
 ### 優先順位の判断基準
 
