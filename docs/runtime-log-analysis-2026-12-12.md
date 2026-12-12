@@ -68,16 +68,17 @@ Z079の優先slotはZ079-3。Z079-4がavailable=trueでも自動代替は禁止�
 
 ## 6. P1: 監視HTML通信量
 
-| Source | Request count | Response total |
+| Source | Request count | Decoded response body bytes |
 |---|---:|---:|
 | poll-html（homepage） | 326 | 151.51 MiB |
 | page-comparison-poll（collection） | 327 | 169.16 MiB |
 | 合計 | 653 | 約320.67 MiB |
 
-- 1レスポンス平均はそれぞれ約0.49 MiB / 約0.52 MiB。
+- 1レスポンス平均はそれぞれ約0.49 MiB / 約0.52 MiB（response.text()をTextEncoderで計測したdecoded body bytes）。
 - fetch時間medianは約824ms / 約832ms、p95は約858ms / 約868ms。
 - 2 sourceはhomepageとcollectionの別URLを取得しているため、同一URLの二重取得とは断定しない。
-- merged-detection metricsにもresponseBytesが伝播するため、その12.47 MiBはネットワーク量に加算しない。
+- **重要:** responseBytesはresponse.text()をTextEncoderで測った展開後の本文サイズであり、実ネットワーク転送量（wire bytes）ではない。Content-Encoding / Content-Lengthは今回のログにないため、約320.67 MiBを実際の回線転送量として扱わない。
+- merged-detection metricsにもresponseBytesが伝播するため、その12.47 MiBは同じ本文の重複計上となり、653件の本文サイズ合計には加算しない。
 
 **改善:** ETag / Last-Modified / 304の実応答有無を計測。対応が確認できる場合のみ条件付き再検証を最適化。未対応なら監視窓内のページ取得タイミング調整、HTML全文のparse回数削減、検知用最小データ抽出を比較する。11:55〜12:10と既定の1秒要件を壊さず、アクセス制御・待機列を回避しない。
 

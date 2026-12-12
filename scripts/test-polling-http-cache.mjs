@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const utility = fs.readFileSync("extension/polling-http-cache-utils.js", "utf8");
+const content = fs.readFileSync("extension/content.js", "utf8");
+const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
+const context = vm.createContext({ Map, Object, Number, String, Boolean });
+vm.runInContext(utility, context, { timeout: 1000 });
+const cache = context.MellojoyPollingHttpCacheUtils.createValidatorCache();
+const url = "https://www.mellojoyjapan.com/collections/all";
+const first = cache.buildRequest(url, "text/html");
+assert.equal(first.validatorHeaderSent, false, "初回pollはvalidatorを持たない");
+assert.equal(first.headers.Accept, "text/html");
+assert.equal(first.headers["If-None-Match"], undefined);
+
+const response = headers => ({
+  status: 200,
+  headers: { get(name) { return headers[String(name).toLowerCase()] || null; } }
+});
+assert.equal(cache.rememberResponse(url, response({
+  etag: '"fixture-v1"',
+  "last-modified": "Fri, 12 Dec 2026 03:00:00 GMT"
+})), true, "ETag/Last-Modifiedを保存");
+const next = cache.buildRequest(url, "text/html");
+assert.equal(next.validatorHeaderSent, true);
+assert.equal(next.headers["If-None-Match"], '"fixture-v1"');
+assert.equal(next.headers["If-Modified-Since"], "Fri, 12 Dec 2026 03:00:00 GMT");
+
+const notModified = {
+  status: 304,
+  headers: { get(name) {
+    const values = { etag: '"fixture-v1"', "content-length": "0", "content-encoding": "br", "cache-control": "no-cache" };
+    return values[String(name).toLowerCase()] || null;
+  } }
+};
+assert.equal(cache.rememberResponse(url, notModified), true, "304では既存validatorを保持");
+const metrics = cache.responseMetrics(notModified, next.validatorHeaderSent, 0);
+assert.equal(metrics.responseNotModified, true);
+assert.equal(metrics.decodedResponseBytes, 0);
+assert.equal(metrics.responseBytesMeasurement, "not-modified");
+assert.equal(metrics.responseContentEncodingClass, "br");
+assert.equal(metrics.responseCacheControlClass, "no-cache");
+assert.equal(metrics.responseContentLengthHeaderBytes, 0);
+assert.equal(metrics.validatorHeaderSent, true);
+
+assert.equal(cache.rememberResponse(url, response({ "cache-control": "no-store" })), false,
+  "新しい200にvalidatorがなければ古いvalidatorを破棄");
+assert.equal(cache.buildRequest(url, "text/html").validatorHeaderSent, false,
+  "validatorのない200後は条件付きheaderを送らない");
+
+const scripts = manifest.content_scripts.find(item => item.js?.includes("content.js"))?.js || [];
+assert.ok(scripts.indexOf("polling-http-cache-utils.js") >= 0 &&
+  scripts.indexOf("polling-http-cache-utils.js") < scripts.indexOf("content.js"),
+  "conditional poll utilityをcontent.jsより先に読み込む");
+assert.ok(content.includes("pollingHttpCache.buildRequest(pollUrl") &&
+  content.includes("pollingHttpCache.buildRequest(collectionUrl"),
+  "homepageとcollectionの両pollにURL別validatorを適用");
+assert.ok((content.match(/response.status === 304/g) || []).length >= 2 &&
+  content.includes("pollState.onSuccess(requestStartedAtEpoch)") &&
+  content.includes("collectionPollState.onSuccess(startedAtEpoch)"),
+  "304を失敗扱いせずpoll成功として処理");
+assert.ok(utility.includes("responseBytesMeasurement") &&
+  utility.includes("responseContentLengthHeaderBytes") &&
+  utility.includes("responseContentEncodingClass"),
+  "decoded body bytesとserver Content-Length/encodingを区別して計測");
+assert.ok(content.includes('cache: "no-store"') && content.includes("pollItemsByUrl.set(pollUrl, items)") &&
+  content.includes("pollItemsByUrl.set(collectionUrl, items)") &&
+  content.includes("dispatchCollectionDetections(cachedItems") &&
+  content.includes("dispatchDetections(cachedItems"),
+  "HTTP 304では保存済みitemsの観測時刻を更新し、browser cacheに依存せず手動validatorだけで再検証する");
+console.log("Conditional HTML polling cache tests: PASS");
+console.log("ETag / Last-Modified / 304 / decoded-byte diagnostics verified offline.");
