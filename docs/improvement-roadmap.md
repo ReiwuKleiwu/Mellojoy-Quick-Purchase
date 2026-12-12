@@ -66,7 +66,7 @@
 - `enabledForPurchase: false` は維持。snapshotの在庫値を現在在庫として扱わない。
 
 **次の作業:**
-1. 97 unresolved候補をコード別に、snapshot未取得・公式名不足・Handle/URL不足・Variant ID未登録・Variant ID不一致・snapshot staleへ分類する。
+1. main baselineの97件（PR #300 branch previewでは96件）を、snapshot未取得・公式名不足・Handle/URL不足・Variant ID未登録・Variant ID不一致・snapshot staleへ分類する。
 2. 保存済みsnapshotに存在する公式データを先にcatalogへ反映し、登録情報と矛盾する場合は自動上書きせず停止理由として記録する。
 3. snapshotに存在しない商品は、実PCでの次回Product JSON収集・export待ちとし、架空IDや類似商品からの補完をしない。
 4. 113件の仮想Checkoutテストで改善数と厳格停止数を比較する。
