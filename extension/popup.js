@@ -893,7 +893,7 @@ $("#runProductJsonAudit").addEventListener("click", async () => {
       products.length
     );
     const audit = MellojoyProductJsonCollectionUtils.auditCatalog(catalog, products, fetchedCount, variantMappings, {
-      collectionComplete, now: auditNow, snapshotMaxAgeMs: 5 * 60 * 1000
+      collectionComplete
     });
     await chrome.storage.local.set({ productJsonCatalogAudit: audit });
     const s = audit.summary;
