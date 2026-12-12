@@ -8,6 +8,7 @@
   const CHECKOUT_LABEL = /ご購入手続きへ|購入手続きへ|チェックアウト|checkout/i;
   let purchaseBusy = false;
   let activeBatchPurchase = null;
+  const cartAddAttemptGuard = globalThis.MellojoyCartAddAttemptGuardUtils.createCartAddAttemptGuard();
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
     initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
@@ -625,9 +626,17 @@
       phaseMetrics.inventoryFreshnessWindowMs = INVENTORY_FRESHNESS_WINDOW_MS;
       const addPayload = buildBatchCartPayload(verifiedCandidates, cartPayloadPreparedAt);
       phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
+      // Claim this session generation before the first POST. Never retry the same
+      // cart-add attempt, including after an ambiguous network response.
+      assertPurchaseGeneration();
+      if (!cartAddAttemptGuard.claim(activeSessionId, activeSessionStartedAt)) {
+        const error = new Error("この購入セッションではカート追加POSTを既に試行したため再送を停止しました");
+        error.name = "AbortError";
+        error.code = "duplicate-cart-add-attempt";
+        throw error;
+      }
       const addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
-      assertPurchaseGeneration();
       addAttempted = true;
       const cartAddStartedAt = performance.now();
       try {
