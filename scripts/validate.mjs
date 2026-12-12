@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
 const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const packageLock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
@@ -193,6 +194,21 @@ assert.ok(productPageHtmlUtils.includes("parseProductPageHtml") &&
   productPageHtmlUtils.includes("variantsWithId") &&
   background.includes("JSON.stringify(bounded).length * 2 > 1024 * 1024"),
   "HTML解析・取得元比較・Variant IDの確認状況を保持すること");
+const productJsonAlarmUtils = fs.readFileSync("extension/product-json-collection-alarm-utils.js", "utf8");
+const productJsonAlarmTest = fs.readFileSync("scripts/test-product-json-collection-alarm.mjs", "utf8");
+assert.ok(background.includes('"product-json-collection-alarm-utils.js"') &&
+  background.includes("reconcileProductJsonCollectionAlarm") &&
+  background.includes('reconcileProductJsonCollectionAlarm("browser-startup")') &&
+  background.includes('reconcileProductJsonCollectionAlarm("extension-installed")') &&
+  background.includes('reconcileProductJsonCollectionAlarm("alarm-fired")'),
+  "Product JSON収集AlarmをService Worker起動・更新・発火時に再照合すること");
+assert.ok(productJsonAlarmUtils.includes("function decideRecovery") &&
+  productJsonAlarmTest.includes("missing-alarm-recovery") &&
+  productJsonAlarmTest.includes("12:10:00") &&
+  productJsonAlarmTest.includes("cancelled"),
+  "Product JSON収集Alarmの欠落・期限切れ・キャンセル・重複起動をfixtureで検証すること");
+execFileSync(process.execPath, ["scripts/test-product-json-collection-alarm.mjs"], { stdio: "inherit" });
+
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
   background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
