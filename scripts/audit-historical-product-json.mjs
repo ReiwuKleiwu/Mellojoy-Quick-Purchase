@@ -101,7 +101,7 @@ for (const entry of collected) {
   mergedByHandle.set(entry.handle, current);
 }
 const mergedProducts = [...mergedByHandle.values()].map(entry => ({
-  handle: entry.handle, productId: entry.productId, title: entry.title, versions: entry.versions
+  handle: entry.handle, productId: entry.productId, title: entry.title, versions: entry.versions, sources: entry.sources
 }));
 const exportedAt = sourceExportTimes.filter(Boolean).sort().at(-1);
 const exportMs = Date.parse(exportedAt);
@@ -232,13 +232,13 @@ const summary = {
   mergedUniqueHandles: mergedProducts.length,
   mergedVersions: mergedProducts.reduce((sum, item) => sum + item.versions.length, 0),
   uniqueVariantIds: new Set(evidenceProducts.flatMap(item => item.variants.map(variant => variant.id).filter(Boolean))).size,
-  exactProductOrVariantCodeMatches: results.filter(item => item.evidenceClass !== "no-exact-official-evidence").length,
+  exactProductOrVariantCodeMatches: results.filter(item => item.candidates.length > 0).length,
   registeredVariantIdExact: results.filter(item => item.evidenceClass === "registered-variant-id-exact").length,
   variantTitleCodeButRegisteredIdMissing: results.filter(item => item.evidenceClass === "variant-title-exact-code-missing-registered-id").length,
   singleVariantProductCodeCandidates: results.filter(item => item.evidenceClass === "single-variant-exact-product-code").length,
   ambiguousCandidates: results.filter(item => item.evidenceClass === "ambiguous-multiple-candidates").length,
   explicitCodeOrVariantMismatches: results.filter(item => item.evidenceClass === "official-code-or-variant-mismatch").length,
-  noExactOfficialEvidence: results.filter(item => item.evidenceClass === "no-exact-official-evidence").length,
+  noExactOfficialEvidence: results.filter(item => item.candidates.length === 0).length,
   catalogRegisteredVariantIds: leaves.filter(item => Number(item.variantId)).length,
   catalogRegisteredProductUrls: leaves.filter(item => item.productUrl).length,
   catalogRegisteredOfficialTitles: leaves.filter(item => item.officialTitle).length,
