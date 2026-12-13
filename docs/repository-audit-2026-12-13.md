@@ -68,7 +68,7 @@ Git treeは255ファイル。内訳:
 - queueIndicator、queueEstimateText、accessChallengeIndicator
 - checkoutPageRoute、Navigation traceのtype / hostClass / routeClass
 
-これらをCSVに追加する。生URL、Checkout pathname、session ID、ページ本文、ページタイトルは追加しない。queueの推定表示は短い時間表現だけを出力し、キュー時間は `queueMeasurementStatus=complete` の場合に限り実測値として扱う。
+これらをCSVに追加し、Navigation trace行にも同一購入セッションのpurchaseSessionStartedAtを付与する。生URL、Checkout pathname、session ID、ページ本文、ページタイトルは追加しない。queueの推定表示は短い時間表現だけを出力し、キュー時間は `queueMeasurementStatus=complete` の場合に限り実測値として扱う。
 
 ### AUD-2026-12-13-02 — 12:10以降のCheckout追跡とDOM検知gateの分離
 
