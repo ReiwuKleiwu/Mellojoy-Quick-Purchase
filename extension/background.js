@@ -1273,7 +1273,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         queueReleasedAt: checkoutTimingUtils.toFiniteOrNull(next.queuePassedAt),
         checkoutPageArrivedAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutPageArrivedAt),
         checkoutReadyAt: checkoutTimingUtils.toFiniteOrNull(next.checkoutReadyAt),
-        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
         queueWaitMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMonotonicMs),
         checkoutReadyAfterQueueMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutReadyAfterQueueMonotonicMs),
         queueWaitMs: checkoutTimingUtils.toNonNegativeOrNull(next.queueWaitMs),
