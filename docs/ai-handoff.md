@@ -453,3 +453,18 @@
 - After Checkout page arrival, the isolated mock queue waited 1,503ms; Checkout request→ready was 1,557ms. Queue wait is separate from detection→Checkout page arrival.
 - A035 404→bounded retry→HTML fallback: Run #2597 measured detection→Checkout page arrival **509ms (0.509s)**; final-head Run #2600 measured **516ms (0.516s)**.
 - These are Playwright Chromium browser E2E values against fully intercepted/mock store routes, not live Mellojoy latency. They demonstrate timing instrumentation and mocked-flow behavior; do not treat them as a production guarantee or as a 102-item single-cart timing.
+
+
+## 2026-12-13 — 公式Product JSONの公開取得監査と113件Checkout再実行
+
+- 作業PR: [#302](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/302)。公式公開Product JSONのread-only collector、商品コード別CSV/JSON/Markdown出力、Validate内の専用CI jobを追加。現時点ではPR open、main未反映。
+- 取得時刻: 2026-12-13 11:24 JST。公開一覧3 endpoint（products.json / collections/all/products.json / collections/mellojoy/products.json）をページ終端まで取得。公開一覧から4商品・4 Variantを取得。カタログ登録URL16件のうち4件HTTP 200、12件HTTP 404。公式URL未登録86件。
+- 一意照合できた4件はD002 / Z094 / Z095-1 / Z095-2。Variant IDは全件登録値と一致。4件とも取得時available=false。既存カタログmappingが既に一致していたため、新規Variant mappingの追加・カタログ書換えはなし。
+- A035（検索結果上の旧Handle 2件）、A036、A041、Z002-1、Z079-3、Z001-1の公式Product .js endpointを確認したがHTTP 404。登録URLの404も、古い検索結果のHandleも、別Handleの推測根拠にはしない。
+- Shopify predictive search endpointは12コードのprobeで全件HTTP 417。検索APIが要求を受け付けなかったため、検索probe結果を「商品不存在」と解釈しない。
+- strict auditはcollectionComplete=falseで実行。進行可能0・要確認96・停止6。停止はD002/Z094/Z095-1/Z095-2の在庫false 4件、およびZ080-1/Z080-2の商品コード不一致2件。Product JSON未発見98件は未公開と断定せず、要確認に維持。
+- 商品別102行の結果はCI artifact official-product-json-coverage-49056177162-1。公式snapshot 4件、コード別CSV/JSON/Markdownを保存。Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056177162
+- 同じPR CIで113-record virtual-inventory Checkout testを再実行。100/102 Checkout ready、identity stop 2件（Z002-1 / Z019-2）、other failures 0、注文送信0・決済要求0。102 leafすべて仮想available=true、11 parent seriesはnon-purchasableとして保持。
+- 113件テスト時間（offline intercepted fixture）: 最速25.634ms、最遅63.775ms、中央値27.0905ms、商品別合計2,826.053ms、suite wall-clock 3,082.050ms。前回Run #2682の中央値36.554ms / suite 4,067.164msと比較し、今回のrun値は中央値-25.89%、suite -24.22%。環境変動を含むオフライン測定であり、コード変更による本番速度改善とは断定しない。
+- 同一100商品のper-code timing比較: purchase processingは98商品で短縮・2商品で増加、cart processingは99短縮・1増加、checkout navigationは98短縮・2増加。平均purchase 37.023→28.258ms、中央値36.554→27.091ms。詳細CSVは今回の作業artifactと別にローカル比較CSVを生成済み。
+- 公式Product JSONの取得不足は未解決。次は実PCのProduct JSON収集Alarmで、販売サイトのページから実際に発見したHandleを含むsnapshotを再exportする。取得できた公式title / Handle / URL / Variant IDが一意一致するものだけcatalogへ反映し、反映後に113件Checkout testを再実行する。注文確定・決済は自動化しない。
