@@ -7,7 +7,7 @@
 
 ## 最新状態（2026-12-13 P1-5 selective recovery completed）
 
-- 最新main SHA: `252fdc84648a460b930ce5b8d74f657b1fd0487b`。拡張機能v0.1.11。
+- P1-5 code merge commit: `252fdc84648a460b930ce5b8d74f657b1fd0487b`。拡張機能v0.1.11。
 - PR #323（P1-5 catalog / image selective recovery）をSquash Merge済み。PR #260は古いカタログ状態を含むためコメント付きでClosed。残る機能PRは#257（候補UI）/ #259（multi-run integration）。
 - Canonical catalog: 114 records / 103 leaf records。Z072-13を追加し、18コードの保存済み公式Product JSON identity fieldsと33商品の公式画像URLを選別反映。既存mainの値は上書きせず、A041・Z050・Z050-1の情報を保持。A032・A042・D002・Z078-1のmanual-library image assignmentを保護。全114件 `enabledForPurchase: false`。
 - Image sync: local manual imagesを最優先、既存local auto imagesを保持。既存imageUrl / manualImageUrl / autoImageUrlは公式画像取得で再取得・上書きしない。
