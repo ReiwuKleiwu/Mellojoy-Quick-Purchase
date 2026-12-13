@@ -768,6 +768,14 @@
         scheduleScan(true);
       }
     }
+    if (message?.type === "STOP_PRODUCT_INFO_COLLECTION" && message.reason === "collection-complete") {
+      // Stop only the public collection-list polling. Keep the low-cost target-product
+      // observer alive so an explicitly selected purchase candidate can still be detected.
+      collectionPollState.stop();
+      chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+        source: "product-info-collection", event: "stopped", stopReason: "collection-complete", observedAt: Date.now()
+      }}).catch(() => {});
+    }
     if (message?.type === "MONITOR_ACCESS_BLOCKED") {
       monitorControl.setOwner(false);
       invalidateMonitorRequests();
