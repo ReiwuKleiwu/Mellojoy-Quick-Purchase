@@ -16,6 +16,7 @@ const DISCOVERED_HANDLES = [
 
 const PAGE_SIZE = 250;
 const MAX_PAGES = 20;
+const SEARCH_PROBE_CODES = ["A035", "A036", "A041", "Z002-1", "Z019-2", "Z001-1", "Z079-3", "Z060-1", "Z024-4", "Z072-2", "Z087-1", "Z089-1"];
 const OUTPUT_DIR = path.resolve(process.env.OFFICIAL_PRODUCT_AUDIT_DIR || "artifacts/official-product-json-audit");
 const CODE_RE = /(?:^|[^A-Z0-9])((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
 
@@ -166,7 +167,40 @@ async function fetchProducts() {
       throw new Error("Pagination safety limit reached; collection is incomplete: " + endpoint);
     }
   }
-  const supplementalHandles = new Set(DISCOVERED_HANDLES);
+  const searchResults = [];
+  const searchHandles = new Set();
+  for (const code of SEARCH_PROBE_CODES) {
+    const searchUrl = new URL("/search/suggest.json", ORIGIN);
+    searchUrl.searchParams.set("q", code);
+    searchUrl.searchParams.set("resources[type]", "product");
+    searchUrl.searchParams.set("resources[limit]", "10");
+    searchUrl.searchParams.set("resources[options][unavailable_products]", "last");
+    try {
+      const response = await fetch(searchUrl, {
+        method: "GET",
+        headers: { Accept: "application/json", "User-Agent": "Mellojoy-Quick-Purchase-official-catalog-audit/1.0" },
+        signal: AbortSignal.timeout(20000),
+        redirect: "follow"
+      });
+      requests.push({ url: searchUrl.toString(), status: response.status, endpoint: "product-search", code });
+      if (!response.ok) {
+        searchResults.push({ code, status: response.status, productCount: 0 });
+      } else {
+        const payload = await response.json();
+        const matches = payload?.resources?.results?.products;
+        if (!Array.isArray(matches)) {
+          searchResults.push({ code, status: "unexpected-schema", productCount: 0 });
+        } else {
+          for (const product of matches) if (product?.handle) searchHandles.add(String(product.handle));
+          searchResults.push({ code, status: 200, productCount: matches.length, handles: matches.map(product => String(product.handle || "")).filter(Boolean) });
+        }
+      }
+    } catch (error) {
+      searchResults.push({ code, status: "error", error: String(error), productCount: 0 });
+    }
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+  const supplementalHandles = new Set([...DISCOVERED_HANDLES, ...searchHandles]);
   for (const candidate of candidates) {
     try {
       const url = new URL(String(candidate.productUrl || ""));
@@ -203,7 +237,7 @@ async function fetchProducts() {
     const previous = deduped.get(handle);
     if (!previous || Date.parse(product.updated_at || 0) >= Date.parse(previous.updated_at || 0)) deduped.set(handle, product);
   }
-  return { products: [...deduped.values()], requests, complete: true, supplementResults };
+  return { products: [...deduped.values()], requests, complete: true, supplementResults, searchResults };
 }
 
 const root = process.cwd();
@@ -224,6 +258,8 @@ const snapshot = {
     source: ORIGIN + "/products.json?limit=" + PAGE_SIZE,
     complete: collection.complete,
     requestCount: collection.requests.length,
+    searchQueryCount: collection.searchResults.length,
+    searchResults: collection.searchResults,
     requests: collection.requests
   },
   summary: {
@@ -283,6 +319,8 @@ const summary = {
   collectionRequests: collection.requests.length,
   handleSupplementRequests: collection.supplementResults.length,
   handleSupplementSuccesses: collection.supplementResults.filter(item => item.status === 200).length,
+  searchProbeCodes: collection.searchResults.length,
+  searchProbeProductsFound: collection.searchResults.reduce((sum, item) => sum + Number(item.productCount || 0), 0),
   strictAuditCollectionComplete: false,
   productCandidateCodes: rows.filter(row => row.productCandidateCount > 0).length,
   uniqueVariantConfirmedCodes: rows.filter(row => row.productJsonStatus === "variant-confirmed").length,
@@ -307,6 +345,7 @@ const md = [
   "- Official Product JSON: " + products.length + " products / " + snapshot.summary.variants + " variants",
   "- Public listing pagination complete: " + collection.complete + " (" + collection.requests.length + " read-only GET requests)",
   "- Catalog URL / discovered-handle GET successes: " + collection.supplementResults.filter(item => item.status === 200).length + "/" + collection.supplementResults.length,
+  "- Search probes with product suggestions: " + collection.searchResults.filter(item => Number(item.productCount || 0) > 0).length + "/" + collection.searchResults.length,
   "- Strict audit collection-complete flag: false (not all catalog entries are proven to be in the public listing)",
   "- Product candidates: " + summary.productCandidateCodes,
   "- Unique Variant confirmed: " + summary.uniqueVariantConfirmedCodes,
