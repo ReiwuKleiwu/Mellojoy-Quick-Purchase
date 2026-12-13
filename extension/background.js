@@ -1756,6 +1756,63 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }));
     return true;
   }
+  if (message?.type === "AUTO_ORDER_OUTCOME_DETECTED") {
+    (async () => {
+      const outcome = String(message.outcome || "");
+      if (!["completed", "failed"].includes(outcome) ||
+          !sender.tab || !Number.isInteger(sender.tab.id) ||
+          !String(sender.url || sender.tab.url || "").startsWith("https://www.mellojoyjapan.com/")) {
+        return { ok: false, reason: "公式注文結果ページ以外からの結果通知を拒否しました。" };
+      }
+      const expectedStartedAt = Number(message.sessionStartedAt);
+      const expectedSessionId = String(message.sessionId || "");
+      if (!Number.isFinite(expectedStartedAt) || expectedStartedAt <= 0 || !expectedSessionId) {
+        return { ok: false, reason: "購入セッション識別情報がありません。" };
+      }
+      const completed = outcome === "completed";
+      const at = Date.now();
+      const result = await purchaseSessionStore.update(current => {
+        if (current.status !== "checkout-ready" || Number(current.startedAt) !== expectedStartedAt) return null;
+        return {
+          ...current, status: completed ? "completed" : "failed",
+          outcomeSource: "official-page-observer", outcomeEvidence: String(message.evidence || "").slice(0, 100),
+          ...(completed ? { completedAt: at } : { failedAt: at, failureReason: "公式Checkoutで決済失敗表示を検出しました。" }),
+          updatedAt: at
+        };
+      }, {
+        expectedSessionKey: "id:" + expectedSessionId, expectedTabId: sender.tab.id,
+        expectedStatuses: ["checkout-ready"],
+        extraState: { status: completed ? "公式注文完了を自動確認" : "公式決済失敗を自動確認" }
+      });
+      if (!result.ok) return { ok: false, reason: "購入セッションがCheckout確認待ちではないため結果を反映しませんでした。" };
+      const sessionKey = String(result.previousSession.startedAt || sender.tab.id);
+      const notification = await notifyDiscordEvent(
+        completed ? "購入完了" : "購入失敗",
+        completed ? "公式注文完了を検出" : "公式決済失敗を検出",
+        completed ? "公式サイトの注文完了画面を自動確認しました。" : "公式サイトに明示的な決済拒否表示がありました。注文状況を確認してください。",
+        "purchase-outcome-auto|" + sessionKey
+      );
+      await chrome.storage.local.set({
+        enabled: false, dailyConfirmedDate: "",
+        status: completed ? "購入結果確定・自動停止" : "決済失敗確認・自動停止"
+      });
+      await Promise.all([
+        chrome.alarms.clear("mellojoy-daily-start"),
+        chrome.alarms.clear("mellojoy-minute-check"),
+        chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM)
+      ]);
+      await setMonitorOwner(null);
+      await addCommunicationLog({
+        direction: "購入結果", message: (completed ? "購入完了" : "購入失敗") +
+          "を公式画面から自動判定。Discord通知 " + (notification?.ok ? "成功" : "未確認・失敗") +
+          "。購入監視を終了。"
+      });
+      return { ok: true, outcome, notificationDelivered: notification?.ok === true, stopped: true };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "自動購入結果の処理に失敗しました。").slice(0, 160)
+    }));
+    return true;
+  }
   if (message?.type === "RECORD_PURCHASE_OUTCOME") {
     (async () => {
       const outcome = String(message.outcome || "");
