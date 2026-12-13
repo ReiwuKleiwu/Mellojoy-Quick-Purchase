@@ -1,0 +1,31 @@
+name: Official Product JSON coverage audit
+
+on:
+  push:
+    branches:
+      - "catalog/official-product-json-audit-*"
+
+permissions:
+  contents: read
+
+jobs:
+  collect-official-product-json:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Collect public official Product JSON (read-only)
+        env:
+          OFFICIAL_PRODUCT_AUDIT_DIR: \${{ runner.temp }}/mellojoy-official-product-json-audit
+        run: node scripts/collect-official-product-json-coverage.mjs
+      - name: Upload official Product JSON and per-code coverage
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: official-product-json-coverage-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: \${{ runner.temp }}/mellojoy-official-product-json-audit/
+          if-no-files-found: error
+          retention-days: 30
