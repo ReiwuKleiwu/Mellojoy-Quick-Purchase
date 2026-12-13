@@ -457,7 +457,7 @@
 
 ## 2026-12-13 — 公式Product JSONの公開取得監査と113件Checkout再実行
 
-- 作業PR: [#302](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/302)。公式公開Product JSONのread-only collector、商品コード別CSV/JSON/Markdown出力、Validate内の専用CI jobを追加。現時点ではPR open、main未反映。
+- 作業PR: [#302](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/302)。公式公開Product JSONのread-only collector、商品コード別CSV/JSON/Markdown出力、Validate内の専用CI jobを追加。Squash Merge済み（main commit 2529ff6a868f3bb3f33f2799570e2d474398af8f）。
 - 取得時刻: 2026-12-13 11:28 JST。公開一覧3 endpoint（products.json / collections/all/products.json / collections/mellojoy/products.json）をページ終端まで取得。公開一覧から4商品・4 Variantを取得。カタログ登録URL16件のうち4件HTTP 200、12件HTTP 404。公式URL未登録86件。
 - 一意照合できた4件はD002 / Z094 / Z095-1 / Z095-2。Variant IDは全件登録値と一致。4件とも取得時available=false。既存カタログmappingが既に一致していたため、新規Variant mappingの追加・カタログ書換えはなし。
 - A035（検索結果上の旧Handle 2件）、A036、A041、Z002-1、Z079-3、Z001-1の公式Product .js endpointを確認したがHTTP 404。登録URLの404も、古い検索結果のHandleも、別Handleの推測根拠にはしない。
@@ -468,3 +468,12 @@
 - 113件テスト時間（offline intercepted fixture）: 最速32.492ms、最遅83.918ms、中央値35.0135ms、商品別合計3,574.017ms、suite wall-clock 3,914.895ms。前回Run #2682の中央値36.554ms / suite 4,067.164msと比較し、今回のrun値は中央値-4.21%、suite -3.74%。環境変動を含むオフライン測定であり、コード変更による本番速度改善とは断定しない。
 - 同一100商品のper-code timing比較: purchase processingは75商品で短縮・25商品で増加、cart processingは71短縮・29増加、checkout navigationは71短縮・29増加。平均purchase 37.023→35.737ms、中央値36.554→35.0135ms。詳細CSVはローカル比較CSVとして生成済み。
 - 公式Product JSONの取得不足は未解決。次は実PCのProduct JSON収集Alarmで、販売サイトのページから実際に発見したHandleを含むsnapshotを再exportする。取得できた公式title / Handle / URL / Variant IDが一意一致するものだけcatalogへ反映し、反映後に113件Checkout testを再実行する。注文確定・決済は自動化しない。
+
+
+### 2026-12-13 — PR #302 main反映確認
+
+- PR #302は2026-12-13にSquash Merge済み。main commit: 2529ff6a868f3bb3f33f2799570e2d474398af8f。
+- Merge後main Run #2731 / 49056836186: Validate success、Chromium E2E success、Package Extension success。PR専用official-product-json-audit jobはmain pushではskip（監査実行はPR Run #2730でsuccess）。
+- 最新PR Run #2730の113-record virtual Checkout: 100/102 ready、Z002-1 / Z019-2 strict identity stop、other failures 0、注文送信0、決済要求0。
+- Run #2730 timing（offline fixture）: fastest 30.966ms、slowest 81.319ms、median 32.819ms、商品別合計 3,366.088ms、suite wall-clock 3,697.960ms。
+- Run #2682 baselineと同一100コード比較: purchase 96短縮/4増加、cart 91短縮/9増加、Checkout navigation 91短縮/9増加。Median purchase 36.554→32.819ms。複数run間で測定値は変動するため、実装改善による本番速度向上とは断定しない。
