@@ -21,6 +21,12 @@ const diagnostics = vm.runInNewContext(
 
 assert.equal(detectQueue("順番待ちです。"), "queue-ja");
 assert.equal(detectQueue("You are in line"), "queue-en");
+assert.equal(detectQueue("Checkout", "キュー - MellojoyJapan - チェックアウト"), "queue-ja",
+  "本文より先にdocument.titleへ表示された日本語queue状態を検知する");
+assert.equal(detectQueue("Checkout", "Queue - MellojoyJapan"), "queue-en",
+  "本文より先にdocument.titleへ表示された英語queue状態を検知する");
+assert.equal(detectQueue("queue information", "Checkout - MellojoyJapan"), "",
+  "本文に一般的なqueue語があるだけでは待機列と誤判定しない");
 assert.equal(detectQueue("Checkoutへようこそ"), "");
 
 const estimateJa = diagnostics("現在の待ち時間：約26分です。順番待ちをしています。");

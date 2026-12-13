@@ -85,3 +85,19 @@ Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056490833
 2. 新しいsnapshotをコード別に再監査し、公式title・Handle・URL・Variant IDの一致根拠が揃ったものだけカタログへ反映する。
 3. Z002-1 / Z019-2 など不一致は停止を維持する。
 4. 公式情報の補完が完了した範囲で、113-record virtual-inventory Checkout testを再実行し、前回との差分を比較する。
+
+
+## Runtime Product JSON evidence supplement（2026-12-13 12:00 JST）
+
+以下は11:28の公開一覧・登録URL監査とは別に、12:00台の実機purchase-flow診断から取得した公式Product JSONの補足証拠。公開一覧の集計値（4 products / 96 review / 6 stopped）は11:28時点の監査結果として維持し、この実機イベントを過去の在庫値や11:28の集計へ遡及反映しない。
+
+| コード | 公式Handle | Variant ID | 取得時available | 実機結果 |
+|---|---|---:|---|---|
+| A032 | `mellojoy-にぎにぎおにぎり-a032-開封後のキャンセルができません-ブラインドボックスのおもちゃ` | `49015389946096` | true | Product JSON照合・カートread-back照合成功、Checkout page到達 |
+| Z050-1 | `mellojoy-メロジョイフルーツマーケット-z050-ブラインドボックスのおもちゃ-12歳以上対象` | `49780577403120` | false | `variant-sold-out`で停止 |
+
+- A032は過去Snapshotと今回の実機Product JSONでVariant IDが一致。Product JSON取得は2 requests / retryCount 2 / wall 1,256.6ms。Cart add HTTP 200、1 item、read-back verified=true。Checkout page arrivalは12:00:29.345 JST（Performance event記録12:00:29.559 JST）。
+- Z050-1のVariant titleは「【Z050-1】ねっとりヨーグルト-ベイビーバナナ」。同じProduct JSON内のZ050-6（Variant ID `50312032583920`）はavailable=trueだったが、選択Variantを変更せず停止した。
+- いずれも取得時点の観測値。availableをcatalogへ固定せず、A032・Z050-1とも購入対象ONへ変更しない。
+- この補足は実機ログのProduct JSON診断に基づく追加証拠であり、完全なSnapshotファイルとしてStorageへ保存されたことを意味しない。今後の監査ではsource=runtime-purchase-flowとして区別する。
+- 11:55のcollection run完了は4 Handleの取得完了であり、102 leaf全体の情報収集完了ではない。監査はcollectionComplete=falseを維持し、96件は要確認。全体の通信停止条件はglobal completion gateで別途判定する。

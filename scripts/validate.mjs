@@ -1029,7 +1029,7 @@ assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果�
 
 assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
   checkoutProgressScript.includes("detectCheckoutQueueIndicator") &&
-  checkoutProgressScript.includes("checkoutUiIsReady") &&
+  checkoutProgressScript.includes("checkoutUiReadiness") &&
   checkoutProgressScript.includes("queue-waiting") &&
   checkoutProgressScript.includes("queue-passed") &&
   !checkoutProgressScript.includes("setTimeout(inspect, 300)") &&

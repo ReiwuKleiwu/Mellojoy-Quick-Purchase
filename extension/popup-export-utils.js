@@ -31,6 +31,7 @@
     "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
     "checkoutObserverCallbackCount", "checkoutObserverRecordCount", "checkoutObserverInspectCount",
     "checkoutObserverTextReadMs", "checkoutObserverInspectElapsedMs",
+    "checkoutUiReady", "checkoutUiReadinessReason",
     "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
     "domMutationObservedAt", "domScanStartedAt", "domScanCompletedAt",

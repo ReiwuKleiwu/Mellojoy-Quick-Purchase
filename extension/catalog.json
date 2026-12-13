@@ -25,7 +25,11 @@
     "name": "キングオブバーガースクィーズ",
     "texture": "クリーミークリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - ムースクリーム - キングオブバーガースクィーズシリーズ ストレス解消グッズ【A028】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/a028-mellojoy-%E3%82%AD%E3%83%B3%E3%82%B0%E3%82%AA%E3%83%96%E3%83%90%E3%83%BC%E3%82%AC%E3%83%BC%E3%82%B9%E3%82%AF%E3%82%A3%E3%83%BC%E3%82%BA%E3%82%B7%E3%83%AA%E3%83%BC%E3%82%BA-%E3%82%B9%E3%83%88%E3%83%AC%E3%82%B9%E8%A7%A3%E6%B6%88%E3%82%B0%E3%83%83%E3%82%BA-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83?variant=48632480399600",
+    "variantName": "1 * ボックス",
+    "variantId": 48632480399600
   },
   {
     "code": "A029",
@@ -50,7 +54,11 @@
     "name": "にぎにぎおにぎり",
     "texture": "その他",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - ムースクリーム - にぎにぎおにぎり 【A032】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%81%AB%E3%81%8E%E3%81%AB%E3%81%8E%E3%81%8A%E3%81%AB%E3%81%8E%E3%82%8A-a032-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83?variant=49015389946096",
+    "variantName": "1 * ボックス",
+    "variantId": 49015389946096
   },
   {
     "code": "A033",
@@ -80,7 +88,10 @@
     "texture": "ムースクリーム",
     "status": "未確認",
     "enabledForPurchase": false,
-    "variantId": 49831452737776
+    "variantId": 49831452737776,
+    "officialTitle": "Mellojoy - ムースクリーム - メロジョイトーストスティック、集合！【A036】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E3%83%88%E3%83%BC%E3%82%B9%E3%83%88%E3%82%B9%E3%83%86%E3%82%A3%E3%83%83%E3%82%AF-%E9%9B%86%E5%90%88-a036-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=49831452737776",
+    "variantName": "1 * ボックス"
   },
   {
     "code": "A037",
@@ -98,7 +109,11 @@
     "name": "空色の鯉物語",
     "texture": "ねっとりヨーグルト",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - ねっとりヨーグルト&もちもちもち - 空色の鯉物語【A038】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%81%AD%E3%81%A3%E3%81%A8%E3%82%8A%E3%83%A8%E3%83%BC%E3%82%B0%E3%83%AB%E3%83%88-%E7%A9%BA%E8%89%B2%E3%81%AE%E9%AF%89%E7%89%A9%E8%AA%9E-a038-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50041823101168",
+    "variantName": "1 * ボックス",
+    "variantId": 50041823101168
   },
   {
     "code": "A039",
@@ -127,7 +142,11 @@
     "name": "オー！ドーナツ",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy -ムースクリーム - オー！ドーナツー【A041】【 開封後のキャンセルができません】【 ブラインドボックスのおもちゃ】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%82%AA%E3%83%BC-%E3%83%89%E3%83%BC%E3%83%8A%E3%83%84%E3%83%BCa041-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=50556280537328",
+    "variantName": "1 * ボックス",
+    "variantId": 50556280537328
   },
   {
     "code": "A042",
@@ -331,7 +350,11 @@
     "name": "いちごショートケーキ",
     "texture": "ムースクリーム",
     "status": "未確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - ムースクリーム - メロジョイいちごショートケーキスライス【Z048-8】【 開封後のキャンセルができません】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E3%81%84%E3%81%A1%E3%81%94%E3%82%B7%E3%83%A7%E3%83%BC%E3%83%88%E3%82%B1%E3%83%BC%E3%82%AD%E3%82%B9%E3%83%A9%E3%82%A4%E3%82%B9-z048-8-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=49487400534256",
+    "variantName": "1 * ボックス",
+    "variantId": 49487400534256
   },
   {
     "code": "Z048-10",
@@ -353,7 +376,9 @@
     "name": "フルーツマーケット",
     "texture": "複数",
     "status": "要確認",
-    "enabledForPurchase": false
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy  -メロジョイフルーツマーケット-【Z050】【 開封後のキャンセルができません】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E3%83%95%E3%83%AB%E3%83%BC%E3%83%84%E3%83%9E%E3%83%BC%E3%82%B1%E3%83%83%E3%83%88-z050-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1"
   },
   {
     "code": "Z050-1",
@@ -361,8 +386,11 @@
     "texture": "ねっとりヨーグルト",
     "status": "要確認",
     "enabledForPurchase": false,
-    "variantName": "〖Z050-1〗ねっとりヨーグルト-ベイビーバナナ",
-    "parentCode": "Z050"
+    "variantName": "【Z050-1】ねっとりヨーグルト-ベイビーバナナ",
+    "parentCode": "Z050",
+    "officialTitle": "Mellojoy  -メロジョイフルーツマーケット-【Z050】【 開封後のキャンセルができません】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E3%83%95%E3%83%AB%E3%83%BC%E3%83%84%E3%83%9E%E3%83%BC%E3%82%B1%E3%83%83%E3%83%88-z050-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=49780577403120",
+    "variantId": 49780577403120
   },
   {
     "code": "Z050-2",
