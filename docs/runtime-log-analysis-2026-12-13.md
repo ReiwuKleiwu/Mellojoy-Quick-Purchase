@@ -23,6 +23,8 @@
 
 4件のVariant IDは既存登録値と一致。各商品のVariantは取得時点でavailable=false。これは11:55時点の履歴観測であり、将来・現在の在庫保証ではない。
 
+注意: `productJsonCollectionStatus.state=completed` は今回のcollection run（4 Handle）が完了した意味で、102 leaf全件の公式情報が揃った意味ではない。Popup audit側は `collectionComplete=false`、96件が要確認のまま。全体の情報収集完了条件は満たしていないため、run単位のcompletedだけを根拠に全監視通信を停止する設計にはしない。
+
 ## 2. 11:55〜12:10の通信停止検証
 
 後続CSVで確認できた定期監視系の最終記録:
@@ -138,6 +140,6 @@ Observer負荷:
 2. PR差分でcatalog identity mappingとdiagnostic-only変更を確認し、問題がなければSquash Merge。
 3. 次回実機ログではCheckout到着時のreadiness reason、Queue title/body detection、queue start/pass、Checkout readyを同一セッションで照合。
 4. 11:55収集完了後のpoll stop reasonを明示ログ化し、収集完了・監視終了・Checkout navigationを区別。
-5. 既存27 Handleと63 versionsを保持し、未取得の商品情報だけを追加収集。現在の公開監査で未発見だった商品は、実機で発見した公式Handleを使って取得し、取得完了後は定期通信を停止する。
+5. 既存27 Handleと63 versionsを保持し、未取得の商品情報だけを追加収集。全102 leafの情報収集完了を示すglobal completion gateを別途定義し、単一collection runのcompletedとは区別する。全体完了後に定期通信を停止する。
 
 実ショップのカート・注文確定・決済はテストしない。
