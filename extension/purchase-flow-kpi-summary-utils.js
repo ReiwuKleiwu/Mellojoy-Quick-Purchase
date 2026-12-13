@@ -7,11 +7,13 @@
     let duplicateRows = 0;
     for (const row of Array.isArray(records) ? records : []) {
       if (row?.source !== "checkout-progress" || row?.stage !== "checkout-arrived") continue;
-      const sessionStartedAt = Number(row.purchaseSessionStartedAt);
-      const batchCount = Math.trunc(Number(row.batchCount));
-      const duration = Number(row.detectionToCheckoutMs);
+      const parseNumber = value => value === null || value === undefined || value === "" ? Number.NaN : Number(value);
+      const sessionStartedAt = parseNumber(row.purchaseSessionStartedAt);
+      const batchCountValue = parseNumber(row.batchCount);
+      const batchCount = Math.trunc(batchCountValue);
+      const duration = parseNumber(row.detectionToCheckoutMs);
       if (!Number.isFinite(sessionStartedAt) || sessionStartedAt <= 0 ||
-          !Number.isInteger(batchCount) || batchCount < 1 || batchCount > 3 ||
+          !Number.isInteger(batchCountValue) || !Number.isInteger(batchCount) || batchCount < 1 || batchCount > 3 ||
           !Number.isFinite(duration) || duration < 0) {
         incompleteRows += 1;
         continue;
