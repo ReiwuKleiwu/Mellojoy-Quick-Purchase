@@ -5,6 +5,7 @@ const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwne
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
+const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
 // すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
 const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
@@ -1327,6 +1328,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      let cartAddCompletedAt = null;
+      let purchasePhaseMetrics = null;
       if (message.status === "cart-added") {
         const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
           .filter(item => item?.status === "cart-added" && item.available === true &&
@@ -1343,9 +1346,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "追加応答 " + addItems + "件。カート全体の照合を続けています。",
             "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        const cartAddCompletedAt = Date.now();
+        cartAddCompletedAt = Date.now();
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
-        const purchasePhaseMetrics = {
+        purchasePhaseMetrics = {
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
           productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
           productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
