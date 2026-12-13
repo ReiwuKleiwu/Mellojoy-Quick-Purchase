@@ -63,6 +63,8 @@ jobs:
         run: node scripts/test-historical-performance-baseline.mjs
       - name: Test same-session detection-to-Checkout KPI timing
         run: node scripts/test-purchase-flow-timing.mjs
+      - name: Test Checkout KPI grouping and median/max summary
+        run: node scripts/test-purchase-flow-kpi-summary.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
       - name: Test popup pure state utilities
