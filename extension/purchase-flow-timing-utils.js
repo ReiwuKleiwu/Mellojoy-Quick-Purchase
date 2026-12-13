@@ -28,6 +28,7 @@
       checkoutNavigationRequestedAt,
       checkoutPageArrivedAt: arrivedAt,
       candidateAggregationMs: elapsedMs(detectionObservedAt, candidateMatchedAt),
+      candidateMatchingMs: toFiniteOrNull(session.candidateMatchingMs),
       detectionToCartAddCompletedMs: elapsedMs(detectionObservedAt, cartAddCompletedAt),
       cartAddToCartVerifiedMs: elapsedMs(cartAddCompletedAt, cartVerifiedAt),
       detectionToCartMs: elapsedMs(detectionObservedAt, cartVerifiedAt),
