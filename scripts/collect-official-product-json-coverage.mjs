@@ -372,7 +372,7 @@ const md = [
   "- Ambiguous: " + summary.ambiguousCodes,
   "- Not found in collected public sources (remains 要確認): " + summary.notFoundCodes,
   "- Registered Variant ID matches: " + summary.registeredVariantIdMatches,
-  "- Catalog URL direct GET: " + summary.catalogUrlFetchSuccesses + " success / " + summary.catalogUrlFetch404 + " HTTP 404 / " + summary.catalogUrlsMissing + " missing URL, out of " + summary.catalogUrlsRegistered + " registered URLs,
+  "- Catalog URL direct GET: " + summary.catalogUrlFetchSuccesses + " success / " + summary.catalogUrlFetch404 + " HTTP 404 / " + summary.catalogUrlsMissing + " missing URL, out of " + summary.catalogUrlsRegistered + " registered URLs",
   "- Strict audit: proceedable " + audit.summary.proceedable + " / review " + audit.summary.review + " / stopped " + audit.summary.stopped,
   "",
   "Only unique code-to-product-and-Variant evidence is marked variant-confirmed. Ambiguous or missing candidates are not assigned. Current availability is recorded as observed, not used to override the user's virtual-inventory scenario.",
