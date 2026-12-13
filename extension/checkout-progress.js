@@ -4,11 +4,12 @@
   if (location.origin !== "https://www.mellojoyjapan.com" ||
       !/^\/checkouts?(?:\/|$)/.test(location.pathname)) return;
 
-  function detectCheckoutQueueIndicator(value) {
-    const text = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
+  function detectCheckoutQueueIndicator(value, pageTitle = "") {
+    // Shopify queueページでは本文より先にdocument.titleへ「キュー」が出る場合がある。
+    const text = [value, pageTitle].join("\n").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
-      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列/],
-      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active/]
+      ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列|キュー/],
+      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active|you are in the queue|you're in the queue|\bqueue\b/]
     ];
     const match = patterns.find(([, pattern]) => pattern.test(text));
     return match ? match[0] : "";
@@ -63,13 +64,18 @@
       navigationLoadEventEndMs: finite(entry?.loadEventEnd)
     };
   }
-  function checkoutUiIsReady(pageText = null) {
+  function checkoutUiReadiness(pageText = null) {
     const fields = [...document.querySelectorAll(
       'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
     )];
-    if (fields.some(element => checkoutElementVisible(element))) return true;
+    if (fields.some(element => checkoutElementVisible(element))) {
+      return { ready: true, reason: "visible-checkout-field" };
+    }
     const text = String(pageText ?? document.body?.innerText ?? "").normalize("NFKC").slice(0, 12000);
-    return /連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text);
+    if (/連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text)) {
+      return { ready: true, reason: "checkout-body-text" };
+    }
+    return { ready: false, reason: "not-ready" };
   }
 
   function checkoutElementVisible(element) {
@@ -156,7 +162,8 @@
     const textReadStartedAt = performance.now();
     const pageText = document.body.innerText || "";
     checkoutObserverTextReadMs += Math.max(0, performance.now() - textReadStartedAt);
-    const indicator = detectCheckoutQueueIndicator(pageText);
+    const indicator = detectCheckoutQueueIndicator(pageText, document.title);
+    const readiness = checkoutUiReadiness(pageText);
     const diagnostics = {
       ...extractCheckoutQueueDiagnostics(pageText),
       ...extractCheckoutNavigationTiming()
@@ -175,7 +182,11 @@
       return;
     }
     if (isCheckoutRoute() && !checkoutArrivalSent) {
-      sendProgress("checkout-arrived", "", "", withObserverMetrics());
+      sendProgress("checkout-arrived", "", "", {
+        ...withObserverMetrics(),
+        checkoutUiReady: readiness.ready,
+        checkoutUiReadinessReason: readiness.reason
+      });
       checkoutArrivalSent = true;
     }
     if (indicator) {
@@ -196,12 +207,14 @@
           ? queueWaitMonotonicMs : null
       });
     }
-    if (isCheckoutRoute() && !checkoutReadySent && checkoutUiIsReady(pageText)) {
+    if (isCheckoutRoute() && !checkoutReadySent && readiness.ready) {
       const checkoutReadyMonotonicAt = readMonotonicNow();
       const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
         ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;
       sendProgress("checkout-ready", "", "", {
         ...withObserverMetrics(),
+        checkoutUiReady: true,
+        checkoutUiReadinessReason: readiness.reason,
         checkoutReadyAfterQueueMonotonicMs:
           Number.isFinite(checkoutReadyAfterQueueMonotonicMs) && checkoutReadyAfterQueueMonotonicMs >= 0
             ? checkoutReadyAfterQueueMonotonicMs : null
