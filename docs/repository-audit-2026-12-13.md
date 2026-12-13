@@ -196,3 +196,11 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 - Windows Chrome for Testing Run #49100287220: 10 steps success。
 - Artifact `Mellojoy-Quick-Purchase-0.1.11` ID `16670770504`（167,884 bytes、期限2027-01-12）。
 - 変更はversion metadata・test fixture・documentation。購入ロジック・catalog / images / backups・照合厳格度・監視窓・Cart / Checkout behaviorは変更しない。
+
+
+## Follow-up: P1-5 selective recovery completed (2026-12-13)
+
+- PR #323 was created from latest main after selective review of PR #260, then Squash Merged as `252fdc84648a460b930ce5b8d74f657b1fd0487b`.
+- PR #260 was commented and closed as superseded; its stale catalog state was not merged. Current open functional PRs are #257 and #259.
+- The canonical catalog is now 114 records / 103 leaf records. Z072-13 and 18 saved official identity records were selectively recovered; 33 official image URLs were reconciled. A041 and Z050/Z050-1 latest-main metadata were preserved; A032/A042/D002/Z078-1 manual image assignments remain protected. All entries remain purchase-OFF.
+- PR Run #3079 Validate / Chromium E2E success; push Run #3075 and post-merge main Run #3080 Validate / Chromium E2E / Package Extension success; GitHub-hosted Windows Chrome for Testing Run #22 success.
