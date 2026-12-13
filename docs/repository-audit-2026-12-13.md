@@ -4,7 +4,7 @@
 
 - Repository: `v3n1l/Mellojoy-Quick-Purchase`
 - 監査基準main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
-- 拡張機能 / package version: `0.1.10`
+- 監査基準時の拡張機能 / package version: `0.1.10`。監査修正後の配布versionは `0.1.11`。
 - 監査対象: Git tree全255ファイル、README、Manifest / package / lockfile、5 workflow、主要なBackground / Content Script / Popup経路、商品カタログ、仕様・テスト計画、監査記録、handoff / progress log、open PR 7件。
 - 方法: Git tree全件のパス・サイズ・種別を棚卸しし、実行経路と契約に関係するソース・テスト・文書を直接比較。open PRはmainとの差分・変更ファイル・重複有無を比較。
 - 制約: この監査はGitHub上のmainソース・CI定義・記録の静的監査。ユーザーPC上の通常版Chrome、次回の実販売、実Webhook、実注文結果は実行していない。255ファイルすべての各行を人手で逐語レビューしたという意味ではない。変更対象のテストとCIで回帰を検証する。
