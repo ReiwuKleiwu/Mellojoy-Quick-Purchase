@@ -77,9 +77,9 @@
 - D002 / Z094 / Z095-1 / Z095-2は公式商品名・Handle・URL・Variant IDを一意照合でき、登録Variant IDも4件すべて一致。ただし取得時available=false。既存mappingの再確認であり、新規catalog mappingは未追加。
 - 公式検索から発見したA035 2 Handle、A036、A041、Z002-1、Z079-3、Z001-1の候補はProduct .js GETがHTTP 404。Shopify predictive searchは12 probeすべてHTTP 417であり、商品不存在の根拠にはしない。
 - strict auditは全catalog collection completeと証明できないためcollectionComplete=falseを維持。進行可能0・要確認96・停止6。停止6は在庫false 4件と、Z080-1/Z080-2の商品コード不一致2件。未発見98件は未公開と断定しない。
-- 商品別102行の証拠: CI artifact official-product-json-coverage-49056177162-1、Run https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056177162
+- 商品別102行の証拠: CI artifact official-product-json-coverage-49056490833-1、Run https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056490833
 - 同じCIで113-record virtual-inventory Checkout testを再実行: 100/102 Checkout ready、Z002-1/Z019-2 identity stop、other failures 0、注文送信0・決済要求0。仮想在庫は全102 leaf available=true。
-- 前回Run #2682からのoffline timing差分: purchase中央値36.554→27.091ms（-25.89%）、suite wall-clock 4,067.164→3,082.050ms（-24.22%）。同一100コード比較ではpurchase 98短縮/2増加、cart 99短縮/1増加、Checkout navigation 98短縮/2増加。環境変動を含むfixture値であり、本番速度改善とは断定しない。
+- 前回Run #2682からのoffline timing差分（最終PR Run #2724）: purchase中央値36.554→35.0135ms（-4.21%）、suite wall-clock 4,067.164→3,914.895ms（-3.74%）。同一100コード比較ではpurchase 75短縮/25増加、cart 71短縮/29増加、Checkout navigation 71短縮/29増加。環境変動を含むfixture値であり、本番速度改善とは断定しない。
 
 **次の作業（実PCデータ待ち）:**
 1. 既存Product JSON収集Alarmで、商品一覧・DOMから発見したHandleと全Variantを含むsnapshotを実PCで再exportする。
