@@ -173,3 +173,10 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 - PR #314 / #281 / #274 / #258を理由付きでクローズ。PR #257 / #259 / #260は独自差分のためopen維持。PR #320はこの監査結果の最終文書同期のみを行うdocs-only PR。
 - #260はA041 identity fieldsの削除とmanual image更新を含むため、商品単位の証拠レビュー前にmergeしない。#259はmulti-run integration fixtureを最新baselineへrebaseする。#257はUI-onlyとして独立回帰を確認する。
 - main post-merge Run #49099274694: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49099274745もsuccess。
+
+
+### 2026-12-13 final documentation sync — PR #320
+
+- PR #320をSquash Merge。main commit `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`。
+- PR #320はdocs-only。Validate / Chromium E2E success。残存open PRは#257 / #259 / #260。
+- main post-merge Run #49099715177とWindows Chrome for Testing Run #49099715162の完了結果はhandoff / progress logで確認し、必要なら後続追記する。
