@@ -40,7 +40,8 @@
       sampleBoundary: "first product detection to official Checkout page arrival",
       groups, duplicateRows, incompleteRows,
       conflictingSessionsExcluded: conflicts.size,
-      comparisonReady: [1, 2, 3].every(count => groups[count].sampleCount >= 3)
+      sampleThresholdReached: [1, 2, 3].every(count => groups[count].sampleCount >= 3),
+      comparabilityNote: "sample counts are grouped by item count only; confirm same sale date, products, extension version, and site/network conditions before treating runs as a controlled comparison"
     };
   }
   globalThis.MellojoyPurchaseFlowKpiSummaryUtils = Object.freeze({ summarizeCheckoutArrivalRows });
