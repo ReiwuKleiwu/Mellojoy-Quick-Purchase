@@ -55,7 +55,7 @@
 - pre-cart ready 1,257.8ms、cart baseline 398.5ms、cart-add POST 725.9ms。
 - detection→cart verified 2,052ms。
 - Cart add HTTP 200、1 item、cart read-back verified=true（12:00:22.479 JST）。
-- Checkout page arrived（12:00:29.559 JST）、request→arrival 6,897ms。
+- Checkout page arrival timestamp: 12:00:29.345 JST（進捗イベントのPerformance記録時刻は12:00:29.559 JST）、request→arrival 6,897ms。
 
 ### Z050-1 — 売り切れで安全停止
 
@@ -76,10 +76,10 @@
 | checkoutPreparationMs | 0ms |
 | checkoutRequestToArrivalMs | 6,897ms |
 | cartVerifiedToCheckoutReadyMs | 891,175ms |
-| Checkout page arrival | 12:00:29.345 JST |
+| Checkout page arrival | 12:00:29.345 JST（Performance行記録 12:00:29.559） |
 | checkout-ready observedAt | 12:15:13.623 JST |
 
-891.175秒はCheckout前処理ではなく、カート照合からCheckout準備完了までの壁時計総区間。画面到達から準備完了までは約884.278秒（14分44.278秒）。
+891.175秒はCheckout前処理ではなく、purchaseSessionのcartVerifiedAtからCheckout準備完了までの壁時計総区間。カートread-backの検証ログは12:00:22.479 JST、Checkout page arrivalは12:00:29.345 JST。画面到達から準備完了までは約884.278秒（14分44.278秒）。
 
 Navigation Timing:
 
