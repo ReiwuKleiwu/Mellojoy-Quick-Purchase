@@ -14,6 +14,11 @@ const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
+    purchaseSessionStartedAt: 1000, batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
+    cartAddCompletedAt: 1200, cartVerifiedAt: 1400, checkoutNavigationRequestedAt: 1450,
+    checkoutPageArrivedAt: 1550, candidateAggregationMs: 50, detectionToCartAddCompletedMs: 300,
+    cartAddToCartVerifiedMs: 200, detectionToCartMs: 500, cartVerifiedToCheckoutRequestMs: 50,
+    detectionToCheckoutMs: 650, cartFetchMs: 25, candidateMatchingMs: 12,
     domCollectMs: 3.25, domCardLinkAnalysisCount: 12, domCardLinkCacheHits: 8,
     domCardMetadataBuildCount: 4, domCardMetadataCacheHits: 6, domDetectedItemCount: 5,
     domMutationObservedAt: 4900, domScanStartedAt: 5010, domScanCompletedAt: 5020,
@@ -109,6 +114,11 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchM
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
+assert.equal(checkoutValues[checkoutColumns.indexOf("purchaseSessionStartedAt")], "1000");
+assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
+assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
+assert.equal(checkoutValues[checkoutColumns.indexOf("cartAddToCartVerifiedMs")], "200");
+assert.equal(checkoutValues[checkoutColumns.indexOf("batchCount")], "2");
 assert.equal(checkoutValues[checkoutColumns.indexOf("productJsonInFlightHandoffCount")], "1",
   "Product JSONのin-flight handoff件数をCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("domCollectMs")], "3.25", "DOM収集時間をCSVに出力する");
