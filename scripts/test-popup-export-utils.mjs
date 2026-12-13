@@ -14,7 +14,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
-    purchaseSessionStartedAt: 1000, batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
+    purchaseSessionStartedAt: 1000, extensionVersion: "0.1.10", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
     cartAddCompletedAt: 1200, cartVerifiedAt: 1400, checkoutNavigationRequestedAt: 1450,
     checkoutPageArrivedAt: 1550, candidateAggregationMs: 50, detectionToCartAddCompletedMs: 300,
     cartAddToCartVerifiedMs: 200, detectionToCartMs: 500, cartVerifiedToCheckoutRequestMs: 50,
@@ -115,6 +115,7 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs"
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("purchaseSessionStartedAt")], "1000");
+assert.equal(checkoutValues[checkoutColumns.indexOf("extensionVersion")], "0.1.10");
 assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
 assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
 assert.equal(checkoutValues[checkoutColumns.indexOf("cartAddToCartVerifiedMs")], "200");
