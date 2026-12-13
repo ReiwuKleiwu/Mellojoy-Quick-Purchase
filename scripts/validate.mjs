@@ -229,7 +229,7 @@ assert.ok(productJsonCollectionUtils.includes("function prepareAuditProducts") &
   popupScript.includes("maxAgeMs: 5 * 60 * 1000"),
   "監査はcollectedHandlesが空でも保存snapshotを含め、同日完了状態とsnapshot鮮度を分けて判定すること");
 assert.ok(productJsonCollectionUtils.includes("function assessGlobalCollectionCompletion") &&
-  background.includes("globalCompletion?.complete === true") &&
+  background.includes("globalCompletion?.complete === true") && background.includes("failedProducts === 0") &&
   background.includes("stopReason, globalCandidateCount") &&
   background.includes('"STOP_PRODUCT_INFO_COLLECTION"') &&
   contentScript.includes("collectionPollState.stop()"),
