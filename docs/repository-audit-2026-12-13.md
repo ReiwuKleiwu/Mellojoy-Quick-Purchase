@@ -116,12 +116,12 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 
 | PR | 監査判断 | 対応 |
 |---|---|---|
-| #314 | PR #316の同一セッションCheckout KPI実装と重複。#316はより広いstage / CSV / summaryをmainへ反映済み | supersededとしてクローズ対象 |
+| #314 | PR #316の同一セッションCheckout KPI実装と重複。#314はpurchaseSession.startedAt起点、#316は最初の商品検知時刻起点で、#316の方が要求されたKPI境界に一致 | supersededとしてクローズ対象 |
 | #281 | Artifact download検証のRun ID・SHA-256・内容確認がmainのhandoff / progress / roadmapにすでに記録済み | 重複記録としてクローズ対象 |
 | #274 | Service Worker browser restart test・package script・Validate workflowがmainに存在 | 取り込み済み差分としてクローズ対象 |
 | #258 | Queue / Checkout診断のCSV列がmainに不足。monitor-controlへCheckout後状態を加える案はDOM検知gateを延長する競合あり | 安全なqueue / navigation CSV列だけを移植。post-arrival stateはCheckout専用observerで追跡し、monitor-controlには追加しない |
-| #259 | 旧3-run snapshot集約fixture。後続のhistorical snapshot integration / 113-record virtual Checkout testと重複する古い前提を含む | PR #304 / #295以降のmain実装で代替されるためクローズ対象 |
-| #260 | 公式商品情報・画像・catalog同期の独自差分がある。商品データを巻き戻す危険があるため単純マージ不可 | open維持。最新mainとの差分を商品コード単位で独立レビュー |
+| #259 | 旧3-run snapshot集約fixtureは26 Handles / 40 Variant IDsの古いデータ前提。mainにはPR #304の27 Handles / 67 versions / 43 Variant IDs統合監査と113-record仮想Checkoutがある | 後続main実装で検証目的が代替されるためクローズ対象 |
+| #260 | main 113 recordsに対しbranch 114 records。Z072-13追加、36 codeに商品情報 / 画像差分、A032 / A042 / Z078-1のmanual image変更、A041のofficialTitle / productUrl / variantId削除を含む | open維持。証拠snapshot・A041保留条件・manual image保全をコード単位で独立レビュー。単純マージ禁止 |
 | #257 | 発見候補UIの表示優先順位・index化の独自差分 | open維持。最新mainとの差分・CI・UI回帰を独立レビュー |
 
 クローズ対象は、既存mainまたは本監査PRで必要機能が担保されたことを確認した後に理由を添えてクローズする。#260のcatalog / image変更は今回の監査PRへ混ぜない。#257のUI改善も別PRとして評価し、購入ロジック・Storage境界へ影響させない。
@@ -153,9 +153,10 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 
 - `npm run test:popup-export`: CSV列一意性、queue/Checkout診断項目、nullと0、既存項目の位置・値。
 - `npm run test:monitor-control`: 11:55 / 12:10境界、Checkout後状態がDOM検知gateを延長しないこと。
-- `npm run test:manifest`: PopupラベルとManifest依存関係。
+- `npm run test:manifest`: Popupラベル、Checkout observerと商品検知Content Scriptの独立性、Manifest依存関係。
 - `npm run validate`: Manifest、catalog、静的契約全体。
 - `npm run test:e2e`: mock-only Chromium E2E。実サイトcart / Checkout / order / payment requestなし。
+- `docs/test-plan.md`: A032 / Z050-1実利用の限定証拠、102 leaf仮想Checkout、v0.1.10 KPI、12:10 DOM検知gate / Checkout observer分離を同期。
 - CI Package Extension: Manifest version 0.1.10とZIP生成を確認。
 
 実PC通常版Chrome・次回実販売・Discord実WebhookはこのPRのCIでは検証できない。実機操作が必要な段階で止める。
