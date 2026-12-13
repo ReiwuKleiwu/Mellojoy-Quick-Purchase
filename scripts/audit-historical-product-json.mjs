@@ -169,12 +169,12 @@ const results = leaves.map(candidate => {
       return url.origin === "https://www.mellojoyjapan.com" ? decodeURIComponent(url.pathname.split("/").filter(Boolean).at(-1) || "") : "";
     } catch { return ""; }
   })();
+  const exactCodeCandidates = evidenceProducts.filter(product =>
+    product.titleCodes.includes(code) || product.variants.some(variant => variant.codes.includes(code)));
   const candidates = evidenceProducts.filter(product => {
-    const titleCodeHit = product.titleCodes.includes(code);
-    const variantCodeHit = product.variants.some(variant => variant.codes.includes(code));
     const idHit = candidate.variantId && product.variants.some(variant => variant.id === Number(candidate.variantId));
     const handleHit = expectedHandle && product.handle === expectedHandle;
-    return titleCodeHit || variantCodeHit || idHit || handleHit;
+    return exactCodeCandidates.includes(product) || idHit || handleHit;
   });
   const exactIdProducts = evidenceProducts.filter(product =>
     candidate.variantId && product.variants.some(variant => variant.id === Number(candidate.variantId)));
@@ -207,6 +207,7 @@ const results = leaves.map(candidate => {
     auditVariantId: auditRow.variantId || null,
     auditSnapshotFresh: auditRow.snapshotFresh === true,
     auditAvailabilityAtExport: auditRow.availability || "不明",
+    exactCodeCandidateCount: exactCodeCandidates.length,
     variantTitleCandidateCount: variantTitleCandidates.length,
     singleVariantCandidateCount: singleVariantCandidates.length,
     exactIdProductCount: exactIdProducts.length,
@@ -253,13 +254,15 @@ const summary = {
   mergedUniqueHandles: mergedProducts.length,
   mergedVersions: mergedProducts.reduce((sum, item) => sum + item.versions.length, 0),
   uniqueVariantIds: new Set(evidenceProducts.flatMap(item => item.variants.map(variant => variant.id).filter(Boolean))).size,
-  exactProductOrVariantCodeMatches: results.filter(item => item.candidates.length > 0).length,
+  exactProductOrVariantCodeMatches: results.filter(item => item.exactCodeCandidateCount > 0).length,
+  officialEvidenceCandidateMatches: results.filter(item => item.candidates.length > 0).length,
+  idOrHandleOnlyMatches: results.filter(item => item.candidates.length > 0 && item.exactCodeCandidateCount === 0).length,
   registeredVariantIdExact: results.filter(item => item.evidenceClass === "registered-variant-id-exact").length,
   variantTitleCodeButRegisteredIdMissing: results.filter(item => item.variantTitleCandidateCount > 0).length,
   singleVariantProductCodeCandidates: results.filter(item => item.singleVariantCandidateCount > 0).length,
   ambiguousCandidates: results.filter(item => item.evidenceClass === "ambiguous-multiple-candidates").length,
   explicitCodeOrVariantMismatches: results.filter(item => item.evidenceClass === "official-code-or-variant-mismatch").length,
-  noExactOfficialEvidence: results.filter(item => item.candidates.length === 0).length,
+  noExactOfficialEvidence: results.filter(item => item.exactCodeCandidateCount === 0).length,
   catalogRegisteredVariantIds: leaves.filter(item => Number(item.variantId)).length,
   catalogRegisteredProductUrls: leaves.filter(item => item.productUrl).length,
   catalogRegisteredOfficialTitles: leaves.filter(item => item.officialTitle).length,
@@ -271,6 +274,8 @@ assert.equal(summary.mergedUniqueHandles, 27);
 assert.equal(summary.mergedVersions, 63);
 assert.equal(summary.uniqueVariantIds, 43);
 assert.equal(summary.exactProductOrVariantCodeMatches, 33);
+assert.equal(summary.officialEvidenceCandidateMatches, 39);
+assert.equal(summary.idOrHandleOnlyMatches, 6);
 assert.equal(summary.registeredVariantIdExact, 17);
 assert.equal(summary.variantTitleCodeButRegisteredIdMissing, 11);
 assert.equal(summary.singleVariantProductCodeCandidates, 5);
