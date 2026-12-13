@@ -620,7 +620,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       startedAt,
       detectionObservedAt,
       candidateMatchedAt,
-      candidateMatchingMs
+      candidateMatchingMs,
+      extensionVersion: chrome.runtime.getManifest()?.version || ""
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
@@ -1384,6 +1385,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         addPerformanceMetric({
           source: "purchase-flow",
           purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+          extensionVersion: String(purchaseSession.extensionVersion || ""),
           batchCount: purchasePhaseMetrics.batchCount,
           detectionObservedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.detectionObservedAt),
           candidateMatchedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.candidateMatchedAt),
