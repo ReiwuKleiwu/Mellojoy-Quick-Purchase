@@ -14,7 +14,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
-    purchaseSessionStartedAt: 1000, extensionVersion: "0.1.10", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
+    purchaseSessionStartedAt: 1000, extensionVersion: "0.1.11", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
     stage: "queue-waiting", queueMeasurementStatus: "complete", queueTimingClock: "performance.now",
     queueEnteredAt: 1600, queueReleasedAt: 1700, checkoutReadyAt: 1800,
     queueWaitMonotonicMs: 100, checkoutReadyAfterQueueMonotonicMs: 100,
@@ -136,7 +136,7 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutPageRoute")], "wait
 assert.equal(checkoutValues[checkoutColumns.indexOf("type")], "navigation-start");
 assert.equal(checkoutValues[checkoutColumns.indexOf("hostClass")], "official");
 assert.equal(checkoutValues[checkoutColumns.indexOf("routeClass")], "checkout");
-assert.equal(checkoutValues[checkoutColumns.indexOf("extensionVersion")], "0.1.10");
+assert.equal(checkoutValues[checkoutColumns.indexOf("extensionVersion")], "0.1.11");
 assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
 assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
 assert.equal(checkoutValues[checkoutColumns.indexOf("cartAddToCartVerifiedMs")], "200");
