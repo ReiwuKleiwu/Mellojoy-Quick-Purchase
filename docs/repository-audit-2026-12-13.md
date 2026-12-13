@@ -179,7 +179,7 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 
 - PR #320をSquash Merge。main commit `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`。
 - PR #320はdocs-only。Validate / Chromium E2E success。残存open PRは#257 / #259 / #260。
-- main post-merge Run #49099715177とWindows Chrome for Testing Run #49099715162の完了結果はhandoff / progress logで確認し、必要なら後続追記する。
+- main post-merge Run #49099715177: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49099715162もsuccess。
 
 
 ### 2026-12-13 release metadata follow-up — v0.1.11
