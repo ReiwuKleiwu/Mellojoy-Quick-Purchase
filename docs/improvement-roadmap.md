@@ -42,7 +42,7 @@
 | P1 | キャッシュヒット計測の検証 | 12/12も733計測行でlink / metadata cache hitとも0。各回14 link解析・14 metadata build | WeakMapはcollect呼出し内限定。複数リンクを持たないカード構造なら0は自然だが、poll間の再解析削減は未達。安定識別子ベースの不変metadata cacheを評価 |
 | P1 | Product JSON画像情報欠落の調査 | 12/12実利用ログで9商品分のraw→normalized→sanitized→storedが全件一致・featured image保存確認 | 9/9で画像件数6〜12、Shopify CDN・protocol-relative URL。現時点で画像欠落の再現なし。回帰テスト維持 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
-| P1 | 同一セッション検知→Checkout到達KPI | PR #316 main反映・Validate / Windows Chromium E2E成功、拡張機能v0.1.10 | 実PCで通常版Chromeに導入し、商品数1/2/3件の同条件ログを複数回採取。中央値・最大値を比較し、遅い工程から改善。実販売環境での短縮は未検証 |
+| P1 | 同一セッション検知→Checkout到達KPI | PR #316 main反映・Validate / Windows Chromium E2E成功、拡張機能v0.1.11 | 実PCで通常版Chromeに導入し、商品数1/2/3件の同条件ログを複数回採取。中央値・最大値を比較し、遅い工程から改善。実販売環境での短縮は未検証 |
 | P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
 | P1 | GitHub Actions PR・main統合確認 | PR #310 / #312 / #316 / #317 / #318 main反映。main SHA `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`、拡張機能v0.1.10 | PR #318 / #320 main反映済み。PR #318 main Run #49099274694 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099274745 success。PR #320はdocs-onlyでValidate / Chromium E2E success。重複PR #314/#281/#274/#258をクローズし、残る機能PRは#257/#259/#260 |
 | P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | PR #318 main反映済み（commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`） | CSV一意ヘッダー、queue / navigation診断、Navigation trace相関キー、Checkout observer独立性をValidate / Chromium E2Eで確認。DOM検知gateは12:10で維持 |
