@@ -1586,7 +1586,7 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 ### 実施した変更
 - Performance CSV重複列を削除し、queue / Checkout / navigationの安全な診断項目を出力。生URL・Checkout path・session ID・本文・page titleは追加しない。
 - CSVヘッダーの一意性、queue measurement status、単調時計区間、stage / navigation classificationを専用テストでassert。
-- Checkout到達・queue・Checkout-readyは購入セッション進行中として監視窓後も追跡し、completed / failed / stopped / error等はterminalとして扱う。
+- Checkout到達・queue・Checkout-readyはCheckout専用observer / Background traceが監視窓後も追跡する。monitor-controlのDOM商品検知gateは12:10で閉じたままにする。
 - Popupの固定100件文言を廃止し、specification・manifest testを同期。
 - READMEをv0.1.10と最新の実利用・仮想テスト・未検証境界に更新。docs/README.mdと2026-12-13総合監査レポートを追加。
 - handoff / roadmap / progress logを最新main・監査状態へ同期。progress logの過去履歴は変更していない。
