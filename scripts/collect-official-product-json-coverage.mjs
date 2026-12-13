@@ -4,14 +4,14 @@ import path from "node:path";
 import vm from "node:vm";
 
 const ORIGIN = "https://www.mellojoyjapan.com";
-const DISCOVERED_HANDLES = [
-  "mellojoy-zzz-12歳以上対象",
-  "mellojoy-qqq-12歳以上対象",
-  "mellojoy-ムースクリーム-メロジョイトーストスティック、集合-a036-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象",
-  "mellojoy-ムースクリーム-オー-ドーナツーa041-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象",
-  "mellojoy-ムースクリーム-バター-new-z002-1-ブラインドボックスのおもちゃ",
-  "mellojoy-ムースクリーム-特濃牛乳アイス-z079-ブラインドボックスのおもちゃ-12歳以上対象",
-  "mellojoy-贅沢スフレ12歳以上対象"
+const DISCOVERED_HANDLE_CANDIDATES = [
+  { code: "A035", handle: "mellojoy-zzz-12歳以上対象", source: "official-search-result" },
+  { code: "A035", handle: "mellojoy-qqq-12歳以上対象", source: "official-search-result" },
+  { code: "A036", handle: "mellojoy-ムースクリーム-メロジョイトーストスティック、集合-a036-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象", source: "official-search-result" },
+  { code: "A041", handle: "mellojoy-ムースクリーム-オー-ドーナツーa041-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象", source: "official-search-result" },
+  { code: "Z002-1", handle: "mellojoy-ムースクリーム-バター-new-z002-1-ブラインドボックスのおもちゃ", source: "official-search-result" },
+  { code: "Z079-3", handle: "mellojoy-ムースクリーム-特濃牛乳アイス-z079-ブラインドボックスのおもちゃ-12歳以上対象", source: "official-search-result" },
+  { code: "Z001-1", handle: "mellojoy-贅沢スフレ12歳以上対象", source: "official-search-result" }
 ];
 
 const PAGE_SIZE = 250;
@@ -200,18 +200,29 @@ async function fetchProducts() {
     }
     await new Promise(resolve => setTimeout(resolve, 400));
   }
-  const supplementalHandles = new Set([...DISCOVERED_HANDLES, ...searchHandles]);
+  const supplementTargets = new Map();
+  const addSupplement = (handle, code, source) => {
+    if (!handle) return;
+    const target = supplementTargets.get(handle) || { handle, owners: [] };
+    if (!target.owners.some(owner => owner.code === code && owner.source === source)) target.owners.push({ code, source });
+    supplementTargets.set(handle, target);
+  };
+  for (const item of DISCOVERED_HANDLE_CANDIDATES) addSupplement(item.handle, item.code, item.source);
+  for (const result of searchResults) {
+    for (const handle of result.handles || []) addSupplement(handle, result.code, "official-search-suggest");
+  }
   for (const candidate of candidates) {
     try {
       const url = new URL(String(candidate.productUrl || ""));
       if (url.origin === ORIGIN) {
         const pathParts = url.pathname.split("/").filter(Boolean);
-        if (pathParts.length === 2 && pathParts[0] === "products") supplementalHandles.add(decodeURIComponent(pathParts[1]));
+        if (pathParts.length === 2 && pathParts[0] === "products") addSupplement(decodeURIComponent(pathParts[1]), String(candidate.code).toUpperCase(), "catalog-productUrl");
       }
     } catch {}
   }
   const supplementResults = [];
-  for (const handle of supplementalHandles) {
+  for (const target of supplementTargets.values()) {
+    const { handle, owners } = target;
     const url = ORIGIN + "/products/" + encodeURIComponent(handle) + ".js";
     try {
       const response = await fetch(url, {
@@ -220,14 +231,14 @@ async function fetchProducts() {
         signal: AbortSignal.timeout(20000),
         redirect: "follow"
       });
-      requests.push({ url, status: response.status, endpoint: "product-handle" });
-      supplementResults.push({ handle, status: response.status });
+      requests.push({ url, status: response.status, endpoint: "product-handle", owners });
+      supplementResults.push({ handle, status: response.status, owners });
       if (response.status === 200) {
         const product = await response.json();
         if (product && typeof product === "object" && product.handle) products.push(product);
       }
     } catch (error) {
-      supplementResults.push({ handle, status: "error", error: String(error) });
+      supplementResults.push({ handle, status: "error", owners, error: String(error) });
     }
   }
   const deduped = new Map();
@@ -260,6 +271,7 @@ const snapshot = {
     requestCount: collection.requests.length,
     searchQueryCount: collection.searchResults.length,
     searchResults: collection.searchResults,
+    handleSupplementResults: collection.supplementResults,
     requests: collection.requests
   },
   summary: {
@@ -291,6 +303,9 @@ const rows = candidates.map(candidate => {
     catalogName: candidate.name || "",
     registeredVariantId: Number(candidate.variantId) || null,
     registeredProductUrl: candidate.productUrl || "",
+    registeredUrlFetchStatus: (() => { try { const url = new URL(String(candidate.productUrl || "")); const parts = url.pathname.split("/").filter(Boolean); const handle = url.origin === ORIGIN && parts[0] === "products" ? decodeURIComponent(parts[1] || "") : ""; return collection.supplementResults.find(item => item.handle === handle && item.owners.some(owner => owner.code === code && owner.source === "catalog-productUrl"))?.status || (handle ? "not-fetched" : "no-registered-url"); } catch { return "invalid-registered-url"; } })(),
+    discoveredHandleFetches: collection.supplementResults.filter(item => item.owners.some(owner => owner.code === code && owner.source !== "catalog-productUrl")).map(item => ({ handle: item.handle, status: item.status, source: item.owners.find(owner => owner.code === code)?.source || "" })),
+    searchProbeStatus: collection.searchResults.find(item => item.code === code)?.status || "not-probed",
     registeredOfficialTitle: candidate.officialTitle || "",
     productJsonStatus: rawMatch.status,
     productCandidateCount: rawMatch.productCandidateCount,
@@ -321,6 +336,7 @@ const summary = {
   handleSupplementSuccesses: collection.supplementResults.filter(item => item.status === 200).length,
   searchProbeCodes: collection.searchResults.length,
   searchProbeProductsFound: collection.searchResults.reduce((sum, item) => sum + Number(item.productCount || 0), 0),
+  searchProbeRejected: collection.searchResults.filter(item => item.status === 417).length,
   strictAuditCollectionComplete: false,
   productCandidateCodes: rows.filter(row => row.productCandidateCount > 0).length,
   uniqueVariantConfirmedCodes: rows.filter(row => row.productJsonStatus === "variant-confirmed").length,
