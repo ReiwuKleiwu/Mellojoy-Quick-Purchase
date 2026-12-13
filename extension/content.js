@@ -754,6 +754,7 @@
       purchaseBusy = false;
     }
   }
+  let stopProductInfoCollectionPolling = () => {};
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === "CANCEL_PURCHASE") {
       sendResponse?.({ ok: cancelActiveBatchPurchase(message) });
@@ -771,7 +772,7 @@
     if (message?.type === "STOP_PRODUCT_INFO_COLLECTION" && message.reason === "collection-complete") {
       // Stop only the public collection-list polling. Keep the low-cost target-product
       // observer alive so an explicitly selected purchase candidate can still be detected.
-      collectionPollState.stop();
+      stopProductInfoCollectionPolling();
       chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
         source: "product-info-collection", event: "stopped", stopReason: "collection-complete", observedAt: Date.now()
       }}).catch(() => {});
@@ -916,6 +917,13 @@
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
     const pollState = globalThis.MellojoyPollingStateUtils.createPollingState();
     const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState();
+    let collectionPollStopped = false;
+    let collectionPollRequestController = null;
+    stopProductInfoCollectionPolling = () => {
+      collectionPollStopped = true;
+      collectionPollState.stop();
+      collectionPollRequestController?.abort();
+    };
     const pollingHttpCache = globalThis.MellojoyPollingHttpCacheUtils.createValidatorCache();
     const pollItemsByUrl = new Map();
     let ajaxProbeDone = false;
@@ -1002,7 +1010,7 @@
           headers: conditionalRequest.headers,
           signal: controller.signal
         });
-        if (!isMonitorRequestCurrent(request)) return;
+        if (collectionPollStopped || !isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
@@ -1097,11 +1105,12 @@
       const clock = japanClock();
       const session = state.purchaseSession || { status: "idle" };
       const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, clock);
-      if (!monitorControl.isOwner() || location.pathname !== "/" || !withinWindow ||
+      if (collectionPollStopped || !monitorControl.isOwner() || location.pathname !== "/" || !withinWindow ||
           ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
           !collectionPollState.tryStart(Date.now())) return;
       const request = monitorRequestGate.begin();
       const controller = request.controller;
+      collectionPollRequestController = controller;
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const startedAtEpoch = Date.now();
       const startedAt = performance.now();
@@ -1181,7 +1190,7 @@
         }).catch(() => {});
         collectionPollState.onSuccess(startedAtEpoch);
       } catch (error) {
-        if (request.isInvalidated()) return;
+        if (collectionPollStopped || request.isInvalidated()) return;
         const decision = collectionPollState.onFailure(error, Date.now(), pollingFailureDecision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -1212,6 +1221,7 @@
         }
       } finally {
         clearTimeout(timeoutId);
+        if (collectionPollRequestController === controller) collectionPollRequestController = null;
         request.finish();
         collectionPollState.finish();
       }
