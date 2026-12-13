@@ -81,4 +81,4 @@ Webhook接続テストを実施したとの報告は受けているが、Discord
 - 最新mainを基準に新規ブランチを作成し、#260からZ072-13、18件の公式Variant ID・商品情報、33件の公式画像URLを選別移植した。
 - mainに存在する値は上書きせず、空欄のみ補完。A041、Z050、Z050-1の既存公式情報を保持し、全114レコードの購入設定をOFFに維持。
 - A032・A042・D002・Z078-1の手動画像割当を保護し、ローカル画像同期・画像再取得防止の回帰テストを追加。
-- Validate / Chromium E2E / Package ExtensionはこのブランチのCI結果確認待ち。実店舗通信、カートPOST、注文確定、決済は実施していない。
+- PR #323をSquash Merge済み（merge commit `252fdc84648a460b930ce5b8d74f657b1fd0487b`）。PR Run #3079はValidate / Chromium E2E success。Push Run #3075とpost-merge main Run #3080はValidate / Chromium E2E / Package Extensionすべてsuccess。GitHub-hosted Windows Chrome for Testing Run #22もsuccess。実店舗通信、カートPOST、注文確定、決済は実施していない。
