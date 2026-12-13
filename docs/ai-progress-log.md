@@ -1579,7 +1579,7 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 - Git tree 255ファイルを棚卸しし、README / Manifest / package / 5 workflows / 主要Background・Content・Popup経路 / 仕様・テスト / 監査記録 / handoff・progress / open PR 7件を照合。
 - Performance CSVの列定義に6つの重複列（productJsonRequestCount / productJsonRetryCount / productJsonTotalMs / variantCount / batchCount / detectionObservedAt）を確認。
 - Backgroundが保持するqueueMeasurementStatus・queue timing・queue enter/release・Checkout ready・Navigation trace分類の一部がPerformance CSVから欠落。
-- monitor-control utilityがcheckout-arrived / queue-waiting / queue-passed / checkout-readyを進行中状態に含めず、監視窓後のCheckout結果記録待ち追跡と不整合。
+- 旧PR #258はCheckout後状態をmonitor-controlへ追加する案を含んでいたが、isMonitoringActiveはDOM MutationObserver / scan executorも制御するため、追加すると12:10以降のDOM検知が継続する競合を確認。Checkout専用observer / Background traceは独立しており、DOM gateは延長しない方針を明記。
 - PopupのProduct JSON監査ボタンが「購入候補100件」と固定表示。canonical catalogは113 records / 102 leaf / 11 parent series。
 - READMEの実機確認状況・日次Bot作動確定の説明、roadmapのPR / CI状態が現状より古い。
 
@@ -1597,7 +1597,7 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 ### open PRの判断
 - #314は#316のKPI実装に包含される。
 - #281のArtifact検証記録と#274のService Worker browser restart testはmainに存在。
-- #258の不足CSV列・Checkout後tracking条件は本ブランチへ必要差分を移植。
+- #258からqueue / navigation CSV列だけを移植。Checkout後状態をmonitor-controlへ追加する案は12:10 DOM検知gateを延長するため不採用。
 - #259は後続のhistorical snapshot integration / 113-record testと旧baselineが重複。
 - #257（候補UI）と#260（catalog / image recovery）は独自差分を保護し、今回のPRへ混ぜず独立レビュー対象とする。
 
