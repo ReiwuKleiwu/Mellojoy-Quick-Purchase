@@ -44,8 +44,8 @@
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | 同一セッション検知→Checkout到達KPI | PR #316 main反映・Validate / Windows Chromium E2E成功、拡張機能v0.1.10 | 実PCで通常版Chromeに導入し、商品数1/2/3件の同条件ログを複数回採取。中央値・最大値を比較し、遅い工程から改善。実販売環境での短縮は未検証 |
 | P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
-| P1 | GitHub Actions PR・main統合確認 | PR #316 / #317 main反映。main SHA `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`、拡張機能v0.1.10 | 最新main CIは本監査PRのValidate / Chromium E2E / Package Extensionで再確認。監査時点open PRは#314/#281/#274/#260/#259/#258/#257。重複PRを整理し、#257/#260は独立レビュー待ち |
-| P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | 本監査PRでCSV列重複・queue列欠落・12:10以降の追跡境界を修正 | CSV一意ヘッダー、queue / navigation診断、checkout-arrived〜checkout-ready継続、terminal state停止を専用テストとCIで確認 |
+| P1 | GitHub Actions PR・main統合確認 | PR #310 / #312 / #316 / #317 / #318 main反映。main SHA `79d5767f78cae0241bf4b0cd9d644cbb52223534`、拡張機能v0.1.10 | PR #318 PR CI Validate / Chromium E2E success。main Run #49099274694 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099274745 success。重複PR #314/#281/#274/#258をクローズし、残る機能PRは#257/#259/#260（文書同期PR #320は別途） |
+| P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | PR #318 main反映済み（commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`） | CSV一意ヘッダー、queue / navigation診断、Navigation trace相関キー、Checkout observer独立性をValidate / Chromium E2Eで確認。DOM検知gateは12:10で維持 |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
@@ -873,7 +873,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 監査レポート: `docs/repository-audit-2026-12-13.md`。Git tree 255ファイル、README / Manifest / package / workflow / 主要コード・テスト / docs / open PRを確認。
 - CSVの6重複列、queue / Checkout診断列の欠落、12:10以降のCheckout後セッション追跡境界、Popupの固定100件表記、README・handoff・CI状態の古さを検出。修正PRで専用回帰テストを追加。
 - canonical catalog / images / Variant ID / local backup / review-uploadは今回変更しない。注文確定・決済・実ショップCart / Checkout通信は行わない。
-- open PRは#257 / #260を独立レビュー待ちとして残し、#314 / #281 / #274 / #259はmainまたは後続実装との重複を確認してクローズ。#258の不足機能は現行main基準へ移植。
+- open PRは#257 / #259 / #260の3件。#314 / #281 / #274 / #258はPR #318のmain反映後にコメント付きでクローズ。#259はuniqueなmulti-run integration testとして残し、旧baselineを更新する。
 
 
 ### 2026-12-13 main統合履歴の補足
