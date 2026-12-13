@@ -20,6 +20,7 @@
     const arrivedAt = toFiniteOrNull(checkoutPageArrivedAt ?? session.checkoutPageArrivedAt);
     return {
       purchaseSessionStartedAt: toFiniteOrNull(session.startedAt),
+      extensionVersion: String(session.extensionVersion || ""),
       batchCount: Math.max(0, Math.trunc(Number(session.batchSize || session.batchCandidates?.length || 0)) || 0),
       detectionObservedAt,
       candidateMatchedAt,
