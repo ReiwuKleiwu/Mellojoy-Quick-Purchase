@@ -303,7 +303,7 @@ const rows = candidates.map(candidate => {
     catalogName: candidate.name || "",
     registeredVariantId: Number(candidate.variantId) || null,
     registeredProductUrl: candidate.productUrl || "",
-    registeredUrlFetchStatus: (() => { try { const url = new URL(String(candidate.productUrl || "")); const parts = url.pathname.split("/").filter(Boolean); const handle = url.origin === ORIGIN && parts[0] === "products" ? decodeURIComponent(parts[1] || "") : ""; return collection.supplementResults.find(item => item.handle === handle && item.owners.some(owner => owner.code === code && owner.source === "catalog-productUrl"))?.status || (handle ? "not-fetched" : "no-registered-url"); } catch { return "invalid-registered-url"; } })(),
+    registeredUrlFetchStatus: (() => { const value = String(candidate.productUrl || ""); if (!value) return "no-registered-url"; try { const url = new URL(value); const parts = url.pathname.split("/").filter(Boolean); const handle = url.origin === ORIGIN && parts[0] === "products" ? decodeURIComponent(parts[1] || "") : ""; if (!handle) return "invalid-registered-url"; return collection.supplementResults.find(item => item.handle === handle && item.owners.some(owner => owner.code === code && owner.source === "catalog-productUrl"))?.status || "not-fetched"; } catch { return "invalid-registered-url"; } })(),
     discoveredHandleFetches: collection.supplementResults.filter(item => item.owners.some(owner => owner.code === code && owner.source !== "catalog-productUrl")).map(item => ({ handle: item.handle, status: item.status, source: item.owners.find(owner => owner.code === code)?.source || "" })),
     searchProbeStatus: collection.searchResults.find(item => item.code === code)?.status || "not-probed",
     registeredOfficialTitle: candidate.officialTitle || "",
@@ -343,6 +343,10 @@ const summary = {
   ambiguousCodes: rows.filter(row => row.productJsonStatus === "ambiguous").length,
   notFoundCodes: rows.filter(row => row.productJsonStatus === "not-found").length,
   registeredVariantIdMatches: rows.filter(row => row.registeredVariantIdMatches).length,
+  catalogUrlsRegistered: rows.filter(row => Boolean(row.registeredProductUrl)).length,
+  catalogUrlFetchSuccesses: rows.filter(row => row.registeredUrlFetchStatus === 200).length,
+  catalogUrlFetch404: rows.filter(row => row.registeredUrlFetchStatus === 404).length,
+  catalogUrlsMissing: rows.filter(row => row.registeredUrlFetchStatus === "no-registered-url").length,
   strictAudit: audit.summary,
   note: "Read-only public Shopify Product JSON collection. No catalog, extension Storage, cart, Checkout, order, payment, or Discord writes."
 };
@@ -368,6 +372,7 @@ const md = [
   "- Ambiguous: " + summary.ambiguousCodes,
   "- Not found in collected public sources (remains 要確認): " + summary.notFoundCodes,
   "- Registered Variant ID matches: " + summary.registeredVariantIdMatches,
+  "- Catalog URL direct GET: " + summary.catalogUrlFetchSuccesses + " success / " + summary.catalogUrlFetch404 + " HTTP 404 / " + summary.catalogUrlsMissing + " missing URL, out of " + summary.catalogUrlsRegistered + " registered URLs,
   "- Strict audit: proceedable " + audit.summary.proceedable + " / review " + audit.summary.review + " / stopped " + audit.summary.stopped,
   "",
   "Only unique code-to-product-and-Variant evidence is marked variant-confirmed. Ambiguous or missing candidates are not assigned. Current availability is recorded as observed, not used to override the user's virtual-inventory scenario.",
