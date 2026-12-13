@@ -20,7 +20,7 @@
     "productJsonStoredFeaturedImagePresent",
     "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
     "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-    "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "purchaseSessionStartedAt", "batchCount", "detectionObservedAt", "candidateMatchedAt", "cartAddCompletedAt", "cartVerifiedAt", "checkoutNavigationRequestedAt", "checkoutPageArrivedAt", "candidateAggregationMs", "detectionToCartAddCompletedMs", "cartAddToCartVerifiedMs", "detectionToCartMs", "cartVerifiedToCheckoutRequestMs", "detectionToCheckoutMs", "cartFetchMs", "cartProcessMs",
+    "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "purchaseSessionStartedAt", "extensionVersion", "batchCount", "detectionObservedAt", "candidateMatchedAt", "cartAddCompletedAt", "cartVerifiedAt", "checkoutNavigationRequestedAt", "checkoutPageArrivedAt", "candidateAggregationMs", "detectionToCartAddCompletedMs", "cartAddToCartVerifiedMs", "detectionToCartMs", "cartVerifiedToCheckoutRequestMs", "detectionToCheckoutMs", "cartFetchMs", "cartProcessMs",
     "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
     "checkoutPreparationMs", "checkoutNavigationDispatchMs", "checkoutRequestToArrivalMs",
     "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
