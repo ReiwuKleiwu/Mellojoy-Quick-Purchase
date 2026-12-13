@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "catalog/official-product-json-audit-*"
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
