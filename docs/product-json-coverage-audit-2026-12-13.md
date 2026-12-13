@@ -1,8 +1,8 @@
 # Official Product JSON coverage audit — 2026-12-13
 
-更新: 2026-12-13 11:24 JST  
+更新: 2026-12-13 11:28 JST  
 対象: canonical catalog 113 records / purchasable leaf 102 records  
-取得時刻: 2026-12-13T02:24:56.864Z
+取得時刻: 2026-12-13T02:28:28.920Z
 
 ## 結果
 
@@ -71,13 +71,13 @@ Shopify predictive search endpointは12コードのprobeすべてHTTP 417とな�
 
 ## 全102コードの明細
 
-CI artifact official-product-json-coverage-49056177162-1 に以下を保存:
+CI artifact official-product-json-coverage-49056490833-1 に以下を保存:
 - official-product-json-coverage.csv — 102コードの商品別結果
 - official-product-json-coverage.json — 商品別根拠と集計
 - official-product-json-coverage.md — 一覧レポート
 - official-product-json-snapshot.json — 取得した公式Product JSON snapshot
 
-Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056177162
+Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056490833
 
 ## 次の作業
 
