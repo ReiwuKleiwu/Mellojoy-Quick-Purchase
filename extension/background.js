@@ -1593,7 +1593,7 @@ async function runProductJsonCollection() {
     const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
     const completedAt = Date.now();
     const reachedWindowEnd = japanClock() >= "12:10:00";
-    const complete = latestStatus.state !== "partial" && globalCompletion?.complete === true && !reachedWindowEnd;
+    const complete = latestStatus.state !== "partial" && globalCompletion?.complete === true && failedProducts === 0 && !reachedWindowEnd;
     const state = complete ? "completed" : "partial";
     const stopReason = complete ? "collection-complete" :
       reachedWindowEnd ? "collection-window-ended" :
