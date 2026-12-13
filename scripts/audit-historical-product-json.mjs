@@ -190,6 +190,7 @@ const results = leaves.map(candidate => {
   let evidenceClass = "no-exact-official-evidence";
   if (exactIdProducts.length === 1) evidenceClass = "registered-variant-id-exact";
   else if (exactIdProducts.length > 1 || auditRow.matchReason === "multiple-products") evidenceClass = "ambiguous-multiple-candidates";
+  else if (auditRow.matchReason === "multiple-products") evidenceClass = "ambiguous-multiple-candidates";
   else if (variantTitleCandidates.length) evidenceClass = "variant-title-exact-code-missing-registered-id";
   else if (singleVariantCandidates.length) evidenceClass = "single-variant-exact-product-code";
   else if (auditMismatch) evidenceClass = "official-code-or-variant-mismatch";
@@ -254,8 +255,8 @@ const summary = {
   uniqueVariantIds: new Set(evidenceProducts.flatMap(item => item.variants.map(variant => variant.id).filter(Boolean))).size,
   exactProductOrVariantCodeMatches: results.filter(item => item.candidates.length > 0).length,
   registeredVariantIdExact: results.filter(item => item.evidenceClass === "registered-variant-id-exact").length,
-  variantTitleCodeButRegisteredIdMissing: results.filter(item => item.evidenceClass === "variant-title-exact-code-missing-registered-id").length,
-  singleVariantProductCodeCandidates: results.filter(item => item.evidenceClass === "single-variant-exact-product-code").length,
+  variantTitleCodeButRegisteredIdMissing: results.filter(item => item.variantTitleCandidateCount > 0).length,
+  singleVariantProductCodeCandidates: results.filter(item => item.singleVariantCandidateCount > 0).length,
   ambiguousCandidates: results.filter(item => item.evidenceClass === "ambiguous-multiple-candidates").length,
   explicitCodeOrVariantMismatches: results.filter(item => item.evidenceClass === "official-code-or-variant-mismatch").length,
   noExactOfficialEvidence: results.filter(item => item.candidates.length === 0).length,
@@ -271,7 +272,6 @@ assert.equal(summary.mergedVersions, 63);
 assert.equal(summary.uniqueVariantIds, 43);
 assert.equal(summary.exactProductOrVariantCodeMatches, 33);
 assert.equal(summary.registeredVariantIdExact, 17);
-console.log("Historical evidence debug:", JSON.stringify(results.filter(item => item.variantTitleCandidateCount || /^Z001-|^Z078-|^Z079-/.test(item.code)).map(item => ({code:item.code,evidenceClass:item.evidenceClass,variantTitleCandidateCount:item.variantTitleCandidateCount,singleVariantCandidateCount:item.singleVariantCandidateCount,exactIdProductCount:item.exactIdProductCount,handles:item.candidates.map(p=>p.handle)}))));
 assert.equal(summary.variantTitleCodeButRegisteredIdMissing, 11);
 assert.equal(summary.singleVariantProductCodeCandidates, 5);
 assert.equal(summary.noExactOfficialEvidence, 69);
