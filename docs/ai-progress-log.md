@@ -1598,7 +1598,7 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 - #314は#316のKPI実装に包含される。
 - #281のArtifact検証記録と#274のService Worker browser restart testはmainに存在。
 - #258からqueue / navigation CSV列だけを移植。Checkout後状態をmonitor-controlへ追加する案は12:10 DOM検知gateを延長するため不採用。
-- #259は後続のhistorical snapshot integration / 113-record testと旧baselineが重複。
+- #259はmulti-run統合検証として独自価値があるため残す。ただし26 Handles / 40 Variant IDsの旧baselineを最新27 Handles / 67 versions / 43 IDsへ更新する必要がある。
 - #257（候補UI）と#260（catalog / image recovery）は独自差分を保護し、今回のPRへ混ぜず独立レビュー対象とする。
 
 ### 検証
