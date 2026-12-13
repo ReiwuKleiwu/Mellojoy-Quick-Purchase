@@ -112,19 +112,19 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 
 ### AUD-2026-12-13-06 — 未マージPRの重複・競合
 
-監査時点のopen PRは7件:
+監査開始時点のopen PRは7件。重複整理後、残すopen PRは#257 / #259 / #260の3件:
 
 | PR | 監査判断 | 対応 |
 |---|---|---|
-| #314 | PR #316の同一セッションCheckout KPI実装と重複。#314はpurchaseSession.startedAt起点、#316は最初の商品検知時刻起点で、#316の方が要求されたKPI境界に一致 | supersededとしてクローズ対象 |
-| #281 | Artifact download検証のRun ID・SHA-256・内容確認がmainのhandoff / progress / roadmapにすでに記録済み | 重複記録としてクローズ対象 |
-| #274 | Service Worker browser restart test・package script・Validate workflowがmainに存在 | 取り込み済み差分としてクローズ対象 |
-| #258 | Queue / Checkout診断のCSV列がmainに不足。monitor-controlへCheckout後状態を加える案はDOM検知gateを延長する競合あり | 安全なqueue / navigation CSV列だけを移植。post-arrival stateはCheckout専用observerで追跡し、monitor-controlには追加しない |
-| #259 | 12/9〜12/11の3-run Product JSON / performance統合と一括Checkout fixture。26 Handles / 40 Variant IDsの古いbaselineを使い、最新mainとの再基準化が必要 | uniqueなmulti-run integration testとしてopen維持。最新27 Handles / 67 versions / 43 IDsと113-record catalogへrebase・再検証後に判断 |
-| #260 | main 113 recordsに対しbranch 114 records。Z072-13追加、36 codeに商品情報 / 画像差分、A032 / A042 / Z078-1のmanual image変更、A041のofficialTitle / productUrl / variantId削除を含む | open維持。証拠snapshot・A041保留条件・manual image保全をコード単位で独立レビュー。単純マージ禁止 |
-| #257 | 発見候補UIの表示優先順位・index化の独自差分 | open維持。最新mainとの差分・CI・UI回帰を独立レビュー |
+| #314 | PR #316の同一セッションCheckout KPI実装と重複。#314はpurchaseSession.startedAt起点、#316は最初の商品検知時刻起点で、#316の方が要求されたKPI境界に一致 | **Closed**（PR #316 / #318で置換） |
+| #281 | Artifact download検証のRun ID・SHA-256・内容確認がmainのhandoff / progress / roadmapにすでに記録済み | **Closed**（mainの証拠記録と重複） |
+| #274 | Service Worker browser restart test・package script・Validate workflowがmainに存在 | **Closed**（PR #309で取り込み済み） |
+| #258 | Queue / Checkout診断のCSV列がmainに不足。monitor-controlへCheckout後状態を加える案はDOM検知gateを延長する競合あり | **Closed**。queue / navigation CSV列・Navigation trace相関キーはPR #318へ移植。monitor-control変更案は不採用 |
+| #259 | 12/9〜12/11の3-run Product JSON / performance統合と一括Checkout fixture。26 Handles / 40 Variant IDsの古いbaselineを使い、最新mainとの再基準化が必要 | **Open維持**。uniqueなmulti-run integration testとして最新27 Handles / 67 versions / 43 IDsと113-record catalogへrebase・再検証 |
+| #260 | main 113 recordsに対しbranch 114 records。Z072-13追加、36 codeに商品情報 / 画像差分、A032 / A042 / Z078-1のmanual image変更、A041のofficialTitle / productUrl / variantId削除を含む | **Open維持**。証拠snapshot・A041保留条件・manual image保全をコード単位で独立レビュー。単純マージ禁止 |
+| #257 | 発見候補UIの表示優先順位・index化の独自差分 | **Open維持**。最新mainとの差分・CI・UI回帰を独立レビュー |
 
-重複PR #314 / #281 / #274 / #258は、既存mainまたは本監査PRで必要機能が担保されたことを確認した後に理由を添えてクローズする。#259はuniqueなmulti-run integration testとして残し、最新baselineへ更新して評価する。#260のcatalog / image変更は今回の監査PRへ混ぜない。#257のUI改善も別PRとして評価し、購入ロジック・Storage境界へ影響させない。
+重複PR #314 / #281 / #274 / #258はPR #318 main反映後に理由を添えてクローズ済み。#259はuniqueなmulti-run integration testとして残し、最新baselineへ更新して評価する。#260のcatalog / image変更は今回の監査PRへ混ぜない。#257のUI改善も別PRとして評価し、購入ロジック・Storage境界へ影響させない。
 
 ## 3. 仕様・安全境界の整合
 
@@ -164,3 +164,12 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 ## 6. 結論
 
 mainの安全境界と購入フローは維持しつつ、性能CSVの一意性とqueue診断の完全性、12:10以降の購入セッション追跡、固定件数UI、README / handoff / roadmapの状態同期を優先して修正する。カタログの大規模変更、Storage schema変更、購入照合緩和、注文確定・決済自動化は今回の対象外。
+
+
+### 2026-12-13 follow-up — PR #318 main反映と重複PR整理
+
+- PR #318 Squash Merge: `79d5767f78cae0241bf4b0cd9d644cbb52223534`。PR CI Validate / Chromium E2E success。変更したpopup export / monitor control / manifest testsもValidateでsuccess。
+- mainへPerformance CSVの重複ヘッダー解消、queue / Checkout / navigation診断列、Navigation traceのpurchaseSessionStartedAt、Checkout専用observerとDOM検知gateの独立性、固定100件表記の修正、README / test plan / docs index / KPI docs / roadmap / handoff / audit / progress同期を反映。
+- PR #314 / #281 / #274 / #258を理由付きでクローズ。PR #257 / #259 / #260は独自差分のためopen維持。
+- #260はA041 identity fieldsの削除とmanual image更新を含むため、商品単位の証拠レビュー前にmergeしない。#259はmulti-run integration fixtureを最新baselineへrebaseする。#257はUI-onlyとして独立回帰を確認する。
+- main post-merge Validate / Windows Chrome for Testing runは実行中（完了後に結果を追記）。
