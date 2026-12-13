@@ -277,7 +277,7 @@ assert.equal(summary.uniqueVariantIds, 43);
 assert.equal(summary.exactProductOrVariantCodeMatches, 33);
 assert.equal(summary.officialEvidenceCandidateMatches, 39);
 assert.equal(summary.idOrHandleOnlyMatches, 6);
-assert.equal(summary.registeredVariantIdExact, 17);
+assert.equal(summary.registeredVariantIdExact, 22);
 assert.equal(summary.variantTitleCodeButRegisteredIdMissing, 11);
 assert.equal(summary.singleVariantProductCodeCandidates, 5);
 assert.equal(summary.noExactOfficialEvidence, 69);
