@@ -1,17 +1,19 @@
 # AI shared handoff
 
-最終更新: 2026-12-12  
+最終更新: 2026-12-13  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-13 repository audit）
+## 最新状態（2026-12-13 P1-5 selective recovery completed）
 
-- 監査基準main SHA: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`。PR #316 / #317反映済み、拡張機能v0.1.11。
-- 作業ブランチ: `audit/repository-consistency-2026-12-13`（PR #318 merged、監査記録の最終状態同期中）。目的はPerformance CSV列の一意化・queue診断列追加、12:10以降のCheckout専用observer / Background traceの独立追跡（DOM商品検知gateは延長しない）、固定100件Popup表記の修正、README / docs / handoff / roadmap整合。
-- 変更範囲はutility・テスト・表示文言・文書。catalog / Variant mapping / manual images / Storage schema / review-upload / tracked backupsは変更しない。
-- 最新の監査レポート: `docs/repository-audit-2026-12-13.md`。文書入口: `docs/README.md`。重複PR #314 / #281 / #274 / #258はクローズ済み。残る機能PR #257（候補UI）/ #259（multi-run integration）/ #260（catalog・画像）は独立レビュー対象。PR #320（docs-only最終同期）・PR #321（v0.1.11 release metadata）もSquash Merge済み。PR #321 main Run #49100287208 Validate / Chromium E2E / Package Extension、Windows Chrome for Testing Run #49100287220すべてsuccess。残る機能PRは#257 / #259 / #260。
-- 実PCで残る確認: 通常版Google Chromeのload、商品数1/2/3件の同条件Performance CSV複数回、Discord実Webhook到達、公式Product JSON全件収集完了。#312の通知dispatchはmock検証済みで、実Webhook到達は未確認。
+- 最新main SHA: `252fdc84648a460b930ce5b8d74f657b1fd0487b`。拡張機能v0.1.11。
+- PR #323（P1-5 catalog / image selective recovery）をSquash Merge済み。PR #260は古いカタログ状態を含むためコメント付きでClosed。残る機能PRは#257（候補UI）/ #259（multi-run integration）。
+- Canonical catalog: 114 records / 103 leaf records。Z072-13を追加し、18コードの保存済み公式Product JSON identity fieldsと33商品の公式画像URLを選別反映。既存mainの値は上書きせず、A041・Z050・Z050-1の情報を保持。A032・A042・D002・Z078-1のmanual-library image assignmentを保護。全114件 `enabledForPurchase: false`。
+- Image sync: local manual imagesを最優先、既存local auto imagesを保持。既存imageUrl / manualImageUrl / autoImageUrlは公式画像取得で再取得・上書きしない。
+- CI: PR Run #3079 / `49103092538` Validate / Chromium E2E success。Push Run #3075 / `49102919020` とmain Run #3080 / `49103301649` はValidate / Chromium E2E / Package Extensionすべてsuccess。GitHub-hosted Windows Chrome for Testing Run #22 / `49103301652` success。
+- 最新の監査レポート: `docs/repository-audit-2026-12-13.md`。文書入口: `docs/README.md`。
+- 実PCで残る確認: 通常版Google Chromeへのload、商品数1/2/3件の同条件Performance CSV複数回、Discord実Webhook到達、公式Product JSON全件収集完了。#312の通知dispatchはmock検証済みで、実Webhook到達は未確認。
 - 自動処理の終点はCheckout画面到達。注文確定・決済は自動化しない。実ショップcart / Checkout / order / paymentへのテスト通信なし。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
