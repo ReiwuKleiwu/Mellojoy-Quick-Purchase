@@ -90,6 +90,7 @@ assert.equal(sent.at(-1).checkoutObserverInspectCount, 2,
   "複数callbackを1回のinspectへcoalesceする");
 
 document.body.innerText = "Checkout";
+document.body.fields = [{ getAttribute() { return null; }, getBoundingClientRect() { return { width: 100, height: 20 }; } }];
 assert.equal(document.title, "Queue fixture", "同一document内でqueue titleが遅れて残る状態を再現する");
 monotonicNow = 2100;
 observerCallback([{}, {}]);
