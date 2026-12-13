@@ -1598,7 +1598,7 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 - #314は#316のKPI実装に包含される。
 - #281のArtifact検証記録と#274のService Worker browser restart testはmainに存在。
 - #258からqueue / navigation CSV列だけを移植。Checkout後状態をmonitor-controlへ追加する案は12:10 DOM検知gateを延長するため不採用。
-- #259は後続のhistorical snapshot integration / 113-record testと旧baselineが重複。
+- #259はmulti-run統合検証として独自価値があるため残す。ただし26 Handles / 40 Variant IDsの旧baselineを最新27 Handles / 67 versions / 43 IDsへ更新する必要がある。
 - #257（候補UI）と#260（catalog / image recovery）は独自差分を保護し、今回のPRへ混ぜず独立レビュー対象とする。
 
 ### 検証
@@ -1616,3 +1616,14 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - **PR #316** — [Measure detection-to-Checkout arrival end-to-end KPI](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/316)。Squash commit `a94f06e4735730b9c8d6e567986fdaa14414f6e8`。同一セッション工程計測、CSV列、商品数1/2/3件別median / max summaryを実装。Validate / Windows Chromium E2E success。v0.1.10。
 - **PR #317** — [Record same-session Checkout KPI implementation](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/317)。Squash commit `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`。ロードマップへ実装状況と実PC未検証境界を反映。
 - この記録はmain / PRのGitHub状態を同期したもので、実PC通常版Chrome、実Webhook、注文確定・決済の実行を示さない。
+
+
+## 2026-12-13 — PR #318 repository audit merge / duplicate PR cleanup
+
+- PR #318 [audit: fix repository consistency and checkout diagnostics](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/318)をSquash Merge。main commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`。
+- PR CI: Validate success、Chromium E2E success。Push package-extension success。main post-merge Validate / Windows Chrome for Testing runは別途確認中。
+- Performance CSV: 183列すべて一意。重複していたproductJsonRequestCount / productJsonRetryCount / productJsonTotalMs / variantCount / batchCount / detectionObservedAtを整理し、queue / Checkout / navigation診断列を追加。Navigation trace行にpurchaseSessionStartedAtを付与。
+- 12:10境界: checkout-progress.js document_start observerとBackground navigation traceを独立維持。monitor-controlにpost-arrival statusを足す案はDOM検知gateを延長するため不採用。専用テストで12:10以降のDOM scan gate停止を確認。
+- Popupの「購入候補100件」固定文言を廃止。README / test plan / specification / KPI doc / docs index / roadmap / handoff / audit reportを同期。
+- Duplicate PR #314 / #281 / #274 / #258をコメント付きでクローズ。残る#257 / #259 / #260は独自差分としてopen維持。
+- #260は114 records / A041 fields removal / manual image updates / Z072-13 additionを含むため証拠レビュー前にmergeしない。#259は旧26 Handles / 40 IDsのmulti-run fixtureを最新baselineへ更新する。#257はUI-onlyで別評価する。
