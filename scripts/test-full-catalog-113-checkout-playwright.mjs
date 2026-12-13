@@ -18,14 +18,14 @@ const identity = context.MellojoyProductIdentityUtils;
 const cartUtils = context.MellojoyCartValidationUtils;
 const collectionUtils = context.MellojoyProductJsonCollectionUtils;
 const officialOrigin = "https://www.mellojoyjapan.com";
-const outputDir = path.resolve(process.env.FULL_CATALOG_REPORT_DIR || "artifacts/full-catalog-checkout-113");
+const outputDir = path.resolve(process.env.FULL_CATALOG_REPORT_DIR || "artifacts/full-catalog-checkout-114");
 const suiteStartedAt = performance.now();
 const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
 const leaves = catalog.filter(item => /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(String(item.code || "").toUpperCase()) &&
   !parentCodes.has(String(item.code || "").toUpperCase()));
 const byCode = new Map(catalog.map(item => [String(item.code || "").toUpperCase(), item]));
-assert.equal(catalog.length, 113, "canonical catalog must contain exactly 113 records");
-assert.equal(leaves.length, 102, "102 leaf records should be individually cart-testable");
+assert.equal(catalog.length, 114, "canonical catalog must contain exactly 114 records");
+assert.equal(leaves.length, 103, "103 leaf records should be individually cart-testable");
 assert.equal(catalog.length - leaves.length, 11, "parent/series records must be retained as explicit non-cartable rows");
 
 const snapshotNow = Date.parse(snapshotExport.exportedAt);
@@ -149,7 +149,7 @@ try {
     const parentName = String(source.parentName || parent?.name || "");
     const officialFixtureName = [String(source.name || "Catalog item"), parentName].filter(Boolean).join(" ");
     const variantId = Number(source.variantId) || (9_000_000_000_000 + index);
-    const handle = "offline-113-" + code.toLowerCase() + "-" + index;
+    const handle = "offline-114-" + code.toLowerCase() + "-" + index;
     const productUrl = officialOrigin + "/products/" + handle;
     const optionName = String(source.variantName || source.texture || "1 * ボックス");
     const fixtureTitle = String(source.officialTitle ||
@@ -246,8 +246,8 @@ try {
   await browser.close();
 }
 
-assert.equal(rows.length, 113);
-assert.equal(rows.filter(row => row.recordType === "purchasable-leaf").length, 102);
+assert.equal(rows.length, 114);
+assert.equal(rows.filter(row => row.recordType === "purchasable-leaf").length, 103);
 assert.equal(rows.filter(row => row.recordType === "parent-series").length, 11);
 const identityMatchedCount = rows.filter(row => row.recordType === "purchasable-leaf" && row.identityStatus === "matched").length;
 assert.ok(rows.filter(row => row.recordType === "purchasable-leaf" && row.identityStatus === "matched").every(row =>
@@ -272,7 +272,7 @@ const report = {
   generatedAt: new Date().toISOString(),
   mode: "offline-playwright-virtual-inventory",
   catalogRecords: rows.length,
-  purchasableLeafRecords: 102,
+  purchasableLeafRecords: 103,
   parentSeriesRecords: 11,
   successfulCheckoutRecords: successful.length,
   informationInsufficientStops: audit.results.filter(item => item.classification !== "進行可能").length,
@@ -307,18 +307,18 @@ const report = {
   rows
 };
 fs.mkdirSync(outputDir, { recursive: true });
-fs.writeFileSync(path.join(outputDir, "113-product-results.csv"), csv);
-fs.writeFileSync(path.join(outputDir, "113-product-diagnostics.json"), JSON.stringify(report, null, 2) + "\n");
+fs.writeFileSync(path.join(outputDir, "114-product-results.csv"), csv);
+fs.writeFileSync(path.join(outputDir, "114-product-diagnostics.json"), JSON.stringify(report, null, 2) + "\n");
 const markdown = [
-  "# 113-record catalog checkout verification",
+  "# 114-record catalog checkout verification",
   "",
   "- Mode: offline Playwright with fully intercepted fixture endpoints.",
-  "- Catalog records: " + rows.length + " (102 purchasable leaf records; 11 parent/series records).",
-  "- Checkout-ready: " + successful.length + "/102 leaf records.",
+  "- Catalog records: " + rows.length + " (103 purchasable leaf records; 11 parent/series records).",
+  "- Checkout-ready: " + successful.length + "/103 leaf records.",
   "- Actual saved-snapshot audit not proceedable (要確認 + 停止): " + report.informationInsufficientStops,
   "- Synthetic-fixture identity stops: " + report.virtualIdentityStops,
   "- Other failures: " + report.otherFailures,
-  "- Virtual Variant availability: available=true for all 102 leaf fixtures.",
+  "- Virtual Variant availability: available=true for all 103 leaf fixtures.",
   "- Cart add/read/checkout GET requests: " + cartAddRequests + "/" + cartReadRequests + "/" + checkoutGetRequests,
   "- Order submission attempts: " + orderSubmissionAttempts,
   "- Payment request attempts: " + paymentRequestAttempts,
@@ -340,10 +340,10 @@ const markdown = [
   "The 11 parent/series catalog rows are explicitly retained as non-purchasable records and are not incorrectly treated as Variant products.",
   ""
 ].join("\n");
-fs.writeFileSync(path.join(outputDir, "113-product-timing-report.md"), markdown);
-console.log("113-record offline Playwright checkout verification: PASS");
+fs.writeFileSync(path.join(outputDir, "114-product-timing-report.md"), markdown);
+console.log("114-record offline Playwright checkout verification: PASS");
 console.log(JSON.stringify({
-  catalogRecords: rows.length, purchasableLeafRecords: 102, parentSeriesRecords: 11,
+  catalogRecords: rows.length, purchasableLeafRecords: 103, parentSeriesRecords: 11,
   checkoutReady: successful.length, informationInsufficientStops: report.informationInsufficientStops,
   fastestMs: times[0] ?? null, slowestMs: times.at(-1) ?? null, medianMs: median,
   orderSubmissionAttempts, paymentRequestAttempts, outputDir
