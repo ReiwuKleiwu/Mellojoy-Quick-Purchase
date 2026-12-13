@@ -80,3 +80,16 @@ Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49059147986
 - Full Backup全体をCI artifactへ複製せず、必要なProduct JSONと検知根拠だけをwhitelist抽出。
 - カタログ、Variant mapping、拡張機能Storageは変更していない。
 - 次は実PCの11:55〜12:10収集Alarmで新しいsnapshotを取得し、今回の27 Handleと重複排除したうえで未取得情報だけを補完する。情報収集完了後は監視通信を停止する既存方針を維持する。
+
+
+
+## 2026-12-13 追補 — PR #305 catalog enrichment後の状態
+
+本レポートの17 registered Variant ID exact / 5 single-variant candidatesは、PR #305によるカタログ補完前のhistorical audit baseline。
+
+- A028 / A032 / A038 / A041 / Z048-8の5件は、履歴Product JSONで公式商品コードと単一Variantが一致したため、PR #305でofficialTitle / productUrl / variantName / variantIdを登録。
+- A036は登録済みVariant IDを維持し、officialTitle / productUrlを補完。
+- これによりhistorical audit scriptの現行期待値はregisteredVariantIdExact=22、singleVariantProductCodeCandidates=0。
+- Z050-1は12/13実機purchase-flow Product JSONから得たruntime evidenceであり、上記historical snapshot 27 Handlesには含めず、別sourceとして管理。
+- 12/13の4 fresh fingerprint versionsを加えると、統合データは27 Handles / 67 versions / 43 unique Variant IDs。catalogのVariant ID登録は27件（うちZ050-1はruntime evidence）。
+- 在庫値はcatalogへ固定せず、購入対象ONも0。過去のavailable=trueは現在の購入可能性を保証しない。
