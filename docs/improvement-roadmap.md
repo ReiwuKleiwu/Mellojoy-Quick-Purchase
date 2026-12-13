@@ -812,3 +812,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - CI: PR Run #2633 / `48968990245` Validate・Chromium E2E success、Package Extension skipped（PR条件）。Push Run #2632 / `48968985826` 3 jobs success。Merge後main Run #2634 / `48969150636` 3 jobs success。
 - CI artifact: `full-catalog-113-checkout-48969150636-1`（artifact ID `16614905887`、30日保持）。CSV / JSON / Markdown。
 - 実PCの最新公式Product JSON、実在庫、実サイトCheckout時間、Shopify queue時間は未検証。次の候補は公式Product JSONの追加取得と、要確認86・停止11の根拠を商品単位で補完すること。ユーザー選択を伴うVariantの曖昧さは停止を維持。
+
+
+## 2026-12-13 — P1 既存Product JSON履歴の統合監査（PR #304）
+
+- PR #304で12/9〜12/12 snapshotと12/12 Full Backup内のProduct JSON snapshotを統合。27 Handles / 63 versions / 43 Variant IDs。
+- 102 leaf候補とのコード照合: exact title/Variant code 33、登録Variant ID完全一致17、Variant title子コード一致だが登録ID不足11、単一Variant商品コード候補5、ID/Handleのみ追加根拠6、完全一致コード根拠なし69。検知履歴leadは14コード・14商品パス。
+- Production audit（12/12 export時点）: 進行可能6 / 要確認84 / 停止12。過去available=trueは現在在庫ではない。最新実PC snapshotを取得するまでは購入可否を更新しない。
+- 113-record virtual Checkout test: 100/102 Checkout ready、2 strict identity stops、other failures 0。全102 leafを仮想available=trueにし、注文送信0・決済要求0。offline Playwright timing p50 27.385ms（最速25.314ms、最遅65.399ms）。
+- PR #304 CI Run #2756 push（Validate / Chromium E2E / Package Extension）success、PR Run #2757（Validate / Chromium E2E）success。
+- 詳細レポート: `docs/historical-product-json-integration-audit-2026-12-13.md`。CI artifact `full-catalog-113-checkout-49059147986-1`。
+- 次のP1作業: 実PCの11:55〜12:10 Product JSON収集Alarmで新しいsnapshotを取得し、既存Handleを再利用して未取得分だけを補完。全商品・必要情報を取得したら通信を停止する。確認済みの完全一致以外はcatalogへ反映せず、Variant曖昧時は停止。

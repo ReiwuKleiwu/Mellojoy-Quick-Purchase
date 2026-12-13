@@ -7,9 +7,9 @@ import { chromium } from "playwright";
 
 const root = process.cwd();
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "extension/catalog.json"), "utf8"));
-const snapshotExport = JSON.parse(fs.readFileSync(
-  path.join(root, "review-upload/mellojoy-product-json-snapshots-2026-12-12.json"), "utf8"
-));
+const snapshotPath = path.resolve(process.env.FULL_CATALOG_SNAPSHOT_PATH ||
+  path.join(root, "review-upload/mellojoy-product-json-snapshots-2026-12-12.json"));
+const snapshotExport = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
 const context = { URL };
 for (const file of ["product-identity-utils.js", "cart-validation-utils.js", "product-json-collection-utils.js"]) {
   vm.runInNewContext(fs.readFileSync(path.join(root, "extension", file), "utf8"), context);

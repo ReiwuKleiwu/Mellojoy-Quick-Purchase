@@ -477,3 +477,16 @@
 - 最新PR Run #2730の113-record virtual Checkout: 100/102 ready、Z002-1 / Z019-2 strict identity stop、other failures 0、注文送信0、決済要求0。
 - Run #2730 timing（offline fixture）: fastest 30.966ms、slowest 81.319ms、median 32.819ms、商品別合計 3,366.088ms、suite wall-clock 3,697.960ms。
 - Run #2682 baselineと同一100コード比較: purchase 96短縮/4増加、cart 91短縮/9増加、Checkout navigation 91短縮/9増加。Median purchase 36.554→32.819ms。複数run間で測定値は変動するため、実装改善による本番速度向上とは断定しない。
+
+
+## 2026-12-13 — 過去Product JSON・Full Backup・検知履歴の統合監査（PR #304）
+
+- PR #304: [Audit merged historical Product JSON before live re-collection](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/304)。4日分のsnapshotとFull Backup内のProduct JSON snapshotを統合し、production auditへ接続。Full Backupの必要フィールドだけをread-only抽出し、全バックアップや無関係な個人環境データはCI artifactへ出力しない。
+- 統合結果: 27 unique Handles / 63 versions / 43 unique Variant IDs。113 catalog records（102 leaf / 11 parent series）を再照合。公式titleまたはVariant titleでコード一致33件、登録Variant ID完全一致17件、Variant titleに子コードがあるが登録ID不足11件、単一Variantの商品コード候補5件、ID/Handleだけの追加根拠6件、コード完全一致根拠なし69件。検知履歴から14コード・14商品パスの追加leadを抽出。これらは互いに重複する証拠指標であり、購入可能件数ではない。
+- Production strict audit（12/12 export時点）: 進行可能6 / 要確認84 / 停止12。collectionComplete=false。6件の進行可能は12/12 export時点の5分鮮度判定であり、12/13現在の在庫保証ではない。売り切れ観測1件、在庫不明95件。現在在庫は新しい実PC snapshotが必要。
+- 公式商品名・Variant title・Handle・Product ID・全Variant ID・登録情報をコード別にCSV/JSON/Markdownへ出力。曖昧な候補やID不足を自動補完せず、strict stopを維持。
+- 113-record offline Playwright Checkout testを統合snapshotで再実行。100/102 leafがCheckout DOM ready、2件はstrict identity stop、other failures 0。仮想available=true 102件、cart add/read/Checkout GET 100回ずつ、注文送信0・決済要求0。最速25.314ms、最遅65.399ms、中央値27.385ms（offline fixtureのみ）。
+- CI push Run #2756 / `49059147986`: Validate / Chromium E2E / Package Extension success。PR Run #2757 / `49059151120`: Validate / Chromium E2E success、Package ExtensionはPR条件でskip。
+- Artifact: `full-catalog-113-checkout-49059147986-1`（30日保持）。統合snapshot、102行コード別監査、113行Checkout結果、timing reportを含む。
+- 詳細: `docs/historical-product-json-integration-audit-2026-12-13.md`。
+- 次は実PCの11:55〜12:10収集Alarmで新しいsnapshotを取得し、既存27 Handleを重複再取得せず不足分だけ補完する。収集完了後は既存方針どおり通信を停止。カタログmappingは今回変更していない。
