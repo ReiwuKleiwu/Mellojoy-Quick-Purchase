@@ -368,3 +368,11 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 - 後続の `productJsonSanitized*` / `productJsonStored*` 列と合わせ、raw → normalized → sanitized → storedのどの境界で失われたかを確認する。
 
 正規化では、URLを `https://www.mellojoyjapan.com` 基準で解決した後、HTTPSかつ公式ストアまたは許可済みShopify hostであることを再確認する。protocol-relative URLはHTTPSへ解決し、root-relative / relative pathは公式ストアhostに限定する。既知のobject形式は `src` / `url` / `originalSrc` / `original_src` の値だけを候補にする。HTTP・外部host・未対応形式は引き続き除外する。フルURL・画像path・商品ページ本文は性能ログへ保存しない。
+
+
+### Checkout準備判定の内訳
+
+- `checkoutUiReady`: Checkout画面で準備完了条件を満たしたか（boolean）。
+- `checkoutUiReadinessReason`: `visible-checkout-field`（可視フォーム・入力欄） / `checkout-body-text`（連絡先・配送先・支払い等の本文シグナル） / `not-ready`（未準備）の固定enum。Checkout本文・入力値は保存しない。
+- Queue判定は本文に加えて `document.title` も確認する。Shopify queue画面でタイトルだけが「キュー」等へ切り替わるケースを拾うためであり、`queueWaitMs` は引き続きqueue開始・通過の両方を同一document内で観測した場合だけ確定する。
+- `cartVerifiedToCheckoutReadyMs` はカート照合からCheckout準備完了までの総時間であり、queue時間やCheckout前処理時間そのものではない。Queueが未検知なら `queueWaitMs=null` を維持し、総時間をQueue時間へ読み替えない。
