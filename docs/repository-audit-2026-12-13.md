@@ -180,3 +180,9 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 - PR #320をSquash Merge。main commit `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`。
 - PR #320はdocs-only。Validate / Chromium E2E success。残存open PRは#257 / #259 / #260。
 - main post-merge Run #49099715177とWindows Chrome for Testing Run #49099715162の完了結果はhandoff / progress logで確認し、必要なら後続追記する。
+
+
+### 2026-12-13 release metadata follow-up — v0.1.11
+
+- PR #318 updated user-visible diagnostics and CSV output after v0.1.10 had already been packaged. The release version is therefore bumped to 0.1.11 in Manifest / package / lockfile and all version-dependent test fixtures.
+- Purchase matching, monitor interval, cart / Checkout execution, catalog data, manual images, backups, and order/payment automation are unchanged. PR #321 must pass Validate / Chromium E2E / Package Extension before v0.1.11 is treated as released.
