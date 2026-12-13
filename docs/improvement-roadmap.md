@@ -882,3 +882,11 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - PR #312（`0ecbaecfc4e79b7224f683f7e96c127da54d47b4`）は12/13 09:26 UTCにSquash Merge。注文結果の手動記録とDiscord通知dispatchをmock統合テスト。実Webhook到達は未確認。
 - PR #316（`a94f06e4735730b9c8d6e567986fdaa14414f6e8`）は12/13 10:09 UTCにSquash Merge。同一セッション検知→Checkout KPI、v0.1.10。
 - PR #317（`926a9d8b79b8f0b59ed0898d98b0033ee91089b2`）は12/13 10:14 UTCにSquash Merge。KPI実装・実PC残作業をロードマップへ記録。
+
+
+### P1-5 選別移植の実施記録（2026-12-13）
+
+- 最新mainを基準に作業ブランチを作成し、#260からZ072-13、18件の保存済み公式Product JSON Variant情報、33件の公式画像情報を選別移植。
+- 既存のmainデータを優先し、公式情報は空欄のみ補完。A041・Z050・Z050-1の既存情報、ユーザー管理の表示名・購入OFFを維持。
+- A032・A042・D002・Z078-1の手動画像割当を保護。画像同期はローカル手動画像を最優先し、既存ローカル自動画像も維持。画像取得処理は既存imageUrl / manualImageUrl / autoImageUrlを再取得・上書きしない。
+- 商品情報回復は保存済みスナップショットとバックアップに基づく。現在の在庫・購入可否を示さず、購入ON・カート操作・注文確定・決済は行わない。

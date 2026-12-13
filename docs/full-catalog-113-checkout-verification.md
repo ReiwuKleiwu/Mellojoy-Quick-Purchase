@@ -41,3 +41,7 @@ The official snapshot audit and the virtual Checkout simulation answer different
 2. Virtual Checkout simulation: does the production identity/cart/Checkout path work when a complete synthetic official-product fixture and available=true inventory are supplied?
 
 Never merge these counts into a single live success rate. Live official Product JSON collection, current Variant availability, physical-PC execution, and production Checkout timing remain separate evidence gates.
+
+## Current catalog baseline update (2026-12-13)
+
+This document records the original 113-record baseline. The canonical catalog now contains **114 records / 103 purchasable leaf records / 11 parent-series records** after adding Z072-13. The current CI runs the 114-record virtual-inventory Checkout test and writes 114-record result artifacts. Historical 113-record measurements in this document remain unchanged for comparison.

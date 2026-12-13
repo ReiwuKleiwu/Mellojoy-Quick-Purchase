@@ -19,6 +19,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
     if (!catalogResponse.ok) throw new Error("商品台帳を読み込めませんでした。");
     const seed = await catalogResponse.json();
     const seedCodes = new Set(seed.map(item => String(item.code).toUpperCase()));
+    const seedByCode = new Map(seed.map(item => [String(item.code || "").toUpperCase(), item]));
     const imageByCode = new Map();
     const assignedImageUrls = MellojoyThumbnailUtils.assignedImageUrls(candidates);
     const libraryById = new Map(MellojoyThumbnailUtils.pruneAssignedImages(imageLibrary, candidates).map(item => [item.id, item]));
@@ -85,12 +86,14 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
         const sourceCode = !ambiguous && codes.length === 1 ? codes[0] : "";
         if (ambiguous || codes.length !== 1) ambiguousCards++;
         const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
-        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
-        const codeAlreadyHasImage = sourceCode && seedCodes.has(sourceCode) && candidates.some(candidate =>
-          String(candidate.code || "").toUpperCase() === sourceCode &&
-          Boolean(candidate.imageUrl || candidate.manualImageUrl || candidate.autoImageUrl)
-        );
+        const currentCandidate = sourceCode
+          ? candidates.find(candidate => String(candidate.code || "").toUpperCase() === sourceCode)
+          : null;
+        const catalogItem = sourceCode ? seedByCode.get(sourceCode) : null;
+        const codeAlreadyHasImage = Boolean(catalogItem?.imageUrl || currentCandidate?.imageUrl ||
+          currentCandidate?.manualImageUrl || currentCandidate?.autoImageUrl);
         if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;
+        if (sourceCode) imageByCode.set(sourceCode, imageUrl);
         const id = href + "|" + imageUrl;
         const previous = libraryById.get(id) || {};
         libraryById.set(id, {
@@ -119,8 +122,8 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       const productUrlValue = String(item.productUrl || "").trim();
       if (!code || !productUrlValue) continue;
       const current = candidates.find(candidate => String(candidate.code || "").toUpperCase() === code);
-      // 登録済み公式商品ページを一覧画像より優先する。手動割り当て画像だけは保護する。
-      if (current?.manualImageUrl) continue;
+      // 既存の公式・自動・手動画像は再取得しない。画像未登録のコードだけ公式商品ページを確認する。
+      if (item.imageUrl || current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;
 
       try {
         const productUrl = new URL(productUrlValue);
@@ -162,7 +165,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       const code = String(item.code || "").toUpperCase();
       if (!seedCodes.has(code)) return item;
       const imageUrl = imageByCode.get(code);
-      if (!imageUrl || item.manualImageUrl) return item;
+      if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;
       if (item.imageUrl !== imageUrl || item.autoImageUrl !== imageUrl) updated++;
       return MellojoyThumbnailUtils.applyAuto(item, imageUrl);
     });
@@ -176,9 +179,9 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
     status.textContent = "公式画像を" + collected + "件取得（商品一覧 " + collectionCollected +
       "件・登録URL " + productPageImages + "件／登録URL確認 " + productPagesChecked + "件）。未割当画像 " +
       nextLibrary.length + "件をライブラリに保存。SKU完全一致で" + updated +
-      "件を自動更新しました。手動割り当て画像は保護しています。" +
+      "件を新規割当しました。既存画像は再取得・上書きせず、手動割当も保護しています。" +
       (ambiguousCards ? " SKU不明・複数SKUの画像 " + ambiguousCards + "件はライブラリ内で手動選択できます。" : "");
-    button.textContent = "公式画像を再取得";
+    button.textContent = "未取得の公式画像を取得";
     await refreshPopup();
   } catch (error) {
     status.textContent = "画像取得に失敗しました：" + (error?.message || "不明なエラー");

@@ -35,8 +35,8 @@ const snapshotAudit = collectionUtils.auditCatalog(
   { collectionComplete: false }
 );
 const snapshotAuditMs = performance.now() - snapshotAuditStartedAt;
-assert.equal(snapshotAudit.summary.catalogCount, 113);
-assert.equal(snapshotAudit.summary.candidateCount, 102);
+assert.equal(snapshotAudit.summary.catalogCount, 114);
+assert.equal(snapshotAudit.summary.candidateCount, 103);
 assert.equal(snapshotAudit.summary.publishedProductCount, 9);
 assert.ok(snapshotAudit.results.some(item => item.matchReason === "registered-variant-id"),
   "the saved snapshots must contribute real registered-Variant-ID matches");
@@ -53,7 +53,7 @@ const candidates = catalog.filter(item => {
   const code = String(item.code || "").toUpperCase();
   return /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) && !parentCodes.has(code);
 });
-assert.equal(candidates.length, 102, "all 102 purchasable leaf catalog entries must be included");
+assert.equal(candidates.length, 103, "all 103 purchasable leaf catalog entries must be included");
 const candidateSelectionMs = performance.now() - candidateStartedAt;
 
 const fixtureStartedAt = performance.now();
@@ -95,7 +95,7 @@ const fixtures = candidates.map((candidate, index) => {
     variantId
   };
 });
-assert.equal(fixtures.length, 102);
+assert.equal(fixtures.length, 103);
 assert.ok(fixtures.every(item => item.product.variants[0].available === true),
   "every virtual fixture Variant must be in stock");
 const fixtureBuildMs = performance.now() - fixtureStartedAt;
@@ -125,10 +125,10 @@ const verified = fixtures.map(({ candidate, product, handle, productUrl, variant
   };
 });
 const identityMatchMs = performance.now() - identityStartedAt;
-assert.equal(verified.length, 102);
+assert.equal(verified.length, 103);
 
 // Reproduce the production three-item grouping, cart payload, read-back validation,
-// and Checkout destination for all 102 candidates (34 independent virtual carts).
+// and Checkout destination for all 103 candidates (35 independent virtual carts).
 const cartPayloadStartedAt = performance.now();
 const groups = [];
 for (let offset = 0; offset < verified.length; offset += BATCH_SIZE) {
@@ -139,8 +139,8 @@ for (let offset = 0; offset < verified.length; offset += BATCH_SIZE) {
   groups.push({ group, payload });
 }
 const cartPayloadBuildMs = performance.now() - cartPayloadStartedAt;
-assert.equal(groups.length, 34);
-assert.equal(groups.reduce((sum, item) => sum + item.payload.items.length, 0), 102);
+assert.equal(groups.length, 35);
+assert.equal(groups.reduce((sum, item) => sum + item.payload.items.length, 0), 103);
 
 const cartValidationStartedAt = performance.now();
 const validatedGroups = groups.map(({ group, payload }) => {
@@ -165,7 +165,7 @@ const validatedGroups = groups.map(({ group, payload }) => {
   return { codes: group.map(item => item.code), payload, validation };
 });
 const cartValidationMs = performance.now() - cartValidationStartedAt;
-assert.equal(validatedGroups.length, 34);
+assert.equal(validatedGroups.length, 35);
 
 // The simulated browser navigation is represented by the exact next route after a
 // successful cart validation. No browser, live store, real cart, or order endpoint is used.

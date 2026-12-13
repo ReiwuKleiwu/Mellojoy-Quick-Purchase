@@ -124,6 +124,20 @@ assert.equal(manual.stored.candidates[0].imageUrl, "https://cdn.shopify.com/manu
 assert.equal(manual.calls.filter(url => url.includes("/products/test-product")).length, 0,
   "手動画像がある商品ページは画像取得フォールバックを行わない");
 
+
+
+const existingAutomatic = createHarness({
+  now: new Date("2026-12-08T12:00:00+09:00").getTime(),
+  candidates: [{ ...candidate, imageUrl: "https://cdn.shopify.com/existing-auto.jpg", autoImageUrl: "https://cdn.shopify.com/existing-auto.jpg" }],
+  seed: [{ code: "Z999-1", name: "E2E Thumbnail", productUrl: "https://www.mellojoyjapan.com/products/test-product",
+    imageUrl: "https://cdn.shopify.com/existing-auto.jpg" }]
+});
+await existingAutomatic.run();
+assert.equal(existingAutomatic.calls.filter(url => url.includes("/products/test-product")).length, 0,
+  "existing official/automatic image must not trigger product-page refetch");
+assert.equal(existingAutomatic.stored.candidates[0].imageUrl, "https://cdn.shopify.com/existing-auto.jpg",
+  "existing automatic image URL must not be overwritten");
+
 console.log("Official thumbnail collector: PASS");
 console.log("- Monitoring and out-of-window guards prevent network requests");
 console.log("- Collection and registered product-page image acquisition use official Japan sources");

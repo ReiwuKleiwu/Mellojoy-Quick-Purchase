@@ -256,8 +256,8 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root, "extension/catalog.js
 const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
 const candidates = catalog.filter(item => /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(String(item.code || "").toUpperCase()) &&
   !parentCodes.has(String(item.code || "").toUpperCase()));
-assert.equal(catalog.length, 113);
-assert.equal(candidates.length, 102);
+assert.equal(catalog.length, 114);
+assert.equal(candidates.length, 103);
 
 const collection = await fetchProducts();
 const fetchedAt = Date.now();
@@ -361,7 +361,7 @@ const md = [
   "# Official Product JSON coverage audit",
   "",
   "- Generated: " + summary.generatedAt,
-  "- Catalog: 113 records / 102 purchasable leaf records",
+  "- Catalog: 114 records / 103 purchasable leaf records",
   "- Official Product JSON: " + products.length + " products / " + snapshot.summary.variants + " variants",
   "- Public listing pagination complete: " + collection.complete + " (" + collection.requests.length + " read-only GET requests)",
   "- Catalog URL / discovered-handle GET successes: " + collection.supplementResults.filter(item => item.status === 200).length + "/" + collection.supplementResults.length,

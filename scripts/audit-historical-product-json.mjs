@@ -128,8 +128,8 @@ const auditByCode = new Map(audit.results.map(row => [row.code, row]));
 const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").toUpperCase()).filter(Boolean));
 const leaves = catalog.filter(item => /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(String(item.code || "").toUpperCase()) &&
   !parentCodes.has(String(item.code || "").toUpperCase()));
-assert.equal(catalog.length, 113);
-assert.equal(leaves.length, 102);
+assert.equal(catalog.length, 114);
+assert.equal(leaves.length, 103);
 
 const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
 function productEvidence(product) {
@@ -283,7 +283,7 @@ const summary = {
   detectionLeadPaths: detectionLeads.reduce((sum, item) => sum + item.observedProductPaths.length, 0),
   inventoryWarning: "available values are historical observations at each Variant fetchedAt; only the latest snapshot version within 5 minutes of the export time is treated as fresh. Historical true is not current availability."
 };
-assert.equal(results.length, 102);
+assert.equal(results.length, 103);
 assert.ok(summary.mergedUniqueHandles > 0, "historical Product JSON inputs must produce at least one Handle");
 assert.ok(summary.mergedVersions >= summary.mergedUniqueHandles, "each merged Handle must retain at least one version");
 
@@ -309,7 +309,7 @@ const csv = [
 const lines = [
   "# Historical Product JSON + catalog reconciliation",
   "",
-  "- Catalog: 113 records (102 purchasable leaf records; 11 parent/series records).",
+  "- Catalog: 114 records (103 purchasable leaf records; 11 parent/series records).",
   "- Sources: five dated Product JSON snapshots (2026-12-09 through 2026-12-13) plus Product JSON snapshot and whitelisted detection-evidence fields from the 2026-12-12 and 2026-12-13 Full Backups.",
   "- Full Backups are read as sources but are never copied to output. Settings, credentials, communication payloads, performance payload details and unrelated personal data are not emitted.",
   "- Historical inventory is not current inventory. The production audit's five-minute freshness rule is evaluated relative to the latest export timestamp.",

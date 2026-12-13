@@ -364,6 +364,7 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 
 - `productJsonRawImageUrlFormats` / `productJsonRawFeaturedImageFormat`: `absolute-https` / `absolute-http` / `protocol-relative` / `root-relative` / `relative-path` / `other-scheme` / `empty` 等の形式分類。
 - `productJsonRawImageHosts` / `productJsonRawFeaturedImageHost`: 解析できたhostのみ。
+- `productJsonRawImageUrlFormats` / `productJsonRawFeaturedImageFormat` はCSVにも出力する。既存ログにこの列がない場合、画像値の形式は後から復元できないため、次回の実測ログで確認する。
 - `productJsonNormalizedImagesCount` / `productJsonNormalizedFeaturedImagePresent`: 正規化後に残った画像数・featured imageの有無。
 - 後続の `productJsonSanitized*` / `productJsonStored*` 列と合わせ、raw → normalized → sanitized → storedのどの境界で失われたかを確認する。
 
