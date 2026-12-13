@@ -27,5 +27,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(result.groups["3"])), { sampleCount: 
 assert.equal(result.duplicateRows, 1);
 assert.equal(result.incompleteRows, 1);
 assert.equal(result.conflictingSessionsExcluded, 1);
-assert.equal(result.comparisonReady, true);
+assert.equal(result.sampleThresholdReached, true);
+assert.ok(result.comparabilityNote.includes("same sale date"));
 console.log("Checkout KPI grouping and median/max summary tests: PASS");
