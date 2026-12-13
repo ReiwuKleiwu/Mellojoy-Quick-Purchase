@@ -1,10 +1,12 @@
 importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
+importScripts("purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
+const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
 // すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
 const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
@@ -597,7 +599,9 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const batchCandidates = decision.batchCandidates;
     const uniqueMatches = decision.matches;
     const candidateMatchingMs = decision.candidateMatchingMs;
-    const startedAt = Date.now();
+    const detectionObservedAt = Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now()));
+    const candidateMatchedAt = Date.now();
+    const startedAt = candidateMatchedAt;
     const session = {
       sessionId: crypto.randomUUID(),
       status: "adding-to-cart",
@@ -613,7 +617,11 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       })),
       sourceUrl: sender.tab.url || "",
       tabId: sender.tab.id,
-      startedAt
+      startedAt,
+      detectionObservedAt,
+      candidateMatchedAt,
+      candidateMatchingMs,
+      extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
@@ -627,7 +635,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         sessionStartedAt: Number(session.startedAt) || null,
         sessionId: session.sessionId || null,
         detectionTiming: {
-          detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
+          detectionObservedAt,
+          candidateMatchedAt,
           sentAt: Number(message.sentAt) || 0,
           backgroundReceivedAt,
           backgroundHandlingStartedAt,
@@ -1032,6 +1041,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
         checkoutPreparationStartedAt, checkoutPreparationMs: checkoutTimingUtils.elapsedMs(checkoutPreparationStartedAt, checkoutNavigationRequestedAt),
         checkoutNavigationRequestedAt,
+        cartFetchMs: checkoutTimingUtils.toNonNegativeOrNull(message.cartFetchMs),
         cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
       };
       // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
@@ -1236,6 +1246,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
           { status: "checkout-ready", stage: "checkout", reason: "" });
       }
+      const purchaseFlowTiming = purchaseFlowTimingUtils.derivePurchaseFlowTiming(next, next.checkoutPageArrivedAt);
+      if (next.checkoutPageArrivedAt) Object.assign(next, purchaseFlowTiming);
       next.checkoutLastObservedAt = observedAt;
       next.updatedAt = Date.now();
       const statusLabels = {
@@ -1254,6 +1266,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
+        ...purchaseFlowTiming,
+        detectionToCartMs: purchaseFlowTiming.detectionToCartMs,
         checkoutObserverCallbackCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverCallbackCount),
         checkoutObserverRecordCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverRecordCount),
         checkoutObserverInspectCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectCount),
@@ -1318,6 +1332,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
+      let cartAddCompletedAt = null;
+      let purchasePhaseMetrics = null;
       if (message.status === "cart-added") {
         const verifiedInventory = (Array.isArray(message.candidateResults) ? message.candidateResults : [])
           .filter(item => item?.status === "cart-added" && item.available === true &&
@@ -1334,8 +1350,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "追加応答 " + addItems + "件。カート全体の照合を続けています。",
             "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
+        cartAddCompletedAt = Date.now();
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
+        purchasePhaseMetrics = {
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
+          productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
+          productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
+          productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
+          productJsonRetryCount: Number(message.metrics?.productJsonRetryCount) || 0,
+          variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
+          cartBaselineMs: Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs) : null,
+          preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
+          cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
+          batchCount: Number(message.metrics?.batchCount) || purchaseSession.batchSize || 1,
+          candidateMatchingMs: checkoutTimingUtils.toNonNegativeOrNull(purchaseSession.candidateMatchingMs)
+        };
+        const detectionTiming = checkoutTimingUtils.elapsedMs(purchaseSession.detectionObservedAt, cartAddCompletedAt);
         addCommunicationLog({
           direction: "計測",
           message: "検知からJSON開始 " +
@@ -1348,12 +1379,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             " / カート事前確認 " + (Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs).toFixed(1) + "ms" : "計測不可") +
             " / SKU等検証 " + (Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs).toFixed(1) + "ms" : "計測不可") +
             " / カート追加POST " + (Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs).toFixed(1) + "ms" : "計測不可") +
-            " / 検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
+            " / 検知からカート追加完了 " + (detectionTiming === null ? "計測不可" : detectionTiming.toFixed(1) + "ms") +
             " / API照合・カート追加処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
         }).catch(() => {});
         addPerformanceMetric({
           source: "purchase-flow",
-          detectionToCartMs,
+          purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+          extensionVersion: String(purchaseSession.extensionVersion || ""),
+          batchCount: purchasePhaseMetrics.batchCount,
+          detectionObservedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.detectionObservedAt),
+          candidateMatchedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.candidateMatchedAt),
+          candidateAggregationMs: checkoutTimingUtils.elapsedMs(purchaseSession.detectionObservedAt, purchaseSession.candidateMatchedAt),
+          detectionToCartAddCompletedMs: detectionTiming,
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
           detectionToJsonStartMs: Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs) : null,
           mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
@@ -1395,6 +1432,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...purchaseSession,
         ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
+        ...(message.status === "cart-added" ? {
+          cartAddCompletedAt,
+          purchasePhaseMetrics
+        } : {}),
         candidateResults,
         status: message.status, updatedAt: Date.now(), reason: message.reason || ""
       };

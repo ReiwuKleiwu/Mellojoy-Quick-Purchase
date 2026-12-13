@@ -4,6 +4,8 @@ import vm from "node:vm";
 
 const background = fs.readFileSync("extension/background.js", "utf8");
 const queueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
+const checkoutTimingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
+const purchaseFlowTimingUtilsSource = fs.readFileSync("extension/purchase-flow-timing-utils.js", "utf8");
 
 function between(startMarker, endMarker) {
   const start = background.indexOf(startMarker);
@@ -73,8 +75,12 @@ const context = vm.createContext({
 });
 
 vm.runInContext(queueUtils, context, { timeout: 1000 });
+vm.runInContext(checkoutTimingUtilsSource, context, { timeout: 1000 });
+vm.runInContext(purchaseFlowTimingUtilsSource, context, { timeout: 1000 });
 vm.runInContext(helperSource, context, { timeout: 1000 });
 vm.runInContext(`
+  const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
+  const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
   const purchaseQueue = MellojoyPurchaseSessionQueueUtils.createSerialQueue();
   const purchaseSessionStore = MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
     queue: purchaseQueue,

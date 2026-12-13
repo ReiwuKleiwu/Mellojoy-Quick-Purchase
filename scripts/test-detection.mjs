@@ -14,6 +14,7 @@ const cartValidationUtilsSource = fs.readFileSync("extension/cart-validation-uti
 const discordWebhookUtilsSource = fs.readFileSync("extension/discord-webhook-utils.js", "utf8");
 const checkoutNavigationTraceUtilsSource = fs.readFileSync("extension/checkout-navigation-trace-utils.js", "utf8");
 const checkoutTimingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
+const purchaseFlowTimingUtilsSource = fs.readFileSync("extension/purchase-flow-timing-utils.js", "utf8");
 const backgroundDetectionDecisionUtilsSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const backgroundMonitorOwnershipUtilsSource = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
 const ownershipContext = { URL, Number, Array, Object, String, globalThis: null };
@@ -45,7 +46,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
       onInstalled: { addListener(fn) { listeners.installed = fn; } },
       onStartup: { addListener(fn) { listeners.startup = fn; } },
       onMessage: { addListener(fn) { (listeners.messages ||= []).push(fn); listeners.message ||= fn; } },
-      getURL(path) { return "chrome-extension://test/" + path; }
+      getURL(path) { return "chrome-extension://test/" + path; },
+      getManifest() { return { version: "0.1.10" }; }
     },
     alarms: {
       onAlarm: { addListener(fn) { listeners.alarm = fn; } },
@@ -118,6 +120,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(checkoutNavigationTraceUtilsSource, context, { filename: path });
       } else if (path === "checkout-timing-utils.js") {
         vm.runInNewContext(checkoutTimingUtilsSource, context, { filename: path });
+      } else if (path === "purchase-flow-timing-utils.js") {
+        vm.runInNewContext(purchaseFlowTimingUtilsSource, context, { filename: path });
       } else {
         assert.fail("Service Workerが未知のファイルを読み込もうとしました: " + path);
       }

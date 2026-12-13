@@ -22,8 +22,8 @@ assert.ok(communicationTest.includes("商品ページ本体へのGETを行わな
 assert.ok(dispatchUtils.includes("detectionObservedAt: newestSnapshotAt || null"), "検知元ページの観測時刻を保持する");
 assert.ok(preflight.includes("if (productJsonStartedAt === null) productJsonStartedAt = Date.now()"), "分離した事前確認モジュールで最初のProduct JSON fetch直前の時刻を記録する");
 assert.ok(preflight.includes("productJsonStartedAt - detectionObservedAt"), "分離した事前確認モジュールで検知からJSON開始までの所要時間を算出する");
-assert.ok(background.includes("detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt)"), "一致した商品ごとの観測時刻を背景処理から渡す");
-assert.ok(background.includes("candidateMatchedAt: Date.now()"), "候補一致時刻を記録する");
+assert.ok(background.includes("const detectionObservedAt = Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt)"), "一致した商品ごとの最初の観測時刻を購入セッションへ渡す");
+assert.ok(background.includes("const candidateMatchedAt = Date.now()") && background.includes("candidateMatchedAt,"), "候補集約完了時刻を記録する");
 assert.ok(background.includes("backgroundHandlingMs:"), "背景処理時間を記録する");
 
 // 固定遅延の比較モデル。実ショップへ接続せず、ページ到着差の取りこぼしだけを比較する。
