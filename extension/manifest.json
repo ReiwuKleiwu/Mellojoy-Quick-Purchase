@@ -39,6 +39,7 @@
       ],
       "js": [
         "checkout-timing-utils.js",
+        "order-outcome-utils.js",
         "checkout-progress.js"
       ],
       "run_at": "document_start"
