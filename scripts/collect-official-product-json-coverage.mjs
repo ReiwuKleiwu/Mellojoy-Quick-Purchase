@@ -114,9 +114,9 @@ async function fetchProducts() {
     "/collections/all/products.json",
     "/collections/mellojoy/products.json"
   ];
-  const seenHandles = new Set();
   for (const endpoint of sources) {
     let endpointComplete = false;
+    const endpointHandles = new Set();
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       const url = ORIGIN + endpoint + "?limit=" + PAGE_SIZE + "&page=" + page;
       const response = await fetch(url, {
@@ -138,8 +138,8 @@ async function fetchProducts() {
       for (const product of pageProducts) {
         const handle = String(product.handle || "");
         if (!handle) continue;
-        if (!seenHandles.has(handle)) newHandles += 1;
-        seenHandles.add(handle);
+        if (!endpointHandles.has(handle)) newHandles += 1;
+        endpointHandles.add(handle);
         products.push(product);
       }
       if (newHandles === 0) {
