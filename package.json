@@ -44,7 +44,9 @@
     "test:full-catalog-checkout": "node scripts/test-full-catalog-checkout-simulation.mjs",
     "test:full-catalog-checkout-113": "node scripts/test-full-catalog-113-checkout-playwright.mjs",
     "test:detection-dispatch": "node scripts/test-detection-dispatch-controller.mjs",
-    "test:full-catalog-checkout-114": "node scripts/test-full-catalog-113-checkout-playwright.mjs"
+    "test:full-catalog-checkout-114": "node scripts/test-full-catalog-113-checkout-playwright.mjs",
+    "test:product-json-collection": "node scripts/test-product-json-collection.mjs",
+    "test:order-outcome": "node scripts/test-order-outcome-utils.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
