@@ -170,6 +170,6 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 
 - PR #318 Squash Merge: `79d5767f78cae0241bf4b0cd9d644cbb52223534`。PR CI Validate / Chromium E2E success。変更したpopup export / monitor control / manifest testsもValidateでsuccess。
 - mainへPerformance CSVの重複ヘッダー解消、queue / Checkout / navigation診断列、Navigation traceのpurchaseSessionStartedAt、Checkout専用observerとDOM検知gateの独立性、固定100件表記の修正、README / test plan / docs index / KPI docs / roadmap / handoff / audit / progress同期を反映。
-- PR #314 / #281 / #274 / #258を理由付きでクローズ。PR #257 / #259 / #260は独自差分のためopen維持。
+- PR #314 / #281 / #274 / #258を理由付きでクローズ。PR #257 / #259 / #260は独自差分のためopen維持。PR #320はこの監査結果の最終文書同期のみを行うdocs-only PR。
 - #260はA041 identity fieldsの削除とmanual image更新を含むため、商品単位の証拠レビュー前にmergeしない。#259はmulti-run integration fixtureを最新baselineへrebaseする。#257はUI-onlyとして独立回帰を確認する。
-- main post-merge Validate / Windows Chrome for Testing runは実行中（完了後に結果を追記）。
+- main post-merge Run #49099274694: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49099274745もsuccess。
