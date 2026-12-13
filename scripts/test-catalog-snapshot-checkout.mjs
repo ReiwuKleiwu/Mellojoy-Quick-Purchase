@@ -169,8 +169,9 @@ for (const item of unresolved) {
   const reason = reasons.join("+") || "not-in-latest-snapshot";
   reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
 }
-assert.equal(leaves.length, 102);
-assert.equal(unresolved.length, 88);
+assert.equal(leaves.length, 103);
+assert.equal(unresolved.length, 89);
+assert.ok(unresolved.some(item => item.code === "Z072-13"), "historical snapshot audit identifies Z072-13 as a later catalog entry");
 
 console.log("Catalog snapshot checkout simulation: PASS");
 console.log(JSON.stringify({
