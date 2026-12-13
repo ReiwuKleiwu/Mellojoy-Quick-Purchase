@@ -1,4 +1,4 @@
-name: GitHub-hosted Windows Chrome extension E2E
+name: GitHub-hosted Windows Chrome for Testing extension E2E
 
 on:
   workflow_dispatch:
@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-hosted-windows-chrome-e2e
+  group: github-hosted-windows-chrome-for-testing-e2e
   cancel-in-progress: false
 
 jobs:
   chromium-e2e:
-    name: Chrome extension E2E on GitHub-hosted Windows
+    name: Chrome for Testing extension E2E on GitHub-hosted Windows
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -30,29 +30,25 @@ jobs:
       - name: Install locked development dependencies
         run: npm ci
         shell: pwsh
-      - name: Verify installed Google Chrome
+      # Google Chrome branded builds removed --load-extension and
+      # --disable-extensions-except. Playwright Chromium / Chrome for Testing
+      # retains extension-loading support for this isolated mock E2E.
+      - name: Install Playwright Chromium (Chrome for Testing)
         run: |
-          $candidates = @(
-            (Join-Path $env:ProgramFiles "Google\Chrome\Application\chrome.exe"),
-            (Join-Path ${env:ProgramFiles(x86)} "Google\Chrome\Application\chrome.exe"),
-            (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe")
-          )
-          $chromePath = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-          if (-not $chromePath) { throw "Google Chrome stable was not found on this GitHub-hosted runner." }
-          $version = (Get-Item $chromePath).VersionInfo.ProductVersion
-          Write-Host "Installed Google Chrome: $version ($chromePath)"
+          npx playwright install chromium
+          npx playwright install --list
         shell: pwsh
-      - name: Run mocked extension E2E in installed Google Chrome
+      - name: Run mocked extension E2E in Chrome for Testing
         env:
-          PLAYWRIGHT_CHANNEL: chrome
-          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}\mellojoy-e2e-diagnostics
+          PLAYWRIGHT_CHANNEL: chromium
+          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics
         run: npm run test:e2e
         shell: pwsh
-      - name: Upload Windows Chrome E2E failure diagnostics
+      - name: Upload Windows Chrome for Testing E2E failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: github-hosted-windows-chrome-e2e-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}\mellojoy-e2e-diagnostics\
+          name: github-hosted-windows-chrome-for-testing-e2e-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mellojoy-e2e-diagnostics/
           if-no-files-found: ignore
           retention-days: 7
