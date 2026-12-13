@@ -42,7 +42,7 @@
     "domMutationToDetectionDispatchMs", "mutationRecordCount", "mutationTargetCount", "mutationAddedNodeCount",
     "pageStateExtractMs", "pageStateProductCount", "pageStateReason", "pageStateObservedAt",
     "pageStateReceivedAt", "pageStateMessageLatencyMs", "pageStateToJsonStartMs",
-    "detectionObservedAt", "detectionSourcePages", "sourcePages",
+    "detectionSourcePages", "sourcePages",
     "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
     "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
     "productHandle", "variantsWithId", "productIdAvailable", "fallbackFor", "requestHostClass", "requestRouteClass", "responseHostClass", "responseRouteClass", "contentType", "responseBodyClass", "responseBodyLength",
