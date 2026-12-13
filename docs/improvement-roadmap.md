@@ -42,6 +42,7 @@
 | P1 | キャッシュヒット計測の検証 | 12/12も733計測行でlink / metadata cache hitとも0。各回14 link解析・14 metadata build | WeakMapはcollect呼出し内限定。複数リンクを持たないカード構造なら0は自然だが、poll間の再解析削減は未達。安定識別子ベースの不変metadata cacheを評価 |
 | P1 | Product JSON画像情報欠落の調査 | 12/12実利用ログで9商品分のraw→normalized→sanitized→storedが全件一致・featured image保存確認 | 9/9で画像件数6〜12、Shopify CDN・protocol-relative URL。現時点で画像欠落の再現なし。回帰テスト維持 |
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
+| P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
 | P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
@@ -850,3 +851,4 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - **113件仮想Checkout:** 102 leafすべてを仮想在庫available=trueでテストし、100件Checkout到達、2件は厳格識別で停止。注文送信・決済要求は0。実サイト通信や実Checkout所要時間ではない。
 - **891.175秒:** docs/runtime-log-analysis-2026-12-13.md の定義どおり、cartVerifiedAtからCheckout準備完了までの壁時計区間。Checkout page arrival後のreadyまで約884.278秒。queue indicator未観測のため、待機列時間とは断定しない。
 - **次の優先:** ①PR #310の最新CI成功・Squash Merge・main run確認、②全102 leafの収集完了を誤認しないglobal completion gate、③11:55〜12:10のpoll停止理由をcollection完了・monitor stop・navigation終了に分けて記録、④通常版Chrome実機確認。実機ログが必要な段階で作業を止めて依頼する。
+\n\n## 2026-12-13 最終受け入れ境界\n\n- **実装・CI済み:** Windows Chrome for Testing E2E、Service Worker stop/restart + Storage recovery、113件仮想Checkout、12/13 Product JSON・Full Backup統合、実機ログ監査、891.175秒のタイミング回帰テスト、注文結果記録からDiscord通知dispatchまでのmock統合テスト。\n- **未確認:** 通常版Google Chromeを使った実PCでの拡張機能ロード、実販売サイトでの監視通信・収集完了・停止理由、実Webhookの到達、実際の注文結果画面を使った手動記録・通知。\n- **注文結果の扱い:** 現在は注文完了／失敗をポップアップでユーザーが公式画面を確認して記録する。注文完了画面を自動推定して通知する機能が実環境で検証済みという意味ではない。注文確定・決済は自動化しない。\n- **次にユーザー操作が必要になる時点:** 通常版Google Chromeで拡張機能を読み込み、次回の販売監視で実測ログを取得する段階。そこで得たFull Backup / Performance JSON / CSVと、Webhook送信結果を使って最終判定する。\n
