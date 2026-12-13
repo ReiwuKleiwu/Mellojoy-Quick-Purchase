@@ -59,6 +59,8 @@ jobs:
         run: node scripts/test-performance-log-utils.mjs
       - name: Audit 2026-12-13 runtime log integration and Checkout timing decomposition
         run: node scripts/test-runtime-log-analysis-2026-12-13.mjs
+      - name: Audit historical performance baselines and comparable samples
+        run: node scripts/test-historical-performance-baseline.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
       - name: Test popup pure state utilities
