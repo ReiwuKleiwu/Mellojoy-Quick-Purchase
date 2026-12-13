@@ -63,7 +63,8 @@ function compactVersion(version, fallback = {}) {
 
 const collected = [];
 const sourceExportTimes = [];
-for (const source of snapshotSources) {
+for (let index = 0; index < snapshotSources.length; index += 1) {
+  const source = snapshotSources[index];
   sourceExportTimes.push(source.exportedAt);
   for (const product of source.products || []) {
     collected.push({
@@ -71,7 +72,7 @@ for (const source of snapshotSources) {
       productId: Number(product.productId) || null,
       title: String(product.title || ""),
       versions: (product.versions || []).map(version => compactVersion(version, product)),
-      source: inputPaths[i]
+      source: snapshotPaths[index]
     });
   }
 }
