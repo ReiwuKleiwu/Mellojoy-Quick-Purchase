@@ -54,7 +54,7 @@ for (const day of days) {
     batchCount: Number(row.batchCount || row.expectedBatchCount || 0), batchSkus: row.batchSkus || null
   });
   const arrivals = [...new Set(rows.filter(row => row.source === "checkout-progress" && Number(row.checkoutRequestToArrivalMs) > 0).map(row => Number(row.checkoutRequestToArrivalMs)))];
-  for (const value of arrivals) checkoutArrivalSamples.push({ day: file.day, checkoutRequestToArrivalMs: value });
+  for (const value of arrivals) checkoutArrivalSamples.push({ day, checkoutRequestToArrivalMs: value });
   perDay.push({ day, purchaseFlowRecords: rows.filter(row => row.source === "purchase-flow").length, successfulCartAddSamples: purchases.length, checkoutArrivalSamples: arrivals.length });
 }
 
