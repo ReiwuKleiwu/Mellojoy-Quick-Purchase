@@ -11,7 +11,7 @@
 - 作業ブランチ: `audit/repository-consistency-2026-12-13`。目的はPerformance CSV列の一意化・queue診断列追加、12:10以降のCheckout専用observer / Background traceの独立追跡（DOM商品検知gateは延長しない）、固定100件Popup表記の修正、README / docs / handoff / roadmap整合。
 - 変更範囲はutility・テスト・表示文言・文書。catalog / Variant mapping / manual images / Storage schema / review-upload / tracked backupsは変更しない。
 - 最新の監査レポート: `docs/repository-audit-2026-12-13.md`。文書入口: `docs/README.md`。
-- 実PCで残る確認: 通常版Google Chromeのload、商品数1/2/3件の同条件Performance CSV複数回、Discord実Webhook到達、公式Product JSON全件収集完了。
+- 実PCで残る確認: 通常版Google Chromeのload、商品数1/2/3件の同条件Performance CSV複数回、Discord実Webhook到達、公式Product JSON全件収集完了。#312の通知dispatchはmock検証済みで、実Webhook到達は未確認。
 - 自動処理の終点はCheckout画面到達。注文確定・決済は自動化しない。実ショップcart / Checkout / order / paymentへのテスト通信なし。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
