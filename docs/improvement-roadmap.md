@@ -72,7 +72,7 @@
 4. 113件の仮想Checkoutテストで改善数と厳格停止数を比較する。
 5. 実PCログの時間計測はoffline fixture時間と分離する。
 
-**2026-12-13 公開Product JSON監査（PR #302 / main未反映）:**
+**2026-12-13 公開Product JSON監査（PR #302 main反映済み）:**
 - 公式公開一覧3 endpointのページ終端までの取得で4商品・4 Variant。カタログ登録URL16件の直接GETは4件HTTP 200、12件HTTP 404。公式URL未登録86件。
 - D002 / Z094 / Z095-1 / Z095-2は公式商品名・Handle・URL・Variant IDを一意照合でき、登録Variant IDも4件すべて一致。ただし取得時available=false。既存mappingの再確認であり、新規catalog mappingは未追加。
 - 公式検索から発見したA035 2 Handle、A036、A041、Z002-1、Z079-3、Z001-1の候補はProduct .js GETがHTTP 404。Shopify predictive searchは12 probeすべてHTTP 417であり、商品不存在の根拠にはしない。
@@ -86,6 +86,8 @@
 2. 102候補をコード別に再監査し、official title / Handle / URL / Variant IDが一意一致したものだけcatalogへ補完する。
 3. ID不一致・商品コード不一致・曖昧なVariantは停止を維持する。推測IDや検索結果だけでmappingしない。
 4. 補完後に113-record virtual-inventory Checkout testを再実行し、今回の100/102・商品別時間と比較する。
+
+**PR #302 post-merge:** Squash Merge commit 2529ff6a868f3bb3f33f2799570e2d474398af8f。main Run #2731 / 49056836186でValidate・Chromium E2E・Package Extensionすべてsuccess。PR専用の公式Product JSON audit jobはPR Run #2730でsuccess、main pushではskip。
 
 ### 優先順位の判断基準
 
