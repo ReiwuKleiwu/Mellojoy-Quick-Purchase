@@ -190,7 +190,6 @@ const results = leaves.map(candidate => {
   let evidenceClass = "no-exact-official-evidence";
   if (exactIdProducts.length === 1) evidenceClass = "registered-variant-id-exact";
   else if (exactIdProducts.length > 1 || auditRow.matchReason === "multiple-products") evidenceClass = "ambiguous-multiple-candidates";
-  else if (auditRow.matchReason === "multiple-products") evidenceClass = "ambiguous-multiple-candidates";
   else if (variantTitleCandidates.length) evidenceClass = "variant-title-exact-code-missing-registered-id";
   else if (singleVariantCandidates.length) evidenceClass = "single-variant-exact-product-code";
   else if (auditMismatch) evidenceClass = "official-code-or-variant-mismatch";
