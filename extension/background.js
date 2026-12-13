@@ -621,7 +621,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       detectionObservedAt,
       candidateMatchedAt,
       candidateMatchingMs,
-      extensionVersion: chrome.runtime.getManifest()?.version || ""
+      extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
