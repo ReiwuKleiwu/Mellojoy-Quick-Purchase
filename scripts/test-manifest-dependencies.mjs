@@ -55,6 +55,8 @@ for (const dependency of requiredBeforeContent) {
 
 
 const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
+assert.ok(popupHtml.includes(">購入候補を照合</button>") && !popupHtml.includes("購入候補100件"),
+  "Product JSON audit button must not hardcode a stale catalog candidate count");
 const popupScripts = [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup-export-utils.js") &&
   popupScripts.includes("popup-communication-ui.js") && popupScripts.includes("popup-series-ui.js") && popupScripts.includes("popup-image-library-ui.js") &&
