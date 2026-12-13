@@ -190,7 +190,7 @@ const results = leaves.map(candidate => {
     (String(auditRow.reason || "").includes("一致") || String(auditRow.reason || "").includes("確認"));
   let evidenceClass = "no-exact-official-evidence";
   if (exactIdProducts.length === 1) evidenceClass = "registered-variant-id-exact";
-  else if (exactIdProducts.length > 1 || auditRow.matchReason === "multiple-products") evidenceClass = "ambiguous-multiple-candidates";
+  else if (exactIdProducts.length > 1 || (auditRow.matchReason === "multiple-products" && (exactCodeCandidates.length > 0 || candidate.variantId || expectedHandle))) evidenceClass = "ambiguous-multiple-candidates";
   else if (variantTitleCandidates.length) evidenceClass = "variant-title-exact-code-missing-registered-id";
   else if (singleVariantCandidates.length) evidenceClass = "single-variant-exact-product-code";
   else if (auditMismatch) evidenceClass = "official-code-or-variant-mismatch";
@@ -261,6 +261,7 @@ const summary = {
   variantTitleCodeButRegisteredIdMissing: results.filter(item => item.variantTitleCandidateCount > 0).length,
   singleVariantProductCodeCandidates: results.filter(item => item.singleVariantCandidateCount > 0).length,
   ambiguousCandidates: results.filter(item => item.evidenceClass === "ambiguous-multiple-candidates").length,
+  nameOnlyAmbiguousCandidates: results.filter(item => item.auditMatchReason === "multiple-products" && item.exactCodeCandidateCount === 0 && !item.registeredVariantId && !item.registeredProductUrl).length,
   explicitCodeOrVariantMismatches: results.filter(item => item.evidenceClass === "official-code-or-variant-mismatch").length,
   noExactOfficialEvidence: results.filter(item => item.exactCodeCandidateCount === 0).length,
   catalogRegisteredVariantIds: leaves.filter(item => Number(item.variantId)).length,
