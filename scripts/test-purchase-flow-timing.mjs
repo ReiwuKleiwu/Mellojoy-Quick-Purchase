@@ -42,7 +42,7 @@ assert.equal(missing.candidateAggregationMs, null);
 assert.equal(missing.batchCount, 1);
 assert.equal(utils.derivePurchaseFlowTiming({ batchSize: 3 }, 100).batchCount, 3);
 const background = fs.readFileSync("extension/background.js", "utf8");
-assert.ok(background.includes("MellojoyPurchaseFlowTimingUtils.derivePurchaseFlowTiming"));
+assert.ok(background.includes("purchaseFlowTimingUtils.derivePurchaseFlowTiming") && background.includes("importScripts(\"purchase-flow-timing-utils.js\")"));
 assert.ok(background.includes("detectionToCheckoutMs"));
 assert.ok(background.includes("purchaseSessionStartedAt"));
 console.log("Same-session detection-to-Checkout timing tests: PASS");
