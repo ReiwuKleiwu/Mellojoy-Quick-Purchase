@@ -44,6 +44,9 @@ jobs:
           PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics
         run: npm run test:e2e
         shell: pwsh
+      - name: Run MV3 Service Worker stop/restart and Storage recovery E2E
+        run: npm run test:service-worker-browser-restart
+        shell: pwsh
       - name: Upload Windows Chrome for Testing E2E failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v6
