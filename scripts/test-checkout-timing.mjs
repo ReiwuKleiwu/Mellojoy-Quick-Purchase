@@ -108,6 +108,12 @@ assert.ok(background.includes('importScripts("checkout-navigation-trace-utils.js
 assert.ok(background.includes("checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs)"));
 assert.ok(background.includes("checkoutTimingUtils.deriveCheckoutIntervals(next)"));
 assert.ok(background.includes("checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs)"));
+assert.ok(background.includes("detectionToCheckoutMs: checkoutTimingUtils.toNonNegativeOrNull(next.detectionToCheckoutMs)"));
+assert.ok(background.includes("checkoutTimingUtils.elapsedMs(purchaseSession.startedAt, observedAt)"),
+  "検知セッション開始からCheckout画面到達までを同一セッションで直接計測する");
+const exportUtils = fs.readFileSync("extension/popup-export-utils.js", "utf8");
+assert.ok(exportUtils.includes('"detectionToCheckoutMs", "purchaseSessionStartedAt"'),
+  "CSVへ総時間と開始時刻を出力し、ログ間のセッション照合を可能にする");
 assert.ok(background.includes('queueMeasurementStatus: next.queueMeasurementStatus || "not-observed"'));
 assert.ok(!background.includes("if (next.queueStartedAt && !next.queuePassedAt) next.queuePassedAt = observedAt"),
   "Checkout準備完了時刻を待機終了時刻に代用しない");
