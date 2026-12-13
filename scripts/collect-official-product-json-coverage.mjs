@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const ORIGIN = "https://www.mellojoyjapan.com";
 const PAGE_SIZE = 250;
-const MAX_PAGES = 10;
+const MAX_PAGES = 20;
 const OUTPUT_DIR = path.resolve(process.env.OFFICIAL_PRODUCT_AUDIT_DIR || "artifacts/official-product-json-audit");
 const CODE_RE = /(?:^|[^A-Z0-9])((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
 
@@ -109,27 +109,47 @@ selfTest();
 async function fetchProducts() {
   const products = [];
   const requests = [];
-  let complete = false;
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const url = ORIGIN + "/products.json?limit=" + PAGE_SIZE + "&page=" + page;
-    const response = await fetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json", "User-Agent": "Mellojoy-Quick-Purchase-official-catalog-audit/1.0" },
-      signal: AbortSignal.timeout(20000),
-      redirect: "follow"
-    });
-    requests.push({ url, status: response.status, page });
-    if (!response.ok) throw new Error("Official Product JSON request failed: HTTP " + response.status + " page=" + page);
-    const payload = await response.json();
-    if (!Array.isArray(payload?.products)) throw new Error("Official Product JSON response has no products array");
-    const pageProducts = payload.products;
-    products.push(...pageProducts);
-    if (pageProducts.length < PAGE_SIZE) {
-      complete = true;
-      break;
+  const sources = [
+    "/products.json",
+    "/collections/all/products.json",
+    "/collections/mellojoy/products.json"
+  ];
+  const seenHandles = new Set();
+  for (const endpoint of sources) {
+    let endpointComplete = false;
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      const url = ORIGIN + endpoint + "?limit=" + PAGE_SIZE + "&page=" + page;
+      const response = await fetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json", "User-Agent": "Mellojoy-Quick-Purchase-official-catalog-audit/1.0" },
+        signal: AbortSignal.timeout(20000),
+        redirect: "follow"
+      });
+      requests.push({ url, status: response.status, page, endpoint });
+      if (!response.ok) throw new Error("Official Product JSON request failed: HTTP " + response.status + " " + endpoint + " page=" + page);
+      const payload = await response.json();
+      if (!Array.isArray(payload?.products)) throw new Error("Official Product JSON response has no products array: " + endpoint);
+      const pageProducts = payload.products;
+      if (pageProducts.length === 0) {
+        endpointComplete = true;
+        break;
+      }
+      let newHandles = 0;
+      for (const product of pageProducts) {
+        const handle = String(product.handle || "");
+        if (!handle) continue;
+        if (!seenHandles.has(handle)) newHandles += 1;
+        seenHandles.add(handle);
+        products.push(product);
+      }
+      if (newHandles === 0) {
+        throw new Error("Pagination did not advance; refusing to mark collection complete: " + endpoint + " page=" + page);
+      }
+    }
+    if (!endpointComplete) {
+      throw new Error("Pagination safety limit reached; collection is incomplete: " + endpoint);
     }
   }
-  if (!complete) throw new Error("Pagination safety limit reached; collection is incomplete and must not be audited as complete");
   const deduped = new Map();
   for (const product of products) {
     const handle = String(product.handle || "");
@@ -137,7 +157,7 @@ async function fetchProducts() {
     const previous = deduped.get(handle);
     if (!previous || Date.parse(product.updated_at || 0) >= Date.parse(previous.updated_at || 0)) deduped.set(handle, product);
   }
-  return { products: [...deduped.values()], requests, complete };
+  return { products: [...deduped.values()], requests, complete: true };
 }
 
 const root = process.cwd();
