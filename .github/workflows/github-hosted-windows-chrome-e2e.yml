@@ -41,7 +41,7 @@ jobs:
       - name: Run mocked extension E2E in Chrome for Testing
         env:
           PLAYWRIGHT_CHANNEL: chromium
-          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}\mellojoy-e2e-diagnostics
+          PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics
         run: npm run test:e2e
         shell: pwsh
       - name: Upload Windows Chrome for Testing E2E failure diagnostics
@@ -49,6 +49,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: github-hosted-windows-chrome-for-testing-e2e-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}\mellojoy-e2e-diagnostics\\
+          path: ${{ runner.temp }}/mellojoy-e2e-diagnostics/
           if-no-files-found: ignore
           retention-days: 7
