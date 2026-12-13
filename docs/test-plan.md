@@ -1,11 +1,16 @@
 # テスト計画
 
+最終更新: 2026-12-13
+
 ## 自動検証
 
 GitHub Actionsで次を実行する。
 
 - Manifest V3・公式ショップ権限・商品台帳の整合性
 - 商品検知・サムネイル・高速フロー・単品カート検証
+- Service Worker停止・再起動・Storage復旧、購入セッションgeneration / 重複アクション防止
+- 113レコード（102 leaf + 11 parent）の仮想在庫Checkout検証
+- 同一セッション検知→Checkout到達KPI、queue / navigation timing、CSV出力・プライバシー
 - 一括購入payload生成と複数商品カート検証
 - 監視ページ・ページ比較・商品一覧からの候補検知連携・監視タイミング・購入セッション制御
 - background.js / content.js / popup.js の構文検査
@@ -69,6 +74,14 @@ GitHub Actionsで次を実行する。
 
 これらは固定データによるオフライン検証であり、実ショップへのアクセス、カート変更、注文、決済は行わない。
 
+## 現時点で確認済みの実利用・仮想テスト（2026-12-13）
+
+- **実利用 A032:** 公式Product JSONのVariant ID一致、選択Variantのavailable=true、Cart API HTTP 200、1 item、公式カートread-back一致、Checkout画面到達を確認。注文完了・決済の記録ではない。
+- **実利用 Z050-1:** 選択Variantのavailable=falseを検出し停止。同一Product JSON内に在庫ありの別Variantがあっても自動代替しない。
+- **仮想カタログCheckout:** 102 leafすべてavailable=trueのfixtureで100件Checkout-ready、2件は厳格なidentity stop。その他の失敗0、注文送信0、決済要求0。実サイトの在庫・通信・所要時間を証明しない。
+- **同一セッションKPI:** v0.1.10で検知・候補集約・Product JSON / Variant・Cart add / read-back・Checkout要求・画面到達を記録する。商品数1/2/3件の複数回実機ログは未取得で、実販売環境の速度改善は未判定。
+- **CI / browser E2E:** GitHub-hosted Chromium / Windows Chrome for Testingでoffline fixtureを検証。通常版Google Chrome stableの実PC loadは別途確認が必要。
+
 ## Chromeで必要な実機テスト
 
 ### 監視・候補検知
@@ -85,7 +98,7 @@ GitHub Actionsで次を実行する。
 2. 最新版へ拡張機能を再読み込みする
 3. 第1〜第3希望でシリーズと購入するバリエーションを設定する
 4. 「検知のみモード」をONにする（このモードでは商品JSON照合・カート追加・チェックアウトへ進まない）
-5. 監視を確定し、11:55〜12:10の監視時間にトップページと商品一覧の検知を記録する
+5. 当日の「Bot作動を確定」を明示操作し、11:55〜12:10の監視時間にトップページと商品一覧の検知を記録する
 6. ポップアップの検知テスト結果で、統合候補・検知元ページ・時刻を確認する。性能ログのJSON/CSVも保存する
 7. 検証終了後、監視を停止する。検知のみモードは次回の通常購入運用に備え、明示的にOFFへ戻す
 8. 通常モードの実機購入フローを検証する場合は、別途安全確認を行い、今回の検知統合テストとは分離する
@@ -115,7 +128,7 @@ GitHub Actionsで次を実行する。
 
 ### 監視・購入
 
-1. 当日の監視を確定し、11:55〜12:10 JSTの監視時間に入る
+1. 当日の「Bot作動を確定」を明示操作し、11:55〜12:10 JSTの監視時間に入る
 2. 希望商品がトップページまたは商品一覧に出現した場合、検知結果を優先順位順に統合する
 3. 商品名・商品CD・handle・variant IDを公開Product JSONで確認し、選択Variant自身のavailable=trueを確認できた商品だけを1回の一括カート追加で処理する。SKU・optionは取得状況をログで確認する
 4. 追加前カートが空でない場合、商品名・variant IDを確認できない場合、商品情報取得に失敗した場合、available=falseまたはavailable不明の場合は停止・除外する
@@ -123,6 +136,13 @@ GitHub Actionsで次を実行する。
 6. カートの全行・variant ID・商品名・数量が期待値と一致した場合だけ公式チェックアウトへ進む
 7. 拡張機能独自の確認画面は挟まない。公式チェックアウト上の注文内容・配送先・送料・合計金額を確認し、注文確定・決済はユーザー本人が公式画面で実行する
 8. 注文完了画面を確認した後、拡張機能の「注文完了を記録」で任意に注文番号を保存する
+
+### 監視窓終了後の境界
+
+- 11:55〜12:10の範囲で商品DOM検知・トップ / 一覧HTMLの定期poll・新規候補dispatchを行う。
+- 12:10以降は新しい商品検知・定期pollを停止する。
+- すでにCheckoutへ進んだセッションのqueue / readiness / navigation trace / 手動結果記録は、Checkout専用 `checkout-progress.js` とBackground traceで独立して追跡する。
+- Checkout後の状態をDOM商品検知の `isMonitoringActive` gateへ追加して監視窓を延長しない。
 
 ### 実行時の停止条件
 
@@ -133,13 +153,24 @@ GitHub Actionsで次を実行する。
 
 ## 未実施・未保証
 
-- 実際の補充時刻における商品出現・在庫状態ログとCart API応答
-- Mellojoy公式サイトが対象商品のProduct JSONを期待どおり返すか
+- 実際の補充時刻における全候補の商品出現・在庫状態ログと複数商品Cart API応答（A032の限定実利用例は確認済みだが、全候補・複数商品条件は未確認）
+- Mellojoy公式サイトが未取得を含む全対象商品のProduct JSONを期待どおり返すか（公開一覧・保存済みsnapshot・実利用で一部確認済み。全catalog完了は未確認）
 - 複数商品一括追加APIの実ストア応答・部分失敗時のカート状態
 - 商品ごとのSKU・variant title/optionsの実データ取得状況（購入判定の必須条件ではなく、次回実機確認の対象）
-- チェックアウト画面への遷移と実際の配送・決済条件
+- 複数商品を含む全条件でのCheckout遷移と、実際の配送・決済条件（A032の単品Checkout画面到達は確認済み。注文準備完了・注文条件は未確認）
 - サーバー側の在庫確保、注文成立、購入完了
 - Chromeを閉じた状態での監視（対象外）
+
+## 同一セッションKPIの実機測定
+
+通常版Google Chromeへv0.1.10を読み込んだ後、実際の監視で取得したPerformance CSVを使う。実注文・決済を行う必要はなく、Checkout画面到達までを対象にする。
+
+1. 商品数1件・2件・3件を分けて複数セッションを記録する。
+2. `purchaseSessionStartedAt` と `extensionVersion` を使って同一セッションをまとめる。Navigation traceとCheckout progress行も同じ相関時刻で対応づける。
+3. `node scripts/summarize-checkout-kpi.mjs` を実行し、商品数別のサンプル数・中央値・最大値・version別集計を確認する。
+4. `queueMeasurementStatus=complete` の場合だけ `queueWaitMs` をqueue実測時間として扱う。incomplete / not-observedは不明として残す。
+5. 販売日・商品構成・拡張機能バージョン・サイト / 通信条件が異なるサンプルを同条件比較として扱わない。
+6. 実機ログが集まるまでは、速度改善率を確定しない。
 
 ## 合格条件
 
