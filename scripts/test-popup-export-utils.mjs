@@ -15,6 +15,11 @@ const performanceCsv = utils.buildPerformanceCsv([{
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
     purchaseSessionStartedAt: 1000, extensionVersion: "0.1.10", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
+    stage: "queue-waiting", queueMeasurementStatus: "complete", queueTimingClock: "performance.now",
+    queueEnteredAt: 1600, queueReleasedAt: 1700, checkoutReadyAt: 1800,
+    queueWaitMonotonicMs: 100, checkoutReadyAfterQueueMonotonicMs: 100,
+    queueIndicator: "queue-ja", queueEstimateText: "約1分", accessChallengeIndicator: "",
+    checkoutPageRoute: "waiting-room", type: "navigation-start", hostClass: "official", routeClass: "checkout",
     cartAddCompletedAt: 1200, cartVerifiedAt: 1400, checkoutNavigationRequestedAt: 1450,
     checkoutPageArrivedAt: 1550, candidateAggregationMs: 50, detectionToCartAddCompletedMs: 300,
     cartAddToCartVerifiedMs: 200, detectionToCartMs: 500, cartVerifiedToCheckoutRequestMs: 50,
@@ -109,12 +114,28 @@ function parseCsvRow(line) {
   return values;
 }
 const checkoutColumns = parseCsvRow(performanceRows[0]);
+assert.equal(new Set(checkoutColumns).size, checkoutColumns.length,
+  "性能CSVヘッダーはすべて一意で、同名列による値の取り違えがない");
 const checkoutValues = parseCsvRow(performanceRows[1]);
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutNavigationDispatchMs")], "0", "実測0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs")], "", "未計測nullをCSVの空欄にする");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("purchaseSessionStartedAt")], "1000");
+assert.equal(checkoutValues[checkoutColumns.indexOf("stage")], "queue-waiting");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueMeasurementStatus")], "complete");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueTimingClock")], "performance.now");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueEnteredAt")], "1600");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueReleasedAt")], "1700");
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutReadyAt")], "1800");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMonotonicMs")], "100");
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutReadyAfterQueueMonotonicMs")], "100");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueIndicator")], "queue-ja");
+assert.equal(checkoutValues[checkoutColumns.indexOf("queueEstimateText")], "約1分");
+assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutPageRoute")], "waiting-room");
+assert.equal(checkoutValues[checkoutColumns.indexOf("type")], "navigation-start");
+assert.equal(checkoutValues[checkoutColumns.indexOf("hostClass")], "official");
+assert.equal(checkoutValues[checkoutColumns.indexOf("routeClass")], "checkout");
 assert.equal(checkoutValues[checkoutColumns.indexOf("extensionVersion")], "0.1.10");
 assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
 assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
