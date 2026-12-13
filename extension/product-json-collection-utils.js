@@ -157,5 +157,30 @@
     };
     return { generatedAt: Date.now(), assumption: "進行可能は商品・Variantを一意に識別でき、選択Variant自身のavailable=trueを確認できた場合に限る。available=falseは停止、在庫不明は要確認とする。", summary, results };
   }
-  globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({ auditCatalog, resolveVariant, prepareAuditProducts });
+  function assessGlobalCollectionCompletion(audit) {
+    const results = Array.isArray(audit?.results) ? audit.results : [];
+    const expected = Number(audit?.summary?.candidateCount);
+    const candidateCount = Number.isSafeInteger(expected) && expected >= 0 ? expected : results.length;
+    const unresolved = results.filter(item => {
+      const variantId = Number(item?.variantId);
+      return !String(item?.productTitle || "").trim() ||
+        !String(item?.handle || "").trim() ||
+        !Number.isSafeInteger(variantId) || variantId <= 0 ||
+        !["variant-id", "sku-hint", "unique-variant"].includes(String(item?.matchMode || "")) ||
+        !["registered-variant-id", "registered-product-url", "title-or-code"].includes(String(item?.matchReason || "")) ||
+        !["販売可能", "売り切れ"].includes(String(item?.observedAvailability || ""));
+    });
+    const complete = candidateCount > 0 && results.length === candidateCount && unresolved.length === 0;
+    return {
+      complete, candidateCount, completedCount: Math.max(0, results.length - unresolved.length),
+      unresolvedCount: unresolved.length + Math.max(0, candidateCount - results.length),
+      unresolvedCodes: unresolved.map(item => String(item?.code || "")).filter(Boolean),
+      reason: complete ? "all-leaf-identities-and-variant-inventory-observed" :
+        results.length !== candidateCount ? "candidate-result-count-mismatch" :
+        "missing-or-ambiguous-official-product-identity"
+    };
+  }
+  globalThis.MellojoyProductJsonCollectionUtils = Object.freeze({
+    auditCatalog, resolveVariant, prepareAuditProducts, assessGlobalCollectionCompletion
+  });
 })();
