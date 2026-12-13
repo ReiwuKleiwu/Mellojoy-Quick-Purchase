@@ -1578,13 +1578,13 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 ### 監査で確認した問題
 - Git tree 255ファイルを棚卸しし、README / Manifest / package / 5 workflows / 主要Background・Content・Popup経路 / 仕様・テスト / 監査記録 / handoff・progress / open PR 7件を照合。
 - Performance CSVの列定義に6つの重複列（productJsonRequestCount / productJsonRetryCount / productJsonTotalMs / variantCount / batchCount / detectionObservedAt）を確認。
-- Backgroundが保持するqueueMeasurementStatus・queue timing・queue enter/release・Checkout ready・Navigation trace分類の一部がPerformance CSVから欠落。
+- Backgroundが保持するqueueMeasurementStatus・queue timing・queue enter/release・Checkout ready・Navigation trace分類の一部がPerformance CSVから欠落し、Navigation trace行に同一セッション相関キーも付いていなかった。
 - 旧PR #258はCheckout後状態をmonitor-controlへ追加する案を含んでいたが、isMonitoringActiveはDOM MutationObserver / scan executorも制御するため、追加すると12:10以降のDOM検知が継続する競合を確認。Checkout専用observer / Background traceは独立しており、DOM gateは延長しない方針を明記。
 - PopupのProduct JSON監査ボタンが「購入候補100件」と固定表示。canonical catalogは113 records / 102 leaf / 11 parent series。
 - READMEの実機確認状況・日次Bot作動確定の説明、roadmapのPR / CI状態が現状より古い。
 
 ### 実施した変更
-- Performance CSV重複列を削除し、queue / Checkout / navigationの安全な診断項目を出力。生URL・Checkout path・session ID・本文・page titleは追加しない。
+- Performance CSV重複列を削除し、queue / Checkout / navigationの安全な診断項目を出力。Navigation trace行にもpurchaseSessionStartedAtを追加し、checkout-progress行と相関可能にする。生URL・Checkout path・session ID・本文・page titleは追加しない。
 - CSVヘッダーの一意性、queue measurement status、単調時計区間、stage / navigation classificationを専用テストでassert。
 - Checkout到達・queue・Checkout-readyはCheckout専用observer / Background traceが監視窓後も追跡する。monitor-controlのDOM商品検知gateは12:10で閉じたままにする。
 - Popupの固定100件文言を廃止し、specification・manifest testを同期。
