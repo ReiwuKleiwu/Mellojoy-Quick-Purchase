@@ -124,19 +124,36 @@ const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
 function productEvidence(product) {
   const latest = product.versions.at(-1);
   const fp = parseFingerprint(latest);
-  const variants = Array.isArray(fp.variants) ? fp.variants : [];
+  const latestVariants = Array.isArray(fp.variants) ? fp.variants : [];
+  const variantById = new Map();
+  for (const version of product.versions) {
+    const versionFingerprint = parseFingerprint(version);
+    for (const variant of versionFingerprint.variants || []) {
+      const id = Number(variant.id) || null;
+      if (!id) continue;
+      const previous = variantById.get(id);
+      if (!previous || (Number(version.fetchedAt) || 0) >= (Number(previous.fetchedAt) || 0)) {
+        variantById.set(id, { ...variant, fetchedAt: version.fetchedAt });
+      }
+    }
+  }
   const titleCodes = [...new Set(String(fp.title || product.title).toUpperCase().match(CODE_RE) || [])];
-  const variantEvidence = variants.map(variant => ({
+  const variantEvidence = [...variantById.values()].map(variant => ({
     id: Number(variant.id) || null,
     title: String(variant.title || ""),
     sku: String(variant.sku || ""),
     codes: [...new Set([variant.title, variant.sku].join(" ").toUpperCase().match(CODE_RE) || [])],
-    availableAtFetch: typeof variant.available === "boolean" ? variant.available : null
+    availableAtFetch: typeof variant.available === "boolean" ? variant.available : null,
+    fetchedAt: variant.fetchedAt
+  }));
+  const latestVariantEvidence = latestVariants.map(variant => ({
+    id: Number(variant.id) || null, title: String(variant.title || ""),
+    sku: String(variant.sku || ""), availableAtFetch: typeof variant.available === "boolean" ? variant.available : null
   }));
   return {
     handle: product.handle, productId: product.productId, officialTitle: product.title,
-    titleCodes, variants: variantEvidence, latestFetchedAt: latest.fetchedAt,
-    sourceFiles: [...new Set(product.sources || [])]
+    titleCodes, variants: variantEvidence, latestVariants: latestVariantEvidence,
+    latestFetchedAt: latest.fetchedAt, sourceFiles: [...new Set(product.sources || [])]
   };
 }
 const evidenceProducts = mergedProducts.map(productEvidence);
@@ -164,7 +181,7 @@ const results = leaves.map(candidate => {
     product.variants.some(variant => variant.codes.includes(code)) &&
     !product.variants.some(variant => variant.id === Number(candidate.variantId)));
   const singleVariantCandidates = candidates.filter(product =>
-    product.titleCodes.includes(code) && product.variants.length === 1 &&
+    product.titleCodes.includes(code) && product.latestVariants.length === 1 &&
     !product.variants.some(variant => variant.id === Number(candidate.variantId)));
   const productEvidenceForRow = candidates.length ? candidates : (auditRow.handle && evidenceByHandle.has(auditRow.handle)
     ? [evidenceByHandle.get(auditRow.handle)] : []);
