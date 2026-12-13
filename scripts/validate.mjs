@@ -227,6 +227,12 @@ assert.ok(productJsonCollectionUtils.includes("function prepareAuditProducts") &
   popupScript.includes('productJsonCollectionScheduledDate === todayJst') &&
   popupScript.includes("maxAgeMs: 5 * 60 * 1000"),
   "監査はcollectedHandlesが空でも保存snapshotを含め、同日完了状態とsnapshot鮮度を分けて判定すること");
+assert.ok(productJsonCollectionUtils.includes("function assessGlobalCollectionCompletion") &&
+  background.includes("globalCompletion?.complete === true") &&
+  background.includes("stopReason, globalCandidateCount") &&
+  background.includes('"STOP_PRODUCT_INFO_COLLECTION"') &&
+  contentScript.includes("collectionPollState.stop()"),
+  "全leafの公式情報・Variant・在庫が揃うまで収集完了とせず、完了時は一覧pollだけを停止して購入対象検知を維持すること");
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
   background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
