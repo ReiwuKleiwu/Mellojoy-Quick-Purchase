@@ -1195,6 +1195,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         next.checkoutRequestToArrivalMs = checkoutTimingUtils.elapsedMs(next.checkoutNavigationRequestedAt, observedAt);
+        // Same-session end-to-end KPI; excludes all time after the first Checkout page arrival.
+        next.detectionToCheckoutMs = checkoutTimingUtils.elapsedMs(purchaseSession.startedAt, observedAt);
         next.status = "checkout-arrived";
       } else if (state === "queue-waiting") {
         if (!next.queueStartedAt) {
@@ -1262,6 +1264,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
+        detectionToCheckoutMs: checkoutTimingUtils.toNonNegativeOrNull(next.detectionToCheckoutMs),
+        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
         checkoutRequestToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToReadyMs),
         queueMeasurementStatus: next.queueMeasurementStatus || "not-observed",
         queueTimingClock: next.queueMeasurementStatus === "complete" ? "performance.now" : "unavailable",
