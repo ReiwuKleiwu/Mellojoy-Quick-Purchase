@@ -1566,3 +1566,42 @@ Squash commit / main SHA: `03e7bd0edce7677df9486a9515d0ecfd55ea353b`
 1. global collection completion gateと明示的monitor-stop reasonを実装し、collection run completedとcatalog全体完了を分離する。
 2. 次回実機でCheckout queue title/body、queue start/pass、checkoutUiReadinessReasonを照合し、14分超のready遅延を分類する。
 3. 残る公式商品情報は既存27 Handle / 67 versionsを再利用し、実機で発見した不足Handleだけを追加収集する。
+
+
+## 2026-12-13 — リポジトリ横断整合性監査・計測出力修正
+
+担当: ChatGPT
+状態: 実装・テスト追加・PR作成中
+Branch: `audit/repository-consistency-2026-12-13`
+Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
+
+### 監査で確認した問題
+- Git tree 255ファイルを棚卸しし、README / Manifest / package / 5 workflows / 主要Background・Content・Popup経路 / 仕様・テスト / 監査記録 / handoff・progress / open PR 7件を照合。
+- Performance CSVの列定義に6つの重複列（productJsonRequestCount / productJsonRetryCount / productJsonTotalMs / variantCount / batchCount / detectionObservedAt）を確認。
+- Backgroundが保持するqueueMeasurementStatus・queue timing・queue enter/release・Checkout ready・Navigation trace分類の一部がPerformance CSVから欠落。
+- monitor-control utilityがcheckout-arrived / queue-waiting / queue-passed / checkout-readyを進行中状態に含めず、監視窓後のCheckout結果記録待ち追跡と不整合。
+- PopupのProduct JSON監査ボタンが「購入候補100件」と固定表示。canonical catalogは113 records / 102 leaf / 11 parent series。
+- READMEの実機確認状況・日次Bot作動確定の説明、roadmapのPR / CI状態が現状より古い。
+
+### 実施した変更
+- Performance CSV重複列を削除し、queue / Checkout / navigationの安全な診断項目を出力。生URL・Checkout path・session ID・本文・page titleは追加しない。
+- CSVヘッダーの一意性、queue measurement status、単調時計区間、stage / navigation classificationを専用テストでassert。
+- Checkout到達・queue・Checkout-readyは購入セッション進行中として監視窓後も追跡し、completed / failed / stopped / error等はterminalとして扱う。
+- Popupの固定100件文言を廃止し、specification・manifest testを同期。
+- READMEをv0.1.10と最新の実利用・仮想テスト・未検証境界に更新。docs/README.mdと2026-12-13総合監査レポートを追加。
+- handoff / roadmap / progress logを最新main・監査状態へ同期。progress logの過去履歴は変更していない。
+
+### 非変更
+- canonical catalog、商品Variant ID、公式画像、manual image、local Storage schema、review-upload、追跡済みFull Backup / Performance JSON / CSV、購入条件・照合厳格度・監視間隔・Cart POST / retry / Checkout遷移、注文確定・決済処理。
+
+### open PRの判断
+- #314は#316のKPI実装に包含される。
+- #281のArtifact検証記録と#274のService Worker browser restart testはmainに存在。
+- #258の不足CSV列・Checkout後tracking条件は本ブランチへ必要差分を移植。
+- #259は後続のhistorical snapshot integration / 113-record testと旧baselineが重複。
+- #257（候補UI）と#260（catalog / image recovery）は独自差分を保護し、今回のPRへ混ぜず独立レビュー対象とする。
+
+### 検証
+- 変更した専用fixture: popup export / monitor control / manifest dependencies。
+- Validate / Chromium E2E / Package ExtensionはPR CI完了後に結果を追記する。CI未実行・skipを成功扱いしない。
+- 実PC通常版Chrome・実販売・Webhookは未検証。注文確定・決済は行わない。
