@@ -1,7 +1,6 @@
 (() => {
   const PURCHASE_IN_PROGRESS = new Set([
-    "opening-product", "adding-to-cart", "checking-cart", "checkout-opening",
-    "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"
+    "opening-product", "adding-to-cart", "checking-cart", "checkout-opening"
   ]);
 
   function isWithinMonitoringWindow(state, clock) {
