@@ -12,6 +12,7 @@
       const batchCountValue = parseNumber(row.batchCount);
       const batchCount = Math.trunc(batchCountValue);
       const duration = parseNumber(row.detectionToCheckoutMs);
+      const extensionVersion = String(row.extensionVersion || "unknown");
       if (!Number.isFinite(sessionStartedAt) || sessionStartedAt <= 0 ||
           !Number.isInteger(batchCountValue) || !Number.isInteger(batchCount) || batchCount < 1 || batchCount > 3 ||
           !Number.isFinite(duration) || duration < 0) {
@@ -20,20 +21,32 @@
       }
       const key = String(sessionStartedAt);
       const previous = sessions.get(key);
-      if (!previous) sessions.set(key, { sessionStartedAt, batchCount, detectionToCheckoutMs: duration });
-      else if (previous.batchCount === batchCount && previous.detectionToCheckoutMs === duration) duplicateRows += 1;
+      if (!previous) sessions.set(key, { sessionStartedAt, batchCount, detectionToCheckoutMs: duration, extensionVersion });
+      else if (previous.batchCount === batchCount && previous.detectionToCheckoutMs === duration &&
+          previous.extensionVersion === extensionVersion) duplicateRows += 1;
       else conflicts.add(key);
     }
     for (const key of conflicts) sessions.delete(key);
     const groups = {};
     for (const count of [1, 2, 3]) {
-      const samples = [...sessions.values()].filter(item => item.batchCount === count)
-        .map(item => item.detectionToCheckoutMs).sort((a, b) => a - b);
-      const middle = Math.floor(samples.length / 2);
-      const medianMs = samples.length === 0 ? null : samples.length % 2
-        ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2;
-      groups[count] = { sampleCount: samples.length, medianMs,
-        maxMs: samples.length ? samples.at(-1) : null, minMs: samples.length ? samples[0] : null };
+      const entries = [...sessions.values()].filter(item => item.batchCount === count);
+      const summarize = values => {
+        const samples = values.sort((a, b) => a - b);
+        const middle = Math.floor(samples.length / 2);
+        return {
+          sampleCount: samples.length,
+          medianMs: samples.length === 0 ? null : samples.length % 2
+            ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2,
+          maxMs: samples.length ? samples.at(-1) : null,
+          minMs: samples.length ? samples[0] : null
+        };
+      };
+      const byVersion = {};
+      for (const version of [...new Set(entries.map(item => item.extensionVersion))].sort()) {
+        byVersion[version] = summarize(entries.filter(item => item.extensionVersion === version)
+          .map(item => item.detectionToCheckoutMs));
+      }
+      groups[count] = { ...summarize(entries.map(item => item.detectionToCheckoutMs)), byVersion };
     }
     return {
       metric: "detectionToCheckoutMs",
