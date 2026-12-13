@@ -10,7 +10,7 @@
     const titleText = String(pageTitle || "").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
       ["queue-ja", /順番待ち|順番が来るまで|順番におつなぎ|待機列/.test(bodyText) || /キュー/.test(titleText)],
-      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active|you are in the queue|you're in the queue/.test(bodyText) || /\\bqueue\\b/.test(titleText)]
+      ["queue-en", /waiting room|you are in line|you're in line|your place in line|queue position|queue is active|you are in the queue|you're in the queue/.test(bodyText) || /\bqueue\b/.test(titleText)]
     ];
     const match = patterns.find(([, detected]) => detected);
     return match ? match[0] : "";
