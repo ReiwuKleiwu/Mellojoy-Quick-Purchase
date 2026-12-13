@@ -47,6 +47,12 @@ assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].incl
   !performanceRows[0].includes("responseBodyPreview") && !performanceRows[0].includes("errorMessage"),
   "CSVヘッダーに生URL・レスポンス本文・例外メッセージを含めない");
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+assert.ok(performanceRows[0].includes("purchaseSessionStartedAt") &&
+  performanceRows[0].includes("candidateAggregationMs") &&
+  performanceRows[0].includes("detectionToCheckoutMs") &&
+  performanceRows[0].includes("cartAddToCartVerifiedMs") &&
+  performanceRows[0].includes("cartVerifiedToCheckoutRequestMs"),
+  "同一購入セッションの検知からCheckout到達までの工程と合計時間をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonRawImageValueTypes") &&
   performanceRows[0].includes("productJsonRawImageHosts") &&
