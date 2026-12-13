@@ -37,6 +37,7 @@ const backgroundDetectionDecisionUtils = fs.readFileSync("extension/background-d
 const productJsonDiagnostics = fs.readFileSync("extension/product-json-diagnostics.js", "utf8");
 const productJsonSnapshotUtils = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const productJsonCollectionUtils = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
+const orderOutcomeUtils = fs.readFileSync("extension/order-outcome-utils.js", "utf8");
 const pollingHttpCacheScript = fs.readFileSync("extension/polling-http-cache-utils.js", "utf8");
 const productPageHtmlUtils = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
 const purchaseNetworkUtils = fs.readFileSync("extension/purchase-network-utils.js", "utf8");
@@ -227,6 +228,12 @@ assert.ok(productJsonCollectionUtils.includes("function prepareAuditProducts") &
   popupScript.includes('productJsonCollectionScheduledDate === todayJst') &&
   popupScript.includes("maxAgeMs: 5 * 60 * 1000"),
   "監査はcollectedHandlesが空でも保存snapshotを含め、同日完了状態とsnapshot鮮度を分けて判定すること");
+assert.ok(productJsonCollectionUtils.includes("function assessGlobalCollectionCompletion") &&
+  background.includes("globalCompletion?.complete === true") && background.includes("failedProducts === 0") &&
+  background.includes("stopReason, globalCandidateCount") &&
+  background.includes('"STOP_PRODUCT_INFO_COLLECTION"') &&
+  contentScript.includes("collectionPollState.stop()"),
+  "全leafの公式情報・Variant・在庫が揃うまで収集完了とせず、完了時は一覧pollだけを停止して購入対象検知を維持すること");
 assert.ok(background.includes("PRODUCT_JSON_COLLECTION_MAX_PAGES = 10") &&
   background.includes("/products.json?limit=") &&
   background.includes("SCHEDULE_PRODUCT_JSON_COLLECTION") &&
@@ -1156,3 +1163,14 @@ assert.ok(background.includes("const expectedSessionKey = expectedSessionId") &&
   background.includes('expectedSessionKey, expectedTabId, expectedStatuses: ["checkout-ready"]') &&
   background.includes("Number(current.startedAt) !== expectedStartedAt"),
   "手動結果記録は期待したセッション世代・タブ・開始時刻が一致する場合だけ更新すること");
+
+assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
+  manifest.content_scripts.some(item => item.js?.includes("order-outcome-utils.js") &&
+    item.js.indexOf("order-outcome-utils.js") < item.js.indexOf("checkout-progress.js")) &&
+  checkoutProgressScript.includes("AUTO_ORDER_OUTCOME_DETECTED") &&
+  background.includes("official-page-observer") &&
+  background.includes("setMonitorOwner(null)") &&
+  background.includes('enabled: false, dailyConfirmedDate: ""'),
+  "公式注文完了・明示的決済拒否だけを自動判定し、Discord通知後に監視を終了すること");
+execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });

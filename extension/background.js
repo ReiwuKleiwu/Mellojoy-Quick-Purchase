@@ -1503,7 +1503,8 @@ async function runProductJsonCollection() {
   const startedAt = Date.now();
   const seenHandles = new Set();
   let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
-  let catalogExhausted = false;
+  let catalogExhausted = false, globalCompletion = null;
+  const allProducts = [];
   await chrome.storage.local.set({ productJsonCatalogAudit: null });
   await setProductJsonCollectionStatus({
     state: "running", startedAt, completedAt: null, productsFetched: 0,
@@ -1537,6 +1538,7 @@ async function runProductJsonCollection() {
       if (new URL(response.url || requestUrl).origin !== "https://www.mellojoyjapan.com" ||
           !Array.isArray(payload?.products)) throw new Error("公式Product JSON一覧の形式または取得元が不正です");
       const products = payload.products;
+      allProducts.push(...products);
       pagesFetched += 1;
       productsFetched += products.length;
       const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products, null, variantMappings);
@@ -1573,22 +1575,48 @@ async function runProductJsonCollection() {
         state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
         currentPage: page, lastPageProductCount: products.length
       });
+      const globalAudit = MellojoyProductJsonCollectionUtils.auditCatalog(
+        auditCatalog, allProducts, allProducts.length, variantMappings, { collectionComplete: false }
+      );
+      globalCompletion = MellojoyProductJsonCollectionUtils.assessGlobalCollectionCompletion(globalAudit);
+      await setProductJsonCollectionStatus({
+        globalCandidateCount: globalCompletion.candidateCount,
+        globalCompletedCount: globalCompletion.completedCount,
+        globalUnresolvedCount: globalCompletion.unresolvedCount,
+        globalUnresolvedCodes: globalCompletion.unresolvedCodes.slice(0, 120),
+        globalCompletionReason: globalCompletion.reason
+      });
+      if (globalCompletion.complete) break;
       if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) { catalogExhausted = true; break; }
       if (page < PRODUCT_JSON_COLLECTION_MAX_PAGES) await waitForCollectionPage(350);
     }
     const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
     const completedAt = Date.now();
     const reachedWindowEnd = japanClock() >= "12:10:00";
-    const complete = latestStatus.state !== "partial" && catalogExhausted && !reachedWindowEnd;
+    const complete = latestStatus.state !== "partial" && globalCompletion?.complete === true && failedProducts === 0 && !reachedWindowEnd;
     const state = complete ? "completed" : "partial";
+    const stopReason = complete ? "collection-complete" :
+      reachedWindowEnd ? "collection-window-ended" :
+      catalogExhausted ? "catalog-exhausted-with-unresolved-identities" : "collection-incomplete";
     await setProductJsonCollectionStatus({
       state, startedAt, completedAt, durationMs: completedAt - startedAt,
       productsFetched, snapshotsSaved, pagesFetched, failedProducts,
       collectedHandles: [...seenHandles], complete,
       error: latestStatus.error || (!complete ? (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : "全ページの取得完了を確認できませんでした") : ""),
-      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted
+      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted,
+      stopReason, globalCandidateCount: globalCompletion?.candidateCount ?? null,
+      globalCompletedCount: globalCompletion?.completedCount ?? null,
+      globalUnresolvedCount: globalCompletion?.unresolvedCount ?? null,
+      globalUnresolvedCodes: globalCompletion?.unresolvedCodes?.slice(0, 120) || []
     });
-    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: 一覧 " + productsFetched +
+    await chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM);
+    if (complete) {
+      const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+      await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab =>
+        chrome.tabs.sendMessage(tab.id, { type: "STOP_PRODUCT_INFO_COLLECTION", reason: "collection-complete" }).catch(() => {})
+      ));
+    }
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: " + stopReason + " / 一覧 " + productsFetched +
       "件 / 保存 " + snapshotsSaved + "件 / 保存失敗 " + failedProducts + "件 / " + pagesFetched + "ページ" }).catch(() => {});
     return { ok: state === "completed", productsFetched, snapshotsSaved, pagesFetched, failedProducts };
   } catch (error) {
@@ -1725,6 +1753,63 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
     })().then(sendResponse).catch(error => sendResponse({
       ok: false, reason: String(error?.message || "購入セッションを解除できませんでした。").slice(0, 160)
+    }));
+    return true;
+  }
+  if (message?.type === "AUTO_ORDER_OUTCOME_DETECTED") {
+    (async () => {
+      const outcome = String(message.outcome || "");
+      if (!["completed", "failed"].includes(outcome) ||
+          !sender.tab || !Number.isInteger(sender.tab.id) ||
+          !String(sender.url || sender.tab.url || "").startsWith("https://www.mellojoyjapan.com/")) {
+        return { ok: false, reason: "公式注文結果ページ以外からの結果通知を拒否しました。" };
+      }
+      const expectedStartedAt = Number(message.sessionStartedAt);
+      const expectedSessionId = String(message.sessionId || "");
+      if (!Number.isFinite(expectedStartedAt) || expectedStartedAt <= 0 || !expectedSessionId) {
+        return { ok: false, reason: "購入セッション識別情報がありません。" };
+      }
+      const completed = outcome === "completed";
+      const at = Date.now();
+      const result = await purchaseSessionStore.update(current => {
+        if (current.status !== "checkout-ready" || Number(current.startedAt) !== expectedStartedAt) return null;
+        return {
+          ...current, status: completed ? "completed" : "failed",
+          outcomeSource: "official-page-observer", outcomeEvidence: String(message.evidence || "").slice(0, 100),
+          ...(completed ? { completedAt: at } : { failedAt: at, failureReason: "公式Checkoutで決済失敗表示を検出しました。" }),
+          updatedAt: at
+        };
+      }, {
+        expectedSessionKey: "id:" + expectedSessionId, expectedTabId: sender.tab.id,
+        expectedStatuses: ["checkout-ready"],
+        extraState: { status: completed ? "公式注文完了を自動確認" : "公式決済失敗を自動確認" }
+      });
+      if (!result.ok) return { ok: false, reason: "購入セッションがCheckout確認待ちではないため結果を反映しませんでした。" };
+      const sessionKey = String(result.previousSession.startedAt || sender.tab.id);
+      const notification = await notifyDiscordEvent(
+        completed ? "購入完了" : "購入失敗",
+        completed ? "公式注文完了を検出" : "公式決済失敗を検出",
+        completed ? "公式サイトの注文完了画面を自動確認しました。" : "公式サイトに明示的な決済拒否表示がありました。注文状況を確認してください。",
+        "purchase-outcome-auto|" + sessionKey
+      );
+      await chrome.storage.local.set({
+        enabled: false, dailyConfirmedDate: "",
+        status: completed ? "購入結果確定・自動停止" : "決済失敗確認・自動停止"
+      });
+      await Promise.all([
+        chrome.alarms.clear("mellojoy-daily-start"),
+        chrome.alarms.clear("mellojoy-minute-check"),
+        chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM)
+      ]);
+      await setMonitorOwner(null);
+      await addCommunicationLog({
+        direction: "購入結果", message: (completed ? "購入完了" : "購入失敗") +
+          "を公式画面から自動判定。Discord通知 " + (notification?.ok ? "成功" : "未確認・失敗") +
+          "。購入監視を終了。"
+      });
+      return { ok: true, outcome, notificationDelivered: notification?.ok === true, stopped: true };
+    })().then(sendResponse).catch(error => sendResponse({
+      ok: false, reason: String(error?.message || "自動購入結果の処理に失敗しました。").slice(0, 160)
     }));
     return true;
   }

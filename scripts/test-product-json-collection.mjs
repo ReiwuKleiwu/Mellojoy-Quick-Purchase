@@ -123,4 +123,26 @@ assert.equal(staleSnapshotAudit.results[0].availability, "不明",
   "古いsnapshotの在庫を現在在庫として表示しない");
 assert.equal(staleSnapshotAudit.results[0].observedAvailability, "販売可能",
   "古いsnapshotで観測された在庫値は履歴として残す");
-console.log("Product JSON collection audit and strict Variant ID mismatch tests passed.");
+const completeIdentityAudit = {
+  summary: { candidateCount: 2 },
+  results: [
+    { code:"A040", productTitle:"Official A040", handle:"official-a040", variantId:400,
+      matchMode:"unique-variant", matchReason:"registered-product-url", observedAvailability:"販売可能" },
+    { code:"D002", productTitle:"Official D002", handle:"official-d002", variantId:51281641570544,
+      matchMode:"variant-id", matchReason:"registered-variant-id", observedAvailability:"売り切れ" }
+  ]
+};
+assert.equal(api.assessGlobalCollectionCompletion(completeIdentityAudit).complete, true,
+  "全leafの商品・Handle・Variant ID・在庫観測が揃えば、売切れでも情報収集は完了扱いにする");
+assert.equal(api.assessGlobalCollectionCompletion({
+  summary: { candidateCount: 2 }, results: completeIdentityAudit.results.slice(0, 1)
+}).complete, false, "一部商品だけ取得できた状態では全体完了にしない");
+assert.deepEqual(
+  Array.from(api.assessGlobalCollectionCompletion({
+    summary: { candidateCount: 2 },
+    results: [completeIdentityAudit.results[0], { code:"A041", productTitle:"", handle:"", variantId:null,
+      matchMode:"", matchReason:"multiple-products", observedAvailability:"不明" }]
+  }).unresolvedCodes),
+  ["A041"], "曖昧な商品・Variant・在庫不明は未完了としてコードを記録する"
+);
+console.log("Product JSON collection audit, global completion gate and strict Variant ID mismatch tests passed.");

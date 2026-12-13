@@ -94,7 +94,7 @@ for (const [fn,next] of [["async function pollOfficialPage()","async function po
  const start=content.indexOf(fn),end=content.indexOf(next,start+fn.length),body=content.slice(start,end);
  assert.ok(start>=0&&end>start&&body.includes("monitorRequestGate.begin()"),fn+"が監視世代に参加する");
  assert.ok(body.includes("isMonitorRequestCurrent(request)"),fn+"がawait後に古い応答を破棄する");
- assert.ok(body.includes("if (request.isInvalidated()) return;"),fn+"の中断を通信失敗に数えない");
+ assert.ok(body.includes("if (request.isInvalidated()) return;") || (fn === "async function pollComparisonCollection()" && body.includes("collectionPollStopped || request.isInvalidated()")),fn+"の中断を通信失敗に数えない");
 }
 assert.ok(content.includes("probeAjaxProduct(items, request.generation)"),"一覧由来の補助JSON診断へ世代を引き継ぐ");
 assert.ok(content.includes("if (!isMonitorRequestCurrent(request)) return;"),"補助JSON診断もawait後に状態を再確認する");

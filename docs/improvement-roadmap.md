@@ -838,8 +838,8 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - **P1 計測の意味を修正:** 891.175秒はCheckout前処理や確定したqueue時間ではなく、cart verified→Checkout UI ready。checkoutPreparationMs=0、page arrival→ready約884.278秒。queue signal未観測。
 
 ### 未完了・次の優先作業
-1. **P1 global collection completion gate:** 11:55 collection run completedは4 Handleのrun完了に過ぎず、102 leaf全体はcollectionComplete=false / 96 review。全体完了条件を定義し、run単位completedだけで監視通信を止めない。
-2. **P1 communication stop reason:** 最終pollは12:00:19頃、12:10以降のpoll記録は0。ただし停止理由が記録されていない。collection完了、monitor停止、Checkout navigationによるContent Script終了を別イベント化。
+1. **P1 global collection completion gate / collection poll stop:** PR #324で実装中。全leafの公式商品名・Handle・一意Variant ID・Variant在庫観測を要求し、親シリーズを除外。完了時はProduct JSON Alarmと商品一覧pollを停止。未解決コード・停止理由をStorageへ保存。CI待ち。
+2. **P1 communication stop reason:** PR #324で収集完了・時間切れ・未解決の停止理由を区別。selected-product detection observerは購入検知に必要なため維持し、商品一覧pollのみ停止。実機ログで停止理由の確認が必要。
 3. **P1 Checkout wait classification:** 14分51秒は依然として5分目標を超える。queue start/pass未観測のため待機列と断定せず、次回はdocument.title、queue indicator、readiness reason、Navigation Timingを同一sessionで取得する。Queue回避やサーバー制御の迂回は行わない。
 4. **P1 公式商品情報補完:** 既存Handleを再利用し、実機で発見した不足Product JSONだけ取得。コード・officialTitle・Handle・Variant IDの完全一致を確認できない商品は要確認／停止を維持。
 

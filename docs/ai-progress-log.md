@@ -1673,3 +1673,27 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Added regression coverage for catalog merge, manual/automatic image protection, official thumbnail collection, CSV image URL format fields, and 114-record snapshot / virtual Checkout counts.
 - Push Run #3075 / `49102919020`: Validate / Chromium E2E / Package Extension success. PR Run #3079 / `49103092538`: Validate / Chromium E2E success (Package Extension skipped by PR condition). Post-merge main Run #3080 / `49103301649`: all three jobs success. GitHub-hosted Windows Chrome for Testing Run #22 / `49103301652`: success.
 - Verification remained offline/mock-based; no live store requests, cart writes, order submission, payment, or webhook delivery.
+
+
+## 2026-12-13 — P1 全体収集完了ゲート・購入結果自動判定（PR #324）
+
+### 実装内容
+- 103 leaf（親・シリーズ11件を除外）の全体収集完了ゲートを追加。商品名・Handle・一意Variant ID・Variant自身の在庫観測が揃わない商品は未完了としてコードを保存する。
+- 売り切れは「商品情報の取得完了」として扱うが、購入可能とは扱わない。曖昧・欠落・在庫不明は全体完了をブロックする。
+- 全体完了時だけProduct JSON収集Alarmと商品一覧pollを停止し、停止理由を `collection-complete` として記録。時間切れ・未解決終了も別理由で記録する。
+- 収集用の商品一覧pollのみ停止し、選択済み商品を検知する軽量DOM observerは維持。購入検知まで誤って止めないための分離。
+- Checkout observerに公式注文完了ページ＋完了文言の一致、および明示的なカード／決済拒否文言の検出を追加。一般的なCheckoutエラーは購入失敗にせず判定不能のまま監視を継続。
+- Backgroundはセッション世代・タブ・Checkout待機状態を照合してから結果を反映し、Discord通知を試行した後、日次監視をOFF・Alarm解除・Monitor owner解除・Observer停止を行う。
+- 注文確定・決済操作は追加していない。
+
+### 過去ログを使った設計根拠
+- 12/13 11:55のcollection run completedは4 Handleのみ。全102 leafの監査はcollectionComplete=false / 96 review。
+- Product JSON収集完了は11:55:00.335。poll-html 460件 / page-comparison-poll 449件は12:00:19頃まで継続し、12:10以降は記録0。停止理由は未記録。
+- 過去のHTML pollingは約8分17秒で653 responses、decoded body bytes約320.67 MiB。全体完了後の商品一覧poll停止は通信負荷削減に直結する。
+- 12/13のCheckout遅延はcart verified→Checkout UI ready 891.175秒。queue indicator未観測のため、購入結果判定とCheckout queue計測は別責務のまま維持。
+
+### 未確認・注意
+- PR #324のCIは未確認。実機での103 leaf全体完了は、現在の公式公開情報が不足しているため未証明。
+- 通常版Chromeでの実販売画面検出、実Discord Webhook到達は未確認。
+- 自動失敗判定は明示的な決済拒否表示に限定。一般エラー、画面遷移失敗、応答なしは失敗扱いせず監視継続。自動タイムアウト判定は設けていない。
+- 注文完了画面のURL・文言が将来変わる場合はfixtureと実機ログを追加してから検出条件を拡張する。

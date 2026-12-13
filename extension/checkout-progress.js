@@ -2,7 +2,9 @@
   if (window.__mellojoyCheckoutProgressLoaded) return;
   window.__mellojoyCheckoutProgressLoaded = true;
   if (location.origin !== "https://www.mellojoyjapan.com" ||
-      !/^\/checkouts?(?:\/|$)/.test(location.pathname)) return;
+      (!/^\/checkouts?(?:\/|$)/.test(location.pathname) &&
+       !/\/thank[_-]?you(?:\/|$)/.test(location.pathname) &&
+       !/\/orders\/[^/]+/.test(location.pathname))) return;
 
   function detectCheckoutQueueIndicator(value, pageTitle = "") {
     // Shopify queueページでは本文より先にdocument.titleへ「キュー」が出る場合がある。
@@ -105,6 +107,7 @@
   let checkoutObserverRecordCount = 0;
   let checkoutObserverInspectCount = 0;
   let checkoutObserverTextReadMs = 0;
+  let automaticOrderOutcomeSent = false;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   let purchaseSessionSnapshot = null;
   try {
@@ -163,6 +166,31 @@
     const textReadStartedAt = performance.now();
     const pageText = document.body.innerText || "";
     checkoutObserverTextReadMs += Math.max(0, performance.now() - textReadStartedAt);
+    const orderOutcome = globalThis.MellojoyOrderOutcomeUtils?.detectOrderOutcome({
+      pathname: location.pathname, pageText, title: document.title
+    }) || { outcome: "unknown" };
+    if (!automaticOrderOutcomeSent && orderOutcome.outcome !== "unknown") {
+      automaticOrderOutcomeSent = true;
+      progressSendQueue = progressSendQueue.then(async () => {
+        const sessionSnapshot = await purchaseSessionSnapshotPromise;
+        const acknowledgement = await chrome.runtime.sendMessage({
+          type: "AUTO_ORDER_OUTCOME_DETECTED", outcome: orderOutcome.outcome,
+          evidence: orderOutcome.evidence,
+          sessionStartedAt: sessionSnapshot?.startedAt || null,
+          sessionId: sessionSnapshot?.sessionId || null
+        });
+        if (acknowledgement?.ok === true && acknowledgement?.stopped === true) observer.disconnect();
+        else automaticOrderOutcomeSent = false;
+      }).catch(error => {
+        window.__mellojoyCheckoutProgressDiagnostics ||= [];
+        window.__mellojoyCheckoutProgressDiagnostics.push({
+          outcome: orderOutcome.outcome, delivered: false,
+          reason: String(error?.message || error).slice(0, 100)
+        });
+        automaticOrderOutcomeSent = false;
+      });
+      return;
+    }
     const readiness = checkoutUiReadiness(pageText);
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
     const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
