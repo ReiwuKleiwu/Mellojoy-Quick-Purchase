@@ -30,7 +30,7 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 公式Product JSON不足情報のコード別補完 | PR #310で12/13 snapshot・Full Backup統合監査を更新中（CI監査・113件仮想Checkout成功、最終CI待ち） | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。公式情報の証拠は増えたが、102 leaf全体は要確認・停止のまま。現在在庫・実販売環境の証拠とは分離 |
+| P1 | 公式Product JSON不足情報のコード別補完 | PR #310 Squash Merge済み（main commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`）。12/13 snapshot・Full Backup統合監査をmainへ反映 | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。102 leaf全体の不足情報・現在在庫は未解決。次回実PC収集で不足Handleだけを追加し、現時点の在庫保証とは分離 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
@@ -874,3 +874,11 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - CSVの6重複列、queue / Checkout診断列の欠落、12:10以降のCheckout後セッション追跡境界、Popupの固定100件表記、README・handoff・CI状態の古さを検出。修正PRで専用回帰テストを追加。
 - canonical catalog / images / Variant ID / local backup / review-uploadは今回変更しない。注文確定・決済・実ショップCart / Checkout通信は行わない。
 - open PRは#257 / #260を独立レビュー待ちとして残し、#314 / #281 / #274 / #259はmainまたは後続実装との重複を確認してクローズ。#258の不足機能は現行main基準へ移植。
+
+
+### 2026-12-13 main統合履歴の補足
+
+- PR #310（`da0c21b29b9355feee9a00996f00d3ed349c8eb8`）は12/13 09:19 UTCにSquash Merge。Product JSON snapshot / Full Backup統合監査を反映。
+- PR #312（`0ecbaecfc4e79b7224f683f7e96c127da54d47b4`）は12/13 09:26 UTCにSquash Merge。注文結果の手動記録とDiscord通知dispatchをmock統合テスト。実Webhook到達は未確認。
+- PR #316（`a94f06e4735730b9c8d6e567986fdaa14414f6e8`）は12/13 10:09 UTCにSquash Merge。同一セッション検知→Checkout KPI、v0.1.10。
+- PR #317（`926a9d8b79b8f0b59ed0898d98b0033ee91089b2`）は12/13 10:14 UTCにSquash Merge。KPI実装・実PC残作業をロードマップへ記録。
