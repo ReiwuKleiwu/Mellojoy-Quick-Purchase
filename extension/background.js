@@ -1037,6 +1037,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
         checkoutPreparationStartedAt, checkoutPreparationMs: checkoutTimingUtils.elapsedMs(checkoutPreparationStartedAt, checkoutNavigationRequestedAt),
         checkoutNavigationRequestedAt,
+        cartFetchMs: checkoutTimingUtils.toNonNegativeOrNull(message.cartFetchMs),
         cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
       };
       // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
@@ -1241,6 +1242,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
           { status: "checkout-ready", stage: "checkout", reason: "" });
       }
+      const purchaseFlowTiming = purchaseFlowTimingUtils.derivePurchaseFlowTiming(next, next.checkoutPageArrivedAt);
+      if (next.checkoutPageArrivedAt) Object.assign(next, purchaseFlowTiming);
       next.checkoutLastObservedAt = observedAt;
       next.updatedAt = Date.now();
       const statusLabels = {
@@ -1259,6 +1262,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await recordDiagnostic("saved");
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
+        ...purchaseFlowTiming,
         checkoutObserverCallbackCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverCallbackCount),
         checkoutObserverRecordCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverRecordCount),
         checkoutObserverInspectCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectCount),
