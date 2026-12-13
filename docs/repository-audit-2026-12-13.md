@@ -105,7 +105,8 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 
 - READMEは2026-12-09の監査だけを案内していた。最新の2026-12-13監査レポートへ更新し、過去監査は履歴として残す。
 - `docs/improvement-roadmap.md` のGitHub統合行に、PR #191〜#255 / Run #2189 / 「オープンPRなし」といった古い状態が残っていた。現在のmain SHA・PR #316/#317・open PRの実状態と一致するよう更新する。
-- handoffの冒頭に最新main / version / PR / 未確認項目を追加し、旧記録は履歴として保持する。
+- handoffの冒頭に最新main / version / PR / 未確認項目を追加し、旧記録は履歴として保持する。progress logにはmain反映済みPR #310 / #312 / #316 / #317のmerge SHAと検証境界を追記する。
+- test-planを12/13時点の実利用A032 / Z050-1、102 leaf仮想Checkout、v0.1.10 KPI、実PC未確認項目へ同期する。
 - `docs/README.md` を追加し、canonical仕様・ロードマップ・商品台帳・KPI・監査・共同作業記録の役割を案内する。
 - progress logは追記専用とし、古い時点の記録を削除・書換えしない。
 
