@@ -1503,7 +1503,8 @@ async function runProductJsonCollection() {
   const startedAt = Date.now();
   const seenHandles = new Set();
   let productsFetched = 0, snapshotsSaved = 0, pagesFetched = 0, failedProducts = 0;
-  let catalogExhausted = false;
+  let catalogExhausted = false, globalCompletion = null;
+  const allProducts = [];
   await chrome.storage.local.set({ productJsonCatalogAudit: null });
   await setProductJsonCollectionStatus({
     state: "running", startedAt, completedAt: null, productsFetched: 0,
@@ -1537,6 +1538,7 @@ async function runProductJsonCollection() {
       if (new URL(response.url || requestUrl).origin !== "https://www.mellojoyjapan.com" ||
           !Array.isArray(payload?.products)) throw new Error("公式Product JSON一覧の形式または取得元が不正です");
       const products = payload.products;
+      allProducts.push(...products);
       pagesFetched += 1;
       productsFetched += products.length;
       const pageAudit = MellojoyProductJsonCollectionUtils.auditCatalog(auditCatalog, products, null, variantMappings);
@@ -1573,22 +1575,48 @@ async function runProductJsonCollection() {
         state: "running", productsFetched, snapshotsSaved, pagesFetched, failedProducts,
         currentPage: page, lastPageProductCount: products.length
       });
+      const globalAudit = MellojoyProductJsonCollectionUtils.auditCatalog(
+        auditCatalog, allProducts, allProducts.length, variantMappings, { collectionComplete: false }
+      );
+      globalCompletion = MellojoyProductJsonCollectionUtils.assessGlobalCollectionCompletion(globalAudit);
+      await setProductJsonCollectionStatus({
+        globalCandidateCount: globalCompletion.candidateCount,
+        globalCompletedCount: globalCompletion.completedCount,
+        globalUnresolvedCount: globalCompletion.unresolvedCount,
+        globalUnresolvedCodes: globalCompletion.unresolvedCodes.slice(0, 120),
+        globalCompletionReason: globalCompletion.reason
+      });
+      if (globalCompletion.complete) break;
       if (products.length < PRODUCT_JSON_COLLECTION_PAGE_SIZE) { catalogExhausted = true; break; }
       if (page < PRODUCT_JSON_COLLECTION_MAX_PAGES) await waitForCollectionPage(350);
     }
     const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
     const completedAt = Date.now();
     const reachedWindowEnd = japanClock() >= "12:10:00";
-    const complete = latestStatus.state !== "partial" && catalogExhausted && !reachedWindowEnd;
+    const complete = latestStatus.state !== "partial" && globalCompletion?.complete === true && !reachedWindowEnd;
     const state = complete ? "completed" : "partial";
+    const stopReason = complete ? "collection-complete" :
+      reachedWindowEnd ? "collection-window-ended" :
+      catalogExhausted ? "catalog-exhausted-with-unresolved-identities" : "collection-incomplete";
     await setProductJsonCollectionStatus({
       state, startedAt, completedAt, durationMs: completedAt - startedAt,
       productsFetched, snapshotsSaved, pagesFetched, failedProducts,
       collectedHandles: [...seenHandles], complete,
       error: latestStatus.error || (!complete ? (reachedWindowEnd ? "収集時間終了までに取得できた範囲を保存しました" : "全ページの取得完了を確認できませんでした") : ""),
-      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted
+      maxPagesReached: pagesFetched >= PRODUCT_JSON_COLLECTION_MAX_PAGES && !catalogExhausted,
+      stopReason, globalCandidateCount: globalCompletion?.candidateCount ?? null,
+      globalCompletedCount: globalCompletion?.completedCount ?? null,
+      globalUnresolvedCount: globalCompletion?.unresolvedCount ?? null,
+      globalUnresolvedCodes: globalCompletion?.unresolvedCodes?.slice(0, 120) || []
     });
-    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: 一覧 " + productsFetched +
+    await chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM);
+    if (complete) {
+      const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/*" });
+      await Promise.all(tabs.filter(tab => Number.isInteger(tab.id)).map(tab =>
+        chrome.tabs.sendMessage(tab.id, { type: "STOP_PRODUCT_INFO_COLLECTION", reason: "collection-complete" }).catch(() => {})
+      ));
+    }
+    addCommunicationLog({ direction: "収集", message: "全商品Product JSON収集終了: " + stopReason + " / 一覧 " + productsFetched +
       "件 / 保存 " + snapshotsSaved + "件 / 保存失敗 " + failedProducts + "件 / " + pagesFetched + "ページ" }).catch(() => {});
     return { ok: state === "completed", productsFetched, snapshotsSaved, pagesFetched, failedProducts };
   } catch (error) {
