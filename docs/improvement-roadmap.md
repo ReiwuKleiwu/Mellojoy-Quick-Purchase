@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-12  
+更新日: 2026-12-13  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -30,13 +30,13 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 公式Product JSON不足情報のコード別補完 | PR #300 main反映済み（Z002を根拠付き補完、6/86/10） | 9 snapshot・7 Variant ID一致・14登録ID未収録を起点に、未取得／カタログ不足／ID不一致／鮮度切れをコード別に分類。厳格照合を維持し、実PC再exportを別途確認 |
+| P1 | 公式Product JSON不足情報のコード別補完 | PR #310で12/13 snapshot・Full Backup統合監査を更新中（CI監査・113件仮想Checkout成功、最終CI待ち） | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。公式情報の証拠は増えたが、102 leaf全体は要確認・停止のまま。現在在庫・実販売環境の証拠とは分離 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
 | P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | Windows環境 E2E（GitHub-hosted Windows + Playwright Chromium） | Run #5 success／Service Worker起動〜Checkout遷移のmock E2E確認済み | PR #270をSquash Merge済み。実Google Chrome本体での拡張機能実行ではなく、Windows runner上のPlaywright Chromiumで検証。必要ならSelf-hosted実機確認を別途実施 |
-| P1 | Service Worker restart / recovery E2E | 完了（PR #275〜#277 main反映・CI成功） | SW stop/restart・Storage復旧・generation stale response・重複runtime message・Content Script cart-add one-shotをoffline fixtureで確認。ページreload跨ぎの永続POST履歴は保証外 |
+| P1 | Windows環境 E2E（Chrome for Testing / branded Google Chrome） | PR #308 main Run #49079649151でWindows Chrome for Testing成功。通常版Google Chrome stableはRun #49079252418失敗 | Chrome 137+ / 139+で拡張機能のコマンドラインside-loadが制限され、CI branded Chromeで拡張機能未ロード。Chrome for Testing成功と通常版Chrome実機検証を別々に記録し、通常版Chromeは実PC確認待ち |
+| P1 | Service Worker restart / recovery E2E | PR #309 main反映・Windows Chrome for Testing main Run #49091103111成功 | SW stop/restart・Storage復旧・generation stale response・重複runtime message・Content Script cart-add one-shotをoffline fixtureとWindows browser E2Eで確認。通常版Google Chrome実機・実販売環境での復旧確認は未完了 |
 | P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
 | P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
 | P1 | キャッシュヒット計測の検証 | 12/12も733計測行でlink / metadata cache hitとも0。各回14 link解析・14 metadata build | WeakMapはcollect呼出し内限定。複数リンクを持たないカード構造なら0は自然だが、poll間の再解析削減は未達。安定識別子ベースの不変metadata cacheを評価 |
@@ -839,3 +839,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 2. **P1 communication stop reason:** 最終pollは12:00:19頃、12:10以降のpoll記録は0。ただし停止理由が記録されていない。collection完了、monitor停止、Checkout navigationによるContent Script終了を別イベント化。
 3. **P1 Checkout wait classification:** 14分51秒は依然として5分目標を超える。queue start/pass未観測のため待機列と断定せず、次回はdocument.title、queue indicator、readiness reason、Navigation Timingを同一sessionで取得する。Queue回避やサーバー制御の迂回は行わない。
 4. **P1 公式商品情報補完:** 既存Handleを再利用し、実機で発見した不足Product JSONだけ取得。コード・officialTitle・Handle・Variant IDの完全一致を確認できない商品は要確認／停止を維持。
+
+
+## 2026-12-13 実機ログ・CI確認の追記
+
+- **Windows Chrome for Testing:** PR #308をSquash Mergeし、main Run #49079649151で成功。
+- **Service Worker復旧:** PR #309をSquash Mergeし、main Run #49091103111でWindows Chrome for Testingのstop/restart・Storage recovery E2E成功。
+- **通常版Google Chrome stable:** Run #49079252418は拡張機能が読み込まれず失敗。Chrome for Testingの成功を通常版Chromeの成功として扱わない。実PCの通常版Chrome確認が残る。
+- **12/13 Product JSON統合:** 12/9〜12/13の5 snapshotsと12/12・12/13 Full Backupを読み取り専用で統合。CIの統合結果は27 Handles / 67 versions / 43 unique Variant IDs、登録Variant ID完全一致22件。102 leafの現行公式情報充足・在庫保証を意味しない。
+- **113件仮想Checkout:** 102 leafすべてを仮想在庫available=trueでテストし、100件Checkout到達、2件は厳格識別で停止。注文送信・決済要求は0。実サイト通信や実Checkout所要時間ではない。
+- **891.175秒:** docs/runtime-log-analysis-2026-12-13.md の定義どおり、cartVerifiedAtからCheckout準備完了までの壁時計区間。Checkout page arrival後のreadyまで約884.278秒。queue indicator未観測のため、待機列時間とは断定しない。
+- **次の優先:** ①PR #310の最新CI成功・Squash Merge・main run確認、②全102 leafの収集完了を誤認しないglobal completion gate、③11:55〜12:10のpoll停止理由をcollection完了・monitor stop・navigation終了に分けて記録、④通常版Chrome実機確認。実機ログが必要な段階で作業を止めて依頼する。
