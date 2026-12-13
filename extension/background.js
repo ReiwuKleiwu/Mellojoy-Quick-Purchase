@@ -1265,6 +1265,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
         ...purchaseFlowTiming,
+        detectionToCartMs: purchaseFlowTiming.detectionToCartMs,
         checkoutObserverCallbackCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverCallbackCount),
         checkoutObserverRecordCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverRecordCount),
         checkoutObserverInspectCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectCount),
