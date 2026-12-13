@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const ORIGIN = "https://www.mellojoyjapan.com";
+const PAGE_SIZE = 250;
+const MAX_PAGES = 10;
+const OUTPUT_DIR = path.resolve(process.env.OFFICIAL_PRODUCT_AUDIT_DIR || "artifacts/official-product-json-audit");
+const CODE_RE = /(?:^|[^A-Z0-9])((?:A|B|D|Z)\d{3}(?:-\d{1,2})?)(?=$|[^A-Z0-9])/gi;
+
+function codesIn(value) {
+  const result = new Set();
+  const text = String(value || "").toUpperCase();
+  for (const match of text.matchAll(CODE_RE)) result.add(match[1]);
+  return [...result];
+}
+
+function compactProduct(product, fetchedAt) {
+  const variants = (Array.isArray(product.variants) ? product.variants : []).map(variant => ({
+    id: Number(variant.id) || null,
+    title: String(variant.title || ""),
+    options: [variant.option1, variant.option2, variant.option3].filter(value => value !== null && value !== undefined && value !== "").map(String),
+    sku: String(variant.sku || ""),
+    available: typeof variant.available === "boolean" ? variant.available : null,
+    price: variant.price ?? null
+  }));
+  const images = (Array.isArray(product.images) ? product.images : [])
+    .map(image => String(image?.src || "")).filter(Boolean);
+  return {
+    handle: String(product.handle || ""),
+    productId: Number(product.id) || null,
+    title: String(product.title || ""),
+    publishedAt: product.published_at || null,
+    updatedAt: product.updated_at || null,
+    variants,
+    options: (Array.isArray(product.options) ? product.options : []).map(option => ({
+      name: String(option.name || ""),
+      values: Array.isArray(option.values) ? option.values.map(String) : []
+    })),
+    available: variants.some(variant => variant.available === true),
+    price: product.variants?.[0]?.price ?? null,
+    featuredImage: images[0] || null,
+    images,
+    fetchedAt,
+    sourceUrl: ORIGIN + "/products/" + encodeURIComponent(String(product.handle || ""))
+  };
+}
+
+function matchCodeToProducts(code, products) {
+  const productMatches = products.filter(product => {
+    const productCodes = codesIn([product.title, product.handle].join(" "));
+    const variantCodes = (product.variants || []).flatMap(variant => codesIn([variant.title, variant.sku].join(" ")));
+    return productCodes.includes(code) || variantCodes.includes(code);
+  });
+  const candidates = productMatches.map(product => {
+    const variantMatches = (product.variants || []).filter(variant =>
+      String(variant.sku || "").trim().toUpperCase() === code ||
+      codesIn(variant.title).includes(code)
+    );
+    return {
+      handle: product.handle,
+      productId: product.productId,
+      officialTitle: product.title,
+      productUrl: product.sourceUrl,
+      productCodeEvidence: codesIn([product.title, product.handle].join(" ")).filter(value => value === code),
+      variantMatches: variantMatches.map(variant => ({
+        variantId: variant.id,
+        variantTitle: variant.title,
+        sku: variant.sku,
+        available: variant.available
+      }))
+    };
+  });
+  const allVariants = candidates.flatMap(candidate => candidate.variantMatches.map(variant => ({ ...variant, handle: candidate.handle, productId: candidate.productId, officialTitle: candidate.officialTitle, productUrl: candidate.productUrl })));
+  return {
+    productCandidateCount: candidates.length,
+    variantCandidateCount: allVariants.length,
+    status: candidates.length > 1 || allVariants.length > 1 ? "ambiguous" :
+      candidates.length === 1 && allVariants.length === 1 ? "variant-confirmed" :
+      candidates.length === 1 ? "product-only" : "not-found",
+    candidates,
+    uniqueVariant: allVariants.length === 1 ? allVariants[0] : null
+  };
+}
+
+function csvCell(value) {
+  return '"' + String(value ?? "").replace(/"/g, '""') + '"';
+}
+
+function selfTest() {
+  assert.deepEqual(codesIn("Mellojoy【A035】 Mini / A035-1"), ["A035", "A035-1"]);
+  assert.deepEqual(codesIn("A0351 and XA035"), []);
+  const sample = [{
+    handle: "mellojoy-a041",
+    productId: 1,
+    title: "Mellojoy - オー！ドーナツ【A041】",
+    sourceUrl: ORIGIN + "/products/mellojoy-a041",
+    variants: [{ id: 50556280537328, title: "1 * ボックス", sku: "A041", available: false }]
+  }];
+  const match = matchCodeToProducts("A041", sample);
+  assert.equal(match.status, "variant-confirmed");
+  assert.equal(match.uniqueVariant.variantId, 50556280537328);
+  assert.equal(match.uniqueVariant.available, false);
+  assert.equal(matchCodeToProducts("A040", sample).status, "not-found");
+}
+selfTest();
+
+async function fetchProducts() {
+  const products = [];
+  const requests = [];
+  let complete = false;
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const url = ORIGIN + "/products.json?limit=" + PAGE_SIZE + "&page=" + page;
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json", "User-Agent": "Mellojoy-Quick-Purchase-official-catalog-audit/1.0" },
+      signal: AbortSignal.timeout(20000),
+      redirect: "follow"
+    });
+    requests.push({ url, status: response.status, page });
+    if (!response.ok) throw new Error("Official Product JSON request failed: HTTP " + response.status + " page=" + page);
+    const payload = await response.json();
+    if (!Array.isArray(payload?.products)) throw new Error("Official Product JSON response has no products array");
+    const pageProducts = payload.products;
+    products.push(...pageProducts);
+    if (pageProducts.length < PAGE_SIZE) {
+      complete = true;
+      break;
+    }
+  }
+  if (!complete) throw new Error("Pagination safety limit reached; collection is incomplete and must not be audited as complete");
+  const deduped = new Map();
+  for (const product of products) {
+    const handle = String(product.handle || "");
+    if (!handle) continue;
+    const previous = deduped.get(handle);
+    if (!previous || Date.parse(product.updated_at || 0) >= Date.parse(previous.updated_at || 0)) deduped.set(handle, product);
+  }
+  return { products: [...deduped.values()], requests, complete };
+}
+
+const root = process.cwd();
+const catalog = JSON.parse(fs.readFileSync(path.join(root, "extension/catalog.json"), "utf8"));
+const parentCodes = new Set(catalog.map(item => String(item.parentCode || "").trim().toUpperCase()).filter(Boolean));
+const candidates = catalog.filter(item => /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(String(item.code || "").toUpperCase()) &&
+  !parentCodes.has(String(item.code || "").toUpperCase()));
+assert.equal(catalog.length, 113);
+assert.equal(candidates.length, 102);
+
+const collection = await fetchProducts();
+const fetchedAt = Date.now();
+const products = collection.products.map(product => compactProduct(product, fetchedAt));
+const snapshot = {
+  exportedAt: new Date(fetchedAt).toISOString(),
+  schemaVersion: 1,
+  collection: {
+    source: ORIGIN + "/products.json?limit=" + PAGE_SIZE,
+    complete: collection.complete,
+    requestCount: collection.requests.length,
+    requests: collection.requests
+  },
+  summary: {
+    products: products.length,
+    versions: products.length,
+    variants: products.reduce((sum, product) => sum + product.variants.length, 0)
+  },
+  products: products.map(product => ({
+    handle: product.handle,
+    versions: [product]
+  }))
+};
+snapshot.summary.bytes = Buffer.byteLength(JSON.stringify(snapshot), "utf8");
+
+const utilsContext = { URL };
+vm.runInNewContext(fs.readFileSync(path.join(root, "extension/product-json-collection-utils.js"), "utf8"), utilsContext);
+const auditUtils = utilsContext.MellojoyProductJsonCollectionUtils;
+const prepared = auditUtils.prepareAuditProducts(snapshot.products, { now: fetchedAt, maxAgeMs: 5 * 60 * 1000 });
+const audit = auditUtils.auditCatalog(catalog, prepared, products.length, {}, { collectionComplete: true });
+const auditByCode = new Map(audit.results.map(row => [String(row.code).toUpperCase(), row]));
+
+const rows = candidates.map(candidate => {
+  const code = String(candidate.code).toUpperCase();
+  const rawMatch = matchCodeToProducts(code, products);
+  const audited = auditByCode.get(code) || {};
+  const chosen = rawMatch.uniqueVariant;
+  return {
+    code,
+    catalogName: candidate.name || "",
+    registeredVariantId: Number(candidate.variantId) || null,
+    registeredProductUrl: candidate.productUrl || "",
+    registeredOfficialTitle: candidate.officialTitle || "",
+    productJsonStatus: rawMatch.status,
+    productCandidateCount: rawMatch.productCandidateCount,
+    variantCandidateCount: rawMatch.variantCandidateCount,
+    officialTitle: chosen?.officialTitle || rawMatch.candidates[0]?.officialTitle || "",
+    handle: chosen?.handle || rawMatch.candidates[0]?.handle || "",
+    officialProductUrl: chosen?.productUrl || rawMatch.candidates[0]?.productUrl || "",
+    observedVariantId: chosen?.variantId || null,
+    observedVariantTitle: chosen?.variantTitle || "",
+    observedSku: chosen?.sku || "",
+    observedAvailable: chosen?.available ?? null,
+    registeredVariantIdMatches: Boolean(chosen && Number(candidate.variantId) === Number(chosen.variantId)),
+    strictAuditClassification: audited.classification || "not-audited",
+    strictAuditReason: audited.reason || "",
+    strictAuditMatchReason: audited.matchReason || ""
+  };
+});
+
+const summary = {
+  generatedAt: snapshot.exportedAt,
+  catalogRecords: catalog.length,
+  purchasableLeafRecords: candidates.length,
+  officialProductsCollected: products.length,
+  officialVariantsCollected: snapshot.summary.variants,
+  collectionComplete: collection.complete,
+  collectionRequests: collection.requests.length,
+  productCandidateCodes: rows.filter(row => row.productCandidateCount > 0).length,
+  uniqueVariantConfirmedCodes: rows.filter(row => row.productJsonStatus === "variant-confirmed").length,
+  ambiguousCodes: rows.filter(row => row.productJsonStatus === "ambiguous").length,
+  notFoundCodes: rows.filter(row => row.productJsonStatus === "not-found").length,
+  registeredVariantIdMatches: rows.filter(row => row.registeredVariantIdMatches).length,
+  strictAudit: audit.summary,
+  note: "Read-only public Shopify Product JSON collection. No catalog, extension Storage, cart, Checkout, order, payment, or Discord writes."
+};
+
+fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+fs.writeFileSync(path.join(OUTPUT_DIR, "official-product-json-snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
+fs.writeFileSync(path.join(OUTPUT_DIR, "official-product-json-coverage.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
+const columns = Object.keys(rows[0]);
+fs.writeFileSync(path.join(OUTPUT_DIR, "official-product-json-coverage.csv"),
+  [columns.join(","), ...rows.map(row => columns.map(key => csvCell(row[key])).join(","))].join("\n") + "\n");
+const md = [
+  "# Official Product JSON coverage audit",
+  "",
+  "- Generated: " + summary.generatedAt,
+  "- Catalog: 113 records / 102 purchasable leaf records",
+  "- Official Product JSON: " + products.length + " products / " + snapshot.summary.variants + " variants",
+  "- Collection complete: " + collection.complete + " (" + collection.requests.length + " read-only GET requests)",
+  "- Product candidates: " + summary.productCandidateCodes,
+  "- Unique Variant confirmed: " + summary.uniqueVariantConfirmedCodes,
+  "- Ambiguous: " + summary.ambiguousCodes,
+  "- Not found in complete public listing: " + summary.notFoundCodes,
+  "- Registered Variant ID matches: " + summary.registeredVariantIdMatches,
+  "- Strict audit: proceedable " + audit.summary.proceedable + " / review " + audit.summary.review + " / stopped " + audit.summary.stopped,
+  "",
+  "Only unique code-to-product-and-Variant evidence is marked variant-confirmed. Ambiguous or missing candidates are not assigned. Current availability is recorded as observed, not used to override the user's virtual-inventory scenario.",
+  "",
+  "| Code | Catalog name | Product JSON match | Product candidates | Variant candidates | Registered ID | Observed ID | Official title | Strict audit | Reason |",
+  "|---|---|---|---:|---:|---:|---:|---|---|---|",
+  ...rows.map(row => "| " + [row.code, row.catalogName, row.productJsonStatus, row.productCandidateCount, row.variantCandidateCount, row.registeredVariantId || "—", row.observedVariantId || "—", row.officialTitle || "—", row.strictAuditClassification, row.strictAuditReason || "—"].join(" | ") + " |"),
+  "",
+  "## Safety",
+  "",
+  summary.note,
+  ""
+].join("\n");
+fs.writeFileSync(path.join(OUTPUT_DIR, "official-product-json-coverage.md"), md);
+console.log(JSON.stringify(summary, null, 2));
