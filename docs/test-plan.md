@@ -79,7 +79,7 @@ GitHub Actionsで次を実行する。
 - **実利用 A032:** 公式Product JSONのVariant ID一致、選択Variantのavailable=true、Cart API HTTP 200、1 item、公式カートread-back一致、Checkout画面到達を確認。注文完了・決済の記録ではない。
 - **実利用 Z050-1:** 選択Variantのavailable=falseを検出し停止。同一Product JSON内に在庫ありの別Variantがあっても自動代替しない。
 - **仮想カタログCheckout:** 102 leafすべてavailable=trueのfixtureで100件Checkout-ready、2件は厳格なidentity stop。その他の失敗0、注文送信0、決済要求0。実サイトの在庫・通信・所要時間を証明しない。
-- **同一セッションKPI:** v0.1.10で検知・候補集約・Product JSON / Variant・Cart add / read-back・Checkout要求・画面到達を記録する。商品数1/2/3件の複数回実機ログは未取得で、実販売環境の速度改善は未判定。
+- **同一セッションKPI:** v0.1.11で検知・候補集約・Product JSON / Variant・Cart add / read-back・Checkout要求・画面到達を記録する。商品数1/2/3件の複数回実機ログは未取得で、実販売環境の速度改善は未判定。
 - **CI / browser E2E:** GitHub-hosted Chromium / Windows Chrome for Testingでoffline fixtureを検証。通常版Google Chrome stableの実PC loadは別途確認が必要。
 
 ## Chromeで必要な実機テスト
@@ -163,7 +163,7 @@ GitHub Actionsで次を実行する。
 
 ## 同一セッションKPIの実機測定
 
-通常版Google Chromeへv0.1.10を読み込んだ後、実際の監視で取得したPerformance CSVを使う。実注文・決済を行う必要はなく、Checkout画面到達までを対象にする。
+通常版Google Chromeへv0.1.11を読み込んだ後、実際の監視で取得したPerformance CSVを使う。実注文・決済を行う必要はなく、Checkout画面到達までを対象にする。
 
 1. 商品数1件・2件・3件を分けて複数セッションを記録する。
 2. `purchaseSessionStartedAt` と `extensionVersion` を使って同一セッションをまとめる。Navigation traceとCheckout progress行も同じ相関時刻で対応づける。

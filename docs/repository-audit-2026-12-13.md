@@ -4,7 +4,7 @@
 
 - Repository: `v3n1l/Mellojoy-Quick-Purchase`
 - 監査基準main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
-- 拡張機能 / package version: `0.1.10`
+- 監査基準時の拡張機能 / package version: `0.1.10`。監査修正後の配布versionは `0.1.11`。
 - 監査対象: Git tree全255ファイル、README、Manifest / package / lockfile、5 workflow、主要なBackground / Content Script / Popup経路、商品カタログ、仕様・テスト計画、監査記録、handoff / progress log、open PR 7件。
 - 方法: Git tree全件のパス・サイズ・種別を棚卸しし、実行経路と契約に関係するソース・テスト・文書を直接比較。open PRはmainとの差分・変更ファイル・重複有無を比較。
 - 制約: この監査はGitHub上のmainソース・CI定義・記録の静的監査。ユーザーPC上の通常版Chrome、次回の実販売、実Webhook、実注文結果は実行していない。255ファイルすべての各行を人手で逐語レビューしたという意味ではない。変更対象のテストとCIで回帰を検証する。
@@ -173,3 +173,16 @@ mainの安全境界と購入フローは維持しつつ、性能CSVの一意性�
 - PR #314 / #281 / #274 / #258を理由付きでクローズ。PR #257 / #259 / #260は独自差分のためopen維持。PR #320はこの監査結果の最終文書同期のみを行うdocs-only PR。
 - #260はA041 identity fieldsの削除とmanual image更新を含むため、商品単位の証拠レビュー前にmergeしない。#259はmulti-run integration fixtureを最新baselineへrebaseする。#257はUI-onlyとして独立回帰を確認する。
 - main post-merge Run #49099274694: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49099274745もsuccess。
+
+
+### 2026-12-13 final documentation sync — PR #320
+
+- PR #320をSquash Merge。main commit `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`。
+- PR #320はdocs-only。Validate / Chromium E2E success。残存open PRは#257 / #259 / #260。
+- main post-merge Run #49099715177: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49099715162もsuccess。
+
+
+### 2026-12-13 release metadata follow-up — v0.1.11
+
+- PR #318 updated user-visible diagnostics and CSV output after v0.1.10 had already been packaged. The release version is therefore bumped to 0.1.11 in Manifest / package / lockfile and all version-dependent test fixtures.
+- Purchase matching, monitor interval, cart / Checkout execution, catalog data, manual images, backups, and order/payment automation are unchanged. PR #321 must pass Validate / Chromium E2E / Package Extension before v0.1.11 is treated as released.

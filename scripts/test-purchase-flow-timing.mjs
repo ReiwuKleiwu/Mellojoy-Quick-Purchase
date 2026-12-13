@@ -6,7 +6,7 @@ const sandbox = { globalThis: {} };
 vm.runInNewContext(fs.readFileSync("extension/purchase-flow-timing-utils.js", "utf8"), sandbox);
 const utils = sandbox.globalThis.MellojoyPurchaseFlowTimingUtils;
 const session = {
-  startedAt: 1000, extensionVersion: "0.1.10", batchSize: 2,
+  startedAt: 1000, extensionVersion: "0.1.11", batchSize: 2,
   detectionObservedAt: 900, candidateMatchedAt: 950, candidateMatchingMs: 12,
   cartAddCompletedAt: 1200, cartVerifiedAt: 1400,
   checkoutNavigationRequestedAt: 1450,
@@ -21,7 +21,7 @@ const session = {
 const result = utils.derivePurchaseFlowTiming(session, 1550);
 assert.equal(result.batchCount, 2);
 assert.equal(result.purchaseSessionStartedAt, 1000);
-assert.equal(result.extensionVersion, "0.1.10");
+assert.equal(result.extensionVersion, "0.1.11");
 assert.equal(result.candidateAggregationMs, 50);
 assert.equal(result.candidateMatchingMs, 12);
 assert.equal(result.detectionToCartAddCompletedMs, 300);

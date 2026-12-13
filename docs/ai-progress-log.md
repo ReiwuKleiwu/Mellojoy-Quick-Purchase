@@ -1633,3 +1633,23 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Main Run #49099274694: Validate 85 steps / Chromium E2E 18 steps / Package Extension all success。Official Product JSON auditはpush条件でskip（今回のPR対象外）。
 - Windows Chrome for Testing Run #49099274745: 10 steps success。
 - PR #318のコード変更はPR CIとmain post-merge CIの両方で通過。実PC通常版Chrome / 実販売 / 実Webhookは別途未確認。
+
+
+## 2026-12-13 — PR #320 最終監査文書同期をmain反映
+
+- PR #320 [docs: finalize repository audit and PR disposition](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/320)をSquash Merge。main commit `8d16bdccedb80dfa7a7c74ff7d59f16796c4aacd`。
+- PR CI Validate / Chromium E2E success。Package ExtensionはPR条件によりskip。push package-extension success。
+- handoff / roadmap / audit report / progress logを、PR #318 merge・重複PRクローズ・残存open PR #257 / #259 / #260へ同期。
+- PR #320 merge後のmain Run #49099715177 Validate / Chromium E2E / Package Extension、Windows Chrome for Testing Run #49099715162は実行中。結果確認後に追記する。
+
+
+## 2026-12-13 — v0.1.11 release metadata update
+
+- PR #318 changed Background navigation diagnostics, Performance CSV fields, and Popup audit wording after v0.1.10 had already been packaged. To avoid shipping changed extension behavior under the same visible version, the follow-up release branch bumps `extension/manifest.json`, `package.json`, and `package-lock.json` to **0.1.11**.
+- Version-dependent fixtures in detection, purchase-flow timing, KPI summary, and Popup CSV tests are updated to 0.1.11. README / test plan / handoff / roadmap / audit report are synchronized.
+- Purchase conditions, identity strictness, polling window, cart behavior, Checkout navigation, and order/payment handling are unchanged. PR #321 CI is pending; do not treat the version as released until merge and Package Extension success.
+
+
+### PR #320 post-merge CI追記
+- Main Run #49099715177: Validate 85 steps / Chromium E2E 18 steps / Package Extension all success。
+- Windows Chrome for Testing Run #49099715162: 10 steps success。
