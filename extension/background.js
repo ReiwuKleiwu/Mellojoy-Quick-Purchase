@@ -1,5 +1,5 @@
 importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
-importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
+importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js", "purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
@@ -597,7 +597,9 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const batchCandidates = decision.batchCandidates;
     const uniqueMatches = decision.matches;
     const candidateMatchingMs = decision.candidateMatchingMs;
-    const startedAt = Date.now();
+    const detectionObservedAt = Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now()));
+    const candidateMatchedAt = Date.now();
+    const startedAt = candidateMatchedAt;
     const session = {
       sessionId: crypto.randomUUID(),
       status: "adding-to-cart",
@@ -613,7 +615,9 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       })),
       sourceUrl: sender.tab.url || "",
       tabId: sender.tab.id,
-      startedAt
+      startedAt,
+      detectionObservedAt,
+      candidateMatchedAt
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
@@ -627,7 +631,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         sessionStartedAt: Number(session.startedAt) || null,
         sessionId: session.sessionId || null,
         detectionTiming: {
-          detectionObservedAt: Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now())),
+          detectionObservedAt,
+          candidateMatchedAt,
           sentAt: Number(message.sentAt) || 0,
           backgroundReceivedAt,
           backgroundHandlingStartedAt,
