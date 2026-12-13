@@ -57,6 +57,8 @@ jobs:
         run: node scripts/test-discord-event-notifications.mjs
       - name: Test prioritized performance log retention
         run: node scripts/test-performance-log-utils.mjs
+      - name: Audit 2026-12-13 runtime log integration and Checkout timing decomposition
+        run: node scripts/test-runtime-log-analysis-2026-12-13.mjs
       - name: Test product detection scenarios
         run: node scripts/test-detection.mjs
       - name: Test popup pure state utilities
