@@ -132,6 +132,8 @@ Observer負荷:
 
 在庫値はcatalogへ保存しない。全対象の `enabledForPurchase=false` と既存statusを維持。古いsnapshotのavailable=trueも現在在庫の根拠にしない。
 
+カタログ件数差分（PR branch対main）: productUrl 16→24 records（unique URL 14→22）、officialTitle 16→24 records、登録Variant ID 21→27件。購入対象ONは引き続き0件。これは識別情報の補完数であり、102 leafの在庫・Checkout進行可能件数ではない。
+
 次の曖昧・不一致候補は停止を維持し、別Variantへの自動代替・名前類似だけでのmappingは行わない。未取得・未公開・販売終了も区別する。
 
 ## 6. 次の作業
