@@ -46,7 +46,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
       onInstalled: { addListener(fn) { listeners.installed = fn; } },
       onStartup: { addListener(fn) { listeners.startup = fn; } },
       onMessage: { addListener(fn) { (listeners.messages ||= []).push(fn); listeners.message ||= fn; } },
-      getURL(path) { return "chrome-extension://test/" + path; }
+      getURL(path) { return "chrome-extension://test/" + path; },
+      getManifest() { return { version: "0.1.10" }; }
     },
     alarms: {
       onAlarm: { addListener(fn) { listeners.alarm = fn; } },
