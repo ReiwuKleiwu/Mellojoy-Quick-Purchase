@@ -48,7 +48,8 @@ function compactVersion(version, fallback = {}) {
   return {
     fetchedAt: Number(version?.fetchedAt) || null,
     createdAt: version?.createdAt || null,
-    available,
+    handle, productId, title, price, available, variants,
+    options: Array.isArray(fingerprint.options) ? fingerprint.options : [],
     fingerprint: JSON.stringify({ productId, handle, title, price, available, variants })
   };
 }
