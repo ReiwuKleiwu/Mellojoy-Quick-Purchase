@@ -4,6 +4,16 @@ import path from "node:path";
 import vm from "node:vm";
 
 const ORIGIN = "https://www.mellojoyjapan.com";
+const DISCOVERED_HANDLES = [
+  "mellojoy-zzz-12歳以上対象",
+  "mellojoy-qqq-12歳以上対象",
+  "mellojoy-ムースクリーム-メロジョイトーストスティック、集合-a036-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象",
+  "mellojoy-ムースクリーム-オー-ドーナツーa041-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象",
+  "mellojoy-ムースクリーム-バター-new-z002-1-ブラインドボックスのおもちゃ",
+  "mellojoy-ムースクリーム-特濃牛乳アイス-z079-ブラインドボックスのおもちゃ-12歳以上対象",
+  "mellojoy-贅沢スフレ12歳以上対象"
+];
+
 const PAGE_SIZE = 250;
 const MAX_PAGES = 20;
 const OUTPUT_DIR = path.resolve(process.env.OFFICIAL_PRODUCT_AUDIT_DIR || "artifacts/official-product-json-audit");
@@ -20,13 +30,13 @@ function compactProduct(product, fetchedAt) {
   const variants = (Array.isArray(product.variants) ? product.variants : []).map(variant => ({
     id: Number(variant.id) || null,
     title: String(variant.title || ""),
-    options: [variant.option1, variant.option2, variant.option3].filter(value => value !== null && value !== undefined && value !== "").map(String),
+    options: Array.isArray(variant.options) ? variant.options.map(String) : [variant.option1, variant.option2, variant.option3].filter(value => value !== null && value !== undefined && value !== "").map(String),
     sku: String(variant.sku || ""),
     available: typeof variant.available === "boolean" ? variant.available : null,
     price: variant.price ?? null
   }));
   const images = (Array.isArray(product.images) ? product.images : [])
-    .map(image => String(image?.src || "")).filter(Boolean);
+    .map(image => String(typeof image === "string" ? image : image?.src || "")).filter(Boolean);
   return {
     handle: String(product.handle || ""),
     productId: Number(product.id) || null,
@@ -54,21 +64,27 @@ function matchCodeToProducts(code, products) {
     return productCodes.includes(code) || variantCodes.includes(code);
   });
   const candidates = productMatches.map(product => {
-    const variantMatches = (product.variants || []).filter(variant =>
+    const productCodeEvidence = codesIn([product.title, product.handle].join(" ")).filter(value => value === code);
+    let variantMatches = (product.variants || []).filter(variant =>
       String(variant.sku || "").trim().toUpperCase() === code ||
       codesIn(variant.title).includes(code)
     );
+    if (!variantMatches.length && productCodeEvidence.length === 1 && (product.variants || []).length === 1) {
+      variantMatches = [{ ...product.variants[0], matchEvidence: "single-variant-of-exact-code-product" }];
+    }
     return {
       handle: product.handle,
       productId: product.productId,
       officialTitle: product.title,
       productUrl: product.sourceUrl,
-      productCodeEvidence: codesIn([product.title, product.handle].join(" ")).filter(value => value === code),
+      variantCount: (product.variants || []).length,
+      productCodeEvidence,
       variantMatches: variantMatches.map(variant => ({
         variantId: variant.id,
         variantTitle: variant.title,
         sku: variant.sku,
-        available: variant.available
+        available: variant.available,
+        matchEvidence: variant.matchEvidence || (String(variant.sku || "").trim().toUpperCase() === code ? "exact-sku" : "exact-variant-title-code")
       }))
     };
   });
@@ -76,7 +92,7 @@ function matchCodeToProducts(code, products) {
   return {
     productCandidateCount: candidates.length,
     variantCandidateCount: allVariants.length,
-    status: candidates.length > 1 || allVariants.length > 1 ? "ambiguous" :
+    status: candidates.length > 1 || allVariants.length > 1 || candidates.some(candidate => candidate.variantCount > 1 && candidate.variantMatches.length === 0) ? "ambiguous" :
       candidates.length === 1 && allVariants.length === 1 ? "variant-confirmed" :
       candidates.length === 1 ? "product-only" : "not-found",
     candidates,
@@ -150,6 +166,36 @@ async function fetchProducts() {
       throw new Error("Pagination safety limit reached; collection is incomplete: " + endpoint);
     }
   }
+  const supplementalHandles = new Set(DISCOVERED_HANDLES);
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(String(candidate.productUrl || ""));
+      if (url.origin === ORIGIN) {
+        const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+        if (match) supplementalHandles.add(decodeURIComponent(match[1]));
+      }
+    } catch {}
+  }
+  const supplementResults = [];
+  for (const handle of supplementalHandles) {
+    const url = ORIGIN + "/products/" + encodeURIComponent(handle) + ".js";
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json", "User-Agent": "Mellojoy-Quick-Purchase-official-catalog-audit/1.0" },
+        signal: AbortSignal.timeout(20000),
+        redirect: "follow"
+      });
+      requests.push({ url, status: response.status, endpoint: "product-handle" });
+      supplementResults.push({ handle, status: response.status });
+      if (response.status === 200) {
+        const product = await response.json();
+        if (product && typeof product === "object" && product.handle) products.push(product);
+      }
+    } catch (error) {
+      supplementResults.push({ handle, status: "error", error: String(error) });
+    }
+  }
   const deduped = new Map();
   for (const product of products) {
     const handle = String(product.handle || "");
@@ -157,7 +203,7 @@ async function fetchProducts() {
     const previous = deduped.get(handle);
     if (!previous || Date.parse(product.updated_at || 0) >= Date.parse(previous.updated_at || 0)) deduped.set(handle, product);
   }
-  return { products: [...deduped.values()], requests, complete: true };
+  return { products: [...deduped.values()], requests, complete: true, supplementResults };
 }
 
 const root = process.cwd();
@@ -196,7 +242,7 @@ const utilsContext = { URL };
 vm.runInNewContext(fs.readFileSync(path.join(root, "extension/product-json-collection-utils.js"), "utf8"), utilsContext);
 const auditUtils = utilsContext.MellojoyProductJsonCollectionUtils;
 const prepared = auditUtils.prepareAuditProducts(snapshot.products, { now: fetchedAt, maxAgeMs: 5 * 60 * 1000 });
-const audit = auditUtils.auditCatalog(catalog, prepared, products.length, {}, { collectionComplete: true });
+const audit = auditUtils.auditCatalog(catalog, prepared, products.length, {}, { collectionComplete: false });
 const auditByCode = new Map(audit.results.map(row => [String(row.code).toUpperCase(), row]));
 
 const rows = candidates.map(candidate => {
@@ -235,6 +281,9 @@ const summary = {
   officialVariantsCollected: snapshot.summary.variants,
   collectionComplete: collection.complete,
   collectionRequests: collection.requests.length,
+  handleSupplementRequests: collection.supplementResults.length,
+  handleSupplementSuccesses: collection.supplementResults.filter(item => item.status === 200).length,
+  strictAuditCollectionComplete: false,
   productCandidateCodes: rows.filter(row => row.productCandidateCount > 0).length,
   uniqueVariantConfirmedCodes: rows.filter(row => row.productJsonStatus === "variant-confirmed").length,
   ambiguousCodes: rows.filter(row => row.productJsonStatus === "ambiguous").length,
@@ -256,11 +305,13 @@ const md = [
   "- Generated: " + summary.generatedAt,
   "- Catalog: 113 records / 102 purchasable leaf records",
   "- Official Product JSON: " + products.length + " products / " + snapshot.summary.variants + " variants",
-  "- Collection complete: " + collection.complete + " (" + collection.requests.length + " read-only GET requests)",
+  "- Public listing pagination complete: " + collection.complete + " (" + collection.requests.length + " read-only GET requests)",
+  "- Catalog URL / discovered-handle GET successes: " + collection.supplementResults.filter(item => item.status === 200).length + "/" + collection.supplementResults.length,
+  "- Strict audit collection-complete flag: false (not all catalog entries are proven to be in the public listing)",
   "- Product candidates: " + summary.productCandidateCodes,
   "- Unique Variant confirmed: " + summary.uniqueVariantConfirmedCodes,
   "- Ambiguous: " + summary.ambiguousCodes,
-  "- Not found in complete public listing: " + summary.notFoundCodes,
+  "- Not found in collected public sources (remains 要確認): " + summary.notFoundCodes,
   "- Registered Variant ID matches: " + summary.registeredVariantIdMatches,
   "- Strict audit: proceedable " + audit.summary.proceedable + " / review " + audit.summary.review + " / stopped " + audit.summary.stopped,
   "",
