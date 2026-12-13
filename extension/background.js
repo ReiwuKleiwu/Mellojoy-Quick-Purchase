@@ -1339,8 +1339,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "追加応答 " + addItems + "件。カート全体の照合を続けています。",
             "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        const detectionToCartMs = purchaseSession.startedAt ? Date.now() - purchaseSession.startedAt : null;
+        const cartAddCompletedAt = Date.now();
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
+        const purchasePhaseMetrics = {
+          cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
+          productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
+          productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
+          productJsonRequestCount: Number(message.metrics?.productJsonRequestCount) || 0,
+          productJsonRetryCount: Number(message.metrics?.productJsonRetryCount) || 0,
+          variantValidationMs: Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs) : null,
+          cartBaselineMs: Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs) : null,
+          preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
+          cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
+          batchCount: Number(message.metrics?.batchCount) || purchaseSession.batchSize || 1
+        };
+        const detectionTiming = checkoutTimingUtils.elapsedMs(purchaseSession.detectionObservedAt, cartAddCompletedAt);
         addCommunicationLog({
           direction: "計測",
           message: "検知からJSON開始 " +
@@ -1353,12 +1367,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             " / カート事前確認 " + (Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs).toFixed(1) + "ms" : "計測不可") +
             " / SKU等検証 " + (Number.isFinite(Number(message.metrics?.variantValidationMs)) ? Number(message.metrics.variantValidationMs).toFixed(1) + "ms" : "計測不可") +
             " / カート追加POST " + (Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs).toFixed(1) + "ms" : "計測不可") +
-            " / 検知からカート確認 " + (detectionToCartMs === null ? "計測不可" : detectionToCartMs.toFixed(1) + "ms") +
+            " / 検知からカート追加完了 " + (detectionTiming === null ? "計測不可" : detectionTiming.toFixed(1) + "ms") +
             " / API照合・カート追加処理 " + (Number.isFinite(cartProcessMs) ? cartProcessMs.toFixed(1) + "ms" : "計測不可")
         }).catch(() => {});
         addPerformanceMetric({
           source: "purchase-flow",
-          detectionToCartMs,
+          purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+          batchCount: purchasePhaseMetrics.batchCount,
+          detectionObservedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.detectionObservedAt),
+          candidateMatchedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.candidateMatchedAt),
+          candidateAggregationMs: checkoutTimingUtils.elapsedMs(purchaseSession.detectionObservedAt, purchaseSession.candidateMatchedAt),
+          detectionToCartAddCompletedMs: detectionTiming,
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
           detectionToJsonStartMs: Number.isFinite(Number(message.metrics?.detectionToJsonStartMs)) ? Number(message.metrics.detectionToJsonStartMs) : null,
           mergeDispatchToJsonStartMs: Number.isFinite(Number(message.metrics?.mergeDispatchToJsonStartMs)) ? Number(message.metrics.mergeDispatchToJsonStartMs) : null,
@@ -1400,6 +1419,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...purchaseSession,
         ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
+        ...(message.status === "cart-added" ? {
+          cartAddCompletedAt,
+          purchasePhaseMetrics
+        } : {}),
         candidateResults,
         status: message.status, updatedAt: Date.now(), reason: message.reason || ""
       };
