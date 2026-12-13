@@ -21,9 +21,14 @@ const rows = [
   { source: "checkout-progress", stage: "queue-waiting", purchaseSessionStartedAt: "1200", batchCount: "1", detectionToCheckoutMs: "500" }
 ];
 const result = summarize(rows);
-assert.deepEqual(JSON.parse(JSON.stringify(result.groups["1"])), { sampleCount: 3, medianMs: 1200, maxMs: 1400, minMs: 1000 });
-assert.deepEqual(JSON.parse(JSON.stringify(result.groups["2"])), { sampleCount: 3, medianMs: 3000, maxMs: 4000, minMs: 2000 });
-assert.deepEqual(JSON.parse(JSON.stringify(result.groups["3"])), { sampleCount: 3, medianMs: 6000, maxMs: 7000, minMs: 5000 });
+for (const [count, expected] of [
+  ["1", { sampleCount: 3, medianMs: 1200, maxMs: 1400, minMs: 1000 }],
+  ["2", { sampleCount: 3, medianMs: 3000, maxMs: 4000, minMs: 2000 }],
+  ["3", { sampleCount: 3, medianMs: 6000, maxMs: 7000, minMs: 5000 }]
+]) {
+  const { byVersion, ...summary } = JSON.parse(JSON.stringify(result.groups[count]));
+  assert.deepEqual(summary, expected);
+}
 assert.equal(result.duplicateRows, 1);
 assert.equal(result.incompleteRows, 1);
 assert.equal(result.conflictingSessionsExcluded, 1);
