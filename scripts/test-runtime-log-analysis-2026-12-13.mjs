@@ -74,7 +74,7 @@ for (const source of pollSources) {
   assert.ok(lastAt < "2026-12-13T03:10:00.000Z", source + " must have no polling record after 12:10 JST");
 }
 
-const purchase = latestCsv.find(row => row.source === "purchase-flow" && row.productCode === "A032");
+const purchase = latestCsv.find(row => row.source === "purchase-flow" && String(row.batchSkus || "").split(";").includes("A032"));
 assert.ok(purchase, "A032 purchase-flow record must exist");
 assert.equal(Number(purchase.detectionToCartMs), 2052);
 assert.equal(Number(purchase.cartAddStatus), 200);
