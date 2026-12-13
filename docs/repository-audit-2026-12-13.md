@@ -120,11 +120,11 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 | #281 | Artifact download検証のRun ID・SHA-256・内容確認がmainのhandoff / progress / roadmapにすでに記録済み | 重複記録としてクローズ対象 |
 | #274 | Service Worker browser restart test・package script・Validate workflowがmainに存在 | 取り込み済み差分としてクローズ対象 |
 | #258 | Queue / Checkout診断のCSV列がmainに不足。monitor-controlへCheckout後状態を加える案はDOM検知gateを延長する競合あり | 安全なqueue / navigation CSV列だけを移植。post-arrival stateはCheckout専用observerで追跡し、monitor-controlには追加しない |
-| #259 | 旧3-run snapshot集約fixtureは26 Handles / 40 Variant IDsの古いデータ前提。mainにはPR #304の27 Handles / 67 versions / 43 Variant IDs統合監査と113-record仮想Checkoutがある | 後続main実装で検証目的が代替されるためクローズ対象 |
+| #259 | 12/9〜12/11の3-run Product JSON / performance統合と一括Checkout fixture。26 Handles / 40 Variant IDsの古いbaselineを使い、最新mainとの再基準化が必要 | uniqueなmulti-run integration testとしてopen維持。最新27 Handles / 67 versions / 43 IDsと113-record catalogへrebase・再検証後に判断 |
 | #260 | main 113 recordsに対しbranch 114 records。Z072-13追加、36 codeに商品情報 / 画像差分、A032 / A042 / Z078-1のmanual image変更、A041のofficialTitle / productUrl / variantId削除を含む | open維持。証拠snapshot・A041保留条件・manual image保全をコード単位で独立レビュー。単純マージ禁止 |
 | #257 | 発見候補UIの表示優先順位・index化の独自差分 | open維持。最新mainとの差分・CI・UI回帰を独立レビュー |
 
-クローズ対象は、既存mainまたは本監査PRで必要機能が担保されたことを確認した後に理由を添えてクローズする。#260のcatalog / image変更は今回の監査PRへ混ぜない。#257のUI改善も別PRとして評価し、購入ロジック・Storage境界へ影響させない。
+重複PR #314 / #281 / #274 / #258は、既存mainまたは本監査PRで必要機能が担保されたことを確認した後に理由を添えてクローズする。#259はuniqueなmulti-run integration testとして残し、最新baselineへ更新して評価する。#260のcatalog / image変更は今回の監査PRへ混ぜない。#257のUI改善も別PRとして評価し、購入ロジック・Storage境界へ影響させない。
 
 ## 3. 仕様・安全境界の整合
 
