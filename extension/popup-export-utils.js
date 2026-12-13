@@ -23,6 +23,7 @@
     "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "detectionToCartMs", "cartProcessMs",
     "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
     "checkoutPreparationMs", "checkoutNavigationDispatchMs", "checkoutRequestToArrivalMs",
+    "detectionToCheckoutMs", "purchaseSessionStartedAt",
     "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
     "checkoutNavigationFirstResponseMs", "checkoutNavigationFirstResponseStatus", "elapsedFromRequestMs", "responseMs", "statusCode", "redirectCount",
     "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
