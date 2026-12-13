@@ -47,6 +47,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     URL,
     crypto: { randomUUID: () => "test-purchase-session-id" },
     chrome: {
+      runtime: { getManifest: () => ({ version: "0.1.10" }) },
       storage: { local: {
         get: async () => ({ ...state }),
         set: async values => Object.assign(state, values)
