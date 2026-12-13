@@ -21,7 +21,7 @@ let bodyTextReadCount = 0;
 let bodyTextValue = "";
 const document = {
   readyState: "loading",
-  title: "Checkout — Mellojoy",
+  title: "Queue fixture",
   body: null,
   addEventListener(name, callback) { listeners[name] = callback; },
   querySelectorAll() { return this.body?.fields || []; }
@@ -90,6 +90,7 @@ assert.equal(sent.at(-1).checkoutObserverInspectCount, 2,
   "複数callbackを1回のinspectへcoalesceする");
 
 document.body.innerText = "Checkout";
+assert.equal(document.title, "Queue fixture", "同一document内でqueue titleが遅れて残る状態を再現する");
 monotonicNow = 2100;
 observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
