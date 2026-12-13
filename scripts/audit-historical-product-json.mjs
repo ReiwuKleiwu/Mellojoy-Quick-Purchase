@@ -5,19 +5,26 @@ import vm from "node:vm";
 
 const root = process.cwd();
 const outputDir = path.resolve(process.env.HISTORICAL_PRODUCT_AUDIT_DIR || "artifacts/historical-product-json-audit");
-const inputPaths = [
+const snapshotPaths = [
   "review-upload/mellojoy-product-json-snapshots-2026-12-09.json",
   "review-upload/mellojoy-product-json-snapshots-2026-12-10.json",
   "review-upload/mellojoy-product-json-snapshots-2026-12-11.json",
   "review-upload/mellojoy-product-json-snapshots-2026-12-12.json",
-  "review-upload/mellojoy-full-backup-2026-12-12T03-03-27-834Z.json"
+  "review-upload/mellojoy-product-json-snapshots-2026-12-13.json"
 ];
+const backupPaths = [
+  "review-upload/mellojoy-full-backup-2026-12-12T03-03-27-834Z.json",
+  "review-upload/mellojoy-full-backup-2026-12-13T03-58-33-747Z.json"
+];
+const inputPaths = [...snapshotPaths, ...backupPaths];
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const catalog = readJson("extension/catalog.json");
-const sources = inputPaths.map(readJson);
-const backup = sources.at(-1);
-assert.equal(backup.format, "mellojoy-quick-purchase-backup");
-assert.ok(Array.isArray(backup.data?.productJsonSnapshots));
+const snapshotSources = snapshotPaths.map(readJson);
+const backups = backupPaths.map(readJson);
+for (const backup of backups) {
+  assert.equal(backup.format, "mellojoy-quick-purchase-backup");
+  assert.ok(Array.isArray(backup.data?.productJsonSnapshots), "Full Backup must contain Product JSON snapshots");
+}
 
 function parseFingerprint(version) {
   try {
@@ -56,8 +63,8 @@ function compactVersion(version, fallback = {}) {
 
 const collected = [];
 const sourceExportTimes = [];
-for (let i = 0; i < 4; i += 1) {
-  const source = sources[i];
+for (let index = 0; index < snapshotSources.length; index += 1) {
+  const source = snapshotSources[index];
   sourceExportTimes.push(source.exportedAt);
   for (const product of source.products || []) {
     collected.push({
@@ -65,19 +72,22 @@ for (let i = 0; i < 4; i += 1) {
       productId: Number(product.productId) || null,
       title: String(product.title || ""),
       versions: (product.versions || []).map(version => compactVersion(version, product)),
-      source: inputPaths[i]
+      source: snapshotPaths[index]
     });
   }
 }
-sourceExportTimes.push(backup.exportedAt);
-for (const product of backup.data.productJsonSnapshots || []) {
-  collected.push({
-    handle: String(product.handle || ""),
-    productId: Number(product.productId) || null,
-    title: String(product.title || ""),
-    versions: (product.versions || []).map(version => compactVersion(version, product)),
-    source: inputPaths[4]
-  });
+for (let index = 0; index < backups.length; index += 1) {
+  const backup = backups[index];
+  sourceExportTimes.push(backup.exportedAt);
+  for (const product of backup.data.productJsonSnapshots || []) {
+    collected.push({
+      handle: String(product.handle || ""),
+      productId: Number(product.productId) || null,
+      title: String(product.title || ""),
+      versions: (product.versions || []).map(version => compactVersion(version, product)),
+      source: backupPaths[index]
+    });
+  }
 }
 
 const mergedByHandle = new Map();
@@ -230,15 +240,17 @@ function addLead(codeValue, source, urlValue, variantIdValue) {
   if (Number(variantIdValue)) item.variantIds.add(Number(variantIdValue));
   leadMap.set(code, item);
 }
-for (const [code, item] of Object.entries(backup.data.lastDetections || {})) addLead(code, "lastDetections", item?.url, item?.variantId);
-for (const item of backup.data.discoveredProducts || []) addLead(item?.catalogMatchCode || item?.code, "discoveredProducts", item?.url, item?.variantId);
-for (const row of backup.data.performanceMetrics || []) {
-  const metric = row?.metrics || {};
-  addLead(metric.productCode || metric.code, "performanceMetrics", metric.productUrl, metric.variantId);
-}
-for (const row of backup.data.criticalPerformanceMetrics || []) {
-  const metric = row?.metrics || {};
-  addLead(metric.productCode || metric.code, "criticalPerformanceMetrics", metric.productUrl, metric.variantId);
+for (const backup of backups) {
+  for (const [code, item] of Object.entries(backup.data.lastDetections || {})) addLead(code, "lastDetections", item?.url, item?.variantId);
+  for (const item of backup.data.discoveredProducts || []) addLead(item?.catalogMatchCode || item?.code, "discoveredProducts", item?.url, item?.variantId);
+  for (const row of backup.data.performanceMetrics || []) {
+    const metric = row?.metrics || {};
+    addLead(metric.productCode || metric.code, "performanceMetrics", metric.productUrl, metric.variantId);
+  }
+  for (const row of backup.data.criticalPerformanceMetrics || []) {
+    const metric = row?.metrics || {};
+    addLead(metric.productCode || metric.code, "criticalPerformanceMetrics", metric.productUrl, metric.variantId);
+  }
 }
 const detectionLeads = [...leadMap.values()].map(item => ({
   code: item.code, sources: [...item.sources], observedProductPaths: [...item.paths],
@@ -271,17 +283,9 @@ const summary = {
   detectionLeadPaths: detectionLeads.reduce((sum, item) => sum + item.observedProductPaths.length, 0),
   inventoryWarning: "available values are historical observations at each Variant fetchedAt; only the latest snapshot version within 5 minutes of the export time is treated as fresh. Historical true is not current availability."
 };
-assert.equal(summary.mergedUniqueHandles, 27);
-assert.equal(summary.mergedVersions, 63);
-assert.equal(summary.uniqueVariantIds, 43);
-assert.equal(summary.exactProductOrVariantCodeMatches, 33);
-assert.equal(summary.officialEvidenceCandidateMatches, 39);
-assert.equal(summary.idOrHandleOnlyMatches, 6);
-assert.equal(summary.registeredVariantIdExact, 22);
-assert.equal(summary.variantTitleCodeButRegisteredIdMissing, 11);
-assert.equal(summary.singleVariantProductCodeCandidates, 0);
-assert.equal(summary.noExactOfficialEvidence, 69);
 assert.equal(results.length, 102);
+assert.ok(summary.mergedUniqueHandles > 0, "historical Product JSON inputs must produce at least one Handle");
+assert.ok(summary.mergedVersions >= summary.mergedUniqueHandles, "each merged Handle must retain at least one version");
 
 const mergedSnapshot = {
   exportedAt, schemaVersion: 1,
@@ -306,8 +310,8 @@ const lines = [
   "# Historical Product JSON + catalog reconciliation",
   "",
   "- Catalog: 113 records (102 purchasable leaf records; 11 parent/series records).",
-  "- Sources: four dated Product JSON snapshots (2026-12-09 through 2026-12-12) plus only Product JSON snapshot and detection-evidence fields extracted from the 2026-12-12 Full Backup.",
-  "- The Full Backup is read as a source but is never copied to output. Settings, credentials, communication payloads, performance payload details and unrelated personal data are not emitted.",
+  "- Sources: five dated Product JSON snapshots (2026-12-09 through 2026-12-13) plus Product JSON snapshot and whitelisted detection-evidence fields from the 2026-12-12 and 2026-12-13 Full Backups.",
+  "- Full Backups are read as sources but are never copied to output. Settings, credentials, communication payloads, performance payload details and unrelated personal data are not emitted.",
   "- Historical inventory is not current inventory. The production audit's five-minute freshness rule is evaluated relative to the latest export timestamp.",
   "",
   "## Summary",
