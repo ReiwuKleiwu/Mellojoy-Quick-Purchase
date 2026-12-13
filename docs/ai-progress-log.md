@@ -1530,3 +1530,39 @@ Squash commit / main SHA: `a73a6a06e3ad638d20aa26ff511f213f1ae14b43`
 - 保存済み公式snapshot audit: 6 proceedable / 86 review / 10 stopped（unresolved 96）。snapshot時刻は2026-12-12 12:03 JSTであり、現時点の在庫を保証しない。
 - Z002は公式title・コード・登録Variant IDの一致を確認し、catalogにofficialTitle / productUrl / variantNameを補完。Z002-1 / Z019-2は短い登録名以外の公式根拠不足により仮想identity testで引き続き停止。
 - 102 leafのコード別一覧は `docs/product-json-coverage-audit-2026-12-12.md`。次の実作業は未収録86件の公式Product JSONを実PC収集で更新し、実機ログの時間をoffline fixtureとは別に測定する。
+
+
+
+## 2026-12-13 — PR #305 実機ログ統合・Checkout readiness診断改善（Squash Merge完了）
+
+担当: ChatGPT  
+PR: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/305  
+Squash commit / main SHA: `03e7bd0edce7677df9486a9515d0ecfd55ea353b`
+
+### 実機ログ統合
+- 12/13 Full Backup、Performance JSON、初回CSV、後続CSVを統合。後続CSVはrolling logの後続snapshotとして扱い、初回JSON/CSVと加算しない。
+- 11:55 Product JSON collectionはmissing-alarm-recoveryで回復し、4/4商品・Snapshotを247msで保存。過去27 Handleと照合し、新規Handle 0、追加fingerprint version 4。統合後は27 Handles / 67 versions / 43 Variant IDs。
+- A032はVariant ID `49015389946096`、available=true、Cart add HTTP 200、1 item、read-back verified、Checkout page到達を確認。
+- Z050-1はVariant ID `49780577403120`、available=false。Z050-6がavailable=trueでも代替せず停止。fail-closed動作を確認。
+- `cartVerifiedToCheckoutReadyMs=891175`。これはCheckout前処理時間ではなく、カート照合からCheckout UI準備完了までの総時間。`checkoutPreparationMs=0`、request→page arrival 6.897秒、page arrival→ready約884.278秒。Queue indicator未観測のためqueue時間とは断定しない。
+- poll-html / page-comparison-pollは12:00:19頃が最終記録。12:10以降の定期poll記録なし。ただし明示stop reasonなし。11:55 collection run completedは102 leaf全体の情報収集完了を意味せず、auditはcollectionComplete=false / 96 reviewを維持。
+
+### Catalog enrichment
+- A028 / A032 / A038 / A041 / Z048-8の公式Variant ID・title・Handle・URLを過去の正確なProduct JSON証拠から補完。
+- A036は既存Variant IDを維持してofficialTitle / productUrlを追加。
+- Z050親商品とZ050-1は今日のruntime Product JSON evidenceから公式title / Handle / URL / Variant IDを追加。
+- productUrl 16→24 records（unique 14→22）、officialTitle 16→24 records、registered Variant ID 21→27。購入対象ONは0。availabilityはcatalogへ保存せず、enabledForPurchaseも変更なし。
+- 曖昧・不一致候補の自動補完、別Variantへの代替、類似度だけの照合は行わない。
+
+### 実装・テスト
+- Checkout queue detectorがdocument.titleも確認し、本文に一般的なqueue語があるだけの誤判定を防止。
+- Checkout arrival / ready時にcheckoutUiReadyと固定enum checkoutUiReadinessReasonを記録。本文や入力値は保存しない。
+- Validate Run #2806 / run ID `49068126382`: success。
+- PR Run #2807 / run ID `49068130045`: Validate / Chromium E2E success。Package Extension skipped（pull_request条件）。
+- 変更は診断・テスト・商品識別情報・ドキュメント。注文確定・決済・Queue bypassなし。
+- 詳細: `docs/runtime-log-analysis-2026-12-13.md`、公式Product JSON補足: `docs/product-json-coverage-audit-2026-12-13.md`。
+
+### 次の作業
+1. global collection completion gateと明示的monitor-stop reasonを実装し、collection run completedとcatalog全体完了を分離する。
+2. 次回実機でCheckout queue title/body、queue start/pass、checkoutUiReadinessReasonを照合し、14分超のready遅延を分類する。
+3. 残る公式商品情報は既存27 Handle / 67 versionsを再利用し、実機で発見した不足Handleだけを追加収集する。
