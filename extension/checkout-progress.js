@@ -173,12 +173,14 @@
       automaticOrderOutcomeSent = true;
       progressSendQueue = progressSendQueue.then(async () => {
         const sessionSnapshot = await purchaseSessionSnapshotPromise;
-        await chrome.runtime.sendMessage({
+        const acknowledgement = await chrome.runtime.sendMessage({
           type: "AUTO_ORDER_OUTCOME_DETECTED", outcome: orderOutcome.outcome,
           evidence: orderOutcome.evidence,
           sessionStartedAt: sessionSnapshot?.startedAt || null,
           sessionId: sessionSnapshot?.sessionId || null
         });
+        if (acknowledgement?.ok === true && acknowledgement?.stopped === true) observer.disconnect();
+        else automaticOrderOutcomeSent = false;
       }).catch(error => {
         window.__mellojoyCheckoutProgressDiagnostics ||= [];
         window.__mellojoyCheckoutProgressDiagnostics.push({
