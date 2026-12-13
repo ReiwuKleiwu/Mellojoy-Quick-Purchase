@@ -100,3 +100,4 @@ Run: https://github.com/v3n1l/Mellojoy-Quick-Purchase/actions/runs/49056490833
 - Z050-1のVariant titleは「【Z050-1】ねっとりヨーグルト-ベイビーバナナ」。同じProduct JSON内のZ050-6（Variant ID `50312032583920`）はavailable=trueだったが、選択Variantを変更せず停止した。
 - いずれも取得時点の観測値。availableをcatalogへ固定せず、A032・Z050-1とも購入対象ONへ変更しない。
 - この補足は実機ログのProduct JSON診断に基づく追加証拠であり、完全なSnapshotファイルとしてStorageへ保存されたことを意味しない。今後の監査ではsource=runtime-purchase-flowとして区別する。
+- 11:55のcollection run完了は4 Handleの取得完了であり、102 leaf全体の情報収集完了ではない。監査はcollectionComplete=falseを維持し、96件は要確認。全体の通信停止条件はglobal completion gateで別途判定する。
