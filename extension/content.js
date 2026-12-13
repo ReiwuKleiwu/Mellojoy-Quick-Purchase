@@ -1010,7 +1010,7 @@
           headers: conditionalRequest.headers,
           signal: controller.signal
         });
-        if (collectionPollStopped || !isMonitorRequestCurrent(request)) return;
+        if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
@@ -1124,7 +1124,7 @@
           method: "GET", credentials: "same-origin", cache: "no-store",
           headers: conditionalRequest.headers, signal: controller.signal
         });
-        if (!isMonitorRequestCurrent(request)) return;
+        if (collectionPollStopped || !isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
