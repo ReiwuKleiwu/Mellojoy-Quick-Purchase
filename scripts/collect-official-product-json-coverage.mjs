@@ -171,8 +171,8 @@ async function fetchProducts() {
     try {
       const url = new URL(String(candidate.productUrl || ""));
       if (url.origin === ORIGIN) {
-        const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
-        if (match) supplementalHandles.add(decodeURIComponent(match[1]));
+        const pathParts = url.pathname.split("/").filter(Boolean);
+        if (pathParts.length === 2 && pathParts[0] === "products") supplementalHandles.add(decodeURIComponent(pathParts[1]));
       }
     } catch {}
   }
