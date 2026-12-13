@@ -85,7 +85,7 @@ Chromium E2Eでは事前に `npx playwright install chromium` が必要です。
 3. 右上の「デベロッパーモード」をONにする。
 4. 「パッケージ化されていない拡張機能を読み込む」を選ぶ。
 5. リポジトリ内の `extension` フォルダを選ぶ。
-6. 商品優先枠を設定し、日本公式ショップを開いた状態で拡張機能のポップアップから11:55の自動監視を予約する。
+6. 商品優先枠を設定し、監視当日にポップアップの「Bot作動を確定」を押す。確定した日の11:55に監視が開始される。
 
 EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実行しており、Microsoft Edge固有の実機E2Eは別途確認していない。
 
@@ -109,6 +109,8 @@ EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実�
 - [開発仕様](docs/specification.md)
 - [テスト計画](docs/test-plan.md)
 - [HTML / Ajax性能計測ガイド](docs/performance-measurement.md)
+- [同一セッションCheckout到達KPI](docs/same-session-checkout-kpi.md)
+- [ドキュメント案内](docs/README.md)
 
 
 ## リポジトリ総合監査
