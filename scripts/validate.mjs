@@ -342,9 +342,27 @@ execFileSync(process.execPath, ["scripts/test-detection-dispatch-controller.mjs"
 
 assert.ok(domProductCollectorScript.includes("productPaths.size === 1 ? [...productPaths.values()][0] : null"), "variantリンクを一意な公式商品URLに結び付けること");
 
-for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832 })) {
-  assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の観測variant IDをカタログに保持すること");
+for (const [code, id] of Object.entries({ A035: 49705257763056, Z002: 47712223985904, "Z048-10": 49494150086896, "Z072-2": 49841091936496, "Z072-15": 51213673431280, A042: 51203252846832, A028: 48632480399600, A032: 49015389946096, A036: 49831452737776, A038: 50041823101168, "Z048-8": 49487400534256, "Z072-13": 50358908748016, "Z001-1": 47712222806256, "Z001-2": 47712222839024, "Z001-3": 47712222871792, "Z001-4": 48086199894256, "Z001-5": 48086199927024, "Z001-6": 48086199959792, "Z078-1": 49968294854896, "Z078-2": 50368876839152, "Z078-3": 50647964614896, "Z079-3": 50408637661424, "Z079-4": 50408637694192 })) {
+  assert.equal(catalog.find(item => item.code === code)?.variantId, id, code + "の保存済み公式Product JSON Variant IDをカタログに保持すること");
 }
+const preservedA041 = catalog.find(item => item.code === "A041");
+assert.equal(preservedA041?.variantId, 50556280537328, "A041の現行main Variant IDを保持すること");
+assert.ok(preservedA041?.productUrl && preservedA041?.officialTitle, "A041の現行main公式情報を保持すること");
+const preservedZ050 = catalog.find(item => item.code === "Z050");
+const preservedZ0501 = catalog.find(item => item.code === "Z050-1");
+assert.ok(preservedZ050?.productUrl && preservedZ050?.officialTitle, "Z050の現行main公式情報を保持すること");
+assert.equal(preservedZ0501?.variantId, 49780577403120, "Z050-1の現行main Variant IDを保持すること");
+assert.ok(preservedZ0501?.productUrl, "Z050-1の現行main商品URLを保持すること");
+for (const code of ["A028", "A032", "A036", "A037", "A038", "A039", "A040", "A042", "A043", "B002", "D002", "Z001", "Z001-1", "Z001-2", "Z001-3", "Z001-4", "Z001-5", "Z001-6", "Z002", "Z048-8", "Z072-2", "Z072-12", "Z078-1", "Z078-2", "Z078-3", "Z079", "Z079-3", "Z079-4", "Z087-1", "Z087-2", "Z094", "Z095-1", "Z095-2"]) {
+  assert.ok(catalog.find(item => item.code === code)?.imageUrl?.startsWith("https://www.mellojoyjapan.com/cdn/shop/files/"), code + "の公式画像URLを正本へ保持すること");
+}
+for (const code of ["A032", "A042", "D002", "Z078-1"]) {
+  const item = catalog.find(candidate => candidate.code === code);
+  assert.equal(item?.manualImageUrl, item?.imageUrl, code + "の手動画像割当を保持すること");
+  assert.equal(item?.thumbnailSource, "manual-library", code + "の手動画像保護情報を保持すること");
+}
+assert.ok(!catalog.find(item => item.code === "A041")?.imageUrl, "A041の画像は今回の回復で追加しないこと");
+assert.ok(catalog.every(item => item.enabledForPurchase === false), "商品情報回復で購入ONへ変更しないこと");
 assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(productIdentityUtils.includes("candidate.parentName") && backgroundDetectionDecisionUtils.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
@@ -1022,9 +1040,9 @@ assert.ok(thumbnailUtils.includes('thumbnailSource: "manual-library"'), "手動�
 assert.ok(thumbnailUtils.includes("cdn.shopify.com"), "公式Shopify画像CDNのみを許可すること");
 assert.ok(thumbnailCollector.includes("if (enabled && dailyConfirmedDate === today)") && thumbnailCollector.includes("productUrl.hostname !== \"www.mellojoyjapan.com\""), "公式画像収集は監視中を避け、日本公式URLだけを取得すること");
 assert.ok(!thumbnailCollector.includes("isWithinOfficialWindow"), "手動の公式画像取得に時間帯制限を設けないこと");
-assert.ok(thumbnailCollector.includes("if (current?.manualImageUrl) continue;"), "登録済み商品ページの画像を再取得し、手動画像だけ保護すること");
-assert.ok(!thumbnailCollector.includes("imageByCode.has(code)"), "一覧画像の検出で登録済み商品ページの再取得をスキップしないこと");
-assert.ok(thumbnailCollector.includes("if (!imageUrl || item.manualImageUrl) return item;"), "既存の自動画像を公式画像で更新し、手動画像は保護すること");
+assert.ok(thumbnailCollector.includes("if (item.imageUrl || current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;"), "既存画像のある商品ページを再取得しないこと");
+assert.ok(thumbnailCollector.includes("const codeAlreadyHasImage = Boolean(catalogItem?.imageUrl || currentCandidate?.imageUrl ||") && thumbnailCollector.includes("if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;"), "既存画像のある商品コードは一覧画像の再取得・上書きをスキップすること");
+assert.ok(thumbnailCollector.includes("if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;"), "既存の自動画像・手動画像を再取得結果で上書きしないこと");
 assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
 assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
