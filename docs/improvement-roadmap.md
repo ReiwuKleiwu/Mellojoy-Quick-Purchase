@@ -823,3 +823,19 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - PR #304 CI Run #2756 push（Validate / Chromium E2E / Package Extension）success、PR Run #2757（Validate / Chromium E2E）success。
 - 詳細レポート: `docs/historical-product-json-integration-audit-2026-12-13.md`。CI artifact `full-catalog-113-checkout-49059147986-1`。
 - 次のP1作業: 実PCの11:55〜12:10 Product JSON収集Alarmで新しいsnapshotを取得し、既存Handleを再利用して未取得分だけを補完。全商品・必要情報を取得したら通信を停止する。確認済みの完全一致以外はcatalogへ反映せず、Variant曖昧時は停止。
+
+
+
+## 2026-12-13 — 実機ログ統合・Checkout readiness再評価（PR #305）
+
+### 完了
+- **P1 実機ログ統合:** 12/13 Full Backup・Performance JSON・CSVを商品コード別に照合。A032成功、Z050-1売り切れ停止を公式Product JSON証拠へ統合。
+- **P1 Catalog identity補完:** 27 Handles / 63 historical versionsを再利用し、今日の4 fresh fingerprint versionsを追加。統合 evidenceは27 Handles / 67 versions / 43 Variant IDs。A028 / A032 / A036 / A038 / A041 / Z048-8 / Z050-1のidentityを補完。購入ONは0。
+- **P1 Checkout readiness診断:** queue title detectionとreadiness reason enumを追加。CI Validate / Chromium E2E成功、PR #305をSquash Merge（main SHA `03e7bd0`）。
+- **P1 計測の意味を修正:** 891.175秒はCheckout前処理や確定したqueue時間ではなく、cart verified→Checkout UI ready。checkoutPreparationMs=0、page arrival→ready約884.278秒。queue signal未観測。
+
+### 未完了・次の優先作業
+1. **P1 global collection completion gate:** 11:55 collection run completedは4 Handleのrun完了に過ぎず、102 leaf全体はcollectionComplete=false / 96 review。全体完了条件を定義し、run単位completedだけで監視通信を止めない。
+2. **P1 communication stop reason:** 最終pollは12:00:19頃、12:10以降のpoll記録は0。ただし停止理由が記録されていない。collection完了、monitor停止、Checkout navigationによるContent Script終了を別イベント化。
+3. **P1 Checkout wait classification:** 14分51秒は依然として5分目標を超える。queue start/pass未観測のため待機列と断定せず、次回はdocument.title、queue indicator、readiness reason、Navigation Timingを同一sessionで取得する。Queue回避やサーバー制御の迂回は行わない。
+4. **P1 公式商品情報補完:** 既存Handleを再利用し、実機で発見した不足Product JSONだけ取得。コード・officialTitle・Handle・Variant IDの完全一致を確認できない商品は要確認／停止を維持。
