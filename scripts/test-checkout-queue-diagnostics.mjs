@@ -25,6 +25,8 @@ assert.equal(detectQueue("Checkout", "キュー - MellojoyJapan - チェック�
   "本文より先にdocument.titleへ表示された日本語queue状態を検知する");
 assert.equal(detectQueue("Checkout", "Queue - MellojoyJapan"), "queue-en",
   "本文より先にdocument.titleへ表示された英語queue状態を検知する");
+assert.equal(detectQueue("queue information", "Checkout - MellojoyJapan"), "",
+  "本文に一般的なqueue語があるだけでは待機列と誤判定しない");
 assert.equal(detectQueue("Checkoutへようこそ"), "");
 
 const estimateJa = diagnostics("現在の待ち時間：約26分です。順番待ちをしています。");
