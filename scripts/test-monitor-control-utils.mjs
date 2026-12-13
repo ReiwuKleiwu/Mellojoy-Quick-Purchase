@@ -18,10 +18,7 @@ assert.equal(utils.isWithinMonitoringWindow({ ...defaultState, enabled: false },
 assert.equal(utils.isWithinMonitoringWindow({ enabled: true }, "11:54:59"), false, "monitorStart未指定時も11:55より前は監視窓外");
 assert.equal(utils.isWithinMonitoringWindow({ enabled: true }, "11:55:00"), true, "monitorStart未指定時は11:55から監視窓内");
 
-for (const status of [
-  "opening-product", "adding-to-cart", "checking-cart", "checkout-opening",
-  "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"
-]) {
+for (const status of ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"]) {
   assert.equal(utils.isPurchaseInProgress({ status }), true, status + "は購入進行中");
   assert.equal(utils.isMonitoringActive({ enabled: false, purchaseSession: { status } }, "12:30:00"), true,
     status + "は監視時間外でも進行状態を維持");
@@ -29,9 +26,14 @@ for (const status of [
 for (const status of ["idle", "completed", "failed", "stopped", "error", "queue-error", "checkout-error"]) {
   assert.equal(utils.isPurchaseInProgress({ status }), false, status + "は購入進行中ではない");
 }
-assert.equal(utils.isMonitoringActive({
-  enabled: false, purchaseSession: { status: "checkout-ready" }
-}, "12:45:00"), true, "監視窓終了後もCheckout-readyの結果記録待ちは追跡を維持する");
+for (const status of ["checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready"]) {
+  assert.equal(utils.isPurchaseInProgress({ status }), false,
+    status + "はDOM商品検知を延長するmonitor-control進行状態ではない");
+  assert.equal(utils.isMonitoringActive({
+    enabled: false, purchaseSession: { status }
+  }, "12:45:00"), false,
+  status + "の後も11:55〜12:10のDOM検知・商品poll gateを延長しない");
+}
 assert.equal(utils.isMonitoringActive({
   enabled: false, purchaseSession: { status: "completed" }
 }, "12:45:00"), false, "注文完了記録後はセッション追跡を終了する");
