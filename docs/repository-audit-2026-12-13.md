@@ -118,7 +118,7 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 | #314 | PR #316の同一セッションCheckout KPI実装と重複。#316はより広いstage / CSV / summaryをmainへ反映済み | supersededとしてクローズ対象 |
 | #281 | Artifact download検証のRun ID・SHA-256・内容確認がmainのhandoff / progress / roadmapにすでに記録済み | 重複記録としてクローズ対象 |
 | #274 | Service Worker browser restart test・package script・Validate workflowがmainに存在 | 取り込み済み差分としてクローズ対象 |
-| #258 | Queue / Checkout診断のCSV列欠落と、Checkout後状態を監視継続する条件がmainに不足 | 必要なコード・テストを本監査PRへ移植し、旧PRはsupersededとしてクローズ対象 |
+| #258 | Queue / Checkout診断のCSV列がmainに不足。monitor-controlへCheckout後状態を加える案はDOM検知gateを延長する競合あり | 安全なqueue / navigation CSV列だけを移植。post-arrival stateはCheckout専用observerで追跡し、monitor-controlには追加しない |
 | #259 | 旧3-run snapshot集約fixture。後続のhistorical snapshot integration / 113-record virtual Checkout testと重複する古い前提を含む | PR #304 / #295以降のmain実装で代替されるためクローズ対象 |
 | #260 | 公式商品情報・画像・catalog同期の独自差分がある。商品データを巻き戻す危険があるため単純マージ不可 | open維持。最新mainとの差分を商品コード単位で独立レビュー |
 | #257 | 発見候補UIの表示優先順位・index化の独自差分 | open維持。最新mainとの差分・CI・UI回帰を独立レビュー |
@@ -151,7 +151,7 @@ READMEの監視開始説明に、毎日の「Bot作動を確定」操作が必�
 このPRで実行する対象:
 
 - `npm run test:popup-export`: CSV列一意性、queue/Checkout診断項目、nullと0、既存項目の位置・値。
-- `npm run test:monitor-control`: 11:55 / 12:10境界、Checkout後の追跡継続、terminal state停止。
+- `npm run test:monitor-control`: 11:55 / 12:10境界、Checkout後状態がDOM検知gateを延長しないこと。
 - `npm run test:manifest`: PopupラベルとManifest依存関係。
 - `npm run validate`: Manifest、catalog、静的契約全体。
 - `npm run test:e2e`: mock-only Chromium E2E。実サイトcart / Checkout / order / payment requestなし。
