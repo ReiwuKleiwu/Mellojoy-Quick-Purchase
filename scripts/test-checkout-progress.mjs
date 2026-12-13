@@ -73,6 +73,8 @@ listeners.DOMContentLoaded();
 await waitForSent(() => sent.length >= 2, "到着・順番待ちイベントの非同期送信が完了する");
 assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
   "DOMContentLoaded直後に到着・順番待ちを検知する");
+assert.equal(sent[0].checkoutUiReady, false, "Checkout到着時点で入力UIが未準備ならfalseを記録する");
+assert.equal(sent[0].checkoutUiReadinessReason, "not-ready", "到着時の未準備理由をenumで記録する");
 assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
@@ -108,10 +110,15 @@ const checkoutReadyProgress = sent.filter(item =>
   item.type === "CHECKOUT_PROGRESS" && item.state === "checkout-ready").at(-1);
 assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
   "待機通過からCheckout準備完了までを単調時計で測る");
+assert.equal(checkoutReadyProgress.checkoutUiReady, true, "Checkout準備完了をbooleanで記録する");
+assert.equal(checkoutReadyProgress.checkoutUiReadinessReason, "checkout-body-text",
+  "Checkout本文の準備シグナルで完了したことを記録する");
 assert.equal(bodyTextReadCount, 4,
   "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
-assert.ok(source.includes("checkoutUiIsReady(pageText)"),
+assert.ok(source.includes("checkoutUiReadiness(pageText)"),
   "Checkout準備判定はinspect済みの本文文字列を再利用する");
+assert.ok(source.includes("visible-checkout-field") && source.includes("checkout-body-text") && source.includes("not-ready"),
+  "Checkout準備理由は本文を保存せずenumで分類する");
 assert.equal(checkoutReadyProgress.checkoutObserverCallbackCount, 4,
   "MutationObserverのcallback回数を累積して状態遷移時に送信する");
 assert.equal(checkoutReadyProgress.checkoutObserverRecordCount, 7,
@@ -131,7 +138,7 @@ assert.ok(source.includes("checkoutObserverCallbackCount") &&
 for (const field of [
   "checkoutObserverCallbackCount", "checkoutObserverRecordCount",
   "checkoutObserverInspectCount", "checkoutObserverTextReadMs",
-  "checkoutObserverInspectElapsedMs"
+  "checkoutObserverInspectElapsedMs", "checkoutUiReady", "checkoutUiReadinessReason"
 ]) {
   assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
   assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
