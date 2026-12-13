@@ -618,7 +618,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       tabId: sender.tab.id,
       startedAt,
       detectionObservedAt,
-      candidateMatchedAt
+      candidateMatchedAt,
+      candidateMatchingMs
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
@@ -1359,7 +1360,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           cartBaselineMs: Number.isFinite(Number(message.metrics?.cartBaselineMs)) ? Number(message.metrics.cartBaselineMs) : null,
           preCartAddReadyMs: Number.isFinite(Number(message.metrics?.preCartAddReadyMs)) ? Number(message.metrics.preCartAddReadyMs) : null,
           cartAddRequestMs: Number.isFinite(Number(message.metrics?.cartAddRequestMs)) ? Number(message.metrics.cartAddRequestMs) : null,
-          batchCount: Number(message.metrics?.batchCount) || purchaseSession.batchSize || 1
+          batchCount: Number(message.metrics?.batchCount) || purchaseSession.batchSize || 1,
+          candidateMatchingMs: checkoutTimingUtils.toNonNegativeOrNull(purchaseSession.candidateMatchingMs)
         };
         const detectionTiming = checkoutTimingUtils.elapsedMs(purchaseSession.detectionObservedAt, cartAddCompletedAt);
         addCommunicationLog({
