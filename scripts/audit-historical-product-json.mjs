@@ -206,6 +206,9 @@ const results = leaves.map(candidate => {
     auditVariantId: auditRow.variantId || null,
     auditSnapshotFresh: auditRow.snapshotFresh === true,
     auditAvailabilityAtExport: auditRow.availability || "不明",
+    variantTitleCandidateCount: variantTitleCandidates.length,
+    singleVariantCandidateCount: singleVariantCandidates.length,
+    exactIdProductCount: exactIdProducts.length,
     candidates: productEvidenceForRow
   };
 });
@@ -268,6 +271,7 @@ assert.equal(summary.mergedVersions, 63);
 assert.equal(summary.uniqueVariantIds, 43);
 assert.equal(summary.exactProductOrVariantCodeMatches, 33);
 assert.equal(summary.registeredVariantIdExact, 17);
+console.log("Historical evidence debug:", JSON.stringify(results.filter(item => item.variantTitleCandidateCount || /^Z001-|^Z078-|^Z079-/.test(item.code)).map(item => ({code:item.code,evidenceClass:item.evidenceClass,variantTitleCandidateCount:item.variantTitleCandidateCount,singleVariantCandidateCount:item.singleVariantCandidateCount,exactIdProductCount:item.exactIdProductCount,handles:item.candidates.map(p=>p.handle)}))));
 assert.equal(summary.variantTitleCodeButRegisteredIdMissing, 11);
 assert.equal(summary.singleVariantProductCodeCandidates, 5);
 assert.equal(summary.noExactOfficialEvidence, 69);
