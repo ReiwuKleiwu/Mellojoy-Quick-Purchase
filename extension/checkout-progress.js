@@ -163,8 +163,9 @@
     const textReadStartedAt = performance.now();
     const pageText = document.body.innerText || "";
     checkoutObserverTextReadMs += Math.max(0, performance.now() - textReadStartedAt);
-    const indicator = detectCheckoutQueueIndicator(pageText, document.title);
     const readiness = checkoutUiReadiness(pageText);
+    // Checkout form/body readiness wins over a stale queue title after same-document queue release.
+    const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
     const diagnostics = {
       ...extractCheckoutQueueDiagnostics(pageText),
       ...extractCheckoutNavigationTiming()
