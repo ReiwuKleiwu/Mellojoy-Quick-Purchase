@@ -1605,3 +1605,14 @@ Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
 - 変更した専用fixture: popup export / monitor control / manifest dependencies。
 - Validate / Chromium E2E / Package ExtensionはPR CI完了後に結果を追記する。CI未実行・skipを成功扱いしない。
 - 実PC通常版Chrome・実販売・Webhookは未検証。注文確定・決済は行わない。
+
+
+## 2026-12-13 — main統合履歴の状態同期
+
+GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をhandoff / roadmapへ同期した。
+
+- **PR #310** — [Integrate Dec 13 Product JSON snapshots and backup into audit](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/310)。Squash commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`。27 Handles / 67 versions / 43 Variant IDsの統合履歴を監査へ反映。現在在庫や102 leaf全件の照合完了を意味しない。
+- **PR #312** — [Test manual order outcome and Discord notification integration](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/312)。Squash commit `0ecbaecfc4e79b7224f683f7e96c127da54d47b4`。注文完了 / 失敗をユーザーが手動記録した後のBackground通知dispatch・重複防止をmock統合テスト。実Webhook到達・実注文結果画面の手動記録は未確認。
+- **PR #316** — [Measure detection-to-Checkout arrival end-to-end KPI](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/316)。Squash commit `a94f06e4735730b9c8d6e567986fdaa14414f6e8`。同一セッション工程計測、CSV列、商品数1/2/3件別median / max summaryを実装。Validate / Windows Chromium E2E success。v0.1.10。
+- **PR #317** — [Record same-session Checkout KPI implementation](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/317)。Squash commit `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`。ロードマップへ実装状況と実PC未検証境界を反映。
+- この記録はmain / PRのGitHub状態を同期したもので、実PC通常版Chrome、実Webhook、注文確定・決済の実行を示さない。
