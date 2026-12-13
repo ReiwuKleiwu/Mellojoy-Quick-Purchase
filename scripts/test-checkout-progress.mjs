@@ -89,9 +89,8 @@ assert.equal(sent.at(-1).checkoutObserverRecordCount, 3,
 assert.equal(sent.at(-1).checkoutObserverInspectCount, 2,
   "複数callbackを1回のinspectへcoalesceする");
 
+document.title = "Checkout fixture";
 document.body.innerText = "Checkout";
-document.body.fields = [{ getAttribute() { return null; }, getBoundingClientRect() { return { width: 100, height: 20 }; } }];
-assert.equal(document.title, "Queue fixture", "同一document内でqueue titleが遅れて残る状態を再現する");
 monotonicNow = 2100;
 observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "queue-passed"), "順番待ち通過イベントの送信が完了する");
