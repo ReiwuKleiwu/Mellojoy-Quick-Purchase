@@ -1,4 +1,7 @@
 (() => {
+  // Keep this gate limited to detection and pre-Checkout actions. Checkout queue/readiness
+  // continues through checkout-progress.js and Background navigation listeners independently;
+  // adding post-arrival states here would keep DOM scans active beyond the 12:10 monitoring cutoff.
   const PURCHASE_IN_PROGRESS = new Set([
     "opening-product", "adding-to-cart", "checking-cart", "checkout-opening"
   ]);

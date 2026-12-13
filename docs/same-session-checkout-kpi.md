@@ -22,6 +22,10 @@
 
 各 `checkout-progress` レコードには、同じセッションの相関キー・商品数・工程値を出力する。CSVにも同じ項目を固定列として追加し、既存列を維持する。
 
+Navigation trace（`source=checkout-navigation-trace`）にも同じ `purchaseSessionStartedAt` を付け、Checkout progress行と同一セッションで結合できるようにする。CSVには `type` / `hostClass` / `routeClass` と `elapsedFromRequestMs` 等の分類・時間だけを出し、生URL・Checkout pathname・session ID・token・page title/bodyは出力しない。
+
+queueの分析では `stage`、`queueMeasurementStatus`、`queueTimingClock`、`queueEnteredAt` / `queueReleasedAt`、`queueWaitMonotonicMs`、`checkoutReadyAfterQueueMonotonicMs` を確認する。`queueWaitMs` はenter / releaseの両方と単調時計差分が確認できる `queueMeasurementStatus=complete` の場合だけ実測値として扱い、`incomplete` / `not-observed` は不明として残す。
+
 ## 比較方法
 
 - 商品数1件・2件・3件を別グループにする。

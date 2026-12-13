@@ -57,6 +57,7 @@ function recordCheckoutNavigationEvent(tabId, event) {
     const next = result.session;
     addPerformanceMetric({
       source: "checkout-navigation-trace", ...event, observedAt,
+      purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
       elapsedFromRequestMs: checkoutTimingUtils.elapsedMs(purchaseSession.checkoutNavigationRequestedAt, observedAt),
       redirectCount: next.checkoutNavigationRedirectCount || 0
     }).catch(() => {});

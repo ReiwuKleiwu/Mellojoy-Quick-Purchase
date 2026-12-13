@@ -30,7 +30,7 @@
 | P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 公式Product JSON不足情報のコード別補完 | PR #310で12/13 snapshot・Full Backup統合監査を更新中（CI監査・113件仮想Checkout成功、最終CI待ち） | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。公式情報の証拠は増えたが、102 leaf全体は要確認・停止のまま。現在在庫・実販売環境の証拠とは分離 |
+| P1 | 公式Product JSON不足情報のコード別補完 | PR #310 Squash Merge済み（main commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`）。12/13 snapshot・Full Backup統合監査をmainへ反映 | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。102 leaf全体の不足情報・現在在庫は未解決。次回実PC収集で不足Handleだけを追加し、現時点の在庫保証とは分離 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
@@ -44,7 +44,8 @@
 | P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221で実装、v0.1.9に収録。単調時計による待機区間・Checkout準備区間の分離計測を実装 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
 | P1 | 同一セッション検知→Checkout到達KPI | PR #316 main反映・Validate / Windows Chromium E2E成功、拡張機能v0.1.10 | 実PCで通常版Chromeに導入し、商品数1/2/3件の同条件ログを複数回採取。中央値・最大値を比較し、遅い工程から改善。実販売環境での短縮は未検証 |
 | P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
-| P1 | GitHub Actions PR・main統合確認 | PR #191〜#255の主要変更をmain反映。最新main Run #2189でValidate / Chromium E2E / Package Extension成功 | PR #255のPR Run #2182・main Run #2183を含む直近CIを確認。オープンPRなし |
+| P1 | GitHub Actions PR・main統合確認 | PR #316 / #317 main反映。main SHA `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`、拡張機能v0.1.10 | 最新main CIは本監査PRのValidate / Chromium E2E / Package Extensionで再確認。監査時点open PRは#314/#281/#274/#260/#259/#258/#257。重複PRを整理し、#257/#260は独立レビュー待ち |
+| P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | 本監査PRでCSV列重複・queue列欠落・12:10以降の追跡境界を修正 | CSV一意ヘッダー、queue / navigation診断、checkout-arrived〜checkout-ready継続、terminal state停止を専用テストとCIで確認 |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
@@ -865,3 +866,19 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 各商品数3セッション以上は最低サンプル数の目安であり、同条件を保証しない。改善判定時は販売日・商品構成・拡張機能バージョン・サイト/通信条件を確認する。
 - 変更は計測のみ。監視間隔、購入条件、厳格照合、カートPOST再送制御、Checkout遷移方針、注文確定・決済は変更しない。
 - **実販売環境の性能改善は未確認。** 既存12/9〜12/13ログは同一条件の総時間比較には使えない。v0.1.10を実PCの通常版Google Chromeへ導入後、次回実利用で1/2/3件のログを複数回集めて判定する。
+
+
+## 2026-12-13 — リポジトリ横断整合性監査
+
+- 監査レポート: `docs/repository-audit-2026-12-13.md`。Git tree 255ファイル、README / Manifest / package / workflow / 主要コード・テスト / docs / open PRを確認。
+- CSVの6重複列、queue / Checkout診断列の欠落、12:10以降のCheckout後セッション追跡境界、Popupの固定100件表記、README・handoff・CI状態の古さを検出。修正PRで専用回帰テストを追加。
+- canonical catalog / images / Variant ID / local backup / review-uploadは今回変更しない。注文確定・決済・実ショップCart / Checkout通信は行わない。
+- open PRは#257 / #260を独立レビュー待ちとして残し、#314 / #281 / #274 / #259はmainまたは後続実装との重複を確認してクローズ。#258の不足機能は現行main基準へ移植。
+
+
+### 2026-12-13 main統合履歴の補足
+
+- PR #310（`da0c21b29b9355feee9a00996f00d3ed349c8eb8`）は12/13 09:19 UTCにSquash Merge。Product JSON snapshot / Full Backup統合監査を反映。
+- PR #312（`0ecbaecfc4e79b7224f683f7e96c127da54d47b4`）は12/13 09:26 UTCにSquash Merge。注文結果の手動記録とDiscord通知dispatchをmock統合テスト。実Webhook到達は未確認。
+- PR #316（`a94f06e4735730b9c8d6e567986fdaa14414f6e8`）は12/13 10:09 UTCにSquash Merge。同一セッション検知→Checkout KPI、v0.1.10。
+- PR #317（`926a9d8b79b8f0b59ed0898d98b0033ee91089b2`）は12/13 10:14 UTCにSquash Merge。KPI実装・実PC残作業をロードマップへ記録。

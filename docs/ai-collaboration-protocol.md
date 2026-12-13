@@ -1,6 +1,6 @@
 # Codex・ChatGPT 共同作業プロトコル
 
-最終更新: 2026-12-10  
+最終更新: 2026-12-13  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
 この文書は、CodexとChatGPTが同じリポジトリ状態を根拠に協働するための役割分担・確認手順・引き継ぎ形式を定義する。現在状態の正本は `docs/ai-handoff.md`、追記専用の履歴は `docs/ai-progress-log.md`、正式な優先順位・依存関係の正本は最新mainの `docs/improvement-roadmap.md` とする。PR本文は概要・PR状態・共有記録への案内に限定し、詳細な作業記録を重複させない。

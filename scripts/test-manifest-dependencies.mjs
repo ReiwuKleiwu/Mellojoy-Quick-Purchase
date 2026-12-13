@@ -25,10 +25,11 @@ assert.equal(pageBridge.js.length, 1, "MAIN worldへ他のContent Scriptを混�
 const checkoutProgress = (manifest.content_scripts || []).find(entry => entry.js.includes("checkout-progress.js"));
 assert.ok(checkoutProgress && checkoutProgress.run_at === "document_start" && checkoutProgress.world !== "MAIN",
   "checkout-progress.jsはISOLATED world相当のdocument_startで実行すること");
-
 const purchaseContent = (manifest.content_scripts || []).find(entry => entry.js.includes("content.js"));
 assert.ok(purchaseContent && purchaseContent.run_at === "document_idle" && purchaseContent.world !== "MAIN",
   "購入Content ScriptはISOLATED world相当のdocument_idleで実行すること");
+assert.notEqual(checkoutProgress, purchaseContent,
+  "Checkout progress observer must remain independent from the product-detection Content Script");
 const requiredBeforeContent = [
   "shopify-url-utils.js",
   "purchase-network-utils.js",
@@ -55,6 +56,8 @@ for (const dependency of requiredBeforeContent) {
 
 
 const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
+assert.ok(popupHtml.includes(">購入候補を照合</button>") && !popupHtml.includes("購入候補100件"),
+  "Product JSON audit button must not hardcode a stale catalog candidate count");
 const popupScripts = [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup-export-utils.js") &&
   popupScripts.includes("popup-communication-ui.js") && popupScripts.includes("popup-series-ui.js") && popupScripts.includes("popup-image-library-ui.js") &&

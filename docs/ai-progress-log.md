@@ -1566,3 +1566,53 @@ Squash commit / main SHA: `03e7bd0edce7677df9486a9515d0ecfd55ea353b`
 1. global collection completion gateと明示的monitor-stop reasonを実装し、collection run completedとcatalog全体完了を分離する。
 2. 次回実機でCheckout queue title/body、queue start/pass、checkoutUiReadinessReasonを照合し、14分超のready遅延を分類する。
 3. 残る公式商品情報は既存27 Handle / 67 versionsを再利用し、実機で発見した不足Handleだけを追加収集する。
+
+
+## 2026-12-13 — リポジトリ横断整合性監査・計測出力修正
+
+担当: ChatGPT
+状態: 実装・テスト追加・PR作成中
+Branch: `audit/repository-consistency-2026-12-13`
+Base main: `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`
+
+### 監査で確認した問題
+- Git tree 255ファイルを棚卸しし、README / Manifest / package / 5 workflows / 主要Background・Content・Popup経路 / 仕様・テスト / 監査記録 / handoff・progress / open PR 7件を照合。
+- Performance CSVの列定義に6つの重複列（productJsonRequestCount / productJsonRetryCount / productJsonTotalMs / variantCount / batchCount / detectionObservedAt）を確認。
+- Backgroundが保持するqueueMeasurementStatus・queue timing・queue enter/release・Checkout ready・Navigation trace分類の一部がPerformance CSVから欠落し、Navigation trace行に同一セッション相関キーも付いていなかった。
+- 旧PR #258はCheckout後状態をmonitor-controlへ追加する案を含んでいたが、isMonitoringActiveはDOM MutationObserver / scan executorも制御するため、追加すると12:10以降のDOM検知が継続する競合を確認。Checkout専用observer / Background traceは独立しており、DOM gateは延長しない方針を明記。
+- PopupのProduct JSON監査ボタンが「購入候補100件」と固定表示。canonical catalogは113 records / 102 leaf / 11 parent series。
+- READMEの実機確認状況・日次Bot作動確定の説明、roadmapのPR / CI状態が現状より古い。
+
+### 実施した変更
+- Performance CSV重複列を削除し、queue / Checkout / navigationの安全な診断項目を出力。Navigation trace行にもpurchaseSessionStartedAtを追加し、checkout-progress行と相関可能にする。生URL・Checkout path・session ID・本文・page titleは追加しない。
+- CSVヘッダーの一意性、queue measurement status、単調時計区間、stage / navigation classificationを専用テストでassert。
+- Checkout到達・queue・Checkout-readyはCheckout専用observer / Background traceが監視窓後も追跡する。monitor-controlのDOM商品検知gateは12:10で閉じたままにする。
+- Popupの固定100件文言を廃止し、specification・manifest testを同期。
+- READMEをv0.1.10と最新の実利用・仮想テスト・未検証境界に更新。docs/README.mdと2026-12-13総合監査レポートを追加。
+- handoff / roadmap / progress logを最新main・監査状態へ同期。progress logの過去履歴は変更していない。
+
+### 非変更
+- canonical catalog、商品Variant ID、公式画像、manual image、local Storage schema、review-upload、追跡済みFull Backup / Performance JSON / CSV、購入条件・照合厳格度・監視間隔・Cart POST / retry / Checkout遷移、注文確定・決済処理。
+
+### open PRの判断
+- #314は#316のKPI実装に包含される。
+- #281のArtifact検証記録と#274のService Worker browser restart testはmainに存在。
+- #258からqueue / navigation CSV列だけを移植。Checkout後状態をmonitor-controlへ追加する案は12:10 DOM検知gateを延長するため不採用。
+- #259は後続のhistorical snapshot integration / 113-record testと旧baselineが重複。
+- #257（候補UI）と#260（catalog / image recovery）は独自差分を保護し、今回のPRへ混ぜず独立レビュー対象とする。
+
+### 検証
+- 変更した専用fixture: popup export / monitor control / manifest dependencies。
+- Validate / Chromium E2E / Package ExtensionはPR CI完了後に結果を追記する。CI未実行・skipを成功扱いしない。
+- 実PC通常版Chrome・実販売・Webhookは未検証。注文確定・決済は行わない。
+
+
+## 2026-12-13 — main統合履歴の状態同期
+
+GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をhandoff / roadmapへ同期した。
+
+- **PR #310** — [Integrate Dec 13 Product JSON snapshots and backup into audit](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/310)。Squash commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`。27 Handles / 67 versions / 43 Variant IDsの統合履歴を監査へ反映。現在在庫や102 leaf全件の照合完了を意味しない。
+- **PR #312** — [Test manual order outcome and Discord notification integration](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/312)。Squash commit `0ecbaecfc4e79b7224f683f7e96c127da54d47b4`。注文完了 / 失敗をユーザーが手動記録した後のBackground通知dispatch・重複防止をmock統合テスト。実Webhook到達・実注文結果画面の手動記録は未確認。
+- **PR #316** — [Measure detection-to-Checkout arrival end-to-end KPI](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/316)。Squash commit `a94f06e4735730b9c8d6e567986fdaa14414f6e8`。同一セッション工程計測、CSV列、商品数1/2/3件別median / max summaryを実装。Validate / Windows Chromium E2E success。v0.1.10。
+- **PR #317** — [Record same-session Checkout KPI implementation](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/317)。Squash commit `926a9d8b79b8f0b59ed0898d98b0033ee91089b2`。ロードマップへ実装状況と実PC未検証境界を反映。
+- この記録はmain / PRのGitHub状態を同期したもので、実PC通常版Chrome、実Webhook、注文確定・決済の実行を示さない。
