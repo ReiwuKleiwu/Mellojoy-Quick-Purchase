@@ -20,9 +20,12 @@
     "productJsonStoredFeaturedImagePresent",
     "responseBytes", "totalCount", "changedCount", "variantCount", "hasSku",
     "hasAvailability", "backgroundMs", "roundTripMs", "cartItemCount",
-    "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "purchaseSessionStartedAt", "extensionVersion", "batchCount", "detectionObservedAt", "candidateMatchedAt", "cartAddCompletedAt", "cartVerifiedAt", "checkoutNavigationRequestedAt", "checkoutPageArrivedAt", "candidateAggregationMs", "detectionToCartAddCompletedMs", "cartAddToCartVerifiedMs", "detectionToCartMs", "cartVerifiedToCheckoutRequestMs", "detectionToCheckoutMs", "cartFetchMs", "cartProcessMs",
+    "cartSku", "cartQuantity", "cartVerified", "expectedBatchCount", "batchCount", "batchSkus", "skippedCandidates", "cartAddStatus", "cartAddResponseItems", "cartAddError", "variantMatches", "variantRejectedCandidates", "reason", "purchaseSessionStartedAt", "extensionVersion", "detectionObservedAt", "candidateMatchedAt", "cartAddCompletedAt", "cartVerifiedAt", "checkoutNavigationRequestedAt", "checkoutPageArrivedAt", "candidateAggregationMs", "detectionToCartAddCompletedMs", "cartAddToCartVerifiedMs", "detectionToCartMs", "cartVerifiedToCheckoutRequestMs", "detectionToCheckoutMs", "cartFetchMs", "cartProcessMs",
     "backgroundQueueMs", "backgroundHandlingMs", "candidateMatchingMs", "cartBaselineMs",
     "checkoutPreparationMs", "checkoutNavigationDispatchMs", "checkoutRequestToArrivalMs",
+    "stage", "queueMeasurementStatus", "queueTimingClock", "queueEnteredAt", "queueReleasedAt", "checkoutReadyAt",
+    "queueWaitMonotonicMs", "checkoutReadyAfterQueueMonotonicMs", "queueIndicator", "queueEstimateText",
+    "accessChallengeIndicator", "checkoutPageRoute", "type", "hostClass", "routeClass",
     "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
     "checkoutNavigationFirstResponseMs", "checkoutNavigationFirstResponseStatus", "elapsedFromRequestMs", "responseMs", "statusCode", "redirectCount",
     "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
@@ -32,7 +35,7 @@
     "checkoutObserverCallbackCount", "checkoutObserverRecordCount", "checkoutObserverInspectCount",
     "checkoutObserverTextReadMs", "checkoutObserverInspectElapsedMs",
     "checkoutUiReady", "checkoutUiReadinessReason",
-    "productJsonWallMs", "productJsonTotalMs", "productJsonMaxMs", "productJsonRequestCount", "productJsonRetryCount", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
+    "productJsonWallMs", "productJsonMaxMs", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
     "domMutationObservedAt", "domScanStartedAt", "domScanCompletedAt",
     "domMutationToScanStartMs", "domMutationToScanCompleteMs", "domMutationToScanMs",
@@ -42,7 +45,7 @@
     "detectionObservedAt", "detectionSourcePages", "sourcePages",
     "pageType", "pageUrl", "productCode", "productName", "productUrl", "stockState",
     "firstSeenAt", "observedAt", "documentStartedAt", "comparisonEvent", "event", "error",
-    "productHandle", "variantCount", "variantsWithId", "productIdAvailable", "fallbackFor", "requestHostClass", "requestRouteClass", "responseHostClass", "responseRouteClass", "contentType", "responseBodyClass", "responseBodyLength",
+    "productHandle", "variantsWithId", "productIdAvailable", "fallbackFor", "requestHostClass", "requestRouteClass", "responseHostClass", "responseRouteClass", "contentType", "responseBodyClass", "responseBodyLength",
     "responseBodyTruncated", "errorClass", "elapsedMs"
   ]);
   const PRODUCT_JSON_AUDIT_COLUMNS = Object.freeze([
