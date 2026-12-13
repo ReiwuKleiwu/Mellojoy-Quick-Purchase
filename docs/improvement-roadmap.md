@@ -873,7 +873,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 監査レポート: `docs/repository-audit-2026-12-13.md`。Git tree 255ファイル、README / Manifest / package / workflow / 主要コード・テスト / docs / open PRを確認。
 - CSVの6重複列、queue / Checkout診断列の欠落、12:10以降のCheckout後セッション追跡境界、Popupの固定100件表記、README・handoff・CI状態の古さを検出。修正PRで専用回帰テストを追加。
 - canonical catalog / images / Variant ID / local backup / review-uploadは今回変更しない。注文確定・決済・実ショップCart / Checkout通信は行わない。
-- open PRは#257 / #259 / #260の3件。#314 / #281 / #274 / #258はPR #318のmain反映後にコメント付きでクローズ。#259はuniqueなmulti-run integration testとして残し、旧baselineを更新する。
+- 現在のopen PRは#257 / #259。#260の回復データはPR #323へ選別移植してSquash Merge済み。#314 / #281 / #274 / #258もPR #318のmain反映後にコメント付きでクローズ。#259はuniqueなmulti-run integration testとして残し、最新baselineへ更新する。
 
 
 ### 2026-12-13 main統合履歴の補足
@@ -890,3 +890,6 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 既存のmainデータを優先し、公式情報は空欄のみ補完。A041・Z050・Z050-1の既存情報、ユーザー管理の表示名・購入OFFを維持。
 - A032・A042・D002・Z078-1の手動画像割当を保護。画像同期はローカル手動画像を最優先し、既存ローカル自動画像も維持。画像取得処理は既存imageUrl / manualImageUrl / autoImageUrlを再取得・上書きしない。
 - 商品情報回復は保存済みスナップショットとバックアップに基づく。現在の在庫・購入可否を示さず、購入ON・カート操作・注文確定・決済は行わない。
+
+- PR #323（P1-5 catalog / image selective recovery）をSquash Merge。Merge commit / main SHA: `252fdc84648a460b930ce5b8d74f657b1fd0487b`。PR #260は#323で置換したためコメント付きでClosed。
+- PR Run #3079 / `49103092538`: Validate / Chromium E2E success。Push Run #3075 / `49102919020` とmain Run #3080 / `49103301649`: Validate / Chromium E2E / Package Extension success。GitHub-hosted Windows Chrome for Testing Run #22 / `49103301652` success。
