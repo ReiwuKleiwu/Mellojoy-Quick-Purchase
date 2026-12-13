@@ -70,20 +70,15 @@ Git treeは255ファイル。内訳:
 
 これらをCSVに追加する。生URL、Checkout pathname、session ID、ページ本文、ページタイトルは追加しない。queueの推定表示は短い時間表現だけを出力し、キュー時間は `queueMeasurementStatus=complete` の場合に限り実測値として扱う。
 
-### AUD-2026-12-13-02 — 12:10以降のCheckoutセッション追跡
+### AUD-2026-12-13-02 — 12:10以降のCheckout追跡とDOM検知gateの分離
 
-**重大度: 高 / 修正対象**
+**重大度: 高 / 競合リスクを確認。誤った結合は採用しない**
 
-`monitor-control-utils.js` の `PURCHASE_IN_PROGRESS` は商品ページ開始・カート処理・Checkout遷移要求までしか含まず、Checkout到達後の次の状態を含んでいなかった:
+旧PR #258は `checkout-arrived` / `queue-waiting` / `queue-passed` / `checkout-ready` を `monitor-control-utils.js` の `PURCHASE_IN_PROGRESS` に追加する案を含んでいた。しかし `isMonitoringActive` はContent ScriptのMutationObserverとDOM scan executorからも呼ばれ、これらの状態を追加すると12:10以降もDOM商品検知・dispatchを有効にしてしまう。これは「12:10で新規商品検知・定期pollを止める」という運用境界と競合するため、monitor-controlへの追加は行わない。
 
-- `checkout-arrived`
-- `queue-waiting`
-- `queue-passed`
-- `checkout-ready`
+現行構成ではCheckout専用 `checkout-progress.js` がManifestで独立した `document_start` Content Scriptとして読み込まれ、Checkoutページ内のqueue / readyを独立監視する。BackgroundのCheckout progress handlerとwebNavigation traceも購入セッション状態に基づいて処理する。商品DOM検知の `isMonitoringActive` / `isWithinMonitoringWindow` gateは延長しない。
 
-監視窓（11:55〜12:10）終了後も購入セッションが進行中なら、Checkout / queue / readiness / 手動結果記録の追跡を継続する仕様と一致しないため追加する。terminal state（completed / failed / stopped / error / queue-error / checkout-error）は進行中として扱わない。商品検知・一覧HTMLの定期pollを12:10以降も続ける変更ではない。
-
-回帰テストは監視窓終了後のcheckout-ready追跡と、完了・失敗・手動停止後の停止を区別する。
+回帰テストは、Checkout後状態が12:10以降のDOM監視gateを延長しないこと、およびManifestでCheckout observerが独立したdocument_start script groupとして残ることを確認する。
 
 ### AUD-2026-12-13-03 — 固定「100件」UI表記
 
