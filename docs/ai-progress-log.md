@@ -1627,3 +1627,9 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Popupの「購入候補100件」固定文言を廃止。README / test plan / specification / KPI doc / docs index / roadmap / handoff / audit reportを同期。
 - Duplicate PR #314 / #281 / #274 / #258をコメント付きでクローズ。残る#257 / #259 / #260は独自差分としてopen維持。
 - #260は114 records / A041 fields removal / manual image updates / Z072-13 additionを含むため証拠レビュー前にmergeしない。#259は旧26 Handles / 40 IDsのmulti-run fixtureを最新baselineへ更新する。#257はUI-onlyで別評価する。
+
+
+### PR #318 post-merge CI追記
+- Main Run #49099274694: Validate 85 steps / Chromium E2E 18 steps / Package Extension all success。Official Product JSON auditはpush条件でskip（今回のPR対象外）。
+- Windows Chrome for Testing Run #49099274745: 10 steps success。
+- PR #318のコード変更はPR CIとmain post-merge CIの両方で通過。実PC通常版Chrome / 実販売 / 実Webhookは別途未確認。
