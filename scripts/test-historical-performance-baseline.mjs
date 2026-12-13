@@ -24,19 +24,18 @@ function parseCsv(source) {
   return rows.map(values => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
 }
 
-const files = [
-  { day: "2026-12-09", path: "review-upload/mellojoy-performance-2026-12-09T03-20-22-078Z.csv" },
-  { day: "2026-12-10", path: "review-upload/mellojoy-performance-2026-12-10T03-25-30-950Z.csv" },
-  { day: "2026-12-11", path: "review-upload/mellojoy-performance-2026-12-11T03-03-12-041Z.csv" },
-  { day: "2026-12-12", path: "review-upload/mellojoy-performance-2026-12-12T03-03-55-487Z.csv" },
-  { day: "2026-12-13", path: "review-upload/mellojoy-performance-2026-12-13T03-58-26-253Z.csv" }
+const exports = [
+  { path: "review-upload/mellojoy-performance-2026-12-11T03-03-12-041Z.csv", days: ["2026-12-09", "2026-12-10", "2026-12-11"] },
+  { path: "review-upload/mellojoy-performance-2026-12-12T03-03-55-487Z.csv", days: ["2026-12-12"] },
+  { path: "review-upload/mellojoy-performance-2026-12-13T03-58-26-253Z.csv", days: ["2026-12-13"] }
 ];
 
 const recordsByDay = new Map();
-for (const file of files) {
+for (const file of exports) {
   const rows = parseCsv(fs.readFileSync(file.path, "utf8"));
-  recordsByDay.set(file.day, rows.filter(row => row.at.startsWith(file.day)));
+  for (const day of file.days) recordsByDay.set(day, rows.filter(row => row.at.startsWith(day)));
 }
+const days = ["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
 const summarize = values => {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!sorted.length) return null;
@@ -47,16 +46,16 @@ const summarize = values => {
 const successfulPurchaseSamples = [];
 const checkoutArrivalSamples = [];
 const perDay = [];
-for (const file of files) {
-  const rows = recordsByDay.get(file.day);
+for (const day of days) {
+  const rows = recordsByDay.get(day);
   const purchases = rows.filter(row => row.source === "purchase-flow" && Number(row.cartAddStatus) === 200 && Number(row.detectionToCartMs) > 0);
   for (const row of purchases) successfulPurchaseSamples.push({
-    day: file.day, detectionToCartMs: Number(row.detectionToCartMs),
+    day, detectionToCartMs: Number(row.detectionToCartMs),
     batchCount: Number(row.batchCount || row.expectedBatchCount || 0), batchSkus: row.batchSkus || null
   });
   const arrivals = [...new Set(rows.filter(row => row.source === "checkout-progress" && Number(row.checkoutRequestToArrivalMs) > 0).map(row => Number(row.checkoutRequestToArrivalMs)))];
   for (const value of arrivals) checkoutArrivalSamples.push({ day: file.day, checkoutRequestToArrivalMs: value });
-  perDay.push({ day: file.day, purchaseFlowRecords: rows.filter(row => row.source === "purchase-flow").length, successfulCartAddSamples: purchases.length, checkoutArrivalSamples: arrivals.length });
+  perDay.push({ day, purchaseFlowRecords: rows.filter(row => row.source === "purchase-flow").length, successfulCartAddSamples: purchases.length, checkoutArrivalSamples: arrivals.length });
 }
 
 assert.deepEqual(successfulPurchaseSamples.map(row => [row.day, row.detectionToCartMs, row.batchCount]), [
