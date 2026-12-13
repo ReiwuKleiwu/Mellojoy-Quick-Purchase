@@ -1663,3 +1663,13 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Main Run #49100287208: Validate 85 steps / Chromium E2E 18 steps / Package Extension 6 steps success。Windows Chrome for Testing Run #49100287220: 10 steps success。
 - Artifact `Mellojoy-Quick-Purchase-0.1.11` ID `16670770504`（167,884 bytes、expires 2027-01-12）。
 - 実PC通常版Chrome / 実販売時のKPI採取 / 実Webhook到達は未確認。注文確定・決済は行っていない。
+
+
+## 2026-12-13 — P1-5 selective catalog and image recovery
+
+- Latest-main branch: `data/p1-5-selective-recovery-main-20261213`; PR #323 created after selective port from #260 and Squash Merged.
+- Merge commit / main SHA: `252fdc84648a460b930ce5b8d74f657b1fd0487b`. PR #260 commented and closed as superseded; #257 / #259 remain open and separate.
+- Catalog: 114 records / 103 leaf records. Added Z072-13; filled missing saved official identity fields for 18 codes; reconciled 33 official image URLs. Existing A041, Z050, Z050-1 data retained. Manual image assignments A032 / A042 / D002 / Z078-1 preserved. All entries purchase-OFF.
+- Added regression coverage for catalog merge, manual/automatic image protection, official thumbnail collection, CSV image URL format fields, and 114-record snapshot / virtual Checkout counts.
+- Push Run #3075 / `49102919020`: Validate / Chromium E2E / Package Extension success. PR Run #3079 / `49103092538`: Validate / Chromium E2E success (Package Extension skipped by PR condition). Post-merge main Run #3080 / `49103301649`: all three jobs success. GitHub-hosted Windows Chrome for Testing Run #22 / `49103301652`: success.
+- Verification remained offline/mock-based; no live store requests, cart writes, order submission, payment, or webhook delivery.
