@@ -19,7 +19,7 @@
 - 失敗: 0
 - `productJsonCollectionStatus.state=completed`、`complete=true`
 
-取得した4 HandleはD002、Z094、Z095-1、Z095-2。過去27 Handleとの比較では新しいHandleは0件、4件の新しいfingerprint versionを取得し、残り9件は既存fingerprintと重複した。商品Handleの再利用はできているが、今回の収集で未取得Handleを増やせたわけではない。
+取得した4 HandleはD002、Z094、Z095-1、Z095-2。過去27 Handleとの比較では新しいHandleは0件、4件の新しいfingerprint versionを取得し、残り9件は既存fingerprintと重複した。これを履歴63 versionsへ統合すると27 Handles / 67 versions / 43 Variant IDsとなる。商品Handleの再利用はできているが、今回の収集で未取得Handleを増やせたわけではない。
 
 4件のVariant IDは既存登録値と一致。各商品のVariantは取得時点でavailable=false。これは11:55時点の履歴観測であり、将来・現在の在庫保証ではない。
 
