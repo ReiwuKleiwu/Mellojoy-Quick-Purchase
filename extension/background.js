@@ -1132,6 +1132,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const next = { ...purchaseSession };
       // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
+      if (typeof message.checkoutUiReady === "boolean") next.checkoutUiReady = message.checkoutUiReady;
+      if (["visible-checkout-field", "checkout-body-text", "not-ready"].includes(message.checkoutUiReadinessReason)) {
+        next.checkoutUiReadinessReason = message.checkoutUiReadinessReason;
+      }
       if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
       if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
       if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
@@ -1278,6 +1282,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         accessChallengeIndicator: next.accessChallengeIndicator || "",
         checkoutPageTitle: next.checkoutPageTitle || "",
         checkoutPageRoute: next.checkoutPageRoute || "",
+        checkoutUiReady: typeof message.checkoutUiReady === "boolean" ? message.checkoutUiReady : null,
+        checkoutUiReadinessReason: ["visible-checkout-field", "checkout-body-text", "not-ready"].includes(message.checkoutUiReadinessReason)
+          ? message.checkoutUiReadinessReason : "",
         navigationRedirectCount: checkoutTimingUtils.toFiniteOrNull(next.navigationRedirectCount),
         navigationRedirectDurationMs: checkoutTimingUtils.toNonNegativeOrNull(next.navigationRedirectDurationMs),
         navigationRequestStartMs: checkoutTimingUtils.toNonNegativeOrNull(next.navigationRequestStartMs),
