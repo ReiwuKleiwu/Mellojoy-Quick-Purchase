@@ -1,3 +1,4 @@
+// Current canonical catalog baseline: 114 records, including selectively recovered Z072-13.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
