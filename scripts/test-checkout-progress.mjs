@@ -25,7 +25,11 @@ const document = {
   title: "Queue fixture",
   body: null,
   addEventListener(name, callback) { listeners[name] = callback; },
-  querySelectorAll() { return this.body?.fields || []; }
+  querySelectorAll(selector) {
+    if (selector === "iframe") return this.body?.iframes || [];
+    if (selector === 'form[action*="/checkouts"]') return this.body?.forms || [];
+    return this.body?.fields || [];
+  }
 };
 class FakeMutationObserver {
   constructor(callback) { observerCallback = callback; }
@@ -68,7 +72,7 @@ bodyTextValue = "現在の待ち時間：約26分です。順番待ちをして�
 document.body = {
   get innerText() { bodyTextReadCount += 1; return bodyTextValue; },
   set innerText(value) { bodyTextValue = String(value); },
-  fields: []
+  fields: [], forms: [], iframes: []
 };
 listeners.DOMContentLoaded();
 // Progress messages are intentionally serialized and acknowledged asynchronously.
@@ -80,6 +84,11 @@ assert.equal(sent[0].checkoutUiReadinessReason, "not-ready", "到着時の未準
 assert.equal(sent[0].checkoutUiBlockingReason, "queue-indicator", "到着時にqueueによるready阻害をenumで記録する");
 assert.equal(sent[0].checkoutDocumentReadyState, "loading");
 assert.equal(sent[0].checkoutObserverStartToArrivalMs, 0, "observer開始と同時の到着を0msとして保持する");
+assert.ok(sent.some(item => item.state === "checkout-diagnostics"), "Checkout画面構造の初回スナップショットを送信する");
+const firstStructure = sent.find(item => item.state === "checkout-diagnostics");
+assert.equal(firstStructure.checkoutIframeCount, 0);
+assert.equal(firstStructure.checkoutFormCount, 0);
+assert.equal(firstStructure.checkoutBodyPresent, true);
 assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
@@ -105,6 +114,8 @@ assert.equal(sent.at(-1).queueWaitMonotonicMs, 2000,
 
 document.body.innerText = "連絡先";
 document.body.fields = [];
+document.body.forms = [{ hidden: false, getAttribute() { return null; }, getBoundingClientRect() { return { width: 400, height: 300 }; } }];
+document.body.iframes = [{}, { }];
 monotonicNow = 2600;
 observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
@@ -123,6 +134,14 @@ assert.equal(checkoutReadyProgress.checkoutUiBlockingReason, "ready");
 assert.equal(checkoutReadyProgress.checkoutArrivalToReadyMonotonicMs, 2500,
   "Checkout到着からreadyまでの同一document単調時計区間を記録する");
 assert.equal(checkoutReadyProgress.checkoutDocumentVisibilityState, "unknown");
+assert.equal(checkoutReadyProgress.checkoutVisibleFormCount, 1);
+assert.equal(checkoutReadyProgress.checkoutIframeCount, 2);
+assert.equal(checkoutReadyProgress.checkoutBodyPresent, true);
+const bodyReadsAtReady = bodyTextReadCount;
+observerCallback([{}]);
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(bodyTextReadCount, bodyReadsAtReady,
+  "Checkout準備完了後は注文結果ルート以外で本文全文の再走査を止める");
 assert.equal(bodyTextReadCount, 4,
   "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
 assert.ok(source.includes("checkoutUiReadiness(pageText)"),
@@ -152,7 +171,9 @@ for (const field of [
   "checkoutObserverStartToDomContentLoadedMs", "checkoutObserverStartToLoadMs",
   "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
   "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
-  "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason"
+  "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason",
+  "checkoutFormCount", "checkoutVisibleFormCount", "checkoutFieldCount",
+  "checkoutVisibleFieldCount", "checkoutIframeCount", "checkoutBodyPresent", "checkoutStructureSignature"
 ]) {
   assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
   assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
@@ -171,3 +192,10 @@ assert.equal(sent.length, sentBeforeNonCheckout, "Checkout以外のページで�
 console.log("Early Checkout progress observer tests: PASS");
 console.log("検証: document_start起動・300ms待機なし・待機表示更新・通過・Checkout準備完了");
 console.log("実ショップ通信・カート操作・注文確定・決済は行いません。");
+
+assert.ok(source.includes("MAX_CHECKOUT_STRUCTURE_EVENTS") &&
+  source.includes("checkoutStructureSignature"), "画面構造の変化だけを上限付きで記録する");
+assert.ok(source.includes("checkoutReadySent && !isOrderOutcomeRoute()"),
+  "Checkout準備完了後は注文結果ルート以外の本文走査を終了する");
+assert.ok(backgroundSource.includes('"checkout-diagnostics"') &&
+  exportUtilsSource.includes('"checkoutIframeCount"'), "構造診断イベントをBackgroundとCSVへ保存する");
