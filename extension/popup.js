@@ -742,9 +742,9 @@ $("#resetPurchase").addEventListener("click", async () => {
     await refreshPopup();
     return;
   }
-  const confirmationText = "公式サイトのカート・チェックアウト状態を実際に確認しましたか？\\n未確認のまま解除すると、同じ商品が重複して追加される可能性があります。" +
+  const confirmationText = "公式サイトのカート・チェックアウト状態を実際に確認しましたか？\n未確認のまま解除すると、同じ商品が重複して追加される可能性があります。" +
     (cartAddAttemptLock
-      ? "\\n\\n前回のカート追加POSTは結果不明です。カートに対象商品があるかを必ず確認し、この試行ロックを解除することに同意しますか？"
+      ? "\n\n前回のカート追加POSTは結果不明です。カートに対象商品があるかを必ず確認し、この試行ロックを解除することに同意しますか？"
       : "");
   const ok = confirm(confirmationText);
   if (!ok) return;
