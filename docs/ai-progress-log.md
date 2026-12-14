@@ -1817,3 +1817,31 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - weak ETag、ETagなし・不一致、itemsキャッシュなしは従来どおり解析する。Last-Modifiedだけでは省略しない。
 - HTML本文は読み取り、decoded body bytes計測と通常の検知dispatchは維持。両ページの1秒監視、Product JSON、購入判定は変更しない。
 - PR #336をSquash Mergeし、main SHA `47c8964bacfa54e7b892b09c54f6f1da78488265`へ反映。PR Run #3454（`49226866305`）のValidate / Chromium E2E / Package Extensionはすべてsuccess。main Run #3455（`49227203991`）のValidate / Chromium E2E / Package Extensionもすべてsuccess。Windows Chrome for Testing Run #42（`49227204008`）もsuccess。main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15` を生成（SHA256 `c67caec0593f4e0cfb653fd8c58d11329d80b9499c18955c7596af3addd498f6`）。Official Product JSON auditはworkflow条件によりskip。実サイトのETag一致率・parse/collect短縮・検知漏れ確認は次回許可監視窓まで保留。実注文・決済リクエストなし。
+
+
+## 2026-12-14 — P2 HTML監視最適化・main反映と購入未完了ログの仮説整理
+
+### main / PR / CIの最新状態
+- 作業前main: `266b89979ecff934ffb1ff84ed86b455aedb199a`（PR #337 Squash Merge後）。
+- PR #335「perf: avoid repeated HTML polling body encoding」: Squash Merge済み、merge commit `43c52e1653b30186173d4502afeae64ac030d76c`。HTML 200応答ごとのdecoded UTF-8 body byte計測を1回に集約し、collection validator metricsを再利用。重複CPU処理・一時割当の削減であり、HTTP通信量・wire bytesの削減ではない。
+- PR #336「perf: skip DOM parsing for unchanged strong ETag responses」: Squash Merge済み、merge commit `47c8964bacfa54e7b892b09c54f6f1da78488265`。同一URLのstrong ETag完全一致かつ解析済みitems cache存在時だけ200応答のDOMParser / collectを省略。weak / missing / changed ETagまたはcache欠落時は従来解析。本文読取と通常dispatchは維持。
+- PR #337はPR #336の統合結果・CI・ZIP情報を文書へ同期するdocs-only変更としてSquash Merge。merge commit `266b89979ecff934ffb1ff84ed86b455aedb199a`。
+- PR Runs: #3437 / `49223631573`、#3454 / `49226866305`、#3459 / `49227701054` はValidate / Chromium E2E / Package Extension success。
+- main Run #3455 / `49227203991`: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #42 / `49227204008`: success。
+- 現在main Run #3460 / `49228023633`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはworkflow条件によりskip。main Extension ZIP artifact ID `16723344559`、`Mellojoy-Quick-Purchase-0.1.15`、181,777 bytes、SHA-256 `f448e9de0e97d8b1ae140785b4a40dfdb58c06734421c1e2e5957bca613d1c73`。114-record virtual Checkout report artifact ID `16724360240`。
+
+### 実装の境界・未検証
+- PR #335 / #336ともmock/offline regression testを追加し、PR CIを通過。実サイトの304率、strong ETag一致率、parse / collect削減実績、検知漏れ有無は未検証。
+- 12/12の320.67 MiBはresponse.text()後のdecoded body size（homepage 151.51 MiB + collection 169.16 MiB）。wire transfer bytesではない。Content-Length / Content-Encodingの実測と区別する。
+- 1秒監視、トップページ / 商品一覧の両監視、MutationObserver、検知dispatch、Product JSON・購入判定、Cart / Checkout安全制御は維持。Catalog / images / Variant IDs / A041 / backups変更なし。実サイトCart / Checkout / order / payment requestなし。
+
+### 12/14購入未完了ログの原因仮説（未確定）
+- 在庫検知からCheckout到達まで約3.769秒という工程計測があり、別途待機列が約28分観測された区間があるため、待機列が購入完了までの時間を支配した可能性を最優先仮説とする。
+- ただし、待機列通過時点の在庫状態、通過後のCheckout準備完了、session状態、queue区間とCheckout readinessまでの約14分51秒の重複関係を確定できていない。よって「待機列が購入失敗の確定原因」とは記録しない。
+- 約3.769秒は検知からCheckout到達までの計測であり、購入完了時間ではない。約28分のqueue観測も、queueを拡張機能で短縮できることを意味しない。
+
+### 次回実測
+- 2026-12-15 12:00 JST以降の許可監視窓で、ETag validator送信・304応答、Content-Length / Content-Encoding、200応答のstrong ETag parse skip、parse / collect timings、商品情報変化と検知完全性を確認。
+- PR #293の実利用効果はchangedCount / duplicateSuppressedCountと商品情報の実変化を照合。CPU負荷・p50/p95・detection latencyも比較する。
+- 1秒監視・両ページ監視・最新Product JSON購入判定を維持し、実注文・決済リクエストは実行しない。
+
