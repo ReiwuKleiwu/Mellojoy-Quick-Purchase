@@ -1,4 +1,6 @@
 (() => {
+// 監視中の先読みcache保持用。購入可否の5秒期限には使用しない。
+const INVENTORY_FRESHNESS_WINDOW_MS = 5000;
 function isInventorySnapshotAfterDetection(checkedAt, detectedAt, now = Date.now()) {
   const fetched = Number(checkedAt);
   const detected = Number(detectedAt);
@@ -274,10 +276,11 @@ function normalizeBatchText(value) {
         available: false
       };
     }
-    return { ...identity, inventoryVerified: true, available: true, inventoryStatus: "available", inventoryCheckedAt: Number(inventoryCheckedAt) };
+    return { ...identity, inventoryVerified: true, available: true, inventoryStatus: "available", inventoryDetectedAt: Number(inventoryDetectedAt), inventoryCheckedAt: Number(inventoryCheckedAt) };
   }
 
   globalThis.MellojoyProductIdentityUtils = Object.freeze({
+    INVENTORY_FRESHNESS_WINDOW_MS,
     isInventorySnapshotAfterDetection,
     buildBatchCartPayload,
     normalizeBatchText,
