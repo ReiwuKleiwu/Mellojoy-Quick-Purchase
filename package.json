@@ -39,6 +39,7 @@
     "test:service-worker-browser-restart": "node scripts/test-service-worker-browser-restart.mjs",
     "test:background-purchase-result-guards": "node scripts/test-background-purchase-result-guards.mjs",
     "test:content-cart-add-attempt-guard": "node scripts/test-content-cart-add-attempt-guard.mjs",
+    "test:cart-add-uncertainty-lock": "node scripts/test-cart-add-uncertainty-lock.mjs",
     "test:product-json-collection-alarm": "node scripts/test-product-json-collection-alarm.mjs",
     "test:polling-http-cache": "node scripts/test-polling-http-cache.mjs",
     "test:full-catalog-checkout": "node scripts/test-full-catalog-checkout-simulation.mjs",
