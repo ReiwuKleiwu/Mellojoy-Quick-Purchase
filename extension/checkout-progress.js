@@ -236,12 +236,6 @@
       checkoutObserverTextReadMs,
       checkoutObserverInspectElapsedMs: Math.max(0, performance.now() - inspectStartedAt)
     });
-    if (isCheckoutRoute() && checkoutStructureSignature !== lastCheckoutStructureSignature &&
-        checkoutStructureEventCount < MAX_CHECKOUT_STRUCTURE_EVENTS) {
-      lastCheckoutStructureSignature = checkoutStructureSignature;
-      checkoutStructureEventCount += 1;
-      sendProgress("checkout-diagnostics", "", "", withObserverMetrics());
-    }
     const errorCode = detectCheckoutError(pageText);
     if (errorCode) {
       sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, withObserverMetrics());
@@ -256,6 +250,12 @@
         checkoutUiReadinessReason: readiness.reason
       });
       checkoutArrivalSent = true;
+    }
+    if (isCheckoutRoute() && checkoutStructureSignature !== lastCheckoutStructureSignature &&
+        checkoutStructureEventCount < MAX_CHECKOUT_STRUCTURE_EVENTS) {
+      lastCheckoutStructureSignature = checkoutStructureSignature;
+      checkoutStructureEventCount += 1;
+      sendProgress("checkout-diagnostics", "", "", withObserverMetrics());
     }
     if (indicator) {
       if (checkoutReadySent) checkoutReadySent = false;
