@@ -104,11 +104,6 @@ cache.rememberResponse(weakEtagUrl, response({ etag: 'W/"weak-v1"' }));
 assert.equal(cache.isSameStrongEtag(weakEtagUrl, response({ etag: 'W/"weak-v1"' })), false,
   "保存済みETagがweakの場合も再解析する");
 
-const homepagePollStart = content.indexOf("async function pollOfficialPage()");
-const collectionPollStart = content.indexOf("async function pollComparisonCollection()");
-const collectionPollEnd = content.indexOf('chrome.storage.local.get(["enabled"', collectionPollStart);
-const homepagePollSource = content.slice(homepagePollStart, collectionPollStart);
-const collectionPollSource = content.slice(collectionPollStart, collectionPollEnd);
 for (const [label, source] of [["homepage", homepagePollSource], ["collection", collectionPollSource]]) {
   assert.ok(source.includes("pollingHttpCache.isSameStrongEtag") &&
     source.includes("Array.isArray(cachedItems)"),
