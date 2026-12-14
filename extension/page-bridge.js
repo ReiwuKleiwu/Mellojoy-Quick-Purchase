@@ -51,7 +51,9 @@
     const addNormalized = product => {
       if (!product) return;
       const old = products.get(product.handle);
-      if (!old || product.variants.length > old.variants.length) products.set(product.handle, product);
+      if (old) {
+        if (product.variants.length > old.variants.length) products.set(product.handle, product);
+      } else if (products.size < MAX_PRODUCTS) products.set(product.handle, product);
     };
     const add = raw => addNormalized(normalizeProduct(raw));
     try { add(window.ShopifyAnalytics?.meta?.product); } catch {}
@@ -72,6 +74,7 @@
       }
     };
     for (const script of scripts) {
+      if (products.size >= MAX_PRODUCTS) break;
       metrics.jsonScriptCount++;
       const raw = String(script.textContent || "");
       if (!raw) continue;
