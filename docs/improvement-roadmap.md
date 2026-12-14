@@ -50,7 +50,7 @@
 | P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | PR #318 main反映済み（commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`） | CSV一意ヘッダー、queue / navigation診断、Navigation trace相関キー、Checkout observer独立性をValidate / Chromium E2Eで確認。DOM検知gateは12:10で維持 |
 | P1 | 旧式の単品購入経路の安全停止 | PR #330 Squash Merge済み（main commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`） | `opening-product` 等の旧セッションはlegacy purchaseへ移行せず停止。新しい一括購入経路以外からCart操作しない。 |
 | P1 | カート追加POST結果不明のセッション横断ロック | PR #331 Squash Merge済み（main commit `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`） | POST前の永続試行記録、uncertain状態、SW/セッションをまたぐ再POST防止、明示的な手動照合を実装。遅延反映リスクを案内し、実機の手動解除判断はユーザーが行う。 |
-| P2 | Page Bridge JSON再解析の重複抑止・負荷計測 | 実装中（`perf/page-bridge-json-parse-cache-20261214`、PR CI待ち） | 同一script node・同一本文のparse cache、metrics-only通知、UTF-8対象サイズ・parse回数・cache hit・処理時間を追加。100 mutation stress test後にCI・差分監査。実機のCPU%改善は未検証。 |
+| P2 | Page Bridge JSON再解析の重複抑止・負荷計測 | PR #332 Draft（Validate / Chromium E2E / Package Extension / Windows E2E待ち） | 同一script node・同一本文のparse cache、metrics-only通知、UTF-8対象サイズ・parse回数・cache hit・処理時間を追加。100 mutation stress test後にCI・差分監査。実機のCPU%改善は未検証。 |
 | P2 | Cart Add POSTのredirect / response origin検証 | 未着手（次の候補） | `redirect: "error"` とresponse URLの公式origin検証を追加。想定外応答は成功扱いせず、POST結果不明として永続lockを維持。mockでredirect・origin mismatch・遅延応答を検証。 |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
