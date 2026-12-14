@@ -80,11 +80,11 @@ assert.ok(homepagePollStart >= 0 && collectionPollStart > homepagePollStart && c
 const homepagePollSource = content.slice(homepagePollStart, collectionPollStart);
 const collectionPollSource = content.slice(collectionPollStart, collectionPollEnd);
 for (const [label, source] of [["homepage", homepagePollSource], ["collection", collectionPollSource]]) {
-  assert.equal((source.match(/new TextEncoder\\(\\)\\.encode\\(html\\)\\.byteLength/g) || []).length, 1,
+  assert.equal((source.match(/new TextEncoder\(\)\.encode\(html\)\.byteLength/g) || []).length, 1,
     label + " HTML body byte length is encoded once per 200 response");
   assert.ok(source.includes("responseBytes: decodedResponseBytes"),
     label + " reuses the measured decoded body byte count in diagnostics");
 }
 assert.ok(collectionPollSource.includes("const cacheMetrics = pollingHttpCache.responseMetrics") &&
-  (collectionPollSource.match(/\\.\\.\\.cacheMetrics/g) || []).length >= 2,
+  (collectionPollSource.match(/\.\.\.cacheMetrics/g) || []).length >= 2,
   "collection poll reuses one validator metrics object for dispatch and performance logging");
