@@ -392,7 +392,7 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 トップページのPage Bridgeは、JSON scriptの追加・内容変更をMutationObserverで検知し、次の描画フレームで商品候補を収集する。検知速度を落とすためのpoll間隔延長やMutationObserverの一律debounceは行わない。
 
 - `pageStateJsonScriptCount`: metrics送信区間内で走査したJSON script数の累計（1回の収集上限60）。
-- `pageStateJsonScriptBytes`: metrics送信区間内で走査したJSON script本文のUTF-8サイズ合計（byte、同じscriptを複数回走査した場合は各回分を含む）。256KBを超えるscriptもサイズに含め、parseは行わない。
+- `pageStateJsonScriptBytes`: metrics送信区間内で走査したJSON script本文のUTF-8サイズ合計（byte、同じscriptを複数回走査した場合は各回分を含む）。262,144 UTF-8 bytes（256 KiB）を超えるscriptもサイズに含め、parseは行わない。
 - `pageStateJsonParsedScriptCount`: script内容が新規または変更され、JSON.parseを実行した回数（失敗を含む）。
 - `pageStateJsonParseCacheHits`: 同一script nodeの内容が前回と同一で、保存済みparse結果を再利用した回数。
 - `pageStateJsonOversizeScriptCount`: 256KB上限を超えてparseを省略したscript数。
