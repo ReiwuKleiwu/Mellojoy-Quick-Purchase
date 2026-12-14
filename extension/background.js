@@ -974,6 +974,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "CART_ADD_ATTEMPT_BEGIN") {
+    if (!sender.tab || !/^https:\/\/www\\.mellojoyjapan\\.com\//.test(sender.tab.url || "")) {
+      sendResponse({ ok: false, reason: "公式ショップの購入ページからの要求ではありません。" });
+      return false;
+    }
+    const task = purchaseQueue.enqueue(async () => {
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const stored = await chrome.storage.local.get(["purchaseSession", lockKey]);
+      const session = stored.purchaseSession;
+      if (!session || session.status !== "adding-to-cart" || session.mode !== "batch" ||
+          session.tabId !== sender.tab.id ||
+          String(session.sessionId || "") !== String(message.sessionId || "") ||
+          Number(session.startedAt) !== Number(message.sessionStartedAt)) {
+        return { ok: false, reason: "購入セッションが一致しないためPOSTを許可しません。" };
+      }
+      const record = globalThis.MellojoyCartAddUncertaintyUtils.createAttemptRecord({
+        attemptId: message.attemptId,
+        sessionId: message.sessionId,
+        sessionStartedAt: message.sessionStartedAt,
+        tabId: sender.tab.id,
+        candidates: message.candidates,
+        createdAt: Date.now()
+      });
+      if (!record) return { ok: false, reason: "カート追加試行の識別情報が不正です。" };
+      if (!globalThis.MellojoyCartAddUncertaintyUtils.canBegin(stored[lockKey], record)) {
+        return { ok: false, reason: "前回のカート追加結果が未確定です。公式カートを確認してから購入セッションを解除してください。" };
+      }
+      await chrome.storage.local.set({ [lockKey]: record });
+      return { ok: true, attemptId: record.attemptId };
+    });
+    task.then(sendResponse).catch(error => {
+      console.error("Mellojoy cart-add attempt lock failed", error);
+      sendResponse({ ok: false, reason: "カート追加の永続ロックを保存できなかったためPOSTを停止しました。" });
+    });
+    return true;
+  }
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.enqueue(async () => {
       const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
