@@ -103,6 +103,8 @@ assert.ok(performanceRows[0].includes("pageStateJsonScriptCount") &&
   performanceRows[0].includes("pageStateJsonOversizeScriptCount") &&
   performanceRows[0].includes("pageStateJsonParseMs"),
   "page bridgeのJSON対象サイズ・parse回数・cache hit・parse時間をCSVへ出力する");
+assert.ok(performanceRows[1].includes('"12345"') && performanceRows[1].includes('"0.25"'),
+  "Page BridgeのUTF-8 bytesとparse時間の実測値をCSV行へ出力する");
 assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
   performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
   performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
