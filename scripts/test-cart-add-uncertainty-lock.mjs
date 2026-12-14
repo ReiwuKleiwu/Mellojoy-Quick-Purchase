@@ -22,6 +22,20 @@ assert.ok(beginIndex >= 0 && postIndex > beginIndex,
   "Content Script must persist the global attempt lock before dispatching cart/add.js");
 assert.ok(contentSource.includes("addController?.abort()"),
   "manual cancellation must abort an in-flight cart POST");
+assert.ok(contentSource.includes('cache: "no-store", redirect: "error"'),
+  "Cart Add POST must reject HTTP redirects at fetch level");
+const responseFetchIndex = contentSource.indexOf('await fetch(shopifyAjaxPath("cart/add.js")');
+const responseOriginIndex = contentSource.indexOf('new URL(response.url)', responseFetchIndex);
+const responseJsonIndex = contentSource.indexOf('result = await response.json()', responseFetchIndex);
+const uncertainHandlerIndex = contentSource.indexOf('type: "CART_ADD_ATTEMPT_UNCERTAIN"', responseFetchIndex);
+assert.ok(responseFetchIndex >= 0 && responseOriginIndex > responseFetchIndex &&
+  responseJsonIndex > responseOriginIndex && uncertainHandlerIndex > responseFetchIndex,
+  "response URL/origin validation must precede JSON acceptance, and failures must enter the uncertain-lock path");
+assert.ok(contentSource.includes("response.redirected") &&
+  contentSource.includes('!== "https://www.mellojoyjapan.com"') &&
+  contentSource.includes("カート追加応答JSONを解析できませんでした") &&
+  contentSource.includes("カート追加応答の形式が不正です"),
+  "redirected, cross-origin, malformed JSON, and malformed payload responses must fail closed");
 const lockReplyIndex = contentSource.indexOf("if (!lockResult?.ok)");
 const postGenerationCheckIndex = contentSource.indexOf("assertPurchaseGeneration();", lockReplyIndex);
 assert.ok(lockReplyIndex >= 0 && postGenerationCheckIndex > lockReplyIndex && postGenerationCheckIndex < postIndex,
