@@ -507,6 +507,14 @@ assert.ok(preflightScript.includes("MellojoyPurchaseNetwork.linkAbortController(
 assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetworkUtils.includes("addEventListener"), "購入通信ユーティリティが親AbortSignalのlistenerを解除できること");
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
+assert.ok(pageBridge.includes("new WeakMap()") && pageBridge.includes("cached.raw === raw") &&
+  pageBridge.includes("jsonScriptParseMs") && pageBridge.includes('type: "metrics"') &&
+  contentScript.includes("isMetricsOnly") && contentScript.includes("isSnapshot && items.length"),
+  "Page Bridgeは同一JSONのparse・商品抽出を再利用し、metrics-only通知で候補を再dispatchしないこと");
+assert.ok(popupExportUtils.includes('"pageStateJsonScriptBytes"') &&
+  popupExportUtils.includes('"pageStateJsonParseCacheHits"') &&
+  popupExportUtils.includes('"pageStateJsonParseMs"'),
+  "Page Bridgeのサイズ・cache hit・parse時間をPerformance CSVへ出力すること");
 assert.ok(preflightScript.includes("pageStateToJsonStartMs") && preflightScript.includes("detectionToJsonStartMs") && detectionDispatchUtils.includes("domMutationToScanMs"), "DOM検知とページ状態からJSON開始までを計測すること");
 assert.ok(pageStateUtils.includes('state: "unknown"') && pageStateUtils.includes("variantId: null"), "ページ状態データを在庫・variant IDの購入根拠にしないこと");
 const popupIds = [...popupHtml.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
