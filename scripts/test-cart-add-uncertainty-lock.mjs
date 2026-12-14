@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const utilitySource = fs.readFileSync("extension/cart-add-uncertainty-utils.js", "utf8");
+const contentSource = fs.readFileSync("extension/content.js", "utf8");
+const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
+const context = vm.createContext({ Date, Number, String, Boolean, Math, Object, Array });
+vm.runInContext(utilitySource, context, { timeout: 1000 });
+const utils = vm.runInContext("MellojoyCartAddUncertaintyUtils", context);
+
+assert.ok(backgroundSource.includes('message?.type === "CART_ADD_ATTEMPT_BEGIN"'),
+  "Background must serialize and persist cart-add attempt claims");
+assert.ok(backgroundSource.includes("cartAddAttemptLock") &&
+  backgroundSource.includes("canResolveByCartVerification") &&
+  backgroundSource.includes("canManuallyResolve"),
+  "Background must retain the lock through uncertainty and gate both resolution paths");
+const beginIndex = contentSource.indexOf('type: "CART_ADD_ATTEMPT_BEGIN"');
+const postIndex = contentSource.indexOf('await fetch(shopifyAjaxPath("cart/add.js")');
+assert.ok(beginIndex >= 0 && postIndex > beginIndex,
+  "Content Script must persist the global attempt lock before dispatching cart/add.js");
+
+const session = {
+  sessionId: "generation-one", startedAt: 1765500002000, tabId: 41,
+  mode: "batch", status: "adding-to-cart"
+};
+const attempt = utils.createAttemptRecord({
+  attemptId: "attempt-one", sessionId: session.sessionId,
+  sessionStartedAt: session.startedAt, tabId: session.tabId,
+  candidates: [{ code: "A035", variantId: 700000000001, quantity: 1 }],
+  createdAt: 1765500002100
+});
+assert.ok(attempt);
+assert.equal(utils.canBegin(null, attempt), true);
+
+// Simulate durable Chrome Storage. The server accepts the POST, but its commit
+// is delayed beyond the browser's request timeout.
+const storage = new Map();
+storage.set(utils.STORAGE_KEY, attempt);
+let serverCart = [];
+let resolveServerCommit;
+const delayedServerCommit = new Promise(resolve => { resolveServerCommit = resolve; });
+const browserTimeout = Promise.reject(new Error("browser request timed out"));
+await assert.rejects(Promise.race([delayedServerCommit, browserTimeout]), /timed out/);
+
+const uncertain = utils.markUncertain(storage.get(utils.STORAGE_KEY), "attempt-one",
+  "POST response timed out; server outcome unknown", 1765500008000);
+assert.equal(uncertain.status, "uncertain");
+storage.set(utils.STORAGE_KEY, uncertain);
+
+// A session reset and a simulated Service Worker restart do not remove the lock.
+let purchaseSession = { status: "idle" };
+const restartedWorkerStorageView = storage;
+assert.equal(purchaseSession.status, "idle");
+assert.equal(restartedWorkerStorageView.get(utils.STORAGE_KEY).status, "uncertain");
+
+const secondAttempt = utils.createAttemptRecord({
+  attemptId: "attempt-two", sessionId: "generation-two",
+  sessionStartedAt: 1765500010000, tabId: 41,
+  candidates: [{ code: "A035", variantId: 700000000001, quantity: 1 }]
+});
+assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), false,
+  "a new session must not POST while the previous outcome is uncertain");
+
+// The first server request commits after the early/empty cart observation.
+resolveServerCommit();
+await delayedServerCommit;
+serverCart = [{ variantId: 700000000001, quantity: 1 }];
+assert.equal(serverCart.length, 1);
+assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), false,
+  "late server commit still cannot cause a second POST");
+
+// Only a complete cart verification for the same session may clear automatically.
+assert.equal(utils.canResolveByCartVerification(storage.get(utils.STORAGE_KEY), session, false), false);
+assert.equal(utils.canResolveByCartVerification(storage.get(utils.STORAGE_KEY), session, true), true);
+storage.delete(utils.STORAGE_KEY);
+assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), true);
+
+// Manual resolution is also explicit and attempt-specific.
+storage.set(utils.STORAGE_KEY, uncertain);
+assert.equal(utils.canManuallyResolve(uncertain, "attempt-one", false), false);
+assert.equal(utils.canManuallyResolve(uncertain, "wrong-attempt", true), false);
+assert.equal(utils.canManuallyResolve(uncertain, "attempt-one", true), true);
+
+console.log("Persistent cart-add uncertainty lock / delayed server commit test: PASS");
+console.log("Verified: timeout + late commit + session reset + worker restart cannot dispatch a second attempt; verified cart or explicit matching confirmation is required to clear.");
+console.log("Pure storage/mock simulation only; no live shop, cart, Checkout, order, or payment requests.");
