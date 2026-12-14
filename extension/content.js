@@ -885,7 +885,8 @@
         if (key === "purchaseSession") {
           purchaseSessionChanged = true;
           if (changes[key].newValue?.status === "checking-cart") preArmCheckoutButton();
-        } else if (key !== "prioritySlots") monitorConfigurationChanged = true;
+        } else if (key === "prioritySlots") pumpProductJsonSnapshotQueue();
+        else monitorConfigurationChanged = true;
       }
     }
     // 購入中のセッション進行更新は監視世代の変更ではない。
