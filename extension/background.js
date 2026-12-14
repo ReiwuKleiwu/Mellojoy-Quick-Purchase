@@ -1031,6 +1031,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "CART_ADD_ATTEMPT_UNCERTAIN") {
+    const task = purchaseQueue.enqueue(async () => {
+      const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+      const key = utils.STORAGE_KEY;
+      const stored = await chrome.storage.local.get(["purchaseSession", key]);
+      const lock = stored[key];
+      if (!sender.tab || sender.tab.id !== Number(lock?.tabId) ||
+          !utils.matchesSession(lock, stored.purchaseSession)) return { ok: false };
+      const uncertain = utils.markUncertain(lock, message.attemptId,
+        message.reason || "カート追加POSTの応答を確認できませんでした。", Date.now());
+      if (!uncertain) return { ok: false };
+      await chrome.storage.local.set({ [key]: uncertain });
+      return { ok: true };
+    });
+    task.then(sendResponse).catch(error => {
+      console.error("Mellojoy uncertain cart-add result persistence failed", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.enqueue(async () => {
       const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
