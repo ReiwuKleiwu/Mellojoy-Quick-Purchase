@@ -48,6 +48,10 @@
 | P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
 | P1 | GitHub Actions PR・main統合確認 | PR #310 / #312 / #316 / #317 / #318 main反映。v0.1.11 release main SHA `9334659971eefd591760198c84fd7647fa201894`、拡張機能v0.1.10 | PR #318 / #320 main反映済み。PR #318 main Run #49099274694 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099274745 success。PR #320はdocs-onlyでValidate / Chromium E2E success。main Run #49099715177 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099715162 success。重複PR #314/#281/#274/#258をクローズし、残る機能PRは#257/#259/#260 |
 | P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | PR #318 main反映済み（commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`） | CSV一意ヘッダー、queue / navigation診断、Navigation trace相関キー、Checkout observer独立性をValidate / Chromium E2Eで確認。DOM検知gateは12:10で維持 |
+| P1 | 旧式の単品購入経路の安全停止 | PR #330 Squash Merge済み（main commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`） | `opening-product` 等の旧セッションはlegacy purchaseへ移行せず停止。新しい一括購入経路以外からCart操作しない。 |
+| P1 | カート追加POST結果不明のセッション横断ロック | PR #331 Squash Merge済み（main commit `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`） | POST前の永続試行記録、uncertain状態、SW/セッションをまたぐ再POST防止、明示的な手動照合を実装。遅延反映リスクを案内し、実機の手動解除判断はユーザーが行う。 |
+| P2 | Page Bridge JSON再解析の重複抑止・負荷計測 | 実装中（`perf/page-bridge-json-parse-cache-20261214`、PR CI待ち） | 同一script node・同一本文のparse cache、metrics-only通知、UTF-8対象サイズ・parse回数・cache hit・処理時間を追加。100 mutation stress test後にCI・差分監査。実機のCPU%改善は未検証。 |
+| P2 | Cart Add POSTのredirect / response origin検証 | 未着手（次の候補） | `redirect: "error"` とresponse URLの公式origin検証を追加。想定外応答は成功扱いせず、POST結果不明として永続lockを維持。mockでredirect・origin mismatch・遅延応答を検証。 |
 | P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
 | P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
 | P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
@@ -347,6 +351,26 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] Chrome拡張から信頼できるCPU使用率%は取得できないため、DOM collect / JSON parse / snapshot build / Storage / inspectの処理時間をmain-thread work costの代理指標として計測する（CPU%とは区別）。
 - [x] 現行の1秒監視＋MutationObserver方針を基準にし、サイト負荷を増やす無条件な高頻度化をしない。
 - [ ] 実利用ログのp50/p95・失敗率・検知遅延を比較し、速度と安定性の両方が改善した場合だけ最適化を採用する。
+
+### P2-4. MAIN world Page Bridge JSON解析の重複抑止・負荷計測
+
+目的は商品検知の速度を落とさず、同じJSON scriptの再parseと重複した商品snapshot処理を減らすこと。監視間隔の延長やMutationObserverの一律debounceで検知を遅らせない。
+
+- [x] JSON script DOM nodeごとにWeakMap cacheを持ち、本文が同一なら保存済みparse結果を再利用、本文が変化した場合だけ再parseする。
+- [x] 収集対象script数・UTF-8本文サイズ・JSON.parse実行回数・parse cache hit・256KB超過script数・parse時間・extract処理時間を計測する。
+- [x] snapshot内容が変わらない場合はmetrics-only messageを最大1秒間隔で送信し、Content Scriptから候補の再dispatchを行わない。
+- [x] 既存のJSON script追加・内容変更検知、商品上限40件・Variant上限100件・script上限60件・1script 256KB上限を維持する。
+- [x] 同一JSON・変更JSON・新規script・無関係DOM mutation・256KB超過・100回mutation stress testを追加（作業branch）。
+- [ ] PR CI（Validate / Chromium E2E / Package Extension）とWindows Chrome for Testing E2Eを確認する。
+- [ ] 実PCの通常版Chromeで新しいCSV列を確認し、cache hit / parse count / bytes / parseMs / 検知遅延を採取する。実機計測前にCPU%や本番速度改善を断定しない。
+
+### P2-5. Cart Add POSTのredirect・応答origin検証
+
+- [ ] `/cart/add.js` POSTのfetchでredirectを拒否する。
+- [ ] 応答URLをURLとして解析し、公式ストアと同一originであることを確認する。URL parse失敗・別origin・redirect・不正応答を成功扱いしない。
+- [ ] POSTが送信された後のredirect拒否・応答origin mismatchは、サーバー側処理の有無を断定できないため、P1-2の永続uncertain lockを維持し、自動再送しない。
+- [ ] redirect / cross-origin response / malformed response / normal same-origin responseをmockで検証し、成功時のcart read-backと既存一括追加動作を維持する。
+- [ ] Validate / Chromium E2E / Package Extension / Windows Chrome for Testing E2Eを確認する。実ショップのCart / Checkoutへはテスト通信しない。
 
 ## 6. 機能領域別の継続要件
 
