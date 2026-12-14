@@ -461,8 +461,9 @@ const legacyProductPage = await detect({
   purchaseSession: { status: "opening-product", code: "Z078-3", tabId: 7 },
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: true, variantName: "もちもちもち" }]
 });
-assert.equal(legacyProductPage.state.purchaseSession.status, "adding-to-cart", "旧バージョンから引き継いだ単品セッションは継続する");
-assert.equal(legacyProductPage.tabMessages[0]?.message.type, "START_PURCHASE", "旧単品セッションは従来の購入処理へ引き継ぐ");
+assert.equal(legacyProductPage.state.purchaseSession.status, "stopped", "旧バージョンから引き継いだ単品セッションは安全停止する");
+assert.match(legacyProductPage.state.purchaseSession.reason, /旧バージョン.*単品購入セッション/);
+assert.equal(legacyProductPage.tabMessages.length, 0, "旧DOM単品購入メッセージを送信しない");
 
 
 const wrongProductPage = await detect({

@@ -25,21 +25,11 @@
       return seen.length >= 5 && wantedNames.some(wanted =>
         seen.includes(wanted) || wanted.includes(seen));
     };
-    if (!detectionOnlyMode && purchaseSession.status === "opening-product" &&
+    // 旧バージョンのopening-productセッションは、厳格なProduct JSON /
+    // Variant ID preflightを通らない旧DOM購入経路へ引き継がず、安全停止する。
+    if (purchaseSession.status === "opening-product" &&
         purchaseSession.tabId === senderTabId) {
-      const candidate = candidates.find(item => item.code === purchaseSession.code);
-      if (!candidate || candidate.status === "コード不一致") return { kind: "none" };
-      const productPage = items.find(item => item.isProductPage && matchesCandidate(item, candidate));
-      if (!productPage) return { kind: "none" };
-      return {
-        kind: "legacy-start", productPage,
-        readyCandidate: {
-          ...candidate,
-          parentCode: parentOf(candidate),
-          registeredProductUrl: String(candidate.productUrl || candidate.registeredProductUrl || candidate.url || ""),
-          variantName: candidate.variantName || productPage.variantName || ""
-        }
-      };
+      return { kind: "legacy-stop" };
     }
     if (purchaseSession.status !== "idle") return { kind: "none" };
     const selectedCodes = prioritySlots

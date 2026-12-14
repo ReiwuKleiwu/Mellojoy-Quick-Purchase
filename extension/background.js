@@ -541,7 +541,24 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     senderTabId: sender.tab.id
   });
 
-  if (decision.kind === "legacy-start") {
+  if (decision.kind === "legacy-stop") {
+    const stoppedAt = Date.now();
+    const stopped = await purchaseSessionStore.update(current => ({
+      ...current,
+      status: "stopped",
+      reason: "旧バージョンの単品購入セッションを検出したため、安全確認未実施の購入操作を停止しました。新しい監視セッションから再開してください。",
+      updatedAt: stoppedAt
+    }), {
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession),
+      expectedTabId: sender.tab.id,
+      expectedStatuses: ["opening-product"],
+      extraState: { status: "旧単品セッションを安全停止" }
+    });
+    if (stopped.ok) {
+      addCommunicationLog({ direction: "停止", message: "旧式単品購入セッションを安全停止（新しい一括購入経路への移行が必要）" }).catch(() => {});
+      await notify("旧単品購入セッションを停止しました", "安全確認を通らない旧式の購入操作は実行しません。画面とカートを確認し、新しい監視セッションから再開してください。");
+    }
+  } else if (decision.kind === "legacy-start") {
     const productPage = decision.productPage;
     const readyCandidate = decision.readyCandidate;
     const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
