@@ -24,7 +24,6 @@
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   const {
     buildBatchCartPayload,
-    INVENTORY_FRESHNESS_WINDOW_MS,
     normalizeBatchText,
     extractOfficialProductIdentity,
     resolveProductVariant,
@@ -634,7 +633,7 @@
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
         assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
         purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
-        INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
+        MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
         shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
         buildVariantFailureDiagnostic, buildRejectedCandidateRecord, selectPriorityCandidates
@@ -813,11 +812,9 @@
       const handles = new Set(candidates.map(candidate =>
         parseOfficialProductHandle(candidate?.url, "https://www.mellojoyjapan.com")
       ).filter(Boolean));
-      invalidateMonitorRequests({
-        preserveFreshProductJson: true,
-        preserveInFlightProductJsonHandles: handles,
-        purchaseSession: { sessionId: message.sessionId, startedAt: message.sessionStartedAt }
-      });
+      // 在庫変化を検知した商品は、先読みcache / 進行中GETを再利用せず最新JSONを取得する。
+      // 先読み自体は通常監視中に継続し、購入開始時に旧世代通信を中断する。
+      invalidateMonitorRequests();
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
