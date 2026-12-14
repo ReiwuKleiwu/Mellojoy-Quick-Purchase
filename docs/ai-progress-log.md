@@ -1773,3 +1773,9 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 初回attemptはChromium dependency install時に `packages.microsoft.com` がHTTP 403を返し、テスト開始前に失敗。失敗したChromium E2E jobだけをrerunし、attempt 2でsuccess。
 - Windows Chrome for Testing E2Eは未実行。workflow `.github/workflows/github-hosted-windows-chrome-e2e.yml` は `workflow_dispatch` またはmain pushでのみ起動し、pull_requestでは起動しない。workflow dispatch用のGitHub actionは利用できないため、main push前のWindows確認は保留。
 - PR #332はDraft / Open / 未マージ。実機CPU%・実販売サイトの検知遅延改善は未検証。Catalog・images・Variant IDs・purchase settingsは変更なし。実ショップCart / Checkout / order / payment通信なし。
+
+
+### PR #332 latest documentation-head CI（2026-12-14）
+- handoff / roadmap / PR本文のCI状況同期後、最新PR Run #3401（head `a1f771c9dc89ba9e29338b4e986ad6a7494030f0`）のValidate / Chromium E2E / Package Extensionもすべてsuccess。Official Product JSON auditは対象PR以外のworkflow条件によりskip。
+- このheadの追加変更は共有文書とPR本文の同期のみ。コード実装はRun #3394 attempt 2で検証したcode head `05ff52bd7912b5bac968a04b055a1129301f8d13`と同一。
+- PR #332はDraft / Open / mergeable。Windows Chrome for Testing E2Eはworkflow_dispatchまたはmain push待ちで、未実行。マージは行っていない。
