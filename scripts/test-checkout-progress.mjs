@@ -38,6 +38,9 @@ class FakeMutationObserver {
     assert.equal(options.childList, true);
     assert.equal(options.subtree, true);
     assert.equal(options.characterData, true);
+    assert.equal(options.attributes, true, "フォーム可視状態・iframe src等の属性変化も追跡する");
+    assert.ok(options.attributeFilter.includes("hidden") && options.attributeFilter.includes("aria-hidden") &&
+      options.attributeFilter.includes("style") && options.attributeFilter.includes("src"));
   }
 }
 const context = {
