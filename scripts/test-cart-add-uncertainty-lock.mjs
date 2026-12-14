@@ -33,6 +33,15 @@ const attempt = utils.createAttemptRecord({
 });
 assert.ok(attempt);
 assert.equal(utils.canBegin(null, attempt), true);
+const legacySessionAttempt = utils.createAttemptRecord({
+  attemptId: "attempt-legacy-session", sessionId: "",
+  sessionStartedAt: 1765500002500, tabId: 42,
+  candidates: [{ code: "A035", variantId: 700000000001, quantity: 1 }]
+});
+assert.ok(legacySessionAttempt, "start time + tab ID must support older sessions without sessionId");
+assert.equal(utils.matchesSession(legacySessionAttempt, {
+  sessionId: "", startedAt: 1765500002500, tabId: 42
+}), true);
 
 // Simulate durable Chrome Storage. The server accepts the POST, but its commit
 // is delayed beyond the browser's request timeout.
