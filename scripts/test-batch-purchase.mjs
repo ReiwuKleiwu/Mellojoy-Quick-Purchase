@@ -112,8 +112,10 @@ const z078CorrectId = resolveProductVariant(z078Candidate, z078Product, 50368876
 assert.equal(z078CorrectId.status, "matched", "親コード・一意なVariant子コード・正しいVariant IDが一致すれば商品名の表記揺れを補完できる");
 assert.equal(z078CorrectId.variantId, 50368876839152, "Z078-2のVariant IDを選び、在庫ありのZ078-3を誤選択しない");
 assert.ok(z078CorrectId.matchedFields.includes("variantCodeObservedMatch"), "Variant子コードによる照合根拠を記録する");
+const z078InventoryCheckedAt = Date.now();
 const z078Purchasable = resolvePurchasableProductVariantWithLearnedId(
-  z078Candidate, z078Product, 50368876839152, null, z078Product.handle, Date.now()
+  z078Candidate, z078Product, 50368876839152, null, z078Product.handle,
+  z078InventoryCheckedAt, z078InventoryCheckedAt - 1, z078InventoryCheckedAt
 );
 assert.equal(z078Purchasable.reasonCode, "variant-sold-out",
   "正しいZ078-2 Variantが在庫切れなら、商品同定に成功しても購入処理は停止する");
