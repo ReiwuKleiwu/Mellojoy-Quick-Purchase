@@ -99,8 +99,10 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(backgroundMonitorOwnershipUtilsSource, context, { filename: path });
       } else if (path === "purchase-session-queue-utils.js") {
         vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: path });
-      } else       if (path === "performance-log-utils.js") {
+      } else if (path === "performance-log-utils.js") {
         vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
+      } else if (path === "daily-metric-reset-utils.js") {
+        vm.runInNewContext(dailyMetricResetUtilsSource, context, { filename: path });
       } else if (path === "product-json-snapshot-utils.js") {
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
       } else if (path === "discovery-utils.js") {
