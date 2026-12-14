@@ -426,6 +426,10 @@ assert.ok(preflightScript.includes("const productRequests = new Map()"), "同じ
 assert.ok(preflightScript.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
 assert.ok(preflightScript.includes("loadProductJson(handle, code, inventoryDetectedAt)") &&
   preflightScript.includes("requestStartedWallAt < Number(inventoryDetectedAt)"), "在庫検知後に開始した最新Product JSON取得を購入判断の必須条件にする");
+assert.ok(preflightScript.includes("MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {") &&
+  preflightScript.includes('chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot })') &&
+  !preflightScript.includes('await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"'),
+  "購入判断に使った同一Product JSONを追加通信・保存待ちなしで監査Snapshotへ渡す");
 assert.ok(!preflightScript.includes("recentProductJsonByHandle.get(handle)") &&
   !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)"), "購入判断で先読みcache・検知前in-flightを再利用しない");
 assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount"), "先読み再利用・handoff件数は購入判断では0として記録可能にする");
