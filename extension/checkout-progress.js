@@ -69,16 +69,28 @@
   }
   function checkoutUiReadiness(pageText = null) {
     const fields = [...document.querySelectorAll(
-      'form[action*="/checkouts"], input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
+      'input[type="email"], input[autocomplete="email"], input[name*="email"], input[name*="address"]'
     )];
-    if (fields.some(element => checkoutElementVisible(element))) {
-      return { ready: true, reason: "visible-checkout-field" };
+    const forms = [...document.querySelectorAll('form[action*="/checkouts"]')];
+    const iframes = [...document.querySelectorAll("iframe")];
+    const visibleFieldCount = fields.filter(checkoutElementVisible).length;
+    const visibleFormCount = forms.filter(checkoutElementVisible).length;
+    const structureDiagnostics = {
+      checkoutFormCount: forms.length,
+      checkoutVisibleFormCount: visibleFormCount,
+      checkoutFieldCount: fields.length,
+      checkoutVisibleFieldCount: visibleFieldCount,
+      checkoutIframeCount: iframes.length,
+      checkoutBodyPresent: Boolean(document.body)
+    };
+    if (visibleFieldCount > 0 || visibleFormCount > 0) {
+      return { ready: true, reason: "visible-checkout-field", structureDiagnostics };
     }
     const text = String(pageText ?? document.body?.innerText ?? "").normalize("NFKC").slice(0, 12000);
     if (/連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text)) {
-      return { ready: true, reason: "checkout-body-text" };
+      return { ready: true, reason: "checkout-body-text", structureDiagnostics };
     }
-    return { ready: false, reason: "not-ready" };
+    return { ready: false, reason: "not-ready", structureDiagnostics };
   }
 
   function checkoutElementVisible(element) {
@@ -102,6 +114,9 @@
   let checkoutArrivalSent = false;
   let checkoutReadySent = false;
   let lastProgressSignature = "";
+  let lastCheckoutStructureSignature = "";
+  let checkoutStructureEventCount = 0;
+  const MAX_CHECKOUT_STRUCTURE_EVENTS = 16;
   // Keep cumulative, content-free observer costs and attach snapshots only to state transitions.
   let checkoutObserverCallbackCount = 0;
   let checkoutObserverRecordCount = 0;
@@ -110,6 +125,8 @@
   let checkoutObserverTextReadMs = 0;
   let automaticOrderOutcomeSent = false;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
+  const isOrderOutcomeRoute = () => /\/thank[_-]?you(?:\/|$)/.test(location.pathname) ||
+    /\/orders\/[^/]+/.test(location.pathname);
   let purchaseSessionSnapshot = null;
   try {
     const rawSessionIdentity = sessionStorage.getItem("mellojoyPurchaseSessionIdentity");
@@ -123,7 +140,7 @@
   let progressEventSequence = 0;
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
-      diagnostics.accessChallengeIndicator || ""].join("|");
+      diagnostics.accessChallengeIndicator || "", diagnostics.checkoutStructureSignature || ""].join("|");
     if (lastProgressSignature === signature) return progressSendQueue;
     lastProgressSignature = signature;
     const message = {
@@ -162,6 +179,9 @@
   };
   const inspect = () => {
     if (!document.body) return;
+    // Checkout準備完了後は、注文結果ページへ遷移するまで本文全文の再走査を止める。
+    // MutationObserver自体は残し、同一document内の公式注文結果ルート遷移だけを拾う。
+    if (checkoutReadySent && !isOrderOutcomeRoute()) return;
     const inspectStartedAt = performance.now();
     checkoutObserverInspectCount += 1;
     const textReadStartedAt = performance.now();
@@ -196,7 +216,17 @@
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
     const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
     const queueDiagnostics = extractCheckoutQueueDiagnostics(pageText);
-    const diagnostics = { ...queueDiagnostics, ...extractCheckoutNavigationTiming(), ...checkoutLifecycle.snapshot(), checkoutUiBlockingReason: readiness.ready ? "ready" : (indicator ? "queue-indicator" : (queueDiagnostics.accessChallengeIndicator ? "access-challenge" : "checkout-ui-not-ready")) };
+    const structure = readiness.structureDiagnostics || {};
+    const checkoutStructureSignature = [
+      structure.checkoutFormCount, structure.checkoutVisibleFormCount,
+      structure.checkoutFieldCount, structure.checkoutVisibleFieldCount,
+      structure.checkoutIframeCount, structure.checkoutBodyPresent ? 1 : 0
+    ].join(":");
+    const diagnostics = {
+      ...queueDiagnostics, ...extractCheckoutNavigationTiming(), ...checkoutLifecycle.snapshot(),
+      ...structure, checkoutStructureSignature,
+      checkoutUiBlockingReason: readiness.ready ? "ready" : (indicator ? "queue-indicator" : (queueDiagnostics.accessChallengeIndicator ? "access-challenge" : "checkout-ui-not-ready"))
+    };
     const withObserverMetrics = () => ({
       ...diagnostics,
       ...checkoutLifecycle.snapshot(),
@@ -206,6 +236,12 @@
       checkoutObserverTextReadMs,
       checkoutObserverInspectElapsedMs: Math.max(0, performance.now() - inspectStartedAt)
     });
+    if (isCheckoutRoute() && checkoutStructureSignature !== lastCheckoutStructureSignature &&
+        checkoutStructureEventCount < MAX_CHECKOUT_STRUCTURE_EVENTS) {
+      lastCheckoutStructureSignature = checkoutStructureSignature;
+      checkoutStructureEventCount += 1;
+      sendProgress("checkout-diagnostics", "", "", withObserverMetrics());
+    }
     const errorCode = detectCheckoutError(pageText);
     if (errorCode) {
       sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, withObserverMetrics());
