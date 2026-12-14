@@ -1061,3 +1061,11 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 商品識別・Variant ID厳格照合・在庫鮮度5秒・Cart全体検証・二重POST防止・11:55〜12:10監視窓・注文確定/決済を自動化しない境界を維持する。
 
 - 先読み待ち時間は `productJsonPrefetchQueueWaitMs`、Background保存待ちは既存 `productJsonSnapshotQueueWaitMs` として別列に保持し、同じCSV列へ異なる工程値を混在させない。
+
+
+### 2026-12-14 — P2 200応答のDOM解析省略（strong ETag限定）
+- 同じURLについて、前回保存済みstrong ETagと今回の200応答ETagが完全一致し、かつ前回の解析済み商品itemsがメモリに存在する場合のみ、DOMParserとcollectを省略する。
+- weak ETag、ETagなし、ETag不一致、キャッシュitems欠落では必ず従来どおりDOMParser / collectを実行する。Last-Modified単独では省略しない。
+- HTML bodyは従来どおり読み取り、decoded body bytesを計測する。HTTP request、本文転送、1秒周期、トップページ / 商品一覧の両監視、MutationObserver、検知dispatch、Product JSON先読み・購入判定は変更しない。
+- 省略時は保存済みitemsで通常の検知dispatchを継続し、parseMs / collectMsは0、unchangedRepresentation=trueを記録。200応答ごとにETagキャッシュを更新する。
+- 実機でのstrong ETag一致率・parse/collect時間・検知漏れの有無は次回許可された監視窓で確認する。mock/offlineテストではstrong/weak/changed/missing ETagを検証し、実サイト・Cart・注文・決済通信は行わない。

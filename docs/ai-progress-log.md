@@ -1809,4 +1809,11 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Code review found redundant UTF-8 body-size encoding on every HTTP 200: homepage encoded the same HTML twice; collection encoded it four times across dispatch and diagnostic metrics.
 - P2 branch consolidates this to one `TextEncoder` body-size measurement per successful 200 response and reuses the value / validator metrics. This reduces repeated CPU work and temporary allocations only; it does not change request count or transferred bytes.
 - Monitoring cadence (1 second), both page sources, MutationObserver, detection dispatch, Product JSON, purchase preflight, cart / Checkout behavior remain unchanged. No live-site, cart, order-submit, or payment request is used.
-- Offline regression test, Validate, Chromium E2E, and Package Extension all passed in PR Run #3437 (`49223631573`); final diff review completed. PR #335 is ready for Squash Merge. Real traffic benefit remains pending measurement in the next permitted monitoring window.
+- Offline regression test, Validate, Chromium E2E, and Package Extension all passed in PR Run #3437 (`49223631573`); final diff review completed. PR #335 was Squash Merged into main as `43c52e1653b30186173d4502afeae64ac030d76c`; main Validate / Chromium E2E / Package Extension and Windows Chrome for Testing E2E all passed. Real traffic benefit remains pending measurement in the next permitted monitoring window.
+
+
+## 2026-12-14 — P2 strong ETag一致時のDOM解析省略（実装中）
+- 200応答でも前回保存済みstrong ETagと完全一致し、同じURLの解析済みitemsがメモリに残る場合のみDOMParser / collectを省略する実装を追加。
+- weak ETag、ETagなし・不一致、itemsキャッシュなしは従来どおり解析する。Last-Modifiedだけでは省略しない。
+- HTML本文は読み取り、decoded body bytes計測と通常の検知dispatchは維持。両ページの1秒監視、Product JSON、購入判定は変更しない。
+- 回帰テスト・Validate / Chromium E2E / Package ExtensionはPR CIで確認する。実サイトのETag一致率・parse/collect短縮・検知漏れ確認は次回許可監視窓まで保留。実注文・決済リクエストなし。

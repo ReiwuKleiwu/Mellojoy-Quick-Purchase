@@ -71,20 +71,20 @@ assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");
 assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完了をHTML監視が待たない");
 
-assert.ok(source.includes("const collectMetrics = {};\n        const items = collect(parsed, location.href, collectMetrics);"),
+assert.ok(source.includes("const collectMetrics = {};") && source.includes("items = collect(parsed, location.href, collectMetrics);"),
   "トップページHTML収集でカードキャッシュ計測を有効にする");
-assert.ok(source.includes("source: \"poll-html\", status: response.status, fetchMs, parseMs, collectMs,\n          ...collectMetrics,"),
+assert.ok(source.includes("source: \"poll-html\", status: response.status, fetchMs, parseMs, collectMs,\n          unchangedRepresentation, ...collectMetrics,"),
   "トップページHTML計測ログにカード解析・キャッシュ指標を含める");
-assert.ok(source.includes("const items = collect(parsed, collectionUrl, collectMetrics);"),
+assert.ok(source.includes("items = collect(parsed, collectionUrl, collectMetrics);"),
   "商品一覧HTML収集でカードキャッシュ計測を有効にする");
-assert.ok(source.includes("collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,"),
+assert.ok(source.includes("collectMs, unchangedRepresentation, ...collectMetrics, responseBytes: decodedResponseBytes,"),
   "商品一覧の比較ログにカード解析・キャッシュ指標を含める");
 
 assert.ok(source.includes("const fetchMs = performance.now() - requestStartedAt;") &&
   source.includes("const fetchMs = performance.now() - startedAt;"),
   "トップページと商品一覧のHTML取得・本文受信時間を計測する");
-assert.ok(source.includes("const parseMs = performance.now() - parseStartedAt;") &&
-  source.includes("const collectMs = performance.now() - collectStartedAt;"),
+assert.ok(source.includes("parseMs = performance.now() - parseStartedAt;") &&
+  source.includes("collectMs = performance.now() - collectStartedAt;"),
   "HTML parseとDOM商品収集の所要時間を別々に計測する");
 assert.ok(source.includes('source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,') &&
   source.includes('source: "collection-html", status: response.status, fetchMs, parseMs,'),
