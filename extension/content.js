@@ -418,20 +418,32 @@
         location.origin !== "https://www.mellojoyjapan.com" ||
         location.pathname !== "/" || !monitorControl.isOwner() || !monitorControl.getState().enabled) return;
     const payload = event.data;
+    const isSnapshot = payload?.type === "snapshot";
+    const isMetricsOnly = payload?.type === "metrics";
     if (!payload || payload.source !== "mellojoy-page-state-bridge" ||
-        payload.type !== "snapshot" || !Array.isArray(payload.products)) return;
+        (!isSnapshot && !isMetricsOnly) || (isSnapshot && !Array.isArray(payload.products))) return;
     const receivedAt = Date.now(), observedAt = Number(payload.observedAt);
     if (!Number.isFinite(observedAt) || observedAt <= 0 || observedAt > receivedAt + 1000) return;
+    const bridgeMetrics = payload.metrics && typeof payload.metrics === "object" ? payload.metrics : {};
+    const finiteMetric = value => Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null;
     const normalizer = window.__mellojoyPageStateUtils?.normalizePageStateProducts;
-    const items = typeof normalizer === "function" ? normalizer(payload.products, location.origin) : [];
+    const items = isSnapshot && typeof normalizer === "function"
+      ? normalizer(payload.products, location.origin) : [];
     const metrics = {
-      source: "page-state-snapshot", pageUrl: location.href,
-      pageStateExtractMs: Number(payload.extractMs) || null, pageStateProductCount: items.length,
+      source: isMetricsOnly ? "page-state-bridge-metrics" : "page-state-snapshot", pageUrl: location.href,
+      pageStateExtractMs: finiteMetric(bridgeMetrics.extractMs ?? payload.extractMs),
+      pageStateProductCount: isSnapshot ? items.length : finiteMetric(bridgeMetrics.productCount),
+      pageStateJsonScriptCount: finiteMetric(bridgeMetrics.jsonScriptCount),
+      pageStateJsonScriptBytes: finiteMetric(bridgeMetrics.jsonScriptBytes),
+      pageStateJsonParsedScriptCount: finiteMetric(bridgeMetrics.jsonScriptParsedCount),
+      pageStateJsonParseCacheHits: finiteMetric(bridgeMetrics.jsonScriptCacheHits),
+      pageStateJsonOversizeScriptCount: finiteMetric(bridgeMetrics.jsonScriptOversizeCount),
+      pageStateJsonParseMs: finiteMetric(bridgeMetrics.jsonScriptParseMs),
       pageStateReason: String(payload.reason || ""), pageStateObservedAt: observedAt,
       pageStateReceivedAt: receivedAt, pageStateMessageLatencyMs: Math.max(0, receivedAt - observedAt)
     };
     chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
-    if (items.length) dispatchDetections(items, { ...metrics, source: "page-state", observedAt });
+    if (isSnapshot && items.length) dispatchDetections(items, { ...metrics, source: "page-state", observedAt });
   }
   window.addEventListener("message", receivePageStateSnapshot, false);
 
