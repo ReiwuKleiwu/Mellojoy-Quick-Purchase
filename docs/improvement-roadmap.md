@@ -371,7 +371,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] 応答URLをURLとして解析し、公式ストアoriginと一致すること、および `response.redirected === false` を確認する。
 - [x] HTTP非成功・URL parse失敗・別origin・redirect・JSON parse失敗・items配列を持たない応答を成功扱いせず、既存の `CART_ADD_ATTEMPT_UNCERTAIN` 経路へ送る。POST後の不確定状態ではP1-2の永続lockを維持し、自動再送しない。
 - [x] 既存の不確定ロック回帰テストにredirect / cross-origin / malformed responseのfail-closed source assertionsを追加。Validate / Chromium E2Eで検証予定。
-- [ ] Validate / Chromium E2E / Package Extension / Windows Chrome for Testing E2Eの成功を確認する。実ショップのCart / Checkoutへはテスト通信しない。
+- [x] PR #333 Run #3419でValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing E2Eはmain反映後に確認する。実ショップのCart / Checkoutへはテスト通信しない。
 
 ## 6. 機能領域別の継続要件
 
