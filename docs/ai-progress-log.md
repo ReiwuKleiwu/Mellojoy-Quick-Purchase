@@ -1747,3 +1747,21 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 変更後CI・Windows Chrome E2Eの結果はPR作成後に追記。実機の速度改善・1秒達成は次回通常版Chromeの実測ログまで未確認。
 
 - 計測列名はContent Scriptの先読み待ち `productJsonPrefetchQueueWaitMs` とBackground snapshot保存待ち `productJsonSnapshotQueueWaitMs` を分離。first-seen→fetch開始とpriority rankも別列で保持。
+
+
+## 2026-12-14 — P1 legacy purchase / uncertain cart-add safeguards and P2 Page Bridge parsing work
+
+### P1 completed on main
+- PR #330 [Safely stop legacy single-item purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/330) Squash Merge。merge commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`。旧 `legacy-start` の購入経路は安全停止へ変更。旧セッションからDOM選択・ボタン押下でCart操作する経路を残さない。
+- PR #331 [Persist uncertain cart-add attempts across purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/331) Squash Merge。merge commit / main SHA `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`。POST前に永続試行記録を保存し、通信結果不明ならuncertain lockを維持。セッションreset・Service Worker再起動・新規sessionからの再POSTを禁止。早期cart readが空でも解除せず、明示的な手動照合には遅延サーバー反映の警告を表示。
+- PR #331 post-merge main Run `49203732389`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはskip（push条件対象外）。Windows Chrome for Testing Run `49203732410`: success。Artifact `Mellojoy-Quick-Purchase-0.1.15`（180,017 bytes）。
+- 購入フローはmock/fixtureで検証。実ショップCart / Checkout / order / paymentへのテスト通信なし。Catalog / images / Variant IDsは変更なし。
+
+### P2-4 Page Bridge JSON parse cache（PR #332 draft）
+- PR #332: [perf: cache unchanged page bridge JSON parses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/332)。branch `perf/page-bridge-json-parse-cache-20261214`。
+- `extension/page-bridge.js`: script DOM node単位のWeakMap cacheを追加。同一本文はparse結果を再利用し、変更scriptのみJSON.parse。MutationObserver・requestAnimationFrameの検知タイミング、script/product/variantの既存上限は維持。
+- 商品snapshot不変時は最大1秒間隔のmetrics-only messageを送信し、Content Scriptで商品候補を再dispatchしない。UTF-8対象bytes、script数、parse実行回数、cache hit、oversize数、parse時間、extract時間を計測。
+- `extension/content.js`でmetrics-only eventを商品dispatchと分離。Performance CSVへ新しい6列を追加。
+- `scripts/test-page-state-bridge.mjs`に同一本文cache、新規script、変更script、無関係DOM mutation、100回mutation stress、256KB超過scriptのテストを追加。`scripts/test-popup-export-utils.mjs`でCSV列を検証。 `docs/performance-measurement.md` / `docs/improvement-roadmap.md` / `docs/ai-handoff.md` を更新。
+- PR #332 CI（Validate / Chromium E2E / Package Extension）およびWindows Chrome for Testingは未実行・未確認。ローカルNode実行も未実施。実機CPU%・検知遅延の改善は未検証。
+- 次の候補: PR #332 CI・差分監査完了後に、Cart Add POSTのredirect拒否とresponse URL origin検証（P2-5）を別PRで実施。予期しない応答は成功扱いせず、POST後の不確定状態として永続lockを維持する。
