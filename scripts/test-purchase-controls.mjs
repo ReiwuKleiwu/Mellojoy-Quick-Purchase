@@ -26,7 +26,7 @@ const cases = [
 for (const [status, expected] of cases) {
   assert.equal(canResetPurchase(status), expected, status + "の解除可否");
 }
-assert.ok(popupSource.includes("if (!canResetPurchase(purchaseSession?.status))"),
+assert.ok(popupSource.includes("if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock)"),
   "クリック時にも最新状態で解除を再確認すること");
 assert.ok(popupSource.includes('$("#markOrderComplete").disabled = session.status !== "checkout-ready"'),
   "注文完了記録はチェックアウト確認待ち状態に限定すること");
