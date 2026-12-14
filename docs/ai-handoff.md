@@ -514,3 +514,6 @@
 - Any rejected redirect, invalid/cross-origin response URL, non-success HTTP status, JSON parse failure, or malformed payload enters the existing `CART_ADD_ATTEMPT_UNCERTAIN` path. The persistent lock remains in place; no automatic POST retry is added.
 - `scripts/test-cart-add-uncertainty-lock.mjs`: added fail-closed source assertions for redirect, response origin, malformed JSON/payload, and uncertain-lock routing. CI will provide execution evidence.
 - Safety: no live store, cart, Checkout, order, payment, or Discord requests. No catalog, image, Variant ID, or purchase-setting changes. New PR must not be merged without explicit user approval.
+
+
+- PR #333 CI follow-up: Chromium E2E and Package Extension passed; Validate initially failed because the new generic HTTP error masked Shopify's 422 response description. Corrected handling to parse JSON after URL/origin validation, preserve server-provided description/message for non-2xx responses, and still route through uncertain-lock handling. Re-run pending.
