@@ -112,6 +112,7 @@ async function runScenario(name, options = {}) {
     performance: { now: () => Date.now() - clockStart },
     AbortController,
     TextEncoder,
+    crypto: { randomUUID: () => "mock-cart-add-attempt-id" },
     console,
     URL,
     JSON,
