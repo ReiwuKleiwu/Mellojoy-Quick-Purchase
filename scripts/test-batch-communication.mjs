@@ -303,20 +303,20 @@ async function runScenario(name, options = {}) {
   return { calls, messages, result, postCount, htmlFallbackCount, productAbortCount, maxActiveProducts, cartResolvedAt, firstProductStartedAt, productsResolved, postStartedAt, navigationCalls, manualCancelAccepted };
 }
 
-const prefetchedSuccess = await runScenario("fresh-prefetch-reuse", { prefetchedCodes: ["Z071-6", "A035"] });
-assert.equal(prefetchedSuccess.postCount, 1, "fresh prefetch reuseでも一括追加POSTを1回だけ送る");
-assert.equal(prefetchedSuccess.productsResolved, 0, "fresh prefetch reuse時はProduct JSONを再取得しない");
-assert.equal(prefetchedSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 0, "fresh prefetch reuse時はProduct JSONの重複GETを発生させない");
-assert.equal(prefetchedSuccess.result.metrics.productJsonPrefetchHitCount, 2, "再利用件数を記録する");
+const prefetchedSuccess = await runScenario("prefetch is not reused for purchase", { prefetchedCodes: ["Z071-6", "A035"] });
+assert.equal(prefetchedSuccess.postCount, 1, "検知後の最新取得完了時だけ一括追加POSTを1回送る");
+assert.equal(prefetchedSuccess.productsResolved, 2, "先読み済みでも購入判断用Product JSONを2商品とも再取得する");
+assert.equal(prefetchedSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 2, "先読みcacheを購入判断に再利用しない");
+assert.equal(prefetchedSuccess.result.metrics.productJsonPrefetchHitCount, 0, "購入判断で先読みcacheをヒット扱いしない");
 
-const inFlightSuccess = await runScenario("in-flight Product JSON handoff", { inFlightCodes: ["Z071-6"] });
-assert.equal(inFlightSuccess.postCount, 1, "in-flight handoff後も購入前照合完了時だけPOSTを1回送る");
-assert.equal(inFlightSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 1,
-  "引き継いだZ071-6は再GETせず、A035だけを新規取得する");
-assert.equal(inFlightSuccess.result.metrics.productJsonInFlightHandoffCount, 1,
-  "in-flight handoff件数をpurchase metricsへ記録する");
-assert.equal(inFlightSuccess.result.metrics.productJsonPrefetchHitCount, 1,
-  "in-flight handoffもProduct JSON再利用件数へ含める");
+const inFlightSuccess = await runScenario("pre-detection in-flight Product JSON is not reused", { inFlightCodes: ["Z071-6"] });
+assert.equal(inFlightSuccess.postCount, 1, "検知後の最新取得完了時だけPOSTを1回送る");
+assert.equal(inFlightSuccess.calls.filter(call => call.url.includes("/products/") && call.url.endsWith(".js")).length, 2,
+  "検知前in-flight応答を再利用せず、候補2商品をそれぞれ再取得する");
+assert.equal(inFlightSuccess.result.metrics.productJsonInFlightHandoffCount, 0,
+  "購入判断で検知前in-flight handoffを行わない");
+assert.equal(inFlightSuccess.result.metrics.productJsonPrefetchHitCount, 0,
+  "検知前in-flightをProduct JSON再利用件数に含めない");
 
 const manualCancel = await runScenario("manual cancellation during two pending Product JSON requests", {
   manualCancelDuringBatch: true, deferProductUntilManualCancel: true
