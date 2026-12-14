@@ -97,3 +97,5 @@ assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart",
   "希望枠を初期Storage読込と設定変更イベントの両方から最新化する");
 assert.ok(content.includes('else if (key !== "prioritySlots") monitorConfigurationChanged = true'),
   "希望枠の順位変更だけで進行中のProduct JSON先読みをAbortしない");
+assert.ok(content.includes("prioritizeSnapshotTasks(snapshotCaptureQueue, monitorControl.getState().prioritySlots || [])"),
+  "購入優先枠が変わった場合も未開始の先読みqueueを最新順位で並べ替える");
