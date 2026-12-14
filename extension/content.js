@@ -150,13 +150,18 @@
   const snapshotCaptureQueue = [];
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
-  function queueProductJsonSnapshot(item, generation) {
+  function queueProductJsonSnapshot(item, generation, firstSeenAt = null, priorityRank = null) {
     if (monitorControl.getState().detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
         !monitorControl.isOwner() || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
     const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
     if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
     snapshotCaptureQueued.add(handle);
-    snapshotCaptureQueue.push({ item, handle, generation });
+    snapshotCaptureQueue.push({
+      item, handle, generation,
+      firstSeenAt: Number(firstSeenAt) || Number(item?.observedAt) || Date.now(),
+      priorityRank: Number.isInteger(priorityRank) && priorityRank >= 1 && priorityRank <= 3 ? priorityRank : null,
+      queuedAtPerf: performance.now()
+    });
     pumpProductJsonSnapshotQueue();
   }
   function pumpProductJsonSnapshotQueue() {
@@ -247,6 +252,10 @@
             productJsonHttpStatus: Number(response?.status) || null,
             productJsonFetchMs, productJsonBodyReadParseMs, productJsonSnapshotBuildMs,
             productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
+            productJsonSnapshotQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
+            productJsonSnapshotFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
+            productJsonSnapshotPriorityRank: task.priorityRank,
+            productJsonSnapshotPrioritySelected: task.priorityRank !== null,
             productJsonTotalMs: durationMs,
             ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
           } }).catch(() => {});
@@ -273,6 +282,10 @@
                 httpStatus: Number(response?.status) || null, retryCount,
                 productJsonRequestCount: 1, productJsonFetchMs, productJsonBodyReadParseMs,
                 productJsonSnapshotBuildMs, productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
+                productJsonSnapshotQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
+                productJsonSnapshotFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
+                productJsonSnapshotPriorityRank: task.priorityRank,
+                productJsonSnapshotPrioritySelected: task.priorityRank !== null,
                 productJsonTotalMs: performance.now() - requestStartedPerfAt,
                 error: String(error?.message || error).slice(0, 180)
               }
@@ -292,10 +305,14 @@
     }
   }
   function recordPageComparison(pageType, items, observedAt = Date.now()) {
-    for (const event of buildPageComparisonEvents(pageType, items, comparisonSeen, observedAt)) {
+    const prioritySlots = monitorControl.getState().prioritySlots || [];
+    const events = buildPageComparisonEvents(pageType, items, comparisonSeen, observedAt);
+    const prioritizedEvents = globalThis.MellojoyProductJsonPrefetchCacheUtils
+      .prioritizeSnapshotTasks(events, prioritySlots);
+    for (const event of prioritizedEvents) {
       if (event.event === "first-seen" && event.productUrl) {
         const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
-        if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
+        if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank);
       }
       chrome.runtime.sendMessage({
         type: "PERFORMANCE_METRICS",
@@ -306,9 +323,12 @@
       }).catch(() => {});
     }
     // 失敗した商品のみ、30秒の間隔を空けて再取得する。
-    for (const item of items || []) {
+    for (const item of globalThis.MellojoyProductJsonPrefetchCacheUtils
+      .prioritizeSnapshotTasks(items, prioritySlots)) {
       const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
-      if (handle && snapshotCaptureFailedAt.has(handle)) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration());
+      if (handle && snapshotCaptureFailedAt.has(handle)) {
+        queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), observedAt, item.priorityRank);
+      }
     }
   }
   function dispatchCollectionDetections(items, metrics = {}, observedAt = Date.now()) {
