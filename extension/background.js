@@ -1173,7 +1173,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
         "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
         "checkoutFormCount", "checkoutVisibleFormCount", "checkoutFieldCount",
-        "checkoutVisibleFieldCount", "checkoutIframeCount"
+        "checkoutVisibleFieldCount", "checkoutIframeCount", "checkoutVisibleIframeCount"
       ]) {
         const value = message[field];
         if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
@@ -1311,6 +1311,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutFieldCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutFieldCount),
         checkoutVisibleFieldCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutVisibleFieldCount),
         checkoutIframeCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutIframeCount),
+        checkoutVisibleIframeCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutVisibleIframeCount),
         checkoutBodyPresent: typeof next.checkoutBodyPresent === "boolean" ? next.checkoutBodyPresent : null,
         checkoutStructureSignature: next.checkoutStructureSignature || "",
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
