@@ -333,8 +333,7 @@ assert.ok(preflightScript.includes('encodeURIComponent(handle) + ".js"'), "デ�
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
   domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
-) + "
-return parseOfficialVariantId;")();
+) + "\nreturn parseOfficialVariantId;")();
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
