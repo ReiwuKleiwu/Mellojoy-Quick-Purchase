@@ -1812,8 +1812,8 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Offline regression test, Validate, Chromium E2E, and Package Extension all passed in PR Run #3437 (`49223631573`); final diff review completed. PR #335 was Squash Merged into main as `43c52e1653b30186173d4502afeae64ac030d76c`; main Validate / Chromium E2E / Package Extension and Windows Chrome for Testing E2E all passed. Real traffic benefit remains pending measurement in the next permitted monitoring window.
 
 
-## 2026-12-14 — P2 strong ETag一致時のDOM解析省略（実装中）
+## 2026-12-14 — P2 strong ETag一致時のDOM解析省略（main反映済み）
 - 200応答でも前回保存済みstrong ETagと完全一致し、同じURLの解析済みitemsがメモリに残る場合のみDOMParser / collectを省略する実装を追加。
 - weak ETag、ETagなし・不一致、itemsキャッシュなしは従来どおり解析する。Last-Modifiedだけでは省略しない。
 - HTML本文は読み取り、decoded body bytes計測と通常の検知dispatchは維持。両ページの1秒監視、Product JSON、購入判定は変更しない。
-- 回帰テスト・Validate / Chromium E2E / Package ExtensionはPR CIで確認する。実サイトのETag一致率・parse/collect短縮・検知漏れ確認は次回許可監視窓まで保留。実注文・決済リクエストなし。
+- PR #336をSquash Mergeし、main SHA `47c8964bacfa54e7b892b09c54f6f1da78488265`へ反映。PR Run #3454（`49226866305`）のValidate / Chromium E2E / Package Extensionはすべてsuccess。main Run #3455（`49227203991`）のValidate / Chromium E2E / Package Extensionもすべてsuccess。Windows Chrome for Testing Run #42（`49227204008`）もsuccess。main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15` を生成（SHA256 `c67caec0593f4e0cfb653fd8c58d11329d80b9499c18955c7596af3addd498f6`）。Official Product JSON auditはworkflow条件によりskip。実サイトのETag一致率・parse/collect短縮・検知漏れ確認は次回許可監視窓まで保留。実注文・決済リクエストなし。
