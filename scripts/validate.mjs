@@ -508,7 +508,8 @@ assert.ok(purchaseNetworkUtils.includes("removeEventListener") && purchaseNetwor
 assert.ok(pageBridge.includes("window.ShopifyAnalytics?.meta?.product") && pageBridge.includes("application/json"), "Shopifyの既知globalとJSON scriptだけを調査すること");
 assert.ok(!pageBridge.includes("fetch(") && !pageBridge.includes("XMLHttpRequest"), "ページブリッジから追加通信を行わないこと");
 assert.ok(pageBridge.includes("new WeakMap()") && pageBridge.includes("cached.raw === raw") &&
-  pageBridge.includes("jsonScriptParseMs") && pageBridge.includes('type: "metrics"') &&
+  pageBridge.includes("jsonScriptParseMs") && pageBridge.includes("encodeInto") &&
+  pageBridge.includes("MAX_SCRIPT_BYTES + 4") && pageBridge.includes('type: "metrics"') &&
   contentScript.includes("isMetricsOnly") && contentScript.includes("isSnapshot && items.length") &&
   background.includes('metrics.source !== "page-state-bridge-metrics"'),
   "Page Bridgeは同一JSONのparse・商品抽出を再利用し、metrics-only通知で候補を再dispatch・通信ログへ過剰記録しないこと");
