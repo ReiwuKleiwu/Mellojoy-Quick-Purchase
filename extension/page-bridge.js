@@ -90,7 +90,7 @@
       } else {
         const bytes = textEncoder.encode(raw).byteLength;
         metrics.jsonScriptBytes += bytes;
-        if (raw.length > MAX_SCRIPT_BYTES) {
+        if (bytes > MAX_SCRIPT_BYTES) {
           metrics.jsonScriptOversizeCount++;
           parsedScriptCache.set(script, { raw, bytes, oversize: true, products: [] });
           continue;
