@@ -93,7 +93,7 @@ assert.ok(metricsMessages.length >= 1, "snapshotに変化がない場合も集�
 assert.ok(metricsMessages.at(-1).message.metrics.jsonScriptCacheHits >= 100,
   "大量mutation時のparse cache hit数を集約して記録する");
 
-const oversized = { textContent: "x".repeat(262145), nodeType: 1,
+const oversized = { textContent: "あ".repeat(90000), nodeType: 1,
   matches: () => true, querySelector: () => null };
 scripts.push(oversized);
 clock = 6000;
