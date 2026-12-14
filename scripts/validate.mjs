@@ -411,26 +411,30 @@ assert.equal(cartWrongId.ok, false, "カートvariant ID不一致は停止する
 
 const buildBatchCartPayload = productIdentityBundle.buildBatchCartPayload;
 const d002InventoryCheckedAt = Date.now();
-const d002PurchaseReady = resolvePurchasableProductVariantWithLearnedId(d002Candidate, d002Product, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
+const d002PurchaseReady = resolvePurchasableProductVariantWithLearnedId(d002Candidate, d002Product, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt - 1, d002InventoryCheckedAt);
 assert.equal(d002PurchaseReady.status, "matched", "available=trueのVariantだけ購入可能判定を通過すること");
 assert.equal(d002PurchaseReady.inventoryVerified, true, "購入可能判定で在庫確認済みフラグを付与すること");
 const d002SoldOut = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
   ...d002Product, variants: [{ ...d002Product.variants[0], available: false }]
-}, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
+}, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt - 1, d002InventoryCheckedAt);
 assert.equal(d002SoldOut.reasonCode, "variant-sold-out", "available=falseは購入不可とすること");
 const d002Unknown = resolvePurchasableProductVariantWithLearnedId(d002Candidate, {
   ...d002Product, variants: [{ ...d002Product.variants[0], available: undefined }]
 }, 51281641570544, null, d002Product.handle, d002InventoryCheckedAt, d002InventoryCheckedAt);
 assert.equal(d002Unknown.reasonCode, "variant-availability-unknown", "available欠落は購入不可とすること");
-assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544, inventoryVerified: true, available: true, inventoryCheckedAt: d002InventoryCheckedAt }], d002InventoryCheckedAt),
+assert.deepEqual(buildBatchCartPayload([{ variantId: 51281641570544, inventoryVerified: true, available: true, inventoryDetectedAt: d002InventoryCheckedAt - 1, inventoryCheckedAt: d002InventoryCheckedAt }], d002InventoryCheckedAt),
   { items: [{ id: 51281641570544, quantity: 1 }] }, "一括payloadは在庫確認済みVariantだけ生成できること");
 assert.throws(() => buildBatchCartPayload([{ variantId: 51281641570544 }]), "在庫確認フラグのないVariantのpayload生成を拒否すること");
-assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt - INVENTORY_FRESHNESS_WINDOW_MS - 1, d002InventoryCheckedAt), false,
-  "5秒を超えた在庫情報は古いと判定すること");
-assert.equal(productIdentityBundle.isInventorySnapshotFresh(d002InventoryCheckedAt + 1, d002InventoryCheckedAt), false,
+assert.equal(productIdentityBundle.isInventorySnapshotAfterDetection(d002InventoryCheckedAt, d002InventoryCheckedAt - 1, d002InventoryCheckedAt), true,
+  "在庫検知後に取得したProduct JSONを有効と判定すること");
+assert.equal(productIdentityBundle.isInventorySnapshotAfterDetection(d002InventoryCheckedAt - 1, d002InventoryCheckedAt, d002InventoryCheckedAt), false,
+  "在庫検知前に取得したProduct JSONを無効と判定すること");
+assert.equal(productIdentityBundle.isInventorySnapshotAfterDetection(d002InventoryCheckedAt + 1, d002InventoryCheckedAt, d002InventoryCheckedAt), false,
   "未来の取得時刻を有効と扱わないこと");
-assert.ok(preflightScript.includes("productFetchedAtByHandle") && contentScript.includes("inventorySnapshotMaxAgeMs") &&
-  preflightScript.includes("INVENTORY_FRESHNESS_WINDOW_MS"), "Product JSON取得完了時刻を記録し、カート直前に鮮度を検証すること");
+assert.ok(preflightScript.includes("productFetchedAtByHandle") &&
+  preflightScript.includes("loadProductJson(handle, code, inventoryDetectedAt)") &&
+  !preflightScript.includes("recentProductJsonByHandle.get(handle)"),
+  "在庫検知後のProduct JSONを毎回取得し、先読みcacheを購入判断に使わないこと");
 
 
 
