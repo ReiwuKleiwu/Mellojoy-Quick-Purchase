@@ -122,7 +122,8 @@ const thumbnailCollector = fs.readFileSync("extension/official-thumbnail-collect
 const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
-const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");\nconst dailyMetricResetUtils = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
+const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const dailyMetricResetUtils = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
 assert.ok(popupStateUtils.includes("function buildProductSeriesEntries") &&
   popupScript.includes("sessionLabel, buildProductSeriesEntries") &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
@@ -276,7 +277,8 @@ assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.in
 assert.ok(discoveryUtils.includes("URL完全一致だけを既存商品として除外する"), "名称一致だけで新商品候補を自動除外しないこと");
 assert.ok(popupScript.includes("日本公式の商品ページURLを確認できないため、新規登録を停止しました") && popupScript.includes("同じ商品コードが別商品または別URLで登録済みです"), "公式URL未確認とコード衝突で新規登録を停止すること");
 assert.ok(popupScript.includes("別商品として登録することを確認しますか？"), "同名・別URLの商品を新規登録する場合にユーザー確認を必須にすること");
-assert.ok(dailyMetricResetUtils.includes("timeZone: \\"Asia/Tokyo\\"") && dailyMetricResetUtils.includes("performanceMetricsDate") && dailyMetricResetUtils.includes("criticalPerformanceMetrics: []") && background.includes("ensurePerformanceMetricDay()") && popupScript.includes("MellojoyDailyMetricResetUtils.ensureCurrentDay"), "JST日付変更時に通常・重要ログをリセットし、初回移行時は既存ログを保持すること");\nassert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
+assert.ok(dailyMetricResetUtils.includes("timeZone: \\"Asia/Tokyo\\"") && dailyMetricResetUtils.includes("performanceMetricsDate") && dailyMetricResetUtils.includes("criticalPerformanceMetrics: []") && background.includes("ensurePerformanceMetricDay()") && popupScript.includes("MellojoyDailyMetricResetUtils.ensureCurrentDay"), "JST日付変更時に通常・重要ログをリセットし、初回移行時は既存ログを保持すること");
+assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes('"product-page-html-fetch"'), "HTML代替取得の診断ログを重要ログとして保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
 assert.ok(performanceLogUtils.includes("product-json-fetch") && performanceLogUtils.includes("cart-validation") && performanceLogUtils.includes("purchase-flow"), "API失敗・variant照合・カート照合を重要ログに分類すること");
@@ -330,8 +332,10 @@ assert.ok(preflightScript.includes("parseOfficialProductHandle, parseOfficialVar
 assert.ok(preflightScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
-  domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
-) + "\nreturn parseOfficialVariantId;")();
+  domProductCollectorScript.indexOf("
+  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
+) + "
+return parseOfficialVariantId;")();
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=47712223985904"), 47712223985904, "Z002のvariant URLからIDを取得すること");
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49841091936496"), 49841091936496, "Z072-2のvariant URLからIDを取得すること");
@@ -377,7 +381,8 @@ assert.ok(preflightScript.includes("variantMatchObservations: resolution.observa
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
-const productIdentityBundle = new Function(productIdentityUtils + "\nreturn globalThis.MellojoyProductIdentityUtils;")();
+const productIdentityBundle = new Function(productIdentityUtils + "
+return globalThis.MellojoyProductIdentityUtils;")();
 const { extractOfficialProductIdentity, resolveProductVariant, resolvePurchasableProductVariantWithLearnedId, INVENTORY_FRESHNESS_WINDOW_MS } = productIdentityBundle;
 assert.ok(typeof resolveProductVariant === "function" && typeof extractOfficialProductIdentity === "function",
   "商品識別・Variant照合関数を独立ユーティリティからテストできること");
@@ -397,7 +402,8 @@ assert.equal(mismatchedHints.observations.optionMatched, false, "option不一致
 assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.handle).status, "failed", "variant ID不一致は引き続き停止すること");
 assert.equal(resolveProductVariant(d002Candidate, { ...d002Product, title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D003" }, 51281641570544, d002Product.handle).reasonCode, "product-code-mismatch", "公式商品名に明示された別商品CDはSKU判定を外しても拒否すること");
 
-const cartValidationBundle = new Function(cartValidationUtils + "\nreturn globalThis.MellojoyCartValidationUtils;")();
+const cartValidationBundle = new Function(cartValidationUtils + "
+return globalThis.MellojoyCartValidationUtils;")();
 const validateCartSnapshotForOptionalHints = cartValidationBundle.validateCartSnapshot;
 const cartWithoutHints = validateCartSnapshotForOptionalHints({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544, variantName: "未取得でも可" }]);
@@ -550,7 +556,8 @@ for (const item of catalog) {
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(backgroundDetectionDecisionUtils.includes("const selectedCodes = prioritySlots") && backgroundDetectionDecisionUtils.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
-const popupStateUtilsBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
+const popupStateUtilsBundle = new Function(popupStateUtils + "
+return globalThis.MellojoyPopupStateUtils;")();
 const { syncPurchaseFlags } = popupStateUtilsBundle;
 const flagFixture = [
   { code: "A035", status: "未確認" },
@@ -671,7 +678,8 @@ assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
 const popupPrioritySlotsUI = fs.readFileSync("extension/popup-priority-slots-ui.js", "utf8");
 assert.ok(popupPrioritySlotsUI.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
   "優先枠UIが検索結果を件数上限で切り捨てず全一致を表示すること");
-const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
+const popupStateBundle = new Function(popupStateUtils + "
+return globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
 const visibleVariantCodes = new Set();
@@ -1173,4 +1181,5 @@ assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
   background.includes('enabled: false, dailyConfirmedDate: ""'),
   "公式注文完了・明示的決済拒否だけを自動判定し、Discord通知後に監視を終了すること");
 execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });\nexecFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
