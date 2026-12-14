@@ -1745,3 +1745,5 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - P2: Navigation dispatch / method / webNavigation start / first response / redirect / commit / completeをsame-session KPIへ追加。
 - 回帰条件: freshness 5秒、厳格Variant照合、Cart POST一回制御、Cart read-back、Checkout遷移の正規経路、注文確定・決済を自動化しない。
 - 変更後CI・Windows Chrome E2Eの結果はPR作成後に追記。実機の速度改善・1秒達成は次回通常版Chromeの実測ログまで未確認。
+
+- 計測列名はContent Scriptの先読み待ち `productJsonPrefetchQueueWaitMs` とBackground snapshot保存待ち `productJsonSnapshotQueueWaitMs` を分離。first-seen→fetch開始とpriority rankも別列で保持。
