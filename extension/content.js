@@ -692,6 +692,13 @@
         if (!response.ok) addError = String(result?.description || result?.message || "HTTP " + response.status);
       } catch (error) {
         addError = String(error?.message || error);
+        await chrome.runtime.sendMessage({
+          type: "CART_ADD_ATTEMPT_UNCERTAIN",
+          attemptId: cartAddAttemptId,
+          sessionId: activeSessionId,
+          sessionStartedAt: activeSessionStartedAt,
+          reason: addError
+        }).catch(() => {});
       } finally {
         clearTimeout(addTimeout);
         phaseMetrics.cartAddRequestMs = performance.now() - cartAddStartedAt;
