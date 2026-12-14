@@ -195,7 +195,8 @@ try {
     row.identityStatus = "matched";
     const verifiedCandidate = {
       ...candidate, variantId: Number(identityResult.variantId),
-      inventoryVerified: true, available: true, inventoryCheckedAt: identityResult.inventoryCheckedAt
+      inventoryVerified: true, available: true, inventoryDetectedAt: identityResult.inventoryDetectedAt,
+      inventoryCheckedAt: identityResult.inventoryCheckedAt
     };
     const payload = identity.buildBatchCartPayload([verifiedCandidate], Date.now());
     assert.equal(payload.items.length, 1);
