@@ -99,14 +99,16 @@
         }))
       };
     }
-    if (!uniqueMatches.length) return { kind: "none", candidateMatchingMs };
+    const inStockMatches = uniqueMatches.filter(match => match.page.state === "available");
+    if (!inStockMatches.length) return { kind: "none", candidateMatchingMs };
     return {
-      kind: "batch-start", candidateMatchingMs, matches: uniqueMatches,
-      batchCandidates: uniqueMatches.map(match => ({
+      kind: "batch-start", candidateMatchingMs, matches: inStockMatches,
+      batchCandidates: inStockMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
         variantId: Number(match.candidate.variantId || match.page.variantId) || null,
-        detectedState: match.page.state
+        detectedState: match.page.state,
+        inventoryDetectedAt: Number(match.page.detectedAt || match.page.observedAt) || Number(now())
       }))
     };
   }
