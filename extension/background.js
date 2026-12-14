@@ -119,6 +119,27 @@ const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
+async function markCartAddAttemptUncertainForSession(session, reason) {
+  const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+  const key = utils.STORAGE_KEY;
+  const stored = await chrome.storage.local.get(key);
+  const lock = stored[key];
+  if (!utils.matchesSession(lock, session)) return false;
+  const uncertain = utils.markUncertain(lock, lock.attemptId, reason, Date.now());
+  if (!uncertain) return false;
+  await chrome.storage.local.set({ [key]: uncertain });
+  return true;
+}
+async function clearCartAddAttemptLockAfterVerifiedCart(session, verified) {
+  if (verified !== true) return false;
+  const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+  const key = utils.STORAGE_KEY;
+  const stored = await chrome.storage.local.get(key);
+  const lock = stored[key];
+  if (!utils.canResolveByCartVerification(lock, session, true)) return false;
+  await chrome.storage.local.remove(key);
+  return true;
+}
 function mergePurchaseCandidateResults(existing, updates) {
   const results = new Map((Array.isArray(existing) ? existing : [])
     .filter(item => item?.code).map(item => [String(item.code), item]));
@@ -975,7 +996,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CART_ADD_ATTEMPT_BEGIN") {
-    if (!sender.tab || !/^https:\/\/www\\.mellojoyjapan\\.com\//.test(sender.tab.url || "")) {
+    if (!sender.tab || !/^https:\/\/www\.mellojoyjapan\.com\//.test(sender.tab.url || "")) {
       sendResponse({ ok: false, reason: "公式ショップの購入ページからの要求ではありません。" });
       return false;
     }
