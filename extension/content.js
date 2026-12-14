@@ -157,7 +157,7 @@
     if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
     snapshotCaptureQueued.add(handle);
     snapshotCaptureQueue.push({
-      item, handle, generation,
+      item, handle, generation, productCode: String(item?.code || ""),
       firstSeenAt: Number(firstSeenAt) || Number(item?.observedAt) || Date.now(),
       priorityRank: Number.isInteger(priorityRank) && priorityRank >= 1 && priorityRank <= 3 ? priorityRank : null,
       queuedAtPerf: performance.now()
@@ -165,6 +165,9 @@
     pumpProductJsonSnapshotQueue();
   }
   function pumpProductJsonSnapshotQueue() {
+    const prioritizedQueue = globalThis.MellojoyProductJsonPrefetchCacheUtils
+      .prioritizeSnapshotTasks(snapshotCaptureQueue, monitorControl.getState().prioritySlots || []);
+    snapshotCaptureQueue.splice(0, snapshotCaptureQueue.length, ...prioritizedQueue);
     while (snapshotCaptureActive < SNAPSHOT_CAPTURE_CONCURRENCY && snapshotCaptureQueue.length && snapshotCaptureCount < SNAPSHOT_CAPTURE_LIMIT) {
       const task = snapshotCaptureQueue.shift();
       snapshotCaptureActive += 1;
