@@ -3,11 +3,11 @@
 最終更新: 2026-12-14  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
-このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md)、役割分担は `docs/ai-collaboration-protocol.md)、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
+このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
 ## 最新状態（2026-12-14 P1購入安全対策・P2 HTML監視最適化をmain反映済み）
 
-- 最新main SHA: `266b89979ecff934ffb1ff84ed86b455aedb199a`。拡張機能・package versionは `0.1.15`。
+- 最新のコード変更を含むmain SHA（PR #337反映後）: `266b89979ecff934ffb1ff84ed86b455aedb199a`。拡張機能・package versionは `0.1.15`。
 - PR #330〜#333の購入安全対策・Page Bridge最適化はmain反映済み。旧式単品購入経路の安全停止、Cart Addの不確実POST永続ロック、Page Bridge JSON parse cache、Cart Add redirect拒否・response origin検証を維持。
 - PR #335 [perf: avoid repeated HTML polling body encoding](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/335)をSquash Merge。merge commit `43c52e1653b30186173d4502afeae64ac030d76c`。HTML 200応答ごとのUTF-8 byte計測を1回に集約し、collectionのvalidator metrics objectを再利用。CPU処理・一時割当の重複を減らす変更であり、HTTP request数・wire bytesは減らさない。
 - PR #336 [perf: skip DOM parsing for unchanged strong ETag responses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/336)をSquash Merge。merge commit `47c8964bacfa54e7b892b09c54f6f1da78488265`。同じURLで前回保存済みstrong ETagと今回の200応答ETagが完全一致し、解析済みitems cacheがある場合のみDOMParser / collectを省略。weak / missing / changed ETag、items cache欠落時は従来どおり解析。HTML本文の受信・読取、通常の検知dispatchは維持するため、HTTP request数・転送bytesは減らさない。
