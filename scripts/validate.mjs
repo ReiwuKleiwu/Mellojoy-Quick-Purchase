@@ -332,8 +332,7 @@ assert.ok(preflightScript.includes("parseOfficialProductHandle, parseOfficialVar
 assert.ok(preflightScript.includes('encodeURIComponent(handle) + ".js"'), "デコード済みハンドルを商品JSON取得時に再エンコードすること");
 const parseOfficialVariantId = new Function(domProductCollectorScript.slice(
   domProductCollectorScript.indexOf("function parseOfficialVariantId("),
-  domProductCollectorScript.indexOf("
-  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
+  domProductCollectorScript.indexOf("\n  function collect(", domProductCollectorScript.indexOf("function parseOfficialVariantId("))
 ) + "
 return parseOfficialVariantId;")();
 assert.equal(parseOfficialVariantId("https://www.mellojoyjapan.com/?variant=49705257763056"), 49705257763056, "A035のトップページvariant URLからIDを取得すること");
@@ -381,8 +380,7 @@ assert.ok(preflightScript.includes("variantMatchObservations: resolution.observa
 assert.ok(contentScript.includes("batchCandidates: verifiedCandidates.map") && background.includes("message.batchCandidates"), "商品JSONで確定したvariant IDを背景側のカート照合へ渡すこと");
 assert.ok(background.includes("variantMatches: Array.isArray(message.metrics?.variantMatches)") && background.includes("cartItemObservations") && background.includes("variantTitleObserved"), "SKU・optionのProduct JSON／カート取得状況を診断ログへ保存すること");
 assert.ok(background.includes("catalogByCode.get(candidate.code)") && background.includes("variantId: catalogItem.variantId"), "既存ユーザーの候補データへカタログvariant IDを移行すること");
-const productIdentityBundle = new Function(productIdentityUtils + "
-return globalThis.MellojoyProductIdentityUtils;")();
+const productIdentityBundle = new Function(productIdentityUtils + "\nreturn globalThis.MellojoyProductIdentityUtils;")();
 const { extractOfficialProductIdentity, resolveProductVariant, resolvePurchasableProductVariantWithLearnedId, INVENTORY_FRESHNESS_WINDOW_MS } = productIdentityBundle;
 assert.ok(typeof resolveProductVariant === "function" && typeof extractOfficialProductIdentity === "function",
   "商品識別・Variant照合関数を独立ユーティリティからテストできること");
@@ -402,8 +400,7 @@ assert.equal(mismatchedHints.observations.optionMatched, false, "option不一致
 assert.equal(resolveProductVariant(d002Candidate, d002Product, 123, d002Product.handle).status, "failed", "variant ID不一致は引き続き停止すること");
 assert.equal(resolveProductVariant(d002Candidate, { ...d002Product, title: "Mellojoy - Melloyaスターウィッシュツリー ぬいぐるみブリスターパック D003" }, 51281641570544, d002Product.handle).reasonCode, "product-code-mismatch", "公式商品名に明示された別商品CDはSKU判定を外しても拒否すること");
 
-const cartValidationBundle = new Function(cartValidationUtils + "
-return globalThis.MellojoyCartValidationUtils;")();
+const cartValidationBundle = new Function(cartValidationUtils + "\nreturn globalThis.MellojoyCartValidationUtils;")();
 const validateCartSnapshotForOptionalHints = cartValidationBundle.validateCartSnapshot;
 const cartWithoutHints = validateCartSnapshotForOptionalHints({ item_count: 1, items: [{ variant_id: 51281641570544, sku: "", product_title: d002Product.title, variant_title: "", quantity: 1 }] },
   [{ code: "D002", name: d002Product.title, variantId: 51281641570544, variantName: "未取得でも可" }]);
@@ -556,8 +553,7 @@ for (const item of catalog) {
 assert.ok(background.includes('mode: "batch"') && background.includes('type: "START_BATCH_PURCHASE"'), "商品一覧から複数候補を一括購入処理へ渡すこと");
 assert.ok(backgroundDetectionDecisionUtils.includes("const selectedCodes = prioritySlots") && backgroundDetectionDecisionUtils.includes("const priorityCandidates = selectedCodes"), "購入優先枠に選んだ商品を購入判定の唯一の基準にすること");
 
-const popupStateUtilsBundle = new Function(popupStateUtils + "
-return globalThis.MellojoyPopupStateUtils;")();
+const popupStateUtilsBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const { syncPurchaseFlags } = popupStateUtilsBundle;
 const flagFixture = [
   { code: "A035", status: "未確認" },
@@ -678,8 +674,7 @@ assert.ok(popupStateUtils.includes("function productGroupSearchText(item)"),
 const popupPrioritySlotsUI = fs.readFileSync("extension/popup-priority-slots-ui.js", "utf8");
 assert.ok(popupPrioritySlotsUI.includes("groups.filter(item => productGroupSearchText(item).includes(query))"),
   "優先枠UIが検索結果を件数上限で切り捨てず全一致を表示すること");
-const popupStateBundle = new Function(popupStateUtils + "
-return globalThis.MellojoyPopupStateUtils;")();
+const popupStateBundle = new Function(popupStateUtils + "\nreturn globalThis.MellojoyPopupStateUtils;")();
 const uiGroups = new Map(popupStateBundle.buildProductGroups(catalog, []).map(group => [group.code, group]));
 const visibleCodes = new Set();
 const visibleVariantCodes = new Set();
