@@ -229,7 +229,8 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
       reasonCode: product?.available === false ? "product-availability-conflict" : "product-availability-unknown",
       productAvailability: product?.available,
       variantAvailability: variant?.available,
-      inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt
+      inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt,
+      inventoryDetectedAt
     };
     throw error;
   }
@@ -255,6 +256,7 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
     variantAvailability: variant.available,
     inventoryVerified: resolution.inventoryVerified === true,
     available: variant.available === true,
+    inventoryDetectedAt,
     inventoryCheckedAt: resolution.inventoryCheckedAt,
     inventorySource,
     // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
