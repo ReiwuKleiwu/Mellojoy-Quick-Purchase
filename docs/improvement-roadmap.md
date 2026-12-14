@@ -31,6 +31,7 @@
 | P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
 | P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
 | P1 | 公式Product JSON不足情報のコード別補完 | PR #310 Squash Merge済み（main commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`）。12/13 snapshot・Full Backup統合監査をmainへ反映 | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。102 leaf全体の不足情報・現在在庫は未解決。次回実PC収集で不足Handleだけを追加し、現時点の在庫保証とは分離 |
+| P1 | 購入前Product JSONの監査Snapshot反映 | PR実装中（feat/p1-purchase-json-audit-20261214） | 購入前照合で取得した同一JSONを既存Snapshot保存経路へ非同期送信。追加GET・保存待ちなし。既存監査は全Snapshotを入力に再計算し、100件の未解決は証拠が揃った商品だけを解消 |
 | P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
 | P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
 | P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
@@ -97,6 +98,33 @@
 4. 補完後に113-record virtual-inventory Checkout testを再実行し、今回の100/102・商品別時間と比較する。
 
 **PR #302 post-merge:** Squash Merge commit 2529ff6a868f3bb3f33f2799570e2d474398af8f。main Run #2731 / 49056836186でValidate・Chromium E2E・Package Extensionすべてsuccess。PR専用の公式Product JSON audit jobはPR Run #2730でsuccess、main pushではskip。
+
+### P1 — 購入前Product JSONの監査Snapshot反映（PR実装中）
+
+**問題:** 購入前照合は在庫検知後に最新Product JSONを取得し、商品・Variant・在庫を厳格照合するが、その購入判断に使用したJSONは既存の productJsonSnapshots へ保存されていない。監視中の先読みSnapshotだけでは、購入時点の根拠を監査できない。
+
+**実装方針:**
+- 購入前照合で取得・解析済みの同一Product JSONを MellojoyProductJsonSnapshotUtils.buildSnapshot で正規化し、既存の PRODUCT_JSON_SNAPSHOT Background保存経路へ渡す。
+- 新しいProduct JSON GETは追加しない。購入判断に使ったレスポンスを再利用する。
+- Snapshot送信はfire-and-forgetとし、BackgroundのStorage保存完了を待たない。Snapshot生成・保存の失敗は購入判断・Variant照合・カート処理を変更しない。
+- Snapshotの sourceUrl は公式商品ページURL（.jsなし）に正規化し、既存のHandle・Product ID・公式origin検証を通す。
+- 既存のFingerprint重複統合、Handle単位の履歴上限、Storage上限を維持する。
+- Popupの監査処理は全保存Snapshotを入力にする既存実装を維持し、監査を再実行した時点の鮮度条件で商品別結果を再計算する。
+- 102 leafのうち未解決100件は、公式Product JSONのHandle・商品名・Variant ID・在庫根拠が揃ったものだけを再判定する。未取得を未公開と断定せず、推測によるCatalog・Variant ID補完を行わない。
+- A041、Catalog、画像、Variant mapping、既存バックアップは変更しない。注文確定・決済も自動化しない。
+
+**検証条件:**
+- 購入前JSONの取得回数が変更前と同じで、Snapshot保存のための追加GETが0。
+- Snapshot保存メッセージをawaitせず、保存失敗・Background応答遅延でも購入preflightの結果が変わらない。
+- 保存後の監査で同じHandleの最新versionが採用され、5分を超えた在庫情報は従来どおり「要確認」へ降格する。
+- Variant ID不一致・商品識別不一致・在庫不明は従来どおり停止する。
+- 注文送信attempt 0、決済request attempt 0。
+
+### P2 — HTML監視の追加通信量削減（P1検証完了後）
+
+- P1のValidate / Chromium E2E / Package Extensionと差分監査が完了するまで着手しない。
+- 既存PR #291のETag / Last-Modified・304処理は維持し、追加変更は独立PRにする。
+- 監視周期・MutationObserver・在庫検知dispatchを遅らせず、request数・転送量・p50/p95・検知遅延を変更前後で比較する。
 
 ### P0 — 在庫検知時の最新Product JSON確認（PR作業中）
 

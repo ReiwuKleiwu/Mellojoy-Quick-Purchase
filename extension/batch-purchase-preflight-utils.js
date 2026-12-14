@@ -90,6 +90,18 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         const product = await response.json();
         const fetchedAt = Date.now();
         if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
+        // 購入判断に使った同じレスポンスを監査Snapshotへ渡す。追加GETや保存完了待ちは行わない。
+        try {
+          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle,
+            sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
+            fetchedAt
+          });
+          chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
+        } catch (snapshotError) {
+          console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
+            String(snapshotError?.message || snapshotError).slice(0, 120));
+        }
         productFetchedAtByHandle.set(handle, fetchedAt);
         productFetchSourceByHandle.set(handle, "product-json");
         return product;
