@@ -234,7 +234,7 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences", "cartAddAttemptLock"]);
   const metricDay = MellojoyDailyMetricResetUtils.ensureCurrentDay(state);
   if (metricDay.changed) await chrome.storage.local.set(metricDay.values);
   Object.assign(state, metricDay.values);
@@ -339,7 +339,9 @@ async function refreshPopup() {
     (session.mode === "batch" ? " · " + (session.batchSize || session.batchCandidates?.length || 0) + "商品" : "") +
     (sessionCodes ? " · " + sessionCodes : "");
   const reasonEl = $("#purchaseReason");
-  const reasonText = session.reason || (session.status === "stopped" ? (state.status || "") : "");
+  const reasonText = state.cartAddAttemptLock
+    ? "カート追加POSTの結果が未確定です。公式カートを確認するまで、新しい購入POSTはロックされています。"
+    : (session.reason || (session.status === "stopped" ? (state.status || "") : ""));
   reasonEl.textContent = reasonText;
   reasonEl.hidden = !reasonText;
   const canCancelBatch = session.mode === "batch" && session.status === "adding-to-cart";
@@ -733,15 +735,24 @@ $("#cancelPurchase").addEventListener("click", async () => {
 });
 
 $("#resetPurchase").addEventListener("click", async () => {
-  const { enabled, purchaseSession } = await chrome.storage.local.get(["enabled", "purchaseSession"]);
+  const { enabled, purchaseSession, cartAddAttemptLock } =
+    await chrome.storage.local.get(["enabled", "purchaseSession", "cartAddAttemptLock"]);
   if (!canResetPurchase(purchaseSession?.status)) {
     alert("購入処理が進行中のため解除できません。処理結果が確定してから、公式サイトのカート状態を確認してください。");
     await refreshPopup();
     return;
   }
-  const ok = confirm("公式サイトのカート・チェックアウト状態を確認し、必要な場合はカートを整理しましたか？\n未確認のまま解除すると、同じ商品を再度カートに追加する可能性があります。");
+  const confirmationText = "公式サイトのカート・チェックアウト状態を実際に確認し、必要な場合はカートを整理しましたか？\\n未確認のまま解除すると、同じ商品が重複して追加される可能性があります。" +
+    (cartAddAttemptLock
+      ? "\\n\\n前回のカート追加POSTは結果不明です。カートに対象商品があるかを必ず確認し、この試行ロックを解除することに同意しますか？"
+      : "");
+  const ok = confirm(confirmationText);
   if (!ok) return;
-  const result = await chrome.runtime.sendMessage({ type: "RESET_PURCHASE_SESSION" });
+  const result = await chrome.runtime.sendMessage({
+    type: "RESET_PURCHASE_SESSION",
+    attemptId: cartAddAttemptLock?.attemptId || "",
+    confirmCartAddUncertain: Boolean(cartAddAttemptLock)
+  });
   if (!result?.ok) {
     alert(result?.reason || "購入セッションを解除できませんでした。状態を再確認してください。");
     await refreshPopup();
