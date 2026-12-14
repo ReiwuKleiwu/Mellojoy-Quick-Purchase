@@ -357,7 +357,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 目的は商品検知の速度を落とさず、同じJSON scriptの再parseと重複した商品snapshot処理を減らすこと。監視間隔の延長やMutationObserverの一律debounceで検知を遅らせない。
 
 - [x] JSON script DOM nodeごとにWeakMap cacheを持ち、本文が同一なら保存済みparse結果を再利用、本文が変化した場合だけ再parseする。
-- [x] 収集対象script数・UTF-8本文サイズ・JSON.parse実行回数・parse cache hit・256KB超過script数・parse時間・extract処理時間を計測する。
+- [x] 収集対象script数・UTF-8本文サイズ（oversizeは先頭262,148 bytesまでの下限値）・JSON.parse実行回数・parse cache hit・262,144 bytes超過script数・parse時間・extract処理時間を計測する。
 - [x] snapshot内容が変わらない場合はmetrics-only messageを最大1秒間隔で送信し、Content Scriptから候補の再dispatchを行わない。
 - [x] 既存のJSON script追加・内容変更検知、商品上限40件・Variant上限100件・script上限60件・1script 262,144 UTF-8 bytes上限を維持する。
 - [x] 同一JSON・変更JSON・新規script・無関係DOM mutation・256KB超過・100回mutation stress testを追加（作業branch）。
