@@ -646,7 +646,7 @@
       phaseMetrics.inventorySnapshotMaxAgeMs = Math.max(...verifiedCandidates.map(item =>
         cartPayloadPreparedAt - Number(item.inventoryCheckedAt)
       ));
-      phaseMetrics.inventoryFreshnessWindowMs = INVENTORY_FRESHNESS_WINDOW_MS;
+      phaseMetrics.inventoryPrefetchCacheWindowMs = INVENTORY_FRESHNESS_WINDOW_MS;
       const addPayload = buildBatchCartPayload(verifiedCandidates, cartPayloadPreparedAt);
       phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
       // Claim this session generation before the first POST. Never retry the same
@@ -809,9 +809,6 @@
     }
     if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
       const candidates = Array.isArray(message.candidates) ? message.candidates : [];
-      const handles = new Set(candidates.map(candidate =>
-        parseOfficialProductHandle(candidate?.url, "https://www.mellojoyjapan.com")
-      ).filter(Boolean));
       // 在庫変化を検知した商品は、先読みcache / 進行中GETを再利用せず最新JSONを取得する。
       // 先読み自体は通常監視中に継続し、購入開始時に旧世代通信を中断する。
       invalidateMonitorRequests();
