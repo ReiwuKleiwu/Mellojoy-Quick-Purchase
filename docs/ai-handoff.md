@@ -5,19 +5,23 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-14 P1購入安全対策・P2 Page Bridge完了 / P2-5 PR作成）
+## 最新状態（2026-12-14 P1購入安全対策・P2 HTML監視最適化をmain反映済み）
 
-- 最新main SHA: `b38dbf30e9661e2358434e09bbe4ba9a64627b8e`。拡張機能・package versionは `0.1.15`。
-- PR #330 [Safely stop legacy single-item purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/330)をSquash Merge。main merge commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`。旧 `legacy-start` は安全停止へ置換し、旧式単品購入経路からカート操作しない。
-- PR #331 [Persist uncertain cart-add attempts across purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/331)をSquash Merge。main merge commit `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`。POST前永続記録、uncertain lock、Service Worker / セッションをまたぐ再POST禁止、明示的な手動照合を実装。空の早期read-backだけでは解除しない。手動解除時には遅延反映の可能性を警告する。
-- PR #331後のmain Push Run `49203732389`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはskip（今回のpush条件対象外）。Windows Chrome for Testing Run `49203732410`: success。Artifact `Mellojoy-Quick-Purchase-0.1.15`（180,017 bytes）。
-- PR #332 [perf: cache unchanged page bridge JSON parses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/332)をSquash Merge。merge commit `b38dbf30e9661e2358434e09bbe4ba9a64627b8e`。main Run `49213701753`のValidate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run `49213701776` success。Official Product JSON auditはskip（push条件対象外）。branch `perf/page-bridge-json-parse-cache-20261214`。同一script node・同一本文のJSON.parse結果をWeakMapで再利用し、変更scriptだけ再parse。snapshot不変時はmetrics-only messageを最大1秒間隔で送信し、候補再dispatchを行わない。対象UTF-8 bytes・parse回数・cache hit・oversize count・parse time・extract timeを計測し、Performance CSVへ追加。
-- PR #332 code head `05ff52bd7912b5bac968a04b055a1129301f8d13`のRun #3394 attempt 2でValidate / Chromium E2E / Package Extension success。MAIN world Page State Bridge test・Popup CSV export testを含む。handoff / roadmap / progress log同期後の最新PR Run #3401（head `a1f771c9dc89ba9e29338b4e986ad6a7494030f0`）でもValidate / Chromium E2E / Package Extension success。Official Product JSON auditはworkflow条件でskip（対象外）。初回Chromium E2Eは`packages.microsoft.com`のHTTP 403で依存導入前に失敗したが、job rerunで成功。
-- Windows Chrome for Testing E2Eは未実行。`.github/workflows/github-hosted-windows-chrome-e2e.yml`は`workflow_dispatch`またはmain pushで起動し、pull_requestでは起動しない。PR #332はDraftのまま・未マージ。実機CPU使用率・実販売時の検知遅延改善は未確認。
-- 次のP2候補はCart Add POSTのredirect拒否・response URL origin検証。PR #332のCI・差分監査を完了してから着手する。
-- 現在の他のOpen PR: #257（discovery candidate risk UI）/ #259（three-run virtual checkout integration）。独立差分として扱い、今回のPRへ混ぜない。
-- Canonical catalog: 114 records / 103 leaf records。カタログ・商品画像・Variant ID・希望枠は今回変更していない。
-- 自動処理の終点はCheckout画面到達。注文確定・決済は自動化しない。実ショップcart / Checkout / order / paymentへのテスト通信なし。
+- 最新のコード変更を含むmain SHA（PR #337反映後）: `266b89979ecff934ffb1ff84ed86b455aedb199a`。拡張機能・package versionは `0.1.15`。
+- PR #330〜#333の購入安全対策・Page Bridge最適化はmain反映済み。旧式単品購入経路の安全停止、Cart Addの不確実POST永続ロック、Page Bridge JSON parse cache、Cart Add redirect拒否・response origin検証を維持。
+- PR #335 [perf: avoid repeated HTML polling body encoding](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/335)をSquash Merge。merge commit `43c52e1653b30186173d4502afeae64ac030d76c`。HTML 200応答ごとのUTF-8 byte計測を1回に集約し、collectionのvalidator metrics objectを再利用。CPU処理・一時割当の重複を減らす変更であり、HTTP request数・wire bytesは減らさない。
+- PR #336 [perf: skip DOM parsing for unchanged strong ETag responses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/336)をSquash Merge。merge commit `47c8964bacfa54e7b892b09c54f6f1da78488265`。同じURLで前回保存済みstrong ETagと今回の200応答ETagが完全一致し、解析済みitems cacheがある場合のみDOMParser / collectを省略。weak / missing / changed ETag、items cache欠落時は従来どおり解析。HTML本文の受信・読取、通常の検知dispatchは維持するため、HTTP request数・転送bytesは減らさない。
+- PR #337 [docs: record P2 strong ETag integration results](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/337)をSquash Merge。merge commit / 現在main SHA `266b89979ecff934ffb1ff84ed86b455aedb199a`。handoff / roadmap / progress logの状態同期。
+- PR #335 Run #3437 / `49223631573`、PR #336 Run #3454 / `49226866305`、PR #337 Run #3459 / `49227701054` はそれぞれValidate / Chromium E2E / Package Extension success。PR #336後のmain Run #3455 / `49227203991` も3項目success、Windows Chrome for Testing Run #42 / `49227204008` success。
+- 現在main Run #3460 / `49228023633`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはworkflow条件によりskip（成功扱いではない）。Windows E2EはPR #336のコードheadに対するRun #42 successを確認。PR #337は文書のみ。
+- main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15`: artifact ID `16723344559`、181,777 bytes、SHA-256 `f448e9de0e97d8b1ae140785b4a40dfdb58c06734421c1e2e5957bca613d1c73`。114-record virtual checkout report artifact ID `16724360240`。どちらもRun #3460由来。
+- P2の実サイト効果は未実測。ETag / 304率、strong ETag一致率、parse / collect省略回数、検知漏れの有無、PR #293の実利用効果、CPU・p50/p95・検知遅延の比較は次の許可された実監視で確認する。次回予定は2026-12-15 12:00 JST以降。許可時刻前に実サイトへ監視アクセスしない。
+- 12/12のHTML body baselineはhomepage 326応答 / 151.51 MiB、collection 327応答 / 169.16 MiB、合計320.67 MiB。これはresponse.text()後のdecoded body sizeであり、wire transfer bytesではない。Content-Length / Content-Encodingを使った実転送量と混同しない。
+- 12/14購入未完了ログの現時点の仮説: 在庫検知からCheckout到達まで約3.769秒という計測に対し、待機列が約28分観測された区間が大きな時間的ボトルネック候補。ただし、待機列通過後の在庫状態・Checkout準備完了・セッション状態との対応が未確定のため、購入未完了の確定原因とはしない。過去に観測されたcart verificationからCheckout準備完了までの約14分51秒も、queue区間との重複を切り分ける必要がある。
+- 次回実測では `validatorHeaderSent`、`responseNotModified`、Content-Length、Content-Encoding、`unchangedRepresentation`、parseMs / collectMs、商品情報変化、`changedCount`、`duplicateSuppressedCount`、CPU負荷、p50/p95、detection latencyを確認する。1秒監視、トップページ・商品一覧の両方、最新Product JSONによる購入判定を維持する。
+- 1秒監視、トップページ / 商品一覧の両監視、MutationObserver、検知dispatch、Product JSON先読み・購入判定、Variant厳格照合、Cart検証、二重POST防止を維持する。注文確定・決済は自動化しない。実注文・決済リクエストを実行しない。
+- Canonical catalog: 114 records / 103 leaf records。今回のP2変更ではカタログ・商品画像・Variant ID・A041・バックアップを変更していない。
+- 次の作業: 次回許可監視窓で実測ログを取得し、304 / 200解析省略の実利用率と検知完全性を検証。その後、PR #293の効果と総合KPIを同条件で比較する。実測前に通信量削減・速度改善・検知漏れなしを確定扱いしない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 
