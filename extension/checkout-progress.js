@@ -84,13 +84,13 @@
       checkoutBodyPresent: Boolean(document.body)
     };
     if (visibleFieldCount > 0 || visibleFormCount > 0) {
-      return { ready: true, reason: "visible-checkout-field", structureDiagnostics };
+      return { ready: true, reason: "visible-checkout-field", structureDiagnostics, attributeTargets: [...forms, ...fields] };
     }
     const text = String(pageText ?? document.body?.innerText ?? "").normalize("NFKC").slice(0, 12000);
     if (/連絡先|配送先|お支払い|Contact information|Shipping address|Payment method/i.test(text)) {
-      return { ready: true, reason: "checkout-body-text", structureDiagnostics };
+      return { ready: true, reason: "checkout-body-text", structureDiagnostics, attributeTargets: [...forms, ...fields] };
     }
-    return { ready: false, reason: "not-ready", structureDiagnostics };
+    return { ready: false, reason: "not-ready", structureDiagnostics, attributeTargets: [...forms, ...fields] };
   }
 
   function checkoutElementVisible(element) {
@@ -123,6 +123,7 @@
   let checkoutObserverInspectCount = 0;
   const checkoutLifecycle = globalThis.MellojoyCheckoutLifecycleDiagnosticsUtils.createTracker({ performanceRef: performance, documentRef: document });
   let checkoutObserverTextReadMs = 0;
+  const observedCheckoutAttributeTargets = new WeakSet();
   let automaticOrderOutcomeSent = false;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
   const isOrderOutcomeRoute = () => /\/thank[_-]?you(?:\/|$)/.test(location.pathname) ||
@@ -213,6 +214,13 @@
       return;
     }
     const readiness = checkoutUiReadiness(pageText);
+    for (const element of readiness.attributeTargets || []) {
+      if (!element || typeof element !== "object" || observedCheckoutAttributeTargets.has(element)) continue;
+      observedCheckoutAttributeTargets.add(element);
+      observer.observe(element, {
+        attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled"]
+      });
+    }
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
     const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
     const queueDiagnostics = extractCheckoutQueueDiagnostics(pageText);
@@ -308,10 +316,7 @@
     checkoutObserverRecordCount += Array.isArray(records) ? records.length : 0;
     scheduleInspect();
   });
-  observer.observe(document, {
-    childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled"]
-  });
+  observer.observe(document, { childList: true, subtree: true, characterData: true });
   if (document.readyState === "loading") scheduleInspect();
   else inspect();
 })();
