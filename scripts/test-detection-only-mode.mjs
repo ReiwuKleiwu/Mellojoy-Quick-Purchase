@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const source = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
+const cartAddUncertaintyUtilsSource = fs.readFileSync("extension/cart-add-uncertainty-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const detectionDecisionSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
@@ -64,6 +65,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     Date, String, Number, Map, Set, Array, Object, Promise
   };
   vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: "purchase-session-queue-utils.js" });
+  vm.runInNewContext(cartAddUncertaintyUtilsSource, context, { filename: "cart-add-uncertainty-utils.js" });
   context.purchaseQueue = context.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
   context.purchaseSessionStore = context.MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
     queue: context.purchaseQueue, storage: context.chrome.storage.local
