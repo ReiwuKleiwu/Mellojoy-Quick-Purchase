@@ -516,4 +516,7 @@
 - Safety: no live store, cart, Checkout, order, payment, or Discord requests. No catalog, image, Variant ID, or purchase-setting changes. New PR must not be merged without explicit user approval.
 
 
-- PR #333 CI follow-up: Chromium E2E and Package Extension passed; Validate initially failed because the new generic HTTP error masked Shopify's 422 response description. Corrected handling to parse JSON after URL/origin validation, preserve server-provided description/message for non-2xx responses, and still route through uncertain-lock handling. Re-run pending.
+- PR #333 CI follow-up: Chromium E2E and Package Extension passed; Validate initially failed because the new generic HTTP error masked Shopify's 422 response description. Corrected handling to parse JSON after URL/origin validation, preserve server-provided description/message for non-2xx responses, and still route through uncertain-lock handling. Latest PR Run #3419 (`49215199324`, head `1a4c318d923b76339e894d0f026c6c71a406c70d`): Validate / Chromium E2E / Package Extension all success; Official Product JSON audit skipped by workflow condition. Windows E2E will run after main merge.
+
+
+- PR #333 final validation: Run #3419 / #49215199324, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate success, Chromium E2E success, Package Extension success; Official Product JSON audit skipped. First Validate failure was fixed by preserving server-provided HTTP 422 description/message. Draft PR remains unmerged; Windows E2E is scheduled by main push after approved merge.
