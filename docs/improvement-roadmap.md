@@ -970,7 +970,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 実機計測前に「原因特定済み」「1秒達成」「速度改善済み」と扱わない。
 
 
-## 2026-12-14 — P0/P1/P2 1秒目標の追加実装（PR準備中）
+## 2026-12-14 — P0/P1/P2 1秒目標の追加実装（PR #327提出済み）
 
 ### P0 — Checkout 14分51秒の原因切り分け
 - Checkout到達時にform数・表示form数・入力field数・表示field数・iframe数・body有無を数値/booleanで記録。画面構造signatureが変化したときだけ最大16イベントを保存し、本文・フォーム値・iframe URLは保存しない。
