@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const dailyMetricResetUtilsSource = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
