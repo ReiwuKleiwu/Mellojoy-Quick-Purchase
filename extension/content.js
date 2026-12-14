@@ -713,16 +713,20 @@
         if (response.redirected || new URL(responseUrl).origin !== "https://www.mellojoyjapan.com") {
           throw new Error("カート追加応答が公式ストアoriginと一致しないため停止しました");
         }
-        if (!response.ok) {
-          throw new Error("カート追加応答が成功ではありません（HTTP " + response.status + "）");
-        }
         let result;
         try {
           result = await response.json();
         } catch {
           throw new Error("カート追加応答JSONを解析できませんでした");
         }
-        if (!result || typeof result !== "object" || !Array.isArray(result.items)) {
+        if (!result || typeof result !== "object" || Array.isArray(result)) {
+          throw new Error("カート追加応答の形式が不正です");
+        }
+        if (!response.ok) {
+          const serverReason = String(result.description || result.message || "").trim();
+          throw new Error(serverReason || ("カート追加応答が成功ではありません（HTTP " + response.status + "）"));
+        }
+        if (!Array.isArray(result.items)) {
           throw new Error("カート追加応答の形式が不正です");
         }
         addResponseItemCount = result.items.length;
