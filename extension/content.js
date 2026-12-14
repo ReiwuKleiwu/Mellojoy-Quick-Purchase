@@ -576,6 +576,7 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
+    let cartAddAttemptId = "";
     let addStatus = 0, addResponseItemCount = 0, addError = "";
     let manualCancelRequested = false;
     let activeBatchRegistration = null;
@@ -653,6 +654,26 @@
         const error = new Error("この購入セッションではカート追加POSTを既に試行したため再送を停止しました");
         error.name = "AbortError";
         error.code = "duplicate-cart-add-attempt";
+        throw error;
+      }
+      // Background serializes this claim and persists it before any cart POST.
+      // A missing response fails closed: no request is sent without the durable lock.
+      cartAddAttemptId = crypto.randomUUID();
+      const lockResult = await chrome.runtime.sendMessage({
+        type: "CART_ADD_ATTEMPT_BEGIN",
+        attemptId: cartAddAttemptId,
+        sessionId: activeSessionId,
+        sessionStartedAt: activeSessionStartedAt,
+        candidates: verifiedCandidates.map(item => ({
+          code: item.sku || item.candidate?.code || "",
+          variantId: Number(item.variantId) || 0,
+          quantity: 1
+        }))
+      });
+      if (!lockResult?.ok) {
+        const error = new Error(lockResult?.reason || "前回のカート追加結果が未確定のため、新しいPOSTを停止しました");
+        error.name = "AbortError";
+        error.code = "cart-add-uncertainty-lock";
         throw error;
       }
       const addController = new AbortController();
