@@ -154,6 +154,11 @@ assert.equal(bodyTextReadCount, bodyReadsAtReady,
   "Checkout準備完了後は注文結果ルート以外で本文全文の再走査を止める");
 assert.equal(bodyTextReadCount, 4,
   "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
+context.location.pathname = "/orders/123";
+observerCallback([{}]);
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(bodyTextReadCount, 5,
+  "同一documentが公式注文結果routeへ移った場合は既存の注文結果検知用inspectを再開する");
 assert.ok(source.includes("checkoutUiReadiness(pageText)"),
   "Checkout準備判定はinspect済みの本文文字列を再利用する");
 assert.ok(source.includes("visible-checkout-field") && source.includes("checkout-body-text") && source.includes("not-ready"),
