@@ -75,12 +75,14 @@
     const iframes = [...document.querySelectorAll("iframe")];
     const visibleFieldCount = fields.filter(checkoutElementVisible).length;
     const visibleFormCount = forms.filter(checkoutElementVisible).length;
+    const visibleIframeCount = iframes.filter(checkoutElementVisible).length;
     const structureDiagnostics = {
       checkoutFormCount: forms.length,
       checkoutVisibleFormCount: visibleFormCount,
       checkoutFieldCount: fields.length,
       checkoutVisibleFieldCount: visibleFieldCount,
       checkoutIframeCount: iframes.length,
+      checkoutVisibleIframeCount: visibleIframeCount,
       checkoutBodyPresent: Boolean(document.body)
     };
     if (visibleFieldCount > 0 || visibleFormCount > 0) {
@@ -228,7 +230,8 @@
     const checkoutStructureSignature = [
       structure.checkoutFormCount, structure.checkoutVisibleFormCount,
       structure.checkoutFieldCount, structure.checkoutVisibleFieldCount,
-      structure.checkoutIframeCount, structure.checkoutBodyPresent ? 1 : 0
+      structure.checkoutIframeCount, structure.checkoutVisibleIframeCount,
+      structure.checkoutBodyPresent ? 1 : 0
     ].join(":");
     const diagnostics = {
       ...queueDiagnostics, ...extractCheckoutNavigationTiming(), ...checkoutLifecycle.snapshot(),
