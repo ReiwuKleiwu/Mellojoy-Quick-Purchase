@@ -139,7 +139,7 @@ const chrome = { storage: { local: {
   get: async keys => Object.fromEntries(keys.map(key => [key, cloneStorageValue(mockStore[key])])),
   set: async values => { Object.assign(mockStore, cloneStorageValue(values)); mockWrites++; }
 } } };
-const writerContext = { chrome, Promise, Date, MellojoyPerformanceLogUtils: api };
+const writerContext = { chrome, Promise, Date, MellojoyPerformanceLogUtils: api, ensurePerformanceMetricDay: async () => mockStore };
 vm.runInNewContext(
   "let communicationLogQueue = Promise.resolve();\n" + backgroundSource.slice(metricWriterStart, metricWriterEnd),
   writerContext
@@ -166,7 +166,8 @@ const communicationWriterEnd = backgroundSource.indexOf("\nfunction addPerforman
 assert.ok(communicationWriterStart >= 0 && communicationWriterEnd > communicationWriterStart,
   "本番の通信ログ保存関数を抽出できる");
 const communicationWriterContext = {
-  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api,
+  ensurePerformanceMetricDay: async () => privacyStore
 };
 vm.runInNewContext(
   "let communicationLogQueue = Promise.resolve();\n" +
