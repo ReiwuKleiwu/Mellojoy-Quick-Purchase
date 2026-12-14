@@ -1132,7 +1132,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const errorCode = String(message.errorCode || "");
       // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
       // 実際にメッセージを送信したドキュメントURLを優先して検証する。
-      if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
+      if (["checkout-diagnostics", "checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
           senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
         return await recordDiagnostic("rejected", "sender-route-not-checkout");
       }
@@ -1282,7 +1282,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const saved = await purchaseSessionStore.update(() => next, {
         inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
         expectedStatuses: ["checkout-opening", "checkout-arrived", "queue-waiting"],
-        extraState: { status: statusLabels[state] || "Checkout進行状況を記録中" }
+        extraState: { status: state === "checkout-diagnostics"
+          ? (statusLabels[purchaseSession.status] || "Checkout進行中")
+          : (statusLabels[state] || "Checkout進行状況を記録中") }
       });
       if (!saved.ok) return await recordDiagnostic("rejected", saved.reason);
       await recordDiagnostic("saved");
