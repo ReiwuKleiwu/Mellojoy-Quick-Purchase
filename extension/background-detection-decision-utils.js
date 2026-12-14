@@ -108,7 +108,7 @@
         url: match.page.url,
         variantId: Number(match.candidate.variantId || match.page.variantId) || null,
         detectedState: match.page.state,
-        inventoryDetectedAt: Number(match.page.detectedAt || match.page.observedAt) || Number(now())
+        inventoryDetectedAt: Number(now())
       }))
     };
   }
