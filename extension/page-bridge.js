@@ -48,47 +48,61 @@
     const products = new Map();
     const metrics = { jsonScriptCount: 0, jsonScriptBytes: 0, jsonScriptParsedCount: 0,
       jsonScriptCacheHits: 0, jsonScriptOversizeCount: 0, jsonScriptParseMs: 0 };
-    const add = raw => {
-      const product = normalizeProduct(raw);
+    const addNormalized = product => {
       if (!product) return;
       const old = products.get(product.handle);
       if (!old || product.variants.length > old.variants.length) products.set(product.handle, product);
     };
+    const add = raw => addNormalized(normalizeProduct(raw));
     try { add(window.ShopifyAnalytics?.meta?.product); } catch {}
     try { add(window.meta?.product); } catch {}
     const scripts = [...document.querySelectorAll('script[type="application/json"], script[type="application/ld+json"], script[data-product-json]')].slice(0, MAX_SCRIPT_COUNT);
-    metrics.jsonScriptCount = scripts.length;
     let visitedNodes = 0;
-    const walk = (value, depth = 0) => {
-      if (++visitedNodes > 5000 || depth > 5 || products.size >= MAX_PRODUCTS) return;
-      if (Array.isArray(value)) { for (const item of value.slice(0, 100)) walk(item, depth + 1); return; }
+    const walk = (value, scriptProducts, depth = 0) => {
+      if (++visitedNodes > 5000 || depth > 5 || scriptProducts.size >= MAX_PRODUCTS) return;
+      if (Array.isArray(value)) { for (const item of value.slice(0, 100)) walk(item, scriptProducts, depth + 1); return; }
       if (!isObject(value)) return;
-      add(value);
+      const product = normalizeProduct(value);
+      if (product) {
+        const old = scriptProducts.get(product.handle);
+        if (!old || product.variants.length > old.variants.length) scriptProducts.set(product.handle, product);
+      }
       for (const key of ["product", "products", "data", "props", "initialState", "productData"]) {
-        if (value[key] && typeof value[key] === "object") walk(value[key], depth + 1);
+        if (value[key] && typeof value[key] === "object") walk(value[key], scriptProducts, depth + 1);
       }
     };
     for (const script of scripts) {
+      metrics.jsonScriptCount++;
       const raw = String(script.textContent || "");
       if (!raw) continue;
-      metrics.jsonScriptBytes += textEncoder.encode(raw).byteLength;
-      if (raw.length > MAX_SCRIPT_BYTES) {
-        metrics.jsonScriptOversizeCount++;
-        continue;
-      }
-      const cached = parsedScriptCache.get(script);
-      let parsed;
+      let cached = parsedScriptCache.get(script);
       if (cached && cached.raw === raw) {
+        metrics.jsonScriptBytes += cached.bytes;
+        if (cached.oversize) {
+          metrics.jsonScriptOversizeCount++;
+          continue;
+        }
         metrics.jsonScriptCacheHits++;
-        parsed = cached.value;
+        for (const product of cached.products) addNormalized(product);
       } else {
+        const bytes = textEncoder.encode(raw).byteLength;
+        metrics.jsonScriptBytes += bytes;
+        if (raw.length > MAX_SCRIPT_BYTES) {
+          metrics.jsonScriptOversizeCount++;
+          parsedScriptCache.set(script, { raw, bytes, oversize: true, products: [] });
+          continue;
+        }
         const parseStartedAt = performance.now();
-        try { parsed = JSON.parse(raw); } catch { parsed = null; }
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch {}
         metrics.jsonScriptParseMs += Math.max(0, performance.now() - parseStartedAt);
         metrics.jsonScriptParsedCount++;
-        parsedScriptCache.set(script, { raw, value: parsed });
+        const scriptProducts = new Map();
+        if (parsed) walk(parsed, scriptProducts);
+        const normalizedProducts = [...scriptProducts.values()];
+        parsedScriptCache.set(script, { raw, bytes, oversize: false, products: normalizedProducts });
+        for (const product of normalizedProducts) addNormalized(product);
       }
-      if (parsed) walk(parsed);
       if (products.size >= MAX_PRODUCTS) break;
     }
     return { products: [...products.values()].slice(0, MAX_PRODUCTS), metrics };
