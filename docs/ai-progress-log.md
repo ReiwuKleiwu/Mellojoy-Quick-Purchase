@@ -1765,3 +1765,11 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - `scripts/test-page-state-bridge.mjs`に同一本文cache、新規script、変更script、無関係DOM mutation、100回mutation stress、256KB超過scriptのテストを追加。`scripts/test-popup-export-utils.mjs`でCSV列を検証。 `docs/performance-measurement.md` / `docs/improvement-roadmap.md` / `docs/ai-handoff.md` を更新。
 - PR #332 CI（Validate / Chromium E2E / Package Extension）およびWindows Chrome for Testingは未実行・未確認。ローカルNode実行も未実施。実機CPU%・検知遅延の改善は未検証。
 - 次の候補: PR #332 CI・差分監査完了後に、Cart Add POSTのredirect拒否とresponse URL origin検証（P2-5）を別PRで実施。予期しない応答は成功扱いせず、POST後の不確定状態として永続lockを維持する。
+
+
+### PR #332 CI result addendum（2026-12-14）
+- PR Run #3394 attempt 2 / `49211719329`、tested head `05ff52bd7912b5bac968a04b055a1129301f8d13`: Validate success、Chromium E2E success、Package Extension success。Official Product JSON auditはworkflow条件によりskip（PR #332の対象外）。
+- Validate内のMAIN world Page State Bridge test、page-state candidate normalization、Popup CSV export testはすべてsuccess。Chromium E2E内の114-record virtual Checkout、Service Worker recovery、通常extension E2Eもsuccess。
+- 初回attemptはChromium dependency install時に `packages.microsoft.com` がHTTP 403を返し、テスト開始前に失敗。失敗したChromium E2E jobだけをrerunし、attempt 2でsuccess。
+- Windows Chrome for Testing E2Eは未実行。workflow `.github/workflows/github-hosted-windows-chrome-e2e.yml` は `workflow_dispatch` またはmain pushでのみ起動し、pull_requestでは起動しない。workflow dispatch用のGitHub actionは利用できないため、main push前のWindows確認は保留。
+- PR #332はDraft / Open / 未マージ。実機CPU%・実販売サイトの検知遅延改善は未検証。Catalog・images・Variant IDs・purchase settingsは変更なし。実ショップCart / Checkout / order / payment通信なし。
