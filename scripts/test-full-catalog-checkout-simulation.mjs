@@ -118,6 +118,7 @@ const verified = fixtures.map(({ candidate, product, handle, productUrl, variant
     variantId: Number(result.variantId),
     inventoryVerified: true,
     available: true,
+    inventoryDetectedAt: result.inventoryDetectedAt,
     inventoryCheckedAt: result.inventoryCheckedAt,
     url: productUrl,
     registeredProductUrl: productUrl,
