@@ -1033,7 +1033,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.enqueue(async () => {
-      const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const { purchaseSession, candidates = [], variantMappings = {} } =
+        await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings", lockKey]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
@@ -1045,6 +1047,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
       if (!expectedCandidates.length) {
         const reason = "希望商品情報を読み込めません";
+        await markCartAddAttemptUncertainForSession(purchaseSession, reason);
         const saved = await purchaseSessionStore.update(current => ({
           ...current, status: "stopped", reason,
           candidateResults: updatePurchaseCandidateResults(current.candidateResults,
@@ -1079,6 +1082,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       addPerformanceMetric(metric).catch(() => {});
       if (!result.ok || message.cartError) {
         const reason = message.cartError || result.reason;
+        await markCartAddAttemptUncertainForSession(purchaseSession, reason);
         const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
           expectedCandidates.map(candidate => ({
             code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
@@ -1144,6 +1148,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
       ]);
       if (!checkoutSessionSaved.ok) return;
+      await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
       try {
         await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
       } catch {
