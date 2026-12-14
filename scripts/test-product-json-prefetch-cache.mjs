@@ -88,9 +88,9 @@ console.log("freshness / generation / completed-save gate / default invalidation
 
 assert.ok(content.includes("prioritizeSnapshotTasks(events, prioritySlots)") &&
   content.includes("event.priorityRank"), "first-seen Product JSON先読みを希望順位で並べ替える");
-assert.ok(content.includes("productJsonSnapshotQueueWaitMs") &&
-  content.includes("productJsonSnapshotFirstSeenToStartMs") &&
-  content.includes("productJsonSnapshotPriorityRank"), "先読み待ち時間・初回検知から開始まで・優先順位を記録する");
+assert.ok(content.includes("productJsonPrefetchQueueWaitMs") &&
+  content.includes("productJsonPrefetchFirstSeenToStartMs") &&
+  content.includes("productJsonPrefetchPriorityRank"), "先読み待ち時間・初回検知から開始まで・優先順位を記録する");
 
 assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])') &&
   content.includes('"detectionOnlyMode", "prioritySlots"'),
