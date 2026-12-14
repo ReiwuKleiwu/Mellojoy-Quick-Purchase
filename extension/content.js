@@ -643,9 +643,6 @@
 
       assertPurchaseGeneration();
       const cartPayloadPreparedAt = Date.now();
-      phaseMetrics.inventorySnapshotMaxAgeMs = Math.max(...verifiedCandidates.map(item =>
-        cartPayloadPreparedAt - Number(item.inventoryCheckedAt)
-      ));
       phaseMetrics.inventoryPrefetchCacheWindowMs = INVENTORY_FRESHNESS_WINDOW_MS;
       const addPayload = buildBatchCartPayload(verifiedCandidates, cartPayloadPreparedAt);
       phaseMetrics.preCartAddReadyMs = performance.now() - purchaseStartedAt;
