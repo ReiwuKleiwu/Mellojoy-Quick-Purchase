@@ -77,7 +77,7 @@ assert.ok(source.includes("source: \"poll-html\", status: response.status, fetch
   "トップページHTML計測ログにカード解析・キャッシュ指標を含める");
 assert.ok(source.includes("const items = collect(parsed, collectionUrl, collectMetrics);"),
   "商品一覧HTML収集でカードキャッシュ計測を有効にする");
-assert.ok(source.includes("collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,"),
+assert.ok(source.includes("collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,"),
   "商品一覧の比較ログにカード解析・キャッシュ指標を含める");
 
 assert.ok(source.includes("const fetchMs = performance.now() - requestStartedAt;") &&

@@ -125,6 +125,10 @@
 - P1のValidate / Chromium E2E / Package Extensionと差分監査が完了するまで着手しない。
 - 既存PR #291のETag / Last-Modified・304処理は維持し、追加変更は独立PRにする。
 - 監視周期・MutationObserver・在庫検知dispatchを遅らせず、request数・転送量・p50/p95・検知遅延を変更前後で比較する。
+- **2026-12-14 オフラインP2着手:** 12/12ログの653 HTML responses / 約320.67 MiB（decoded body bytes）を基準値として扱う。実wire bytesとは区別する。
+- mainの200応答処理では、同じHTML本文に対するUTF-8 byte length計算がhomepageで2回、collectionで4回行われていた。各応答につき1回だけ計算し、dispatch / performance log間で再利用する。これはCPU・一時メモリの重複を減らす変更であり、HTTP request数・本文転送量は減らさない。
+- ETag / Last-Modifiedの実サポート・304率・Content-Length / Content-Encodingは、PR #291後の次回実機ログで初めて評価する。実測前に通信削減効果を断定しない。
+- 今回のオフライン変更では1秒poll、homepage / collection両方の取得、MutationObserver、検知dispatch、Product JSON・購入処理を変更しない。
 
 ### P0 — 在庫検知時の最新Product JSON確認（PR作業中）
 

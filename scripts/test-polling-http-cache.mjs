@@ -71,3 +71,20 @@ assert.ok(content.includes('cache: "no-store"') && content.includes("pollItemsBy
   "HTTP 304では保存済みitemsの観測時刻を更新し、browser cacheに依存せず手動validatorだけで再検証する");
 console.log("Conditional HTML polling cache tests: PASS");
 console.log("ETag / Last-Modified / 304 / decoded-byte diagnostics verified offline.");
+
+const homepagePollStart = content.indexOf("async function pollOfficialPage()");
+const collectionPollStart = content.indexOf("async function pollComparisonCollection()");
+const collectionPollEnd = content.indexOf('chrome.storage.local.get(["enabled"', collectionPollStart);
+assert.ok(homepagePollStart >= 0 && collectionPollStart > homepagePollStart && collectionPollEnd > collectionPollStart,
+  "homepage / collection polling blocks can be isolated");
+const homepagePollSource = content.slice(homepagePollStart, collectionPollStart);
+const collectionPollSource = content.slice(collectionPollStart, collectionPollEnd);
+for (const [label, source] of [["homepage", homepagePollSource], ["collection", collectionPollSource]]) {
+  assert.equal((source.match(/new TextEncoder\(\)\.encode\(html\)\.byteLength/g) || []).length, 1,
+    label + " HTML body byte length is encoded once per 200 response");
+  assert.ok(source.includes("responseBytes: decodedResponseBytes"),
+    label + " reuses the measured decoded body byte count in diagnostics");
+}
+assert.ok(collectionPollSource.includes("const cacheMetrics = pollingHttpCache.responseMetrics") &&
+  (collectionPollSource.match(/\.\.\.cacheMetrics/g) || []).length >= 2,
+  "collection poll reuses one validator metrics object for dispatch and performance logging");
