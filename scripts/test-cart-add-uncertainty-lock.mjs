@@ -69,9 +69,14 @@ storage.set(utils.STORAGE_KEY, uncertain);
 
 // A session reset and a simulated Service Worker restart do not remove the lock.
 let purchaseSession = { status: "idle" };
+const restartedContext = vm.createContext({ Date, Number, String, Boolean, Math, Object, Array });
+vm.runInContext(utilitySource, restartedContext, { timeout: 1000 });
+const restartedUtils = vm.runInContext("MellojoyCartAddUncertaintyUtils", restartedContext);
 const restartedWorkerStorageView = storage;
 assert.equal(purchaseSession.status, "idle");
-assert.equal(restartedWorkerStorageView.get(utils.STORAGE_KEY).status, "uncertain");
+assert.equal(restartedWorkerStorageView.get(restartedUtils.STORAGE_KEY).status, "uncertain");
+assert.equal(restartedUtils.canBegin(restartedWorkerStorageView.get(restartedUtils.STORAGE_KEY), attempt), false,
+  "a fresh worker runtime must read the durable lock and reject a new attempt");
 
 const secondAttempt = utils.createAttemptRecord({
   attemptId: "attempt-two", sessionId: "generation-two",
