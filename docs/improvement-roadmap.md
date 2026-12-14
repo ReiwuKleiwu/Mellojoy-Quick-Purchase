@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-13  
+更新日: 2026-12-14  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -903,3 +903,68 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 「表示ログ消去」は従来どおりcommunicationLogsだけを消去し、計測データには触れない。
 - 回帰テストはJSTの午前0時境界、通常・重要枠の両方のリセット、同日保持、初回移行保持を対象とする。
 - PR作成後のCIで検証する。日付変更の実機確認は、JST午前0時を跨ぐか、テスト用Storage状態を用いたPC確認が必要。
+
+
+## 2026-12-14 — P0 性能改善ロードマップ更新（1秒目標・遅延切り分け）
+
+### 現状ベースライン（実機ログ・2026-12-13）
+
+| 工程 | 現状 | 判定 |
+|---|---:|---|
+| 商品検知 → カート照合成功 | 2,052ms | 1秒目標に対して未達。改善未証明 |
+| Checkout要求 → 画面到達 | 6,897ms | 過去ログより短いが、同条件比較がなく改善確定ではない |
+| カート照合成功 → Checkout準備完了 | 891,175ms | 最優先。原因未確定 |
+| Checkout画面到達 → 準備完了 | 約884,278ms | 初期DOM loadは約1,066ms。残りの長時間区間を要切り分け |
+
+12/13 A032のProduct JSON取得wallは約1,256.6ms、pre-cart ready約1,257.8ms、cart add POST約725.9ms、detection→cart verified 2,052ms。別境界の計測値を重複加算しない。Checkout Navigation TimingはTTFB約58.1ms、DOMContentLoaded約1,063.7ms、load約1,065.5ms。queue start/pass未観測、queueWaitMs=null、access challenge未検知。891.175秒の原因は未確定であり、queue・拡張機能・Shopify処理と断定しない。
+
+### 目標と境界
+
+- 最終希望は商品検知からCheckout準備完了まで可能な限り1,000ms以内。
+- これは外部待機がない通常時の挑戦目標。Product JSON / Cart通信 / Shopify Checkout応答 / queue / access challengeを拡張機能だけで1秒以内に保証しない。
+- 外部通信待ちと拡張機能内処理を分けて計測し、商品数別・同一条件複数回のp50 / 最大値 / sample countで改善を判定する。
+- 未計測nullと実測0msを区別し、queue未観測を0msに変換しない。
+
+### 優先ロードマップ
+
+1. **P0-1 Checkout 14分51秒の原因特定**
+   - document_start observerからDOMContentLoaded/load、Checkout到達、Checkout準備完了までの単調時計区間を保存。
+   - document.readyState / visibilityState、readiness reason、blocking reasonを保存。
+   - blocking reasonはready / queue-indicator / access-challenge / checkout-ui-not-readyのenumのみ。本文・フォーム値・個人情報・Checkout URL/tokenは保存しない。
+   - Navigation Timing、queue start/pass、Observer負荷と同一sessionで照合。queue開始・通過がなければ待機列時間を推定しない。
+   - 高頻度pollを追加せず、MutationObserverと既存document lifecycleイベントを利用する。
+
+2. **P0-2 商品検知→カート照合の1,000ms目標**
+   - Product JSON先読みhit / in-flight handoff / miss / retry / stale / parse / Storage round-tripを商品・session単位で分離。
+   - 希望登録済み商品の先読み優先度を検証。Handle重複取得を避け、取得完了データのみ再利用。
+   - detection dispatch、candidate aggregation、Background queue、identity resolve、pre-cart readiness、Cart POST、cart read-backを分離計測。
+   - 外部通信待ちと拡張機能内処理を分け、CPU / Storage処理・二重計算・待ち行列を削減。
+   - Cart POST/read-back、在庫鮮度5秒、厳格な商品・Variant照合を省略しない。曖昧なVariantや別Variantへの自動代替を許さない。
+
+3. **P0-3 Checkout要求→画面到達の1,000ms目標**
+   - navigation dispatch、tabs.update / webNavigation、redirect、TTFB、DOM milestonesを分離。
+   - 6,897msを外部サイト待ちと拡張機能側遅延へ分解。Checkout到達定義を固定。
+
+4. **P0-4 Checkout到達→準備完了の1,000ms目標（待機なしの場合）**
+   - visible form / checkout body / queue / access challenge / hydration待ちを区別。
+   - queueやアクセス確認はサイトの正規処理を待つ。迂回・回避・自動解答をしない。
+   - queueなしでreadyが遅い場合、DOM mutation / lifecycle / readiness reasonから検出条件の誤りや不要な再走査を改善。
+
+5. **P0-5 総合KPI・回帰防止**
+   - 同一sessionでdetection→cart verified→Checkout arrival→Checkout readyを直接相関。
+   - 1 / 2 / 3商品別に同条件複数runのp50・max・sample countを比較。
+   - 114件仮想カタログ、Service Worker復旧、重複アクション防止を継続。注文確定・決済は対象外。自動化境界はCheckout画面到達まで。
+
+### 今回の実装範囲
+
+- Checkout document lifecycleとarrival→readyの単調時計区間を追加。DOMContentLoaded/load/arrival/readyを一度だけmarkし、未観測値はnull。
+- Checkout到達・準備完了時にdocument readyState / visibilityState、ready阻害理由enumを記録。Background Storageへ許可enum・数値のみを保存し、Performance JSON/CSVへ出力。
+- 新しい定期pollは追加しない。既存MutationObserver / DOMContentLoaded / loadイベントを利用。
+- 実機通常版Chromeで新fieldのPerformance JSON/CSV保存を確認する作業はユーザー側の次回実利用が必要。
+
+### 受け入れ基準
+
+- lifecycle helperのイベント順序・elapsed・重複mark・null境界テスト。
+- Checkout timing regression / Validate / Chromium E2E / Windows Chrome E2Eが成功。
+- 注文確定・決済・Catalog・画像割当の差分なし。
+- 実機計測前に「原因特定済み」「1秒達成」「速度改善済み」と扱わない。

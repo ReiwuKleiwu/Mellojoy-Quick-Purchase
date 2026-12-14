@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mellojoy Quick Purchase",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Mellojoy日本公式ショップの商品出現・在庫確認を補助します。",
   "permissions": [
     "storage",
@@ -40,6 +40,7 @@
       "js": [
         "checkout-timing-utils.js",
         "order-outcome-utils.js",
+        "checkout-lifecycle-diagnostics-utils.js",
         "checkout-progress.js"
       ],
       "run_at": "document_start"

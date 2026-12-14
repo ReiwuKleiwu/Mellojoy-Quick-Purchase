@@ -86,6 +86,32 @@ assert.equal(utils.formatDuration(0), "0ms");
 assert.equal(utils.formatDuration(12.4), "12ms");
 assert.equal(utils.formatDuration(1250), "1.3秒");
 
+
+const lifecycleSource = fs.readFileSync("extension/checkout-lifecycle-diagnostics-utils.js", "utf8");
+let monotonicNow = 10;
+const lifecycleDocument = { readyState: "loading", visibilityState: "visible" };
+const lifecycleSandbox = { globalThis: {}, performance: { now: () => monotonicNow }, document: lifecycleDocument };
+vm.runInNewContext(lifecycleSource, lifecycleSandbox);
+const lifecycle = lifecycleSandbox.globalThis.MellojoyCheckoutLifecycleDiagnosticsUtils.createTracker({
+  performanceRef: lifecycleSandbox.performance, documentRef: lifecycleDocument
+});
+monotonicNow = 120; lifecycle.markDomContentLoaded();
+monotonicNow = 260; lifecycle.markLoad();
+monotonicNow = 500; lifecycle.markCheckoutArrival();
+lifecycleDocument.readyState = "complete";
+monotonicNow = 1250; lifecycle.markCheckoutReady();
+const lifecycleSnapshot = lifecycle.snapshot();
+assert.equal(lifecycleSnapshot.checkoutObserverStartToDomContentLoadedMs, 110);
+assert.equal(lifecycleSnapshot.checkoutObserverStartToLoadMs, 250);
+assert.equal(lifecycleSnapshot.checkoutObserverStartToArrivalMs, 490);
+assert.equal(lifecycleSnapshot.checkoutObserverStartToReadyMs, 1240);
+assert.equal(lifecycleSnapshot.checkoutArrivalToReadyMonotonicMs, 750);
+assert.equal(lifecycleSnapshot.checkoutDocumentReadyState, "complete");
+assert.equal(lifecycleSnapshot.checkoutDocumentVisibilityState, "visible");
+assert.equal(lifecycleSnapshot.checkoutLifecycleElapsedMs, 1240);
+lifecycle.markCheckoutReady();
+assert.equal(lifecycle.snapshot().checkoutArrivalToReadyMonotonicMs, 750, "first mark is retained");
+
 const performanceLogSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
 const logSandbox = { globalThis: {} };
 vm.runInNewContext(performanceLogSource, logSandbox);
@@ -116,6 +142,14 @@ assert.ok(popup.includes("MellojoyCheckoutTimingUtils.formatDuration(value)"));
 const checkoutScripts = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js")).js;
 assert.ok(checkoutScripts.indexOf("checkout-timing-utils.js") < checkoutScripts.indexOf("checkout-progress.js"));
 
-console.log("Checkout timing null/zero distinction tests: PASS");
+
+const checkoutLifecycleScripts = manifest.content_scripts.find(item => item.js?.includes("checkout-progress.js")).js;
+assert.ok(checkoutLifecycleScripts.indexOf("checkout-lifecycle-diagnostics-utils.js") < checkoutLifecycleScripts.indexOf("checkout-progress.js"));
+const checkoutProgress = fs.readFileSync("extension/checkout-progress.js", "utf8");
+assert.ok(checkoutProgress.includes("checkoutLifecycle.markCheckoutArrival()"));
+assert.ok(checkoutProgress.includes("checkoutLifecycle.markCheckoutReady()"));
+assert.ok(checkoutProgress.includes("checkoutUiBlockingReason"));
+
+console.log("Checkout timing + lifecycle diagnostics tests: PASS");
 console.log("検証: null/undefined/空文字/不正値と実測0ms、区間計測、Popup表示、実行環境の読み込み順");
 console.log("実ショップ通信・カート操作・注文確定・決済は行いません。");

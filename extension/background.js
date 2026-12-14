@@ -1151,13 +1151,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (["visible-checkout-field", "checkout-body-text", "not-ready"].includes(message.checkoutUiReadinessReason)) {
         next.checkoutUiReadinessReason = message.checkoutUiReadinessReason;
       }
+      if (["ready", "queue-indicator", "access-challenge", "checkout-ui-not-ready"].includes(message.checkoutUiBlockingReason)) {
+        next.checkoutUiBlockingReason = message.checkoutUiBlockingReason;
+      }
+      if (["loading", "interactive", "complete", "unknown"].includes(message.checkoutDocumentReadyState)) {
+        next.checkoutDocumentReadyState = message.checkoutDocumentReadyState;
+      }
+      if (["visible", "hidden", "prerender", "unloaded", "unknown"].includes(message.checkoutDocumentVisibilityState)) {
+        next.checkoutDocumentVisibilityState = message.checkoutDocumentVisibilityState;
+      }
       if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
       if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
       if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
       for (const field of [
         "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
         "navigationResponseStartMs", "navigationTtfbMs", "navigationResponseStatus", "navigationFirstContentfulPaintMs",
-        "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs"
+        "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
+        "checkoutObserverStartToDomContentLoadedMs", "checkoutObserverStartToLoadMs",
+        "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
+        "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs"
       ]) {
         const value = message[field];
         if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
@@ -1278,6 +1290,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutObserverInspectCount: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectCount),
         checkoutObserverTextReadMs: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverTextReadMs),
         checkoutObserverInspectElapsedMs: checkoutTimingUtils.toNonNegativeOrNull(message.checkoutObserverInspectElapsedMs),
+        checkoutObserverStartToDomContentLoadedMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutObserverStartToDomContentLoadedMs),
+        checkoutObserverStartToLoadMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutObserverStartToLoadMs),
+        checkoutObserverStartToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutObserverStartToArrivalMs),
+        checkoutObserverStartToReadyMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutObserverStartToReadyMs),
+        checkoutArrivalToReadyMonotonicMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutArrivalToReadyMonotonicMs),
+        checkoutLifecycleElapsedMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutLifecycleElapsedMs),
+        checkoutDocumentReadyState: next.checkoutDocumentReadyState || "",
+        checkoutDocumentVisibilityState: next.checkoutDocumentVisibilityState || "",
+        checkoutUiBlockingReason: next.checkoutUiBlockingReason || "",
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),

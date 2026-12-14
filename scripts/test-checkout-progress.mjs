@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const timingUtilsSource = fs.readFileSync("extension/checkout-timing-utils.js", "utf8");
+const lifecycleUtilsSource = fs.readFileSync("extension/checkout-lifecycle-diagnostics-utils.js", "utf8");
 const source = fs.readFileSync("extension/checkout-progress.js", "utf8");
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");
 const exportUtilsSource = fs.readFileSync("extension/popup-export-utils.js", "utf8");
@@ -36,7 +37,7 @@ class FakeMutationObserver {
   }
 }
 const context = {
-  window: {},
+  window: { addEventListener(name, callback) { listeners["window:" + name] = callback; } },
   location: { origin: "https://www.mellojoyjapan.com", pathname: "/checkout", href: "https://www.mellojoyjapan.com/checkout" },
   document,
   sessionStorage: { getItem(key) { return key === "mellojoyPurchaseSessionIdentity" ? JSON.stringify({ startedAt: 123, sessionId: "e2e-session" }) : null; } },
@@ -52,6 +53,7 @@ const context = {
   Date, Number, Math, String, RegExp, URL
 };
 vm.runInNewContext(timingUtilsSource, context);
+vm.runInNewContext(lifecycleUtilsSource, context);
 vm.runInNewContext(source, context);
 assert.equal(sent.length, 0, "body生成前は誤った到着イベントを送らない");
 async function waitForSent(predicate, message) {
@@ -75,6 +77,9 @@ assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiti
   "DOMContentLoaded直後に到着・順番待ちを検知する");
 assert.equal(sent[0].checkoutUiReady, false, "Checkout到着時点で入力UIが未準備ならfalseを記録する");
 assert.equal(sent[0].checkoutUiReadinessReason, "not-ready", "到着時の未準備理由をenumで記録する");
+assert.equal(sent[0].checkoutUiBlockingReason, "queue-indicator", "到着時にqueueによるready阻害をenumで記録する");
+assert.equal(sent[0].checkoutDocumentReadyState, "loading");
+assert.equal(sent[0].checkoutObserverStartToArrivalMs, 0, "observer開始と同時の到着を0msとして保持する");
 assert.equal(sent[1].queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
@@ -114,6 +119,10 @@ assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
 assert.equal(checkoutReadyProgress.checkoutUiReady, true, "Checkout準備完了をbooleanで記録する");
 assert.equal(checkoutReadyProgress.checkoutUiReadinessReason, "checkout-body-text",
   "Checkout本文の準備シグナルで完了したことを記録する");
+assert.equal(checkoutReadyProgress.checkoutUiBlockingReason, "ready");
+assert.equal(checkoutReadyProgress.checkoutArrivalToReadyMonotonicMs, 2500,
+  "Checkout到着からreadyまでの同一document単調時計区間を記録する");
+assert.equal(checkoutReadyProgress.checkoutDocumentVisibilityState, "unknown");
 assert.equal(bodyTextReadCount, 4,
   "各inspectでdocument.body.innerTextを1回だけ読み、Checkout準備判定に同じ文字列を再利用する");
 assert.ok(source.includes("checkoutUiReadiness(pageText)"),
@@ -139,7 +148,11 @@ assert.ok(source.includes("checkoutObserverCallbackCount") &&
 for (const field of [
   "checkoutObserverCallbackCount", "checkoutObserverRecordCount",
   "checkoutObserverInspectCount", "checkoutObserverTextReadMs",
-  "checkoutObserverInspectElapsedMs", "checkoutUiReady", "checkoutUiReadinessReason"
+  "checkoutObserverInspectElapsedMs", "checkoutUiReady", "checkoutUiReadinessReason",
+  "checkoutObserverStartToDomContentLoadedMs", "checkoutObserverStartToLoadMs",
+  "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
+  "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
+  "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason"
 ]) {
   assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
   assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
