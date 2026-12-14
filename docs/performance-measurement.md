@@ -385,3 +385,20 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 - `productJsonPrefetchFirstSeenToStartMs`: 商品のfirst-seen観測からProduct JSON fetch開始までのwall-clock差分。
 - `productJsonPrefetchPriorityRank` / `productJsonPrefetchPrioritySelected`: prioritySlots第1〜第3希望の順位・選択状態。
 - `productJsonSnapshotQueueWaitMs`: 既存どおりBackground内の直列snapshot保存queue待ち。上記prefetch queue waitとは別工程であり、混同しない。
+
+
+## MAIN world Page Bridge JSON解析負荷
+
+トップページのPage Bridgeは、JSON scriptの追加・内容変更をMutationObserverで検知し、次の描画フレームで商品候補を収集する。検知速度を落とすためのpoll間隔延長やMutationObserverの一律debounceは行わない。
+
+- `pageStateJsonScriptCount`: 1回の収集で走査したJSON script数（上限60）。
+- `pageStateJsonScriptBytes`: 走査したJSON script本文のUTF-8サイズ合計（byte）。256KBを超えるscriptもサイズに含め、parseは行わない。
+- `pageStateJsonParsedScriptCount`: script内容が新規または変更され、JSON.parseを実行した回数（失敗を含む）。
+- `pageStateJsonParseCacheHits`: 同一script nodeの内容が前回と同一で、保存済みparse結果を再利用した回数。
+- `pageStateJsonOversizeScriptCount`: 256KB上限を超えてparseを省略したscript数。
+- `pageStateJsonParseMs`: 新規・変更scriptに対するJSON.parse処理時間の合計。
+- `pageStateExtractMs`: metrics送信区間内でのPage Bridge収集処理時間の累計。snapshotが変化しない場合も、候補再dispatchを行わないmetrics-only記録を最大1秒間隔で送る。
+
+解析cacheはscript DOM nodeをWeakMap keyとして保持し、nodeが破棄されればcacheも解放対象になる。script本文が変わった場合は再parseし、同一本文ならparse結果を再利用する。商品snapshotが変化した場合だけ通常のsnapshotを送信し、metrics-only messageではContent Scriptから商品候補を再dispatchしない。
+
+この指標はPage Bridgeの処理量・parse削減を測る代理指標であり、ブラウザ全体のCPU使用率ではない。実機ログでcache hit、parse回数、対象サイズ、parseMs、検知遅延を比較し、検知速度を維持したまま重複処理が減ったかを判断する。
