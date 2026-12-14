@@ -199,6 +199,7 @@
     const diagnostics = { ...queueDiagnostics, ...extractCheckoutNavigationTiming(), ...checkoutLifecycle.snapshot(), checkoutUiBlockingReason: readiness.ready ? "ready" : (indicator ? "queue-indicator" : (queueDiagnostics.accessChallengeIndicator ? "access-challenge" : "checkout-ui-not-ready")) };
     const withObserverMetrics = () => ({
       ...diagnostics,
+      ...checkoutLifecycle.snapshot(),
       checkoutObserverCallbackCount,
       checkoutObserverRecordCount,
       checkoutObserverInspectCount,
