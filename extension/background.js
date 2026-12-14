@@ -1897,15 +1897,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     (async () => {
       const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
-      const { enabled, [lockKey]: cartAddAttemptLock } =
-        await chrome.storage.local.get(["enabled", lockKey]);
+      const { enabled, purchaseSession, [lockKey]: cartAddAttemptLock } =
+        await chrome.storage.local.get(["enabled", "purchaseSession", lockKey]);
       if (cartAddAttemptLock &&
           !globalThis.MellojoyCartAddUncertaintyUtils.canManuallyResolve(
             cartAddAttemptLock, message.attemptId, message.confirmCartAddUncertain === true
           )) {
         return { ok: false, reason: "カート追加POSTの結果が未確定です。公式カートを実際に確認したうえで、確認操作をやり直してください。" };
       }
-      const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed"];
+      if (cartAddAttemptLock && purchaseSession?.status === "adding-to-cart" &&
+          Number.isInteger(purchaseSession.tabId) && purchaseSession.sessionId) {
+        // Stop any still-running page request before the user performs the explicit
+        // manual reconciliation. Aborting cannot retract a request already accepted.
+        try {
+          await chrome.tabs.sendMessage(purchaseSession.tabId, {
+            type: "CANCEL_PURCHASE",
+            sessionId: purchaseSession.sessionId,
+            sessionStartedAt: purchaseSession.startedAt
+          });
+        } catch {}
+      }
+      const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed",
+        ...(cartAddAttemptLock && message.confirmCartAddUncertain === true ? ["adding-to-cart"] : [])];
       const result = await purchaseSessionStore.update(current =>
         resettableStatuses.includes(current.status) ? { status: "idle" } : null, {
           expectedStatuses: resettableStatuses, extraState: { status: enabled ? "監視中" : "停止中" }
