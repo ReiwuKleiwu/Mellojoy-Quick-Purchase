@@ -17,6 +17,7 @@ assert.ok(!source.includes("setTimeout(inspect, 300)"), "固定300msの到着検
 const sent = [];
 const listeners = {};
 let observerCallback = null;
+const observedAttributeTargets = [];
 let monotonicNow = 100;
 let bodyTextReadCount = 0;
 let bodyTextValue = "";
@@ -34,13 +35,17 @@ const document = {
 class FakeMutationObserver {
   constructor(callback) { observerCallback = callback; }
   observe(target, options) {
-    assert.equal(target, document, "document_startからdocument全体を監視する");
-    assert.equal(options.childList, true);
-    assert.equal(options.subtree, true);
-    assert.equal(options.characterData, true);
-    assert.equal(options.attributes, true, "フォーム可視状態・iframe src等の属性変化も追跡する");
-    assert.ok(options.attributeFilter.includes("hidden") && options.attributeFilter.includes("aria-hidden") &&
-      options.attributeFilter.includes("style") && options.attributeFilter.includes("disabled"));
+    if (target === document) {
+      assert.equal(options.childList, true, "document_startからdocument全体のchildListを監視する");
+      assert.equal(options.subtree, true);
+      assert.equal(options.characterData, true);
+      assert.equal(options.attributes, undefined, "全documentへの属性監視は行わず負荷を抑える");
+    } else {
+      assert.equal(options.attributes, true, "Checkout form/fieldだけ属性変化を監視する");
+      assert.ok(options.attributeFilter.includes("hidden") && options.attributeFilter.includes("aria-hidden") &&
+        options.attributeFilter.includes("style") && options.attributeFilter.includes("disabled"));
+      observedAttributeTargets.push(target);
+    }
   }
 }
 const context = {
@@ -140,6 +145,8 @@ assert.equal(checkoutReadyProgress.checkoutDocumentVisibilityState, "unknown");
 assert.equal(checkoutReadyProgress.checkoutVisibleFormCount, 1);
 assert.equal(checkoutReadyProgress.checkoutIframeCount, 2);
 assert.equal(checkoutReadyProgress.checkoutBodyPresent, true);
+assert.ok(observedAttributeTargets.includes(document.body.forms[0]),
+  "Checkoutフォームだけを対象に可視状態の属性変化を監視する");
 const bodyReadsAtReady = bodyTextReadCount;
 observerCallback([{}]);
 await new Promise(resolve => setImmediate(resolve));
