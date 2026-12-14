@@ -88,6 +88,7 @@ for (const { candidate, product } of testedByCode.values()) {
     variantId: Number(result.variantId),
     inventoryVerified: result.inventoryVerified === true,
     available: result.available === true,
+    inventoryDetectedAt: result.inventoryDetectedAt,
     inventoryCheckedAt: result.inventoryCheckedAt,
     url: candidate.productUrl,
     registeredProductUrl: candidate.productUrl
