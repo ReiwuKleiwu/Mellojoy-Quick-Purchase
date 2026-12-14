@@ -2,8 +2,8 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
-    purchaseSessionId, purchaseSessionStartedAt, INVENTORY_FRESHNESS_WINDOW_MS, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
+    assertPurchaseGeneration, phaseMetrics,
+    purchaseSessionId, purchaseSessionStartedAt, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
     buildVariantFailureDiagnostic, buildRejectedCandidateRecord, selectPriorityCandidates
@@ -50,72 +50,15 @@ const productFetchedAtByHandle = new Map();
 const productFetchSourceByHandle = new Map();
 let productJsonWallStartedAt = null;
 let productJsonWallEndedAt = null;
-const loadProductJson = (handle, productCode) => {
+const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
   assertPurchaseGeneration();
-  if (!productRequests.has(handle)) {
-    const inFlight = inFlightProductJsonByHandle?.get(handle);
-    if (inFlight?.handoffRequested) {
-      if (!inFlight.request?.isCurrent() || inFlight.request.controller.signal.aborted ||
-          inFlight.request.generation !== purchaseGeneration ||
-          inFlight.handoffSessionId !== String(purchaseSessionId || "") ||
-          inFlight.handoffSessionStartedAt !== Number(purchaseSessionStartedAt)) {
-        const error = new Error("Product JSON先読みの引き継ぎ所有権を確認できません");
-        error.name = "AbortError";
-        error.code = "product-json-handoff-invalid";
-        throw error;
-      }
-      const abortHandoff = () => inFlight.request.controller.abort();
-      if (preflightController.signal.aborted) abortHandoff();
-      else preflightController.signal.addEventListener("abort", abortHandoff, { once: true });
-      productRequests.set(handle, inFlight.promise.then(result => {
-        assertPurchaseGeneration();
-        const now = Date.now();
-        if (!result?.product || !Number.isFinite(Number(result.fetchedAt)) ||
-            now < Number(result.fetchedAt) || now - Number(result.fetchedAt) > INVENTORY_FRESHNESS_WINDOW_MS) {
-          throw new Error("引き継いだProduct JSONの在庫鮮度が5秒を超えました。再取得せず停止します");
-        }
-        productFetchedAtByHandle.set(handle, Number(result.fetchedAt));
-        productFetchSourceByHandle.set(handle, "product-json-inflight-handoff");
-        productRequestDurations.set(handle, Number(result.durationMs) || 0);
-        productJsonStartedAt = productJsonStartedAt === null
-          ? Number(result.startedAt) : Math.min(productJsonStartedAt, Number(result.startedAt));
-        const wallNow = performance.now();
-        productJsonWallStartedAt = productJsonWallStartedAt === null
-          ? wallNow - (Number(result.durationMs) || 0)
-          : Math.min(productJsonWallStartedAt, wallNow - (Number(result.durationMs) || 0));
-        productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, wallNow);
-        phaseMetrics.productJsonPrefetchHitCount += 1;
-        phaseMetrics.productJsonInFlightHandoffCount = (phaseMetrics.productJsonInFlightHandoffCount || 0) + 1;
-        return result.product;
-      }).finally(() => {
-        preflightController.signal.removeEventListener("abort", abortHandoff);
-      }));
-    }
-  }
-  if (!productRequests.has(handle)) {
-    const prefetched = recentProductJsonByHandle.get(handle);
-    const now = Date.now();
-    const currentGeneration = monitorRequestGate.getGeneration();
-    if (prefetched && prefetched.generation === currentGeneration &&
-        now >= prefetched.fetchedAt && now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS) {
-      const wallNow = performance.now();
-      productRequests.set(handle, Promise.resolve(prefetched.product));
-      productFetchedAtByHandle.set(handle, prefetched.fetchedAt);
-      productFetchSourceByHandle.set(handle, "product-json-prefetch");
-      productRequestDurations.set(handle, prefetched.durationMs);
-      productJsonStartedAt = productJsonStartedAt === null
-        ? prefetched.startedAt : Math.min(productJsonStartedAt, prefetched.startedAt);
-      productJsonWallStartedAt = productJsonWallStartedAt === null
-        ? wallNow - prefetched.durationMs : Math.min(productJsonWallStartedAt, wallNow - prefetched.durationMs);
-      productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, wallNow);
-      phaseMetrics.productJsonPrefetchHitCount += 1;
-    } else if (prefetched) {
-      recentProductJsonByHandle.delete(handle);
-    }
-  }
   if (!productRequests.has(handle)) {
     productRequests.set(handle, (async () => {
       const requestStartedAt = performance.now();
+      const requestStartedWallAt = Date.now();
+      if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
+        throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
+      }
       if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
       const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
       const controller = linkedRequest.controller;
@@ -145,7 +88,9 @@ const loadProductJson = (handle, productCode) => {
           throw httpError;
         }
         const product = await response.json();
-        productFetchedAtByHandle.set(handle, Date.now());
+        const fetchedAt = Date.now();
+        if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
+        productFetchedAtByHandle.set(handle, fetchedAt);
         productFetchSourceByHandle.set(handle, "product-json");
         return product;
       } catch (error) {
@@ -189,7 +134,9 @@ const loadProductJson = (handle, productCode) => {
           }
           const html = await htmlResponse.text();
           const product = MellojoyProductPageHtmlUtils.parseProductPageHtml(html, finalUrl.href, Date.now());
-          productFetchedAtByHandle.set(handle, Date.now());
+          const fetchedAt = Date.now();
+          if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のHTML取得を確認できません");
+          productFetchedAtByHandle.set(handle, fetchedAt);
           productFetchSourceByHandle.set(handle, "product-html");
           // Variant IDが欠落していてもページ情報自体は比較用に保存する。
           // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
@@ -249,14 +196,16 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
   if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
   const hardExpectedVariantId = configuredVariantId || urlVariantId;
   const learnedVariantId = Number(candidate.learnedVariantId) || null;
+  const inventoryDetectedAt = Number(candidate.inventoryDetectedAt) || Number(detectionTiming.detectionObservedAt) || 0;
+  if (!inventoryDetectedAt) throw new Error(code + ": 在庫検知時刻がありません");
   let product;
-  try { product = await loadProductJson(handle, code); }
+  try { product = await loadProductJson(handle, code, inventoryDetectedAt); }
   catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
   const validationStartedAt = performance.now();
   const inventoryCheckedAt = Number(productFetchedAtByHandle.get(handle)) || 0;
   const inventorySource = productFetchSourceByHandle.get(handle) || "unknown";
   const resolution = resolvePurchasableProductVariantWithLearnedId(
-    candidate, product, hardExpectedVariantId, learnedVariantId, handle, inventoryCheckedAt
+    candidate, product, hardExpectedVariantId, learnedVariantId, handle, inventoryCheckedAt, inventoryDetectedAt
   );
   if (resolution.status !== "matched") {
     const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
@@ -266,7 +215,8 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
       reasonCode: resolution.reasonCode,
       productAvailability: product?.available,
       variantAvailability: resolution.variant?.available,
-      inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt
+      inventoryCheckedAt: resolution.inventoryCheckedAt || inventoryCheckedAt,
+      inventoryDetectedAt
     };
     throw error;
   }
@@ -296,6 +246,7 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
       variantMatchObservations: resolution.observations || null,
       learnedMappingStale: resolution.learnedMappingStale === true,
       inventoryGate: "available",
+      inventoryDetectedAt,
       inventoryCheckedAt: resolution.inventoryCheckedAt,
       inventorySource
     },
