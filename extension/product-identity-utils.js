@@ -1,12 +1,11 @@
 (() => {
-const INVENTORY_FRESHNESS_WINDOW_MS = 5000;
-function isInventorySnapshotFresh(checkedAt, now = Date.now(), maxAgeMs = INVENTORY_FRESHNESS_WINDOW_MS) {
-  const timestamp = Number(checkedAt);
+function isInventorySnapshotAfterDetection(checkedAt, detectedAt, now = Date.now()) {
+  const fetched = Number(checkedAt);
+  const detected = Number(detectedAt);
   const current = Number(now);
-  const maxAge = Number(maxAgeMs);
-  return Number.isFinite(timestamp) && timestamp > 0 &&
-    Number.isFinite(current) && current >= timestamp &&
-    Number.isFinite(maxAge) && maxAge >= 0 && current - timestamp <= maxAge;
+  return Number.isFinite(fetched) && fetched > 0 &&
+    Number.isFinite(detected) && detected > 0 &&
+    Number.isFinite(current) && fetched >= detected && current >= fetched;
 }
 function buildBatchCartPayload(verifiedCandidates, now = Date.now()) {
     if (!Array.isArray(verifiedCandidates) || verifiedCandidates.length < 1 || verifiedCandidates.length > 3) {
@@ -15,8 +14,8 @@ function buildBatchCartPayload(verifiedCandidates, now = Date.now()) {
     if (verifiedCandidates.some(item => item?.inventoryVerified !== true || item?.available !== true)) {
       throw new Error("在庫ありと確認できていないVariantはカートに追加できません");
     }
-    if (verifiedCandidates.some(item => !isInventorySnapshotFresh(item?.inventoryCheckedAt, now))) {
-      throw new Error("在庫確認から5秒以上経過、または取得時刻を確認できないVariantはカートに追加できません");
+    if (verifiedCandidates.some(item => !isInventorySnapshotAfterDetection(item?.inventoryCheckedAt, item?.inventoryDetectedAt, now))) {
+      throw new Error("在庫検知後に取得した最新情報を確認できないVariantはカートに追加できません");
     }
     const ids = verifiedCandidates.map(item => Number(item?.variantId));
     if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
@@ -250,15 +249,15 @@ function normalizeBatchText(value) {
   }
 
   // 商品の同一性確認と購入可能性確認を分離し、Variant自身のavailable=trueを購入条件にする。
-  function resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle, inventoryCheckedAt, now = Date.now()) {
+  function resolvePurchasableProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle, inventoryCheckedAt, inventoryDetectedAt, now = Date.now()) {
     const identity = resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle);
     if (identity.status !== "matched") return identity;
-    if (!isInventorySnapshotFresh(inventoryCheckedAt, now)) {
+    if (!isInventorySnapshotAfterDetection(inventoryCheckedAt, inventoryDetectedAt, now)) {
       return {
         ...identity,
         status: "failed",
         reasonCode: "inventory-snapshot-stale",
-        reason: "在庫確認時刻が不明、またはProduct JSON取得から5秒以上経過しています",
+        reason: "在庫検知後に取得した最新の在庫確認時刻を確認できません",
         inventoryVerified: false,
         available: false,
         inventoryCheckedAt: Number(inventoryCheckedAt) || null
@@ -279,8 +278,7 @@ function normalizeBatchText(value) {
   }
 
   globalThis.MellojoyProductIdentityUtils = Object.freeze({
-    INVENTORY_FRESHNESS_WINDOW_MS,
-    isInventorySnapshotFresh,
+    isInventorySnapshotAfterDetection,
     buildBatchCartPayload,
     normalizeBatchText,
     extractOfficialProductIdentity,
