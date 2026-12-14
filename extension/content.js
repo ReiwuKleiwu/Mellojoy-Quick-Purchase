@@ -665,7 +665,7 @@
         sessionId: activeSessionId,
         sessionStartedAt: activeSessionStartedAt,
         candidates: verifiedCandidates.map(item => ({
-          code: item.sku || item.candidate?.code || "",
+          code: item.candidate?.code || item.sku || "",
           variantId: Number(item.variantId) || 0,
           quantity: 1
         }))
