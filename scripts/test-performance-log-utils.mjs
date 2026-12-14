@@ -183,7 +183,8 @@ assert.ok(!JSON.stringify(privacyStore.communicationLogs).includes("private-"),
   "本番の通信ログ保存直前に秘密情報をredactする");
 
 const privacyMetricWriterContext = {
-  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api
+  chrome: privacyChrome, Promise, Date, URL, MellojoyPerformanceLogUtils: api,
+  ensurePerformanceMetricDay: async () => privacyStore
 };
 vm.runInNewContext(
   "let communicationLogQueue = Promise.resolve();\n" +
