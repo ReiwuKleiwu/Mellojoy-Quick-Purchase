@@ -1707,3 +1707,25 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 「表示ログ消去」は従来どおりcommunicationLogsだけを消去し、計測データには触れない。
 - 回帰テストはJSTの午前0時境界、通常・重要枠の両方のリセット、同日保持、初回移行保持を対象とする。
 - PR作成後のCIで検証する。日付変更の実機確認は、JST午前0時を跨ぐか、テスト用Storage状態を用いたPC確認が必要。
+
+
+## 2026-12-14 — P0 性能改善・Checkout lifecycle診断の実装
+
+担当: ChatGPT  
+作業ブランチ: `perf/checkout-lifecycle-diagnostics-20261214`
+
+### 変更
+- `docs/improvement-roadmap.md`: 12/13実機ログを基準に、全工程1秒以内を最終希望とする条件付き目標、P0優先順位、受け入れ基準を追記。
+- `extension/checkout-lifecycle-diagnostics-utils.js`: observer開始からDOMContentLoaded/load/Checkout到達/readyまでの単調時計区間を計測。重複markは初回値を保持し、未観測値はnull。
+- `extension/checkout-progress.js`: lifecycle metrics、document.readyState / visibilityState、ready阻害理由enumをCheckout progressへ追加。本文・フォーム値は保存しない。
+- `extension/manifest.json`: helperをCheckout progressより前にロード。
+- `scripts/test-checkout-timing.mjs`: lifecycle区間・重複mark・状態取得・manifest順序・integration回帰テストを追加。
+
+### 安全境界
+- MutationObserver / DOMContentLoaded / loadのみ利用し、高頻度pollやqueue回避を追加しない。
+- 商品識別・在庫・カート検証・Checkout遷移の購入条件は変更しない。
+- 注文確定・決済は自動化しない。
+
+### 検証状態
+- GitHub上で実装・テストを追加。PR CIで検証予定。ローカルNode 24テストは未実施。
+- 実機通常版Chromeでの次回販売ログ取得は未実施。新規fieldの実機保存確認が残る。
