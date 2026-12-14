@@ -1577,9 +1577,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認" }
       });
       if (!saved.ok) return;
+      if (message.status === "stopped") {
+        await markCartAddAttemptUncertainForSession(purchaseSession, message.reason || "購入処理が停止し、カート追加結果を確定できませんでした。");
+      }
       if (message.status === "cart-added") {
         try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
+          await markCartAddAttemptUncertainForSession(purchaseSession, "カートページを開けず、POST結果をカート全体で確認できませんでした。");
           const stopped = await purchaseSessionStore.update(current => ({
             ...current, status: "stopped", reason: "カートページを開けませんでした"
           }), {
