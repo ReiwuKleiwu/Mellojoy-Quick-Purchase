@@ -8,6 +8,19 @@ const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js",
 const context = vm.createContext({ Map, Number, Object });
 vm.runInContext(utility, context, { timeout: 1000 });
 const retag = context.MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries;
+const prioritize = context.MellojoyProductJsonPrefetchCacheUtils.prioritizeSnapshotTasks;
+const prioritized = prioritize([
+  { productCode: "A035", id: "unselected" },
+  { productCode: "Z002-1", id: "third" },
+  { productCode: "A032", id: "first" },
+  { productCode: "A042", id: "second" },
+  { productCode: "A041", id: "unselected-2" }
+], ["A032", { groupCode: "A042", variantCode: "A042" }, "Z002-1"]);
+assert.deepEqual(JSON.parse(JSON.stringify(prioritized.map(item => [item.id, item.priorityRank]))), [
+  ["first", 1], ["second", 2], ["third", 3], ["unselected", null], ["unselected-2", null]
+], "希望登録済みの第1〜第3希望を先に先読みし、その他は元の順序を保つ");
+assert.deepEqual(JSON.parse(JSON.stringify(prioritize([{ productCode: "A035" }, { productCode: "A032" }], []).map(x => x.productCode))),
+  ["A035", "A032"], "希望枠が空なら従来順を維持する");
 const product = { handle: "fresh-product", variants: [{ id: 123, available: true }] };
 const cache = new Map([
   ["fresh", { product, generation: 7, startedAt: 1000, fetchedAt: 6000, durationMs: 20 }],
@@ -72,3 +85,9 @@ assert.ok(content.indexOf("if (!isProductJsonSnapshotRequestCurrent(entry))", sa
   "所有権を失ったcallbackやAbort後のcallbackはcacheを再登録しない");
 console.log("Product JSON prefetch cache handoff tests: PASS");
 console.log("freshness / generation / completed-save gate / default invalidation verified offline.");
+
+assert.ok(content.includes("prioritizeSnapshotTasks(events, prioritySlots)") &&
+  content.includes("event.priorityRank"), "first-seen Product JSON先読みを希望順位で並べ替える");
+assert.ok(content.includes("productJsonSnapshotQueueWaitMs") &&
+  content.includes("productJsonSnapshotFirstSeenToStartMs") &&
+  content.includes("productJsonSnapshotPriorityRank"), "先読み待ち時間・初回検知から開始まで・優先順位を記録する");
