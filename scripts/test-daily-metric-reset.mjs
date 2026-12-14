@@ -17,7 +17,15 @@ assert.equal(next.values.criticalPerformanceMetrics.length, 0, "重要ログも�
 assert.equal(next.values.performanceMetricsBytes, 2);
 assert.equal(next.values.criticalPerformanceMetricsBytes, 2);
 assert.equal(next.values.performanceMetricsDate, "2026-12-14");
-const migration = api.ensureCurrentDay({performanceMetrics:[{at:9}]}, "2026-12-14");
-assert.equal(migration.migrated, true, "初回導入時は既存データを保持して日付だけ設定");
+const migration = api.ensureCurrentDay({performanceMetrics:[{at:Date.parse("2026-12-14T00:10:00+09:00")} ]}, "2026-12-14");
+assert.equal(migration.migrated, true, "初回導入時は既存データの日付を判定");
+assert.equal(migration.reset, false, "初回導入時でも当日分の既存ログは保持");
 assert.deepEqual(JSON.parse(JSON.stringify(migration.values)), {performanceMetricsDate:"2026-12-14"});
+const staleMigration = api.ensureCurrentDay({
+  performanceMetrics:[{at:Date.parse("2026-12-13T23:59:59+09:00")}],
+  criticalPerformanceMetrics:[{at:Date.parse("2026-12-14T00:00:01+09:00")}]
+}, "2026-12-14");
+assert.equal(staleMigration.reset, true, "日付キーがない旧データに前日ログがあれば両枠を初期化");
+assert.equal(staleMigration.values.performanceMetrics.length, 0);
+assert.equal(staleMigration.values.criticalPerformanceMetrics.length, 0);
 console.log("日付変更リセット: PASS（JST境界・通常枠・重要枠・初回移行保持）");
