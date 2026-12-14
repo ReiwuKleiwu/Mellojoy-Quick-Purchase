@@ -8,7 +8,7 @@
     const sessionId = String(input.sessionId || "").trim();
     const sessionStartedAt = Number(input.sessionStartedAt);
     const tabId = Number(input.tabId);
-    if (!attemptId || !sessionId || !Number.isFinite(sessionStartedAt) || sessionStartedAt <= 0 ||
+    if (!attemptId || !Number.isFinite(sessionStartedAt) || sessionStartedAt <= 0 ||
         !Number.isInteger(tabId) || tabId < 0) return null;
     const candidates = (Array.isArray(input.candidates) ? input.candidates : []).slice(0, 3).map(item => ({
       code: String(item?.code || "").trim().toUpperCase(),
@@ -24,12 +24,12 @@
   }
 
   function canBegin(existing, next) {
-    return !existing && Boolean(next?.attemptId && next?.sessionId && next.status === "in-flight");
+    return !existing && Boolean(next?.attemptId && next.status === "in-flight");
   }
 
   function matchesSession(lock, session) {
     return Boolean(lock && session &&
-      lock.sessionId === String(session.sessionId || "") &&
+      (!lock.sessionId || lock.sessionId === String(session.sessionId || "")) &&
       Number(lock.sessionStartedAt) === Number(session.startedAt) &&
       Number(lock.tabId) === Number(session.tabId));
   }
