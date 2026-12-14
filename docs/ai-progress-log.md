@@ -1737,7 +1737,7 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 修正後head: `8c9f706054b8a0eb23b01b1729d61d1f82a5e300`。このheadのCIはRun #3165（PR）で再検証中。旧headの失敗Runは修正前の結果として扱う。
 
 
-## 2026-12-14 — P0/P1/P2 性能改善の実装記録（PR準備中）
+## 2026-12-14 — P0/P1/P2 性能改善の実装記録（PR #327）
 
 - P0: Checkout progressにform / visible form / field / visible field / iframe / bodyの構造診断を追加。構造signature変化のみ最大16イベントで保存し、本文・フォーム値・iframe URLは保存しない。
 - P0: Checkout-ready後、注文結果ルート以外では本文全文を再走査しない。MutationObserverは同一document内の公式注文結果ルート変化を拾うため維持。
