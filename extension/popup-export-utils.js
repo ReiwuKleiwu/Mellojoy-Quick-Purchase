@@ -38,6 +38,8 @@
     "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
     "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
     "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason",
+    "checkoutFormCount", "checkoutVisibleFormCount", "checkoutFieldCount", "checkoutVisibleFieldCount",
+    "checkoutIframeCount", "checkoutBodyPresent", "checkoutStructureSignature",
     "checkoutUiReady", "checkoutUiReadinessReason",
     "productJsonWallMs", "productJsonMaxMs", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
