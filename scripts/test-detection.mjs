@@ -258,9 +258,8 @@ const soldOut = await detect({
   }]
 });
 assert.equal(soldOut.tabUpdates.length, 0, "売り切れ表示の商品も商品ページへ個別遷移しない");
-assert.equal(soldOut.tabMessages[0]?.message.type, "START_BATCH_PURCHASE", "売り切れ表示だけでは候補検知を止めない");
-assert.equal(soldOut.state.purchaseSession.status, "adding-to-cart", "在庫表示が売り切れでも商品識別情報の照合へ進む");
-assert.equal(soldOut.state.purchaseSession.batchCandidates[0]?.detectedState, "sold-out", "売り切れ表示は診断情報として候補に保持する");
+assert.equal(soldOut.tabMessages.length, 0, "売り切れ表示の商品は購入用Product JSON再取得の対象にしない");
+assert.equal(soldOut.state.purchaseSession.status, "idle", "在庫ありを検知した商品がない場合は購入処理を開始しない");
 
 const keywordOnlyDiscovery = await detect({
   candidates: variants,

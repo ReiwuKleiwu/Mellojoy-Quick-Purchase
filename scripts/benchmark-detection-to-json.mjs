@@ -14,7 +14,7 @@ assert.ok(batchStart >= 0 && batchEnd > batchStart, "メイン一括購入関数
 const batchSource = content.slice(batchStart, batchEnd);
 assert.ok(batchSource.includes('location.pathname !== "/"'), "一括購入はトップページ起点に限定される");
 assert.ok(preflight.includes('shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "分離した事前確認モジュールからProduct JSONを取得する");
-assert.ok(preflight.includes("loadProductJson(handle, code)"), "候補照合からProduct JSON取得処理を呼び出す");
+assert.ok(preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)"), "候補照合からProduct JSON取得処理を呼び出す");
 assert.ok(!batchSource.includes('tabs.update') && !batchSource.includes('location.assign'), "メイン一括ルートは商品ページへ遷移しない");
 assert.ok(communicationTest.includes("商品ページ本体へのGETを行わない"), "通信モック回帰テストで商品ページHTMLを除外する");
 

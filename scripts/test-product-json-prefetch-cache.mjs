@@ -45,38 +45,21 @@ assert.equal(retag(invalidWindow, 1, 2, 10, -1), 0, "不正な鮮度windowでは
 const invalidateStart = content.indexOf("function invalidateMonitorRequests(options = {})");
 const invalidateEnd = content.indexOf("\n  function visible(", invalidateStart);
 const invalidateBody = content.slice(invalidateStart, invalidateEnd);
-assert.ok(invalidateBody.includes("monitorRequestGate.invalidate({ preserveRequests })") &&
-  invalidateBody.includes("preserveInFlightProductJsonHandles") &&
-  invalidateBody.includes("retagFreshEntries") &&
-  invalidateBody.includes("INVENTORY_FRESHNESS_WINDOW_MS"),
-  "request generationを更新した後、明示指定時だけ鮮度条件付きでcacheを引き継ぐ");
-assert.ok(content.includes("preserveFreshProductJson: true") &&
-  content.includes("preserveInFlightProductJsonHandles: handles") &&
-  content.includes("purchaseSession: { sessionId: message.sessionId, startedAt: message.sessionStartedAt }"),
-  "一括購入開始ではfresh cacheと選択Handleのin-flight requestだけを購入セッションへ引き継ぐ");
+assert.ok(invalidateBody.includes("monitorRequestGate.invalidate({ preserveRequests })"),
+  "監視通信の世代無効化を継続する");
 assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
   content.includes('if (message?.type === "START_BATCH_PURCHASE"'),
   "通常購入と一括購入の開始経路を確認");
-const singleStart = content.indexOf('if (message?.type === "START_PURCHASE"');
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
-assert.ok(singleStart >= 0 && batchStart > singleStart &&
-  content.slice(singleStart, batchStart).includes("invalidateMonitorRequests();"),
-  "通常購入開始では従来どおりprefetch cacheを破棄");
-assert.ok(preflight.includes("prefetched.generation === currentGeneration") &&
-  preflight.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"),
-  "購入前照合の既存generation・5秒鮮度ガードを維持");
-const handoffStart = preflight.indexOf("const inFlight = inFlightProductJsonByHandle?.get(handle)");
-assert.ok(handoffStart >= 0 &&
-  preflight.slice(handoffStart, handoffStart + 2600).includes("inFlight.promise.then") &&
-  preflight.slice(handoffStart, handoffStart + 2600).includes("inFlight.handoffSessionId") &&
-  preflight.slice(handoffStart, handoffStart + 2600).includes("INVENTORY_FRESHNESS_WINDOW_MS") &&
-  preflight.slice(handoffStart, handoffStart + 2600).includes("product-json-inflight-handoff"),
-  "購入前照合は同一Handle・generation・sessionのin-flight snapshotだけを5秒以内で引き継ぐ");
-assert.ok(content.includes("preserveInFlightProductJsonHandles: handles") &&
-  content.includes("inFlightProductJsonByHandle.set(task.handle, entry)") &&
-  content.includes("entry.handoffRequested = true"),
-  "先読みをHandle単位で所有権付きhandoffにし、別候補や旧sessionへ流用しない");
-
+const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
+assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
+  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests();") &&
+  !content.slice(batchStart, checkoutStart).includes("preserveFreshProductJson"),
+  "一括購入開始時は先読みcacheと検知前in-flightを引き継がず無効化する");
+assert.ok(!preflight.includes("recentProductJsonByHandle.get(handle)") &&
+  !preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
+  preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)"),
+  "購入前照合は先読みcacheを使わず、在庫検知後のProduct JSONを取得する");
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");

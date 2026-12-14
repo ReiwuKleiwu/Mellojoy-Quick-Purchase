@@ -45,10 +45,10 @@ const purchaseDecisionUtils = vm.runInNewContext(
 const { selectPriorityCandidates } = purchaseDecisionUtils;
 const decisionNow = 1_800_000_000_000;
 const availableValue = { candidate: { code: "A002" }, productAvailability: true, variantAvailability: true,
-  inventoryVerified: true, inventoryCheckedAt: decisionNow - 100, available: true };
+  inventoryVerified: true, inventoryDetectedAt: decisionNow - 200, inventoryCheckedAt: decisionNow - 100, available: true };
 const soldOutError = new Error("A001: 選択したVariantは在庫切れです");
 soldOutError.purchaseGate = { reasonCode: "variant-sold-out", productAvailability: true,
-  variantAvailability: false, inventoryCheckedAt: decisionNow - 100 };
+  variantAvailability: false, inventoryDetectedAt: decisionNow - 200, inventoryCheckedAt: decisionNow - 100 };
 const soldOutFallback = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "rejected", reason: soldOutError } },
   { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
@@ -75,11 +75,16 @@ const conflictHold = selectPriorityCandidates([
   { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
 ], decisionNow);
 assert.equal(conflictHold.status, "hold", "商品全体とVariantの在庫情報が矛盾する場合は停止する");
-const staleHold = selectPriorityCandidates([
+const olderButPostDetection = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
-    candidate: { code: "A001" }, inventoryCheckedAt: decisionNow - 5001 } } }
+    candidate: { code: "A001" }, inventoryDetectedAt: decisionNow - 10000, inventoryCheckedAt: decisionNow - 9000 } } }
 ], decisionNow);
-assert.equal(staleHold.status, "hold", "5秒を超えた在庫情報では進まない");
+assert.equal(olderButPostDetection.status, "ready", "検知後に取得した情報は5秒を超えても時間制限だけでは失効させない");
+const preDetectionSnapshot = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
+    candidate: { code: "A001" }, inventoryDetectedAt: decisionNow - 100, inventoryCheckedAt: decisionNow - 101 } } }
+], decisionNow);
+assert.equal(preDetectionSnapshot.status, "hold", "在庫検知前のProduct JSONは購入判断に再利用しない");
 const allSoldOut = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "rejected", reason: soldOutError } }
 ], decisionNow);
@@ -107,8 +112,10 @@ const z078CorrectId = resolveProductVariant(z078Candidate, z078Product, 50368876
 assert.equal(z078CorrectId.status, "matched", "親コード・一意なVariant子コード・正しいVariant IDが一致すれば商品名の表記揺れを補完できる");
 assert.equal(z078CorrectId.variantId, 50368876839152, "Z078-2のVariant IDを選び、在庫ありのZ078-3を誤選択しない");
 assert.ok(z078CorrectId.matchedFields.includes("variantCodeObservedMatch"), "Variant子コードによる照合根拠を記録する");
+const z078InventoryCheckedAt = Date.now();
 const z078Purchasable = resolvePurchasableProductVariantWithLearnedId(
-  z078Candidate, z078Product, 50368876839152, null, z078Product.handle, Date.now()
+  z078Candidate, z078Product, 50368876839152, null, z078Product.handle,
+  z078InventoryCheckedAt, z078InventoryCheckedAt - 1, z078InventoryCheckedAt
 );
 assert.equal(z078Purchasable.reasonCode, "variant-sold-out",
   "正しいZ078-2 Variantが在庫切れなら、商品同定に成功しても購入処理は停止する");
@@ -290,22 +297,22 @@ const a040Unavailable = resolveProductVariant(a040Candidate, a040UnavailableProd
 assert.equal(a040Unavailable.status, "matched", "商品識別と在庫判定は独立し、在庫なしでも同一性確認自体は成功する");
 assert.equal(a040Unavailable.observations.availabilityValues[0].available, false, "在庫なし情報は診断ログ用に保持する");
 const inventoryNow = Date.now();
-const a040SoldOutPurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnavailableProduct, null, null, a040Product.handle, inventoryNow, inventoryNow);
+const a040SoldOutPurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnavailableProduct, null, null, a040Product.handle, inventoryNow, inventoryNow - 1, inventoryNow);
 assert.equal(a040SoldOutPurchase.reasonCode, "variant-sold-out", "在庫なしVariantは購入候補から除外する");
 const a040UnknownProduct = { ...a040Product, variants: [{ ...a040Product.variants[0], sku: "A040", available: undefined }] };
-const a040UnknownAvailability = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnknownProduct, null, null, a040Product.handle, inventoryNow, inventoryNow);
+const a040UnknownAvailability = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040UnknownProduct, null, null, a040Product.handle, inventoryNow, inventoryNow - 1, inventoryNow);
 assert.equal(a040UnknownAvailability.reasonCode, "variant-availability-unknown", "available欠落・不明のVariantは購入候補から除外する");
-const a040AvailablePurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040Product, null, null, a040Product.handle, inventoryNow, inventoryNow);
+const a040AvailablePurchase = resolvePurchasableProductVariantWithLearnedId(a040Candidate, a040Product, null, null, a040Product.handle, inventoryNow, inventoryNow - 1, inventoryNow);
 assert.equal(a040AvailablePurchase.status, "matched", "available=trueのVariantだけ購入可能判定を通過する");
 assert.equal(a040AvailablePurchase.inventoryVerified, true, "在庫あり確認済みフラグを付与する");
 assert.equal(a040AvailablePurchase.inventoryCheckedAt, inventoryNow, "在庫確認時刻をProduct JSON取得完了時刻として保持する");
-const a040StaleInventory = resolvePurchasableProductVariantWithLearnedId(
+const a040PreDetectionInventory = resolvePurchasableProductVariantWithLearnedId(
   a040Candidate, a040Product, null, null, a040Product.handle,
-  inventoryNow - INVENTORY_FRESHNESS_WINDOW_MS - 1, inventoryNow
+  inventoryNow - 1, inventoryNow, inventoryNow
 );
-assert.equal(a040StaleInventory.reasonCode, "inventory-snapshot-stale", "5秒を超えた在庫情報は購入不可にする");
+assert.equal(a040PreDetectionInventory.reasonCode, "inventory-snapshot-stale", "在庫検知前のProduct JSONは購入不可にする");
 const a040MissingTimestamp = resolvePurchasableProductVariantWithLearnedId(
-  a040Candidate, a040Product, null, null, a040Product.handle, null, inventoryNow
+  a040Candidate, a040Product, null, null, a040Product.handle, null, inventoryNow - 1, inventoryNow
 );
 assert.equal(a040MissingTimestamp.reasonCode, "inventory-snapshot-stale", "取得時刻不明の在庫情報は購入不可にする");
 const a040DiagnosticProduct = { ...a040Product, title: "別の商品タイトル", variants: [{ ...a040Product.variants[0], sku: "A040-1", available: false }] };
@@ -387,8 +394,8 @@ assert.equal(validateCartSnapshot(twoCart, [candidates[0], candidates[0]]).ok, f
 assert.equal(validateCartSnapshot(null, candidates.slice(0, 2)).ok, false, "カート情報欠落を拒否する");
 
 const cartBuildNow = Date.now();
-const verified = (variantId, sku, inventoryCheckedAt = cartBuildNow) => ({
-  variantId, sku, inventoryVerified: true, available: true, inventoryCheckedAt
+const verified = (variantId, sku, inventoryCheckedAt = cartBuildNow, inventoryDetectedAt = inventoryCheckedAt - 1) => ({
+  variantId, sku, inventoryVerified: true, available: true, inventoryDetectedAt, inventoryCheckedAt
 });
 const onePayload = buildBatchCartPayload([verified(123, "Z071-6")]);
 assert.deepEqual(JSON.parse(JSON.stringify(onePayload)), { items: [{ id: 123, quantity: 1 }] }, "1商品を数量1でpayload化する");
@@ -406,8 +413,10 @@ assert.throws(() => buildBatchCartPayload([{ variantId: 0, inventoryVerified: tr
 assert.throws(() => buildBatchCartPayload([{ variantId: 123, inventoryVerified: false, available: false }]), "在庫なしVariantのpayload生成を拒否する");
 assert.throws(() => buildBatchCartPayload([{ variantId: 123, inventoryVerified: false, available: null }]), "在庫不明Variantのpayload生成を拒否する");
 assert.throws(() => buildBatchCartPayload([{ variantId: 123, sku: "Z071-6" }]), "在庫確認フラグがないVariantのpayload生成を拒否する");
-assert.throws(() => buildBatchCartPayload([verified(123, "Z071-6", cartBuildNow - INVENTORY_FRESHNESS_WINDOW_MS - 1)], cartBuildNow),
-  "5秒を超えた在庫情報のpayload生成を拒否する");
+assert.doesNotThrow(() => buildBatchCartPayload([verified(123, "Z071-6", cartBuildNow - 9000, cartBuildNow - 10000)], cartBuildNow),
+  "在庫検知後に取得済みなら5秒経過だけを理由にpayload生成を拒否しない");
+assert.throws(() => buildBatchCartPayload([verified(123, "Z071-6", cartBuildNow - 100, cartBuildNow - 99)], cartBuildNow),
+  "在庫検知前のProduct JSONではpayload生成を拒否する");
 assert.throws(() => buildBatchCartPayload([{ variantId: 123, inventoryVerified: true, available: true }], cartBuildNow),
   "取得時刻がない在庫情報のpayload生成を拒否する");
 assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) => verified(index + 1, "Z" + String(index + 1).padStart(3, "0")))), "4商品以上を拒否する");
@@ -415,9 +424,11 @@ assert.throws(() => buildBatchCartPayload(Array.from({ length: 4 }, (_, index) =
 assert.ok(preflightScript.includes("Promise.allSettled(candidates.map"), "候補商品データを並列照合する");
 assert.ok(preflightScript.includes("const productRequests = new Map()"), "同じ商品ページのProduct JSONを重複取得しない");
 assert.ok(preflightScript.includes("return productRequests.get(handle)"), "同じ商品ハンドルの並列候補は同じ取得Promiseを共有する");
-assert.ok(preflightScript.includes("recentProductJsonByHandle") && preflightScript.includes('"product-json-prefetch"'), "first-seen時のProduct JSONを購入処理で再利用する");
-assert.ok(preflightScript.includes("prefetched.generation === currentGeneration") && preflightScript.includes("now - prefetched.fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS"), "先読みJSONは同一監視世代かつ5秒以内の場合だけ再利用する");
-assert.ok(preflightScript.includes("productJsonPrefetchHitCount"), "先読みJSONの再利用件数を計測する");
+assert.ok(preflightScript.includes("loadProductJson(handle, code, inventoryDetectedAt)") &&
+  preflightScript.includes("requestStartedWallAt < Number(inventoryDetectedAt)"), "在庫検知後に開始した最新Product JSON取得を購入判断の必須条件にする");
+assert.ok(!preflightScript.includes("recentProductJsonByHandle.get(handle)") &&
+  !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)"), "購入判断で先読みcache・検知前in-flightを再利用しない");
+assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount"), "先読み再利用・handoff件数は購入判断では0として記録可能にする");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");

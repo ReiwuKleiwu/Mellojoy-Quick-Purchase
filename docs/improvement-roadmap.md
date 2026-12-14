@@ -94,6 +94,16 @@
 
 **PR #302 post-merge:** Squash Merge commit 2529ff6a868f3bb3f33f2799570e2d474398af8f。main Run #2731 / 49056836186でValidate・Chromium E2E・Package Extensionすべてsuccess。PR専用の公式Product JSON audit jobはPR Run #2730でsuccess、main pushではskip。
 
+### P0 — 在庫検知時の最新Product JSON確認（PR作業中）
+
+- 通常監視中のProduct JSON先読みは継続する。
+- 在庫ありを検知した希望商品だけを一括購入候補にし、購入開始時に先読みcache・検知前in-flight通信を無効化する。
+- 候補ごとに在庫検知時刻を引き継ぎ、その時刻以降に開始・完了したProduct JSON取得で商品名・Variant ID・availableを再照合する。
+- 5秒は通常監視用先読みcacheの保持条件に限定し、購入可否の時間期限にはしない。
+- 複数候補は最新取得・照合を並列実行し、available=trueの確認済み商品をまとめてカートへ追加する。最新取得で売り切れと確認できた候補だけ除外し、通信失敗・在庫不明・識別不一致があれば一括追加を停止する。
+- カート全体のVariant ID・商品名・数量をread-back検証してからCheckoutへ進む。注文確定・決済は自動化しない。
+- Validate / Chromium E2Eと実機ログで、候補選別・再取得開始時刻・重複GET抑止・一括カート照合を確認する。
+
 ### 優先順位の判断基準
 
 1. 購入誤り・誤判定・機微情報漏えい・既存データ損失につながる項目を最優先。
