@@ -72,6 +72,7 @@
         "dom-scan-executor.js",
         "batch-purchase-preflight-utils.js",
         "cart-add-attempt-guard-utils.js",
+        "cart-add-uncertainty-utils.js",
         "polling-http-cache-utils.js",
         "content.js"
       ],
