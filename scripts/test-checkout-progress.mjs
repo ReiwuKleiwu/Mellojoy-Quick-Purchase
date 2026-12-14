@@ -76,9 +76,9 @@ document.body = {
 };
 listeners.DOMContentLoaded();
 // Progress messages are intentionally serialized and acknowledged asynchronously.
-await waitForSent(() => sent.length >= 2, "到着・順番待ちイベントの非同期送信が完了する");
-assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "queue-waiting"],
-  "DOMContentLoaded直後に到着・順番待ちを検知する");
+await waitForSent(() => sent.some(item => item.state === "queue-waiting"), "到着・画面構造・順番待ちイベントの非同期送信が完了する");
+assert.deepEqual(sent.map(item => item.state), ["checkout-arrived", "checkout-diagnostics", "queue-waiting"],
+  "DOMContentLoaded直後に到着・構造・順番待ちを順番どおり記録する");
 assert.equal(sent[0].checkoutUiReady, false, "Checkout到着時点で入力UIが未準備ならfalseを記録する");
 assert.equal(sent[0].checkoutUiReadinessReason, "not-ready", "到着時の未準備理由をenumで記録する");
 assert.equal(sent[0].checkoutUiBlockingReason, "queue-indicator", "到着時にqueueによるready阻害をenumで記録する");
@@ -89,7 +89,7 @@ const firstStructure = sent.find(item => item.state === "checkout-diagnostics");
 assert.equal(firstStructure.checkoutIframeCount, 0);
 assert.equal(firstStructure.checkoutFormCount, 0);
 assert.equal(firstStructure.checkoutBodyPresent, true);
-assert.equal(sent[1].queueEstimateText, "26分");
+assert.equal(sent.find(item => item.state === "queue-waiting").queueEstimateText, "26分");
 
 document.body.innerText = "現在の待ち時間：約14分です。順番待ちをしています。";
 observerCallback([{}, {}]);
