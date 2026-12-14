@@ -359,7 +359,7 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 - [x] JSON script DOM nodeごとにWeakMap cacheを持ち、本文が同一なら保存済みparse結果を再利用、本文が変化した場合だけ再parseする。
 - [x] 収集対象script数・UTF-8本文サイズ・JSON.parse実行回数・parse cache hit・256KB超過script数・parse時間・extract処理時間を計測する。
 - [x] snapshot内容が変わらない場合はmetrics-only messageを最大1秒間隔で送信し、Content Scriptから候補の再dispatchを行わない。
-- [x] 既存のJSON script追加・内容変更検知、商品上限40件・Variant上限100件・script上限60件・1script 256KB上限を維持する。
+- [x] 既存のJSON script追加・内容変更検知、商品上限40件・Variant上限100件・script上限60件・1script 262,144 UTF-8 bytes上限を維持する。
 - [x] 同一JSON・変更JSON・新規script・無関係DOM mutation・256KB超過・100回mutation stress testを追加（作業branch）。
 - [ ] PR CI（Validate / Chromium E2E / Package Extension）とWindows Chrome for Testing E2Eを確認する。
 - [ ] 実PCの通常版Chromeで新しいCSV列を確認し、cache hit / parse count / bytes / parseMs / 検知遅延を採取する。実機計測前にCPU%や本番速度改善を断定しない。
