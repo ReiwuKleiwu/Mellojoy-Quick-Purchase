@@ -252,10 +252,10 @@
             productJsonHttpStatus: Number(response?.status) || null,
             productJsonFetchMs, productJsonBodyReadParseMs, productJsonSnapshotBuildMs,
             productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
-            productJsonSnapshotQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
-            productJsonSnapshotFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
-            productJsonSnapshotPriorityRank: task.priorityRank,
-            productJsonSnapshotPrioritySelected: task.priorityRank !== null,
+            productJsonPrefetchQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
+            productJsonPrefetchFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
+            productJsonPrefetchPriorityRank: task.priorityRank,
+            productJsonPrefetchPrioritySelected: task.priorityRank !== null,
             productJsonTotalMs: durationMs,
             ...imageAudit, ...(saved.imageAudit || {}), productJsonSnapshotSaveConfirmed: true
           } }).catch(() => {});
@@ -282,10 +282,10 @@
                 httpStatus: Number(response?.status) || null, retryCount,
                 productJsonRequestCount: 1, productJsonFetchMs, productJsonBodyReadParseMs,
                 productJsonSnapshotBuildMs, productJsonImageAuditMs, productJsonSnapshotSaveRoundTripMs,
-                productJsonSnapshotQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
-                productJsonSnapshotFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
-                productJsonSnapshotPriorityRank: task.priorityRank,
-                productJsonSnapshotPrioritySelected: task.priorityRank !== null,
+                productJsonPrefetchQueueWaitMs: Math.max(0, requestStartedPerfAt - task.queuedAtPerf),
+                productJsonPrefetchFirstSeenToStartMs: task.firstSeenAt > 0 ? Math.max(0, requestStartedAt - task.firstSeenAt) : null,
+                productJsonPrefetchPriorityRank: task.priorityRank,
+                productJsonPrefetchPrioritySelected: task.priorityRank !== null,
                 productJsonTotalMs: performance.now() - requestStartedPerfAt,
                 error: String(error?.message || error).slice(0, 180)
               }
