@@ -1779,3 +1779,25 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - handoff / roadmap / PR本文のCI状況同期後、最新PR Run #3401（head `a1f771c9dc89ba9e29338b4e986ad6a7494030f0`）のValidate / Chromium E2E / Package Extensionもすべてsuccess。Official Product JSON auditは対象PR以外のworkflow条件によりskip。
 - このheadの追加変更は共有文書とPR本文の同期のみ。コード実装はRun #3394 attempt 2で検証したcode head `05ff52bd7912b5bac968a04b055a1129301f8d13`と同一。
 - PR #332はDraft / Open / mergeable。Windows Chrome for Testing E2Eはworkflow_dispatchまたはmain push待ちで、未実行。マージは行っていない。
+
+
+## 2026-12-14 — P2-5 Cart Add POST redirect / response-origin guard (PR preparation)
+
+- Prerequisite gates: main Run `49213701753` Validate / Chromium E2E / Package Extension all success; Windows Chrome for Testing Run `49213701776` success. Official Product JSON audit skipped by workflow condition.
+- Implemented on `fix/cart-add-redirect-origin-guard-20261214`: Cart Add fetch sets `redirect: "error"`; checks response URL parsing, exact official shop origin, `response.redirected`, successful HTTP status, JSON parse, and `items` array shape before accepting response data.
+- Every rejected response throws inside the existing POST try/catch, which sends `CART_ADD_ATTEMPT_UNCERTAIN`; persistent uncertainty lock is not cleared and no retry is performed.
+- Extended `scripts/test-cart-add-uncertainty-lock.mjs` with assertions for redirect / cross-origin / malformed JSON / malformed payload rejection and routing into uncertainty handling.
+- Pending: Validate / Chromium E2E / Package Extension CI, Windows E2E, PR review. Offline/mock only; no live shop/cart/Checkout/order/payment requests.
+
+
+## PR #333 CI correction — preserve HTTP error response detail
+
+- Initial Validate failure in `scripts/test-batch-communication.mjs`: expected the HTTP 422 response description (e.g. `Insufficient inventory`), but the new generic status error masked it.
+- Adjusted `extension/content.js`: after response URL/origin validation, parse JSON first; for non-2xx responses throw the server-provided `description` / `message` when present (fallback to status text). This still enters the existing uncertain lock path and never treats the POST as success or retries it.
+- Chromium E2E and Package Extension from the initial PR run passed. Validate rerun pending.
+
+
+### PR #333 corrected-head CI result (2026-12-14)
+- Corrected HTTP non-2xx handling to retain Shopify `description` / `message` after response URL/origin validation; it still fails closed and enters persistent uncertain-lock handling.
+- Run #3419 / `49215199324`, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate / Chromium E2E / Package Extension all success. Official Product JSON audit skipped by workflow condition.
+- Windows Chrome for Testing E2E is not triggered for pull_request; it will be checked after the user approves merge and main push starts it. PR #333 remains Draft / Open / unmerged.

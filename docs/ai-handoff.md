@@ -5,13 +5,13 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-14 P1購入安全対策完了 / P2 Page Bridge改善中）
+## 最新状態（2026-12-14 P1購入安全対策・P2 Page Bridge完了 / P2-5 PR作成）
 
-- 最新main SHA: `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`。拡張機能・package versionは `0.1.15`。
+- 最新main SHA: `b38dbf30e9661e2358434e09bbe4ba9a64627b8e`。拡張機能・package versionは `0.1.15`。
 - PR #330 [Safely stop legacy single-item purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/330)をSquash Merge。main merge commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`。旧 `legacy-start` は安全停止へ置換し、旧式単品購入経路からカート操作しない。
 - PR #331 [Persist uncertain cart-add attempts across purchase sessions](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/331)をSquash Merge。main merge commit `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`。POST前永続記録、uncertain lock、Service Worker / セッションをまたぐ再POST禁止、明示的な手動照合を実装。空の早期read-backだけでは解除しない。手動解除時には遅延反映の可能性を警告する。
 - PR #331後のmain Push Run `49203732389`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはskip（今回のpush条件対象外）。Windows Chrome for Testing Run `49203732410`: success。Artifact `Mellojoy-Quick-Purchase-0.1.15`（180,017 bytes）。
-- PR #332 [perf: cache unchanged page bridge JSON parses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/332)をDraftで作成。branch `perf/page-bridge-json-parse-cache-20261214`。同一script node・同一本文のJSON.parse結果をWeakMapで再利用し、変更scriptだけ再parse。snapshot不変時はmetrics-only messageを最大1秒間隔で送信し、候補再dispatchを行わない。対象UTF-8 bytes・parse回数・cache hit・oversize count・parse time・extract timeを計測し、Performance CSVへ追加。
+- PR #332 [perf: cache unchanged page bridge JSON parses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/332)をSquash Merge。merge commit `b38dbf30e9661e2358434e09bbe4ba9a64627b8e`。main Run `49213701753`のValidate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run `49213701776` success。Official Product JSON auditはskip（push条件対象外）。branch `perf/page-bridge-json-parse-cache-20261214`。同一script node・同一本文のJSON.parse結果をWeakMapで再利用し、変更scriptだけ再parse。snapshot不変時はmetrics-only messageを最大1秒間隔で送信し、候補再dispatchを行わない。対象UTF-8 bytes・parse回数・cache hit・oversize count・parse time・extract timeを計測し、Performance CSVへ追加。
 - PR #332 code head `05ff52bd7912b5bac968a04b055a1129301f8d13`のRun #3394 attempt 2でValidate / Chromium E2E / Package Extension success。MAIN world Page State Bridge test・Popup CSV export testを含む。handoff / roadmap / progress log同期後の最新PR Run #3401（head `a1f771c9dc89ba9e29338b4e986ad6a7494030f0`）でもValidate / Chromium E2E / Package Extension success。Official Product JSON auditはworkflow条件でskip（対象外）。初回Chromium E2Eは`packages.microsoft.com`のHTTP 403で依存導入前に失敗したが、job rerunで成功。
 - Windows Chrome for Testing E2Eは未実行。`.github/workflows/github-hosted-windows-chrome-e2e.yml`は`workflow_dispatch`またはmain pushで起動し、pull_requestでは起動しない。PR #332はDraftのまま・未マージ。実機CPU使用率・実販売時の検知遅延改善は未確認。
 - 次のP2候補はCart Add POSTのredirect拒否・response URL origin検証。PR #332のCI・差分監査を完了してから着手する。
@@ -504,3 +504,19 @@
 - Artifact: `full-catalog-113-checkout-49059147986-1`（30日保持）。統合snapshot、102行コード別監査、113行Checkout結果、timing reportを含む。
 - 詳細: `docs/historical-product-json-integration-audit-2026-12-13.md`。
 - 次は実PCの11:55〜12:10収集Alarmで新しいsnapshotを取得し、既存27 Handleを重複再取得せず不足分だけ補完する。収集完了後は既存方針どおり通信を停止。カタログmappingは今回変更していない。
+
+
+## 2026-12-14 — P2-5 Cart Add POST redirect / response-origin guard
+
+- Main post-merge gates confirmed before implementation: main Run `49213701753` Validate / Chromium E2E / Package Extension success; Windows Chrome for Testing Run `49213701776` success. Official Product JSON audit skipped by workflow condition.
+- Branch: `fix/cart-add-redirect-origin-guard-20261214`.
+- `extension/content.js`: Cart Add POST now uses `redirect: "error"`; validates `response.url` parses and matches `https://www.mellojoyjapan.com` origin and rejects `response.redirected`; requires successful HTTP response and valid JSON object with an `items` array.
+- Any rejected redirect, invalid/cross-origin response URL, non-success HTTP status, JSON parse failure, or malformed payload enters the existing `CART_ADD_ATTEMPT_UNCERTAIN` path. The persistent lock remains in place; no automatic POST retry is added.
+- `scripts/test-cart-add-uncertainty-lock.mjs`: added fail-closed source assertions for redirect, response origin, malformed JSON/payload, and uncertain-lock routing. CI will provide execution evidence.
+- Safety: no live store, cart, Checkout, order, payment, or Discord requests. No catalog, image, Variant ID, or purchase-setting changes. New PR must not be merged without explicit user approval.
+
+
+- PR #333 CI follow-up: Chromium E2E and Package Extension passed; Validate initially failed because the new generic HTTP error masked Shopify's 422 response description. Corrected handling to parse JSON after URL/origin validation, preserve server-provided description/message for non-2xx responses, and still route through uncertain-lock handling. Latest PR Run #3419 (`49215199324`, head `1a4c318d923b76339e894d0f026c6c71a406c70d`): Validate / Chromium E2E / Package Extension all success; Official Product JSON audit skipped by workflow condition. Windows E2E will run after main merge.
+
+
+- PR #333 final validation: Run #3419 / #49215199324, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate success, Chromium E2E success, Package Extension success; Official Product JSON audit skipped. First Validate failure was fixed by preserving server-provided HTTP 422 description/message. Draft PR remains unmerged; Windows E2E is scheduled by main push after approved merge.

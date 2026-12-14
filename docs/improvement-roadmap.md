@@ -367,11 +367,11 @@ Actionsの枠が戻るまでは、無意味な再実行を繰り返さない。P
 
 ### P2-5. Cart Add POSTのredirect・応答origin検証
 
-- [ ] `/cart/add.js` POSTのfetchでredirectを拒否する。
-- [ ] 応答URLをURLとして解析し、公式ストアと同一originであることを確認する。URL parse失敗・別origin・redirect・不正応答を成功扱いしない。
-- [ ] POSTが送信された後のredirect拒否・応答origin mismatchは、サーバー側処理の有無を断定できないため、P1-2の永続uncertain lockを維持し、自動再送しない。
-- [ ] redirect / cross-origin response / malformed response / normal same-origin responseをmockで検証し、成功時のcart read-backと既存一括追加動作を維持する。
-- [ ] Validate / Chromium E2E / Package Extension / Windows Chrome for Testing E2Eを確認する。実ショップのCart / Checkoutへはテスト通信しない。
+- [x] `/cart/add.js` POSTのfetchに `redirect: "error"` を指定し、redirectを拒否する。
+- [x] 応答URLをURLとして解析し、公式ストアoriginと一致すること、および `response.redirected === false` を確認する。
+- [x] HTTP非成功・URL parse失敗・別origin・redirect・JSON parse失敗・items配列を持たない応答を成功扱いせず、既存の `CART_ADD_ATTEMPT_UNCERTAIN` 経路へ送る。POST後の不確定状態ではP1-2の永続lockを維持し、自動再送しない。
+- [x] 既存の不確定ロック回帰テストにredirect / cross-origin / malformed responseのfail-closed source assertionsを追加。Validate / Chromium E2Eで検証予定。
+- [x] PR #333 Run #3419でValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing E2Eはmain反映後に確認する。実ショップのCart / Checkoutへはテスト通信しない。
 
 ## 6. 機能領域別の継続要件
 

@@ -699,14 +699,37 @@
       const cartAddStartedAt = performance.now();
       try {
         const response = await fetch(shopifyAjaxPath("cart/add.js"), {
-          method: "POST", credentials: "same-origin", cache: "no-store",
+          method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify(addPayload), signal: addController.signal
         });
         addStatus = response.status;
-        const result = await response.json().catch(() => null);
-        addResponseItemCount = Array.isArray(result?.items) ? result.items.length : 0;
-        if (!response.ok) addError = String(result?.description || result?.message || "HTTP " + response.status);
+        let responseUrl = "";
+        try {
+          responseUrl = new URL(response.url).href;
+        } catch {
+          throw new Error("カート追加応答URLを検証できませんでした");
+        }
+        if (response.redirected || new URL(responseUrl).origin !== "https://www.mellojoyjapan.com") {
+          throw new Error("カート追加応答が公式ストアoriginと一致しないため停止しました");
+        }
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error("カート追加応答JSONを解析できませんでした");
+        }
+        if (!result || typeof result !== "object" || Array.isArray(result)) {
+          throw new Error("カート追加応答の形式が不正です");
+        }
+        if (!response.ok) {
+          const serverReason = String(result.description || result.message || "").trim();
+          throw new Error(serverReason || ("カート追加応答が成功ではありません（HTTP " + response.status + "）"));
+        }
+        if (!Array.isArray(result.items)) {
+          throw new Error("カート追加応答の形式が不正です");
+        }
+        addResponseItemCount = result.items.length;
       } catch (error) {
         addError = String(error?.message || error);
         await chrome.runtime.sendMessage({
