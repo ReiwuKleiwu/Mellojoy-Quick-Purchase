@@ -50,6 +50,13 @@
       return validators.has(key);
     }
 
+    function isSameStrongEtag(url, response) {
+      const savedEtag = validators.get(String(url || ""))?.etag || "";
+      const currentEtag = header(response, "etag");
+      const isStrong = value => /^"(?:[\\x21\\x23-\\x7E\\x80-\\xFF]*)"$/.test(value);
+      return isStrong(savedEtag) && isStrong(currentEtag) && savedEtag === currentEtag;
+    }
+
     function responseMetrics(response, validatorHeaderSent = false, decodedBodyBytes = 0) {
       const contentLengthRaw = header(response, "content-length");
       const contentLength = /^\d+$/.test(contentLengthRaw) ? Number(contentLengthRaw) : null;
@@ -66,7 +73,7 @@
       };
     }
 
-    return Object.freeze({ buildRequest, rememberResponse, responseMetrics });
+    return Object.freeze({ buildRequest, rememberResponse, isSameStrongEtag, responseMetrics });
   }
 
   globalThis.MellojoyPollingHttpCacheUtils = Object.freeze({
