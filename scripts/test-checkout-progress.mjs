@@ -148,7 +148,11 @@ assert.ok(source.includes("checkoutObserverCallbackCount") &&
 for (const field of [
   "checkoutObserverCallbackCount", "checkoutObserverRecordCount",
   "checkoutObserverInspectCount", "checkoutObserverTextReadMs",
-  "checkoutObserverInspectElapsedMs", "checkoutUiReady", "checkoutUiReadinessReason"
+  "checkoutObserverInspectElapsedMs", "checkoutUiReady", "checkoutUiReadinessReason",
+  "checkoutObserverStartToDomContentLoadedMs", "checkoutObserverStartToLoadMs",
+  "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
+  "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
+  "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason"
 ]) {
   assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
   assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
