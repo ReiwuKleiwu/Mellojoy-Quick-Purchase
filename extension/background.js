@@ -975,7 +975,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       metrics.error ? "エラー " + String(metrics.error).slice(0, 100) : "",
       "往復 " + Number(metrics.roundTripMs || 0).toFixed(1) + "ms"
     ].filter(Boolean);
-    addCommunicationLog({ direction: "計測", message: parts.join(" / "), ms: Number(metrics.roundTripMs || 0) }).catch(() => {});
+    if (metrics.source !== "page-state-bridge-metrics") {
+      addCommunicationLog({ direction: "計測", message: parts.join(" / "), ms: Number(metrics.roundTripMs || 0) }).catch(() => {});
+    }
     addPerformanceMetric(metrics).catch(error => console.error("Mellojoy performance metric save failed", error));
     return false;
   }
