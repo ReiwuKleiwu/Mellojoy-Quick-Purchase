@@ -347,7 +347,7 @@ async function refreshPopup() {
   const canCancelBatch = session.mode === "batch" && session.status === "adding-to-cart";
   $("#cancelPurchase").hidden = !canCancelBatch;
   $("#cancelPurchase").disabled = !canCancelBatch;
-  $("#resetPurchase").disabled = !canResetPurchase(session.status);
+  $("#resetPurchase").disabled = !canResetPurchase(session.status) && !state.cartAddAttemptLock;
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   $("#markOrderFailed").disabled = session.status !== "checkout-ready";
   renderPrioritySlots(candidates, state.prioritySlots || ["", "", ""], state.productSeries || []);
@@ -737,12 +737,12 @@ $("#cancelPurchase").addEventListener("click", async () => {
 $("#resetPurchase").addEventListener("click", async () => {
   const { enabled, purchaseSession, cartAddAttemptLock } =
     await chrome.storage.local.get(["enabled", "purchaseSession", "cartAddAttemptLock"]);
-  if (!canResetPurchase(purchaseSession?.status)) {
+  if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock) {
     alert("購入処理が進行中のため解除できません。処理結果が確定してから、公式サイトのカート状態を確認してください。");
     await refreshPopup();
     return;
   }
-  const confirmationText = "公式サイトのカート・チェックアウト状態を実際に確認し、必要な場合はカートを整理しましたか？\\n未確認のまま解除すると、同じ商品が重複して追加される可能性があります。" +
+  const confirmationText = "公式サイトのカート・チェックアウト状態を実際に確認しましたか？\\n未確認のまま解除すると、同じ商品が重複して追加される可能性があります。" +
     (cartAddAttemptLock
       ? "\\n\\n前回のカート追加POSTは結果不明です。カートに対象商品があるかを必ず確認し、この試行ロックを解除することに同意しますか？"
       : "");
