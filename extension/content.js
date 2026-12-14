@@ -581,6 +581,7 @@
     let manualCancelRequested = false;
     let activeBatchRegistration = null;
     let preflightController = null;
+    let addController = null;
     let preflightRootLink = null;
     let purchaseRequest = null;
     let purchaseGeneration = null;
@@ -611,6 +612,7 @@
         cancel: () => {
           manualCancelRequested = true;
           preflightController.abort();
+          addController?.abort();
           cancelProductJsonHandoffs(activeSessionId, activeSessionStartedAt);
         }
       };
@@ -676,7 +678,10 @@
         error.code = "cart-add-uncertainty-lock";
         throw error;
       }
-      const addController = new AbortController();
+      // Re-check cancellation after the asynchronous durable-lock handshake.
+      // Otherwise a reset racing the lock response could still dispatch the POST.
+      assertPurchaseGeneration();
+      addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       addAttempted = true;
       const cartAddStartedAt = performance.now();
