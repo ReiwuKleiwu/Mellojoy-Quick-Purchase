@@ -8,7 +8,7 @@
     "productJsonRequestCount", "productJsonRetryCount", "productJsonHttpStatus",
     "productJsonFetchMs", "productJsonBodyReadParseMs", "productJsonSnapshotBuildMs",
     "productJsonImageAuditMs", "productJsonSnapshotSaveRoundTripMs", "productJsonTotalMs",
-    "productJsonPrefetchQueueWaitMs", "productJsonPrefetchFirstSeenToStartMs",
+    "productJsonSnapshotQueueWaitMs", "productJsonPrefetchQueueWaitMs", "productJsonPrefetchFirstSeenToStartMs",
     "productJsonPrefetchPriorityRank", "productJsonPrefetchPrioritySelected",
     "productJsonSnapshotStorageReadMs",
     "productJsonSnapshotSanitizeMs", "productJsonSnapshotMergeMs",
