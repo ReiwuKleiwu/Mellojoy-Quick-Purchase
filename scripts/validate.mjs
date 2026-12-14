@@ -727,7 +727,7 @@ assert.ok(preflightScript.includes('const requestPath = shopifyAjaxPath("product
 assert.ok(preflightScript.includes("Promise.allSettled(candidates.map"), "商品データ照合を並列実行し、失敗候補を個別に扱うこと");
 assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別の後に、在庫・鮮度を確認する専用ゲートを通すこと");
 assert.ok(productIdentityUtils.includes("variant?.available !== true") && productIdentityUtils.includes("inventoryVerified: true"), "購入用Variant確定はavailable=trueの場合だけ在庫確認済みにすること");
-assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotFresh"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
+assert.ok(productIdentityUtils.includes("item?.inventoryVerified !== true || item?.available !== true") && productIdentityUtils.includes("isInventorySnapshotAfterDetection"), "カートpayload生成でも在庫確認済み・available=true・鮮度を再検証すること");
 assert.ok(backgroundDetectionDecisionUtils.includes('item.isProductPage !== true &&') && !background.includes('item.state !== "sold-out" &&'), "一覧の在庫表示は候補発見・商品識別の継続可否にのみ使い、購入可否とは分離すること");
 assert.ok(backgroundDetectionDecisionUtils.includes("items.find(item => item.isProductPage && matchesCandidate(item, candidate))"), "旧単品フローの商品候補判定と購入用在庫ゲートを分離すること");
 
