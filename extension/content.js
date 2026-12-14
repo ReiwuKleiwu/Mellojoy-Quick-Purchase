@@ -1122,24 +1122,34 @@
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - requestStartedAt;
-        failureStage = "parse";
-        const parseStartedAt = performance.now();
-        const parsed = new DOMParser().parseFromString(html, "text/html");
-        const parseMs = performance.now() - parseStartedAt;
-        failureStage = "collect";
-        const collectStartedAt = performance.now();
-        const collectMetrics = {};
-        const items = collect(parsed, location.href, collectMetrics);
-        const collectMs = performance.now() - collectStartedAt;
-        if (!isMonitorRequestCurrent(request)) return;
         const decodedResponseBytes = new TextEncoder().encode(html).byteLength;
+        const cachedItems = pollItemsByUrl.get(pollUrl);
+        const unchangedRepresentation = pollingHttpCache.isSameStrongEtag(pollUrl, response) &&
+          Array.isArray(cachedItems);
+        let parseMs = 0;
+        let collectMs = 0;
+        const collectMetrics = {};
+        let items;
+        if (unchangedRepresentation) {
+          items = cachedItems;
+        } else {
+          failureStage = "parse";
+          const parseStartedAt = performance.now();
+          const parsed = new DOMParser().parseFromString(html, "text/html");
+          parseMs = performance.now() - parseStartedAt;
+          failureStage = "collect";
+          const collectStartedAt = performance.now();
+          items = collect(parsed, location.href, collectMetrics);
+          collectMs = performance.now() - collectStartedAt;
+        }
+        if (!isMonitorRequestCurrent(request)) return;
         pollItemsByUrl.set(pollUrl, items);
         pollingHttpCache.rememberResponse(pollUrl, response);
         failureStage = "dispatch";
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
-          ...collectMetrics,
+          unchangedRepresentation, ...collectMetrics,
           responseBytes: decodedResponseBytes,
           totalCount: items.length,
           ...pollingHttpCache.responseMetrics(
@@ -1237,27 +1247,37 @@
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - startedAt;
-        failureStage = "parse";
-        const parseStartedAt = performance.now();
-        const parsed = new DOMParser().parseFromString(html, "text/html");
-        const parseMs = performance.now() - parseStartedAt;
-        failureStage = "collect";
-        const collectStartedAt = performance.now();
-        const collectMetrics = {};
-        const items = collect(parsed, collectionUrl, collectMetrics);
-        const collectMs = performance.now() - collectStartedAt;
-        if (!isMonitorRequestCurrent(request)) return;
         const decodedResponseBytes = new TextEncoder().encode(html).byteLength;
         const cacheMetrics = pollingHttpCache.responseMetrics(
           response, conditionalRequest.validatorHeaderSent, decodedResponseBytes
         );
+        const cachedItems = pollItemsByUrl.get(collectionUrl);
+        const unchangedRepresentation = pollingHttpCache.isSameStrongEtag(collectionUrl, response) &&
+          Array.isArray(cachedItems);
+        let parseMs = 0;
+        let collectMs = 0;
+        const collectMetrics = {};
+        let items;
+        if (unchangedRepresentation) {
+          items = cachedItems;
+        } else {
+          failureStage = "parse";
+          const parseStartedAt = performance.now();
+          const parsed = new DOMParser().parseFromString(html, "text/html");
+          parseMs = performance.now() - parseStartedAt;
+          failureStage = "collect";
+          const collectStartedAt = performance.now();
+          items = collect(parsed, collectionUrl, collectMetrics);
+          collectMs = performance.now() - collectStartedAt;
+        }
+        if (!isMonitorRequestCurrent(request)) return;
         pollItemsByUrl.set(collectionUrl, items);
         pollingHttpCache.rememberResponse(collectionUrl, response);
         failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
-          collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,
+          collectMs, unchangedRepresentation, ...collectMetrics, responseBytes: decodedResponseBytes,
           totalCount: items.length, pageUrl: collectionUrl,
           ...cacheMetrics
         }, observedAt);
@@ -1267,7 +1287,7 @@
           metrics: {
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
-            collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,
+            collectMs, unchangedRepresentation, ...collectMetrics, responseBytes: decodedResponseBytes,
             totalCount: items.length, observedAt,
             ...cacheMetrics
           }
