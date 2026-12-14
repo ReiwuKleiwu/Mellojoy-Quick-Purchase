@@ -1876,14 +1876,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
     (async () => {
-      const { enabled } = await chrome.storage.local.get("enabled");
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const { enabled, [lockKey]: cartAddAttemptLock } =
+        await chrome.storage.local.get(["enabled", lockKey]);
+      if (cartAddAttemptLock &&
+          !globalThis.MellojoyCartAddUncertaintyUtils.canManuallyResolve(
+            cartAddAttemptLock, message.attemptId, message.confirmCartAddUncertain === true
+          )) {
+        return { ok: false, reason: "カート追加POSTの結果が未確定です。公式カートを実際に確認したうえで、確認操作をやり直してください。" };
+      }
       const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed"];
       const result = await purchaseSessionStore.update(current =>
         resettableStatuses.includes(current.status) ? { status: "idle" } : null, {
           expectedStatuses: resettableStatuses, extraState: { status: enabled ? "監視中" : "停止中" }
         });
-      return result.ok ? { ok: true, status: "idle" } :
-        { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
+      if (!result.ok) {
+        return { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
+      }
+      // The user's explicit confirmation is the only non-automatic way to clear
+      // a lock that could not be reconciled by a verified cart snapshot.
+      if (cartAddAttemptLock) await chrome.storage.local.remove(lockKey);
+      return { ok: true, status: "idle" };
     })().then(sendResponse).catch(error => sendResponse({
       ok: false, reason: String(error?.message || "購入セッションを解除できませんでした。").slice(0, 160)
     }));
