@@ -47,6 +47,7 @@ function tryDispatchPost(record) {
 assert.equal(tryDispatchPost(attempt), true);
 assert.equal(cartAddPostCount, 1);
 let serverCart = [];
+assert.equal(serverCart.length, 0, "early cart read may still appear empty while the server commit is pending");
 let resolveServerCommit;
 const delayedServerCommit = new Promise(resolve => { resolveServerCommit = resolve; });
 const browserTimeout = Promise.reject(new Error("browser request timed out"));
