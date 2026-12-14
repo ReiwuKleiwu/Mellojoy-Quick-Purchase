@@ -10,6 +10,11 @@ const session = {
   detectionObservedAt: 900, candidateMatchedAt: 950, candidateMatchingMs: 12,
   cartAddCompletedAt: 1200, cartVerifiedAt: 1400,
   checkoutNavigationRequestedAt: 1450,
+  checkoutNavigationDispatchedAt: 1460, checkoutNavigationMethod: "content-script",
+  checkoutNavigationDispatchMs: 10, checkoutNavigationStartedAt: 1470,
+  checkoutNavigationCommittedAt: 1510, checkoutNavigationCompletedAt: 1540,
+  checkoutNavigationRedirectCount: 1, checkoutNavigationFirstResponseMs: 20,
+  checkoutNavigationFirstResponseStatus: 302,
   purchasePhaseMetrics: {
     productJsonWallMs: 100, productJsonTotalMs: 170, productJsonMaxMs: 100,
     productJsonRequestCount: 2, productJsonRetryCount: 1,
@@ -29,6 +34,13 @@ assert.equal(result.cartAddToCartVerifiedMs, 200);
 assert.equal(result.detectionToCartMs, 500);
 assert.equal(result.cartVerifiedToCheckoutRequestMs, 50);
 assert.equal(result.checkoutRequestToArrivalMs, 100);
+assert.equal(result.checkoutNavigationDispatchMs, 10);
+assert.equal(result.checkoutNavigationMethod, "content-script");
+assert.equal(result.checkoutNavigationStartedAt, 1470);
+assert.equal(result.checkoutNavigationCommittedAt, 1510);
+assert.equal(result.checkoutNavigationCompletedAt, 1540);
+assert.equal(result.checkoutNavigationRedirectCount, 1);
+assert.equal(result.checkoutNavigationFirstResponseStatus, 302);
 assert.equal(result.detectionToCheckoutMs, 650);
 assert.equal(result.productJsonWallMs, 100);
 assert.equal(result.variantValidationMs, 30);

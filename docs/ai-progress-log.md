@@ -1735,3 +1735,15 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 初回CIのCheckout progress統合テストで、テストVMへ新しいlifecycle helperをロードしていないことを検出。fixtureでhelperを先に評価し、window load listenerをモックするよう修正。
 - 追加監査で、Content Scriptからの新fieldがBackground whitelist / CSV固定列に未接続であることを発見。Backgroundでenum・数値を検証してsession/Performance logへ保存し、CSV列へ追加。
 - 修正後head: `8c9f706054b8a0eb23b01b1729d61d1f82a5e300`。このheadのCIはRun #3165（PR）で再検証中。旧headの失敗Runは修正前の結果として扱う。
+
+
+## 2026-12-14 — P0/P1/P2 性能改善の実装記録（PR #327）
+
+- P0: Checkout progressにform / visible form / field / visible field / iframe / bodyの構造診断を追加。構造signature変化のみ最大16イベントで保存し、本文・フォーム値・iframe URLは保存しない。
+- P0: Checkout-ready後、注文結果ルート以外では本文全文を再走査しない。MutationObserverは同一document内の公式注文結果ルート変化を拾うため維持。
+- P1: prioritySlotsの第1〜第3希望をProduct JSON snapshot first-seen queueで優先。非選択商品は元順序を維持。queue wait / first-seen-to-start / rankを計測。
+- P2: Navigation dispatch / method / webNavigation start / first response / redirect / commit / completeをsame-session KPIへ追加。
+- 回帰条件: freshness 5秒、厳格Variant照合、Cart POST一回制御、Cart read-back、Checkout遷移の正規経路、注文確定・決済を自動化しない。
+- 変更後CI・Windows Chrome E2Eの結果はPR作成後に追記。実機の速度改善・1秒達成は次回通常版Chromeの実測ログまで未確認。
+
+- 計測列名はContent Scriptの先読み待ち `productJsonPrefetchQueueWaitMs` とBackground snapshot保存待ち `productJsonSnapshotQueueWaitMs` を分離。first-seen→fetch開始とpriority rankも別列で保持。

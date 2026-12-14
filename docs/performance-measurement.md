@@ -377,3 +377,11 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 - `checkoutUiReadinessReason`: `visible-checkout-field`（可視フォーム・入力欄） / `checkout-body-text`（連絡先・配送先・支払い等の本文シグナル） / `not-ready`（未準備）の固定enum。Checkout本文・入力値は保存しない。
 - Queue判定は本文に加えて `document.title` も確認する。Shopify queue画面でタイトルだけが「キュー」等へ切り替わるケースを拾うためであり、`queueWaitMs` は引き続きqueue開始・通過の両方を同一document内で観測した場合だけ確定する。
 - `cartVerifiedToCheckoutReadyMs` はカート照合からCheckout準備完了までの総時間であり、queue時間やCheckout前処理時間そのものではない。Queueが未検知なら `queueWaitMs=null` を維持し、総時間をQueue時間へ読み替えない。
+
+
+## Product JSON prefetch queue vs Background snapshot save queue
+
+- `productJsonPrefetchQueueWaitMs`: Content Script内でfirst-seen taskがsnapshot capture queueへ入ってからfetch開始するまでの待ち時間。
+- `productJsonPrefetchFirstSeenToStartMs`: 商品のfirst-seen観測からProduct JSON fetch開始までのwall-clock差分。
+- `productJsonPrefetchPriorityRank` / `productJsonPrefetchPrioritySelected`: prioritySlots第1〜第3希望の順位・選択状態。
+- `productJsonSnapshotQueueWaitMs`: 既存どおりBackground内の直列snapshot保存queue待ち。上記prefetch queue waitとは別工程であり、混同しない。

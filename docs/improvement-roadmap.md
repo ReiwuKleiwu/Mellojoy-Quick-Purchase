@@ -968,3 +968,27 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Checkout timing regression / Validate / Chromium E2E / Windows Chrome E2Eが成功。
 - 注文確定・決済・Catalog・画像割当の差分なし。
 - 実機計測前に「原因特定済み」「1秒達成」「速度改善済み」と扱わない。
+
+
+## 2026-12-14 — P0/P1/P2 1秒目標の追加実装（PR #327提出済み）
+
+### P0 — Checkout 14分51秒の原因切り分け
+- Checkout到達時にform数・表示form数・入力field数・表示field数・iframe数・body有無を数値/booleanで記録。画面構造signatureが変化したときだけ最大16イベントを保存し、本文・フォーム値・iframe URLは保存しない。
+- Checkout準備完了後は、同一Checkout document内で注文結果ルートへ遷移するまで本文全文の再走査を終了。MutationObserverはroute change検知の軽量トリガーとして残し、注文結果検知の既存経路を壊さない。
+- Queue / access challenge / checkout-ui-not-readyの分類は維持。queue未観測を0ms扱いしない。高頻度pollを追加しない。
+
+### P1 — 希望商品Product JSON先読み優先
+- page-comparison first-seen eventsをprioritySlotsの第1〜第3希望順に安定ソートし、希望商品をsnapshot queueへ先に投入する。希望枠未選択・未一致の商品は元の観測順を維持。
+- Product JSON snapshotごとにqueue wait、first-seen→fetch start、priority rank、selected flagを計測。既存の同一Handle・generation・session・5秒freshness handoffを維持し、完了保存前のJSONは再利用しない。
+- Cart baseline GET、Variant照合、Cart Add POST、Cart read-backの各所要時間を既存の工程別値と同一session KPIで比較する。通信や安全確認を省略しない。
+
+### P2 — Checkout navigation工程分離
+- Checkout要求・dispatch・webNavigation start / first response / redirect count / commit / complete・document arrivalを同一sessionでPerformance JSON/CSVへ出力。
+- Checkout到達後のform / iframe構造とNavigation Timingを突合し、サイト待機・redirect/network・フォームhydration・検出条件を区別する。
+
+### 変更の検証境界
+- オフラインテストはpriority ordering、5秒freshness、Checkout構造イベントの上限・本文再走査停止、navigation timingのnull/0境界を確認する。
+- 実機での速度短縮・1秒達成はまだ未証明。次回通常版Chromeの実利用Performance JSON/CSVで同条件のp50/maxを比較する。
+- 商品識別・Variant ID厳格照合・在庫鮮度5秒・Cart全体検証・二重POST防止・11:55〜12:10監視窓・注文確定/決済を自動化しない境界を維持する。
+
+- 先読み待ち時間は `productJsonPrefetchQueueWaitMs`、Background保存待ちは既存 `productJsonSnapshotQueueWaitMs` として別列に保持し、同じCSV列へ異なる工程値を混在させない。

@@ -34,7 +34,9 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonRequestCount: 1, productJsonRetryCount: 0, productJsonHttpStatus: 200,
     productJsonFetchMs: 12, productJsonBodyReadParseMs: 4, productJsonSnapshotBuildMs: 2,
     productJsonImageAuditMs: 1, productJsonSnapshotSaveRoundTripMs: 6, productJsonTotalMs: 25,
-    productJsonSnapshotQueueWaitMs: 1, productJsonSnapshotStorageReadMs: 1,
+    productJsonSnapshotQueueWaitMs: 7, productJsonPrefetchQueueWaitMs: 1, productJsonPrefetchFirstSeenToStartMs: 25,
+    productJsonPrefetchPriorityRank: 1, productJsonPrefetchPrioritySelected: true,
+    productJsonSnapshotStorageReadMs: 1,
     productJsonSnapshotSanitizeMs: 0.5, productJsonSnapshotMergeMs: 0.5,
     productJsonSnapshotStorageWriteMs: 2, productJsonSnapshotBackgroundMs: 5,
     productJsonInFlightHandoffCount: 1,
@@ -74,6 +76,21 @@ assert.ok(performanceRows[0].includes("productJsonRawImagesCount") &&
   performanceRows[0].includes("productJsonSanitizedImagesCount") &&
   performanceRows[0].includes("productJsonStoredImagesCount"),
   "Product JSONの取得直後・正規化・保存後の画像件数とホストをCSVへ出力する");
+assert.ok(performanceRows[0].includes("productJsonPrefetchFirstSeenToStartMs") &&
+  performanceRows[0].includes("productJsonPrefetchPriorityRank") &&
+  performanceRows[0].includes("productJsonPrefetchPrioritySelected"),
+  "選択商品Product JSON先読みの開始遅延・優先順位をCSVへ出力する");
+assert.ok(performanceRows[0].includes("checkoutFormCount") &&
+  performanceRows[0].includes("checkoutVisibleFormCount") &&
+  performanceRows[0].includes("checkoutIframeCount") &&
+  performanceRows[0].includes("checkoutStructureSignature"),
+  "Checkoutフォーム・iframe・DOM構造変化の診断値をCSVへ出力する");
+assert.ok(performanceRows[0].includes("checkoutNavigationMethod") &&
+  performanceRows[0].includes("checkoutNavigationStartedAt") &&
+  performanceRows[0].includes("checkoutNavigationCommittedAt") &&
+  performanceRows[0].includes("checkoutNavigationCompletedAt") &&
+  performanceRows[0].includes("checkoutNavigationRedirectCount"),
+  "Checkout要求・redirect・document commit/completeの工程をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonInFlightHandoffCount"),
   "Product JSONのin-flight handoff件数をCSVへ出力する");
 assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
@@ -88,7 +105,7 @@ for (const field of [
   "productJsonRequestCount", "productJsonRetryCount", "productJsonHttpStatus",
   "productJsonFetchMs", "productJsonBodyReadParseMs", "productJsonSnapshotBuildMs",
   "productJsonImageAuditMs", "productJsonSnapshotSaveRoundTripMs", "productJsonTotalMs",
-  "productJsonSnapshotQueueWaitMs", "productJsonSnapshotStorageReadMs",
+  "productJsonPrefetchQueueWaitMs", "productJsonSnapshotStorageReadMs",
   "productJsonSnapshotSanitizeMs", "productJsonSnapshotMergeMs",
   "productJsonSnapshotStorageWriteMs", "productJsonSnapshotBackgroundMs"
 ]) {
@@ -161,7 +178,7 @@ for (const [field, expected] of Object.entries({
   productJsonFetchMs: "12", productJsonBodyReadParseMs: "4",
   productJsonSnapshotBuildMs: "2", productJsonImageAuditMs: "1",
   productJsonSnapshotSaveRoundTripMs: "6", productJsonTotalMs: "25",
-  productJsonSnapshotQueueWaitMs: "1", productJsonSnapshotStorageReadMs: "1",
+  productJsonPrefetchQueueWaitMs: "1", productJsonSnapshotStorageReadMs: "1",
   productJsonSnapshotSanitizeMs: "0.5", productJsonSnapshotMergeMs: "0.5",
   productJsonSnapshotStorageWriteMs: "2", productJsonSnapshotBackgroundMs: "5"
 })) {

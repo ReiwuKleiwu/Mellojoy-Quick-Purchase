@@ -1115,7 +1115,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { ok: result === "saved", reason: reason || undefined };
       };
       const errorStates = ["queue-error", "checkout-error"];
-      if (!["navigation-dispatched", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) {
+      if (!["navigation-dispatched", "checkout-diagnostics", "checkout-arrived", "queue-waiting", "queue-passed", "checkout-ready", ...errorStates].includes(state)) {
         return await recordDiagnostic("rejected", "invalid-state");
       }
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
@@ -1132,7 +1132,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const errorCode = String(message.errorCode || "");
       // document_startではtab.urlの更新より先にメッセージが届く場合があるため、
       // 実際にメッセージを送信したドキュメントURLを優先して検証する。
-      if (["checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
+      if (["checkout-diagnostics", "checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
           senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
         return await recordDiagnostic("rejected", "sender-route-not-checkout");
       }
@@ -1161,6 +1161,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         next.checkoutDocumentVisibilityState = message.checkoutDocumentVisibilityState;
       }
       if (message.queueEstimateText) next.queueEstimateText = String(message.queueEstimateText).slice(0, 60);
+      if (typeof message.checkoutStructureSignature === "string") next.checkoutStructureSignature = message.checkoutStructureSignature.slice(0, 80);
+      if (typeof message.checkoutBodyPresent === "boolean") next.checkoutBodyPresent = message.checkoutBodyPresent;
       if (message.accessChallengeIndicator) next.accessChallengeIndicator = String(message.accessChallengeIndicator).slice(0, 40);
       if (message.checkoutPageRoute) next.checkoutPageRoute = String(message.checkoutPageRoute).slice(0, 24);
       for (const field of [
@@ -1169,7 +1171,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "navigationDomInteractiveMs", "navigationDomContentLoadedMs", "navigationLoadEventEndMs",
         "checkoutObserverStartToDomContentLoadedMs", "checkoutObserverStartToLoadMs",
         "checkoutObserverStartToArrivalMs", "checkoutObserverStartToReadyMs",
-        "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs"
+        "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
+        "checkoutFormCount", "checkoutVisibleFormCount", "checkoutFieldCount",
+        "checkoutVisibleFieldCount", "checkoutIframeCount"
       ]) {
         const value = message[field];
         if (value !== null && value !== undefined && Number.isFinite(Number(value))) next[field] = Number(value);
@@ -1272,12 +1276,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         "checkout-arrived": "Checkout画面に到達・待機状態確認中",
         "queue-waiting": "順番待ち中",
         "queue-passed": "順番待ち通過・Checkout準備中",
-        "checkout-ready": "Checkout画面で最終確認待ち"
+        "checkout-ready": "Checkout画面で最終確認待ち",
+        "checkout-diagnostics": "Checkout画面構造を診断中"
       };
       const saved = await purchaseSessionStore.update(() => next, {
         inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
         expectedStatuses: ["checkout-opening", "checkout-arrived", "queue-waiting"],
-        extraState: { status: statusLabels[state] || "Checkout進行状況を記録中" }
+        extraState: { status: state === "checkout-diagnostics"
+          ? (statusLabels[purchaseSession.status] || "Checkout進行中")
+          : (statusLabels[state] || "Checkout進行状況を記録中") }
       });
       if (!saved.ok) return await recordDiagnostic("rejected", saved.reason);
       await recordDiagnostic("saved");
@@ -1299,6 +1306,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         checkoutDocumentReadyState: next.checkoutDocumentReadyState || "",
         checkoutDocumentVisibilityState: next.checkoutDocumentVisibilityState || "",
         checkoutUiBlockingReason: next.checkoutUiBlockingReason || "",
+        checkoutFormCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutFormCount),
+        checkoutVisibleFormCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutVisibleFormCount),
+        checkoutFieldCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutFieldCount),
+        checkoutVisibleFieldCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutVisibleFieldCount),
+        checkoutIframeCount: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutIframeCount),
+        checkoutBodyPresent: typeof next.checkoutBodyPresent === "boolean" ? next.checkoutBodyPresent : null,
+        checkoutStructureSignature: next.checkoutStructureSignature || "",
         checkoutPreparationMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutPreparationMs),
         checkoutNavigationDispatchMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs),
         checkoutRequestToArrivalMs: checkoutTimingUtils.toNonNegativeOrNull(next.checkoutRequestToArrivalMs),
