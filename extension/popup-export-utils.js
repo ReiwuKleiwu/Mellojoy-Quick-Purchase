@@ -30,7 +30,7 @@
     "accessChallengeIndicator", "checkoutPageRoute", "type", "hostClass", "routeClass",
     "queueWaitMs", "checkoutReadyAfterQueueMs", "cartVerifiedToCheckoutReadyMs",
     "checkoutNavigationFirstResponseMs", "checkoutNavigationFirstResponseStatus",
-    "checkoutNavigationDispatchedAt", "checkoutNavigationMethod", "checkoutNavigationDispatchMs",
+    "checkoutNavigationDispatchedAt", "checkoutNavigationMethod",
     "checkoutNavigationStartedAt", "checkoutNavigationCommittedAt", "checkoutNavigationCompletedAt",
     "checkoutNavigationRedirectCount", "elapsedFromRequestMs", "responseMs", "statusCode", "redirectCount",
     "navigationRedirectCount", "navigationRedirectDurationMs", "navigationRequestStartMs",
