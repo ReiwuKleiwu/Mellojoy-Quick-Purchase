@@ -428,7 +428,7 @@ assert.ok(preflightScript.includes("loadProductJson(handle, code, inventoryDetec
   preflightScript.includes("requestStartedWallAt < Number(inventoryDetectedAt)"), "在庫検知後に開始した最新Product JSON取得を購入判断の必須条件にする");
 assert.ok(!preflightScript.includes("recentProductJsonByHandle.get(handle)") &&
   !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)"), "購入判断で先読みcache・検知前in-flightを再利用しない");
-assert.ok(preflightScript.includes("productJsonPrefetchHitCount"), "先読みJSONの再利用件数を計測する");
+assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount"), "先読み再利用・handoff件数は購入判断では0として記録可能にする");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");
