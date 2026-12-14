@@ -1069,3 +1069,11 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - HTML bodyは従来どおり読み取り、decoded body bytesを計測する。HTTP request、本文転送、1秒周期、トップページ / 商品一覧の両監視、MutationObserver、検知dispatch、Product JSON先読み・購入判定は変更しない。
 - 省略時は保存済みitemsで通常の検知dispatchを継続し、parseMs / collectMsは0、unchangedRepresentation=trueを記録。200応答ごとにETagキャッシュを更新する。
 - 実機でのstrong ETag一致率・parse/collect時間・検知漏れの有無は次回許可された監視窓で確認する。mock/offlineテストではstrong/weak/changed/missing ETagを検証し、実サイト・Cart・注文・決済通信は行わない。
+
+
+### 2026-12-14 — P2 strong ETag DOM解析省略のmain反映
+- PR #336をSquash Merge。main SHA: `47c8964bacfa54e7b892b09c54f6f1da78488265`。
+- PR Run #3454 / `49226866305`: Validate / Chromium E2E / Package Extension success。
+- main Run #3455 / `49227203991`: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #42 / `49227204008` success。
+- main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15` SHA256: `c67caec0593f4e0cfb653fd8c58d11329d80b9499c18955c7596af3addd498f6`。
+- 実サイトでのstrong ETag一致率・DOM解析短縮・検知漏れ有無は次回許可監視窓で確認する。通信量削減とは扱わない。
