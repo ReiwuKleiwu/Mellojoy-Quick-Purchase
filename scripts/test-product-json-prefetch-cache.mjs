@@ -95,3 +95,5 @@ assert.ok(content.includes("productJsonSnapshotQueueWaitMs") &&
 assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])') &&
   content.includes('"detectionOnlyMode", "prioritySlots"'),
   "希望枠を初期Storage読込と設定変更イベントの両方から最新化する");
+assert.ok(content.includes('else if (key !== "prioritySlots") monitorConfigurationChanged = true'),
+  "希望枠の順位変更だけで進行中のProduct JSON先読みをAbortしない");
