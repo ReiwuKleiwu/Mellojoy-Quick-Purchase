@@ -20,6 +20,12 @@ const beginIndex = contentSource.indexOf('type: "CART_ADD_ATTEMPT_BEGIN"');
 const postIndex = contentSource.indexOf('await fetch(shopifyAjaxPath("cart/add.js")');
 assert.ok(beginIndex >= 0 && postIndex > beginIndex,
   "Content Script must persist the global attempt lock before dispatching cart/add.js");
+assert.ok(contentSource.includes("addController?.abort()"),
+  "manual cancellation must abort an in-flight cart POST");
+const lockReplyIndex = contentSource.indexOf("if (!lockResult?.ok)");
+const postGenerationCheckIndex = contentSource.indexOf("assertPurchaseGeneration();", lockReplyIndex);
+assert.ok(lockReplyIndex >= 0 && postGenerationCheckIndex > lockReplyIndex && postGenerationCheckIndex < postIndex,
+  "cancellation must be rechecked after the async lock response and before the POST");
 
 const session = {
   sessionId: "generation-one", startedAt: 1765500002000, tabId: 41,
