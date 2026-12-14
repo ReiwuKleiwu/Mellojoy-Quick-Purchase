@@ -308,7 +308,10 @@
     checkoutObserverRecordCount += Array.isArray(records) ? records.length : 0;
     scheduleInspect();
   });
-  observer.observe(document, { childList: true, subtree: true, characterData: true });
+  observer.observe(document, {
+    childList: true, subtree: true, characterData: true, attributes: true,
+    attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled", "src"]
+  });
   if (document.readyState === "loading") scheduleInspect();
   else inspect();
 })();
