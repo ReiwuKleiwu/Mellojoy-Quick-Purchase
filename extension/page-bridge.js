@@ -4,7 +4,30 @@
   if (window.__mellojoyPageStateBridgeLoaded) return;
   window.__mellojoyPageStateBridgeLoaded = true;
   const MAX_SCRIPT_COUNT = 60, MAX_SCRIPT_BYTES = 262144, MAX_PRODUCTS = 40, MAX_VARIANTS = 100;
+  const METRICS_FLUSH_INTERVAL_MS = 1000;
+  const parsedScriptCache = new WeakMap();
   let publishQueued = false, lastPublishedSignature = "", pendingForcePublish = false, pendingPublishReason = "";
+  let lastMetricsPublishedAt = 0;
+  let pendingMetrics = createEmptyMetrics();
+  const textEncoder = new TextEncoder();
+  function createEmptyMetrics() {
+    return { jsonScriptCount: 0, jsonScriptBytes: 0, jsonScriptParsedCount: 0,
+      jsonScriptCacheHits: 0, jsonScriptOversizeCount: 0, jsonScriptParseMs: 0, extractMs: 0 };
+  }
+  function accumulateMetrics(metrics, extractMs) {
+    pendingMetrics.jsonScriptCount += metrics.jsonScriptCount;
+    pendingMetrics.jsonScriptBytes += metrics.jsonScriptBytes;
+    pendingMetrics.jsonScriptParsedCount += metrics.jsonScriptParsedCount;
+    pendingMetrics.jsonScriptCacheHits += metrics.jsonScriptCacheHits;
+    pendingMetrics.jsonScriptOversizeCount += metrics.jsonScriptOversizeCount;
+    pendingMetrics.jsonScriptParseMs += metrics.jsonScriptParseMs;
+    pendingMetrics.extractMs += extractMs;
+  }
+  function takeMetrics(productCount) {
+    const result = { ...pendingMetrics, productCount };
+    pendingMetrics = createEmptyMetrics();
+    return result;
+  }
   function isObject(value) { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }
   function normalizeProduct(value) {
     if (!isObject(value)) return null;
@@ -23,6 +46,8 @@
   }
   function collectProducts() {
     const products = new Map();
+    const metrics = { jsonScriptCount: 0, jsonScriptBytes: 0, jsonScriptParsedCount: 0,
+      jsonScriptCacheHits: 0, jsonScriptOversizeCount: 0, jsonScriptParseMs: 0 };
     const add = raw => {
       const product = normalizeProduct(raw);
       if (!product) return;
@@ -32,6 +57,7 @@
     try { add(window.ShopifyAnalytics?.meta?.product); } catch {}
     try { add(window.meta?.product); } catch {}
     const scripts = [...document.querySelectorAll('script[type="application/json"], script[type="application/ld+json"], script[data-product-json]')].slice(0, MAX_SCRIPT_COUNT);
+    metrics.jsonScriptCount = scripts.length;
     let visitedNodes = 0;
     const walk = (value, depth = 0) => {
       if (++visitedNodes > 5000 || depth > 5 || products.size >= MAX_PRODUCTS) return;
@@ -44,21 +70,53 @@
     };
     for (const script of scripts) {
       const raw = String(script.textContent || "");
-      if (!raw || raw.length > MAX_SCRIPT_BYTES) continue;
-      try { walk(JSON.parse(raw)); } catch {}
+      if (!raw) continue;
+      metrics.jsonScriptBytes += textEncoder.encode(raw).byteLength;
+      if (raw.length > MAX_SCRIPT_BYTES) {
+        metrics.jsonScriptOversizeCount++;
+        continue;
+      }
+      const cached = parsedScriptCache.get(script);
+      let parsed;
+      if (cached && cached.raw === raw) {
+        metrics.jsonScriptCacheHits++;
+        parsed = cached.value;
+      } else {
+        const parseStartedAt = performance.now();
+        try { parsed = JSON.parse(raw); } catch { parsed = null; }
+        metrics.jsonScriptParseMs += Math.max(0, performance.now() - parseStartedAt);
+        metrics.jsonScriptParsedCount++;
+        parsedScriptCache.set(script, { raw, value: parsed });
+      }
+      if (parsed) walk(parsed);
       if (products.size >= MAX_PRODUCTS) break;
     }
-    return [...products.values()].slice(0, MAX_PRODUCTS);
+    return { products: [...products.values()].slice(0, MAX_PRODUCTS), metrics };
   }
   function publish(reason, force = false) {
     publishQueued = false;
-    const startedAt = performance.now(), products = collectProducts(), extractMs = performance.now() - startedAt;
+    const startedAt = performance.now();
+    const collected = collectProducts();
+    const extractMs = Math.max(0, performance.now() - startedAt);
+    const products = collected.products;
     let signature;
     try { signature = JSON.stringify(products); } catch { return; }
-    if (!force && signature === lastPublishedSignature) return;
+    const changed = signature !== lastPublishedSignature;
+    accumulateMetrics(collected.metrics, extractMs);
+    const now = performance.now();
+    if (!force && !changed) {
+      if (now - lastMetricsPublishedAt < METRICS_FLUSH_INTERVAL_MS) return;
+      const metrics = takeMetrics(products.length);
+      lastMetricsPublishedAt = now;
+      try { window.postMessage({ source: SOURCE, type: "metrics", reason: String(reason || "unknown"),
+        observedAt: Date.now(), metrics }, location.origin); } catch {}
+      return;
+    }
     lastPublishedSignature = signature;
+    const metrics = takeMetrics(products.length);
+    lastMetricsPublishedAt = now;
     try { window.postMessage({ source: SOURCE, type: "snapshot", reason: String(reason || "unknown"),
-      observedAt: Date.now(), extractMs, products }, location.origin); } catch {}
+      observedAt: Date.now(), extractMs: metrics.extractMs, metrics, products }, location.origin); } catch {}
   }
   function schedulePublish(reason, force = false) {
     pendingPublishReason = String(reason || pendingPublishReason || "unknown");
