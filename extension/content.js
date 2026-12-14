@@ -1132,6 +1132,7 @@
         const items = collect(parsed, location.href, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
+        const decodedResponseBytes = new TextEncoder().encode(html).byteLength;
         pollItemsByUrl.set(pollUrl, items);
         pollingHttpCache.rememberResponse(pollUrl, response);
         failureStage = "dispatch";
@@ -1139,10 +1140,10 @@
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
           ...collectMetrics,
-          responseBytes: new TextEncoder().encode(html).byteLength,
+          responseBytes: decodedResponseBytes,
           totalCount: items.length,
           ...pollingHttpCache.responseMetrics(
-            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
+            response, conditionalRequest.validatorHeaderSent, decodedResponseBytes
           )
         };
         dispatchDetections(items, metrics);
@@ -1246,17 +1247,19 @@
         const items = collect(parsed, collectionUrl, collectMetrics);
         const collectMs = performance.now() - collectStartedAt;
         if (!isMonitorRequestCurrent(request)) return;
+        const decodedResponseBytes = new TextEncoder().encode(html).byteLength;
+        const cacheMetrics = pollingHttpCache.responseMetrics(
+          response, conditionalRequest.validatorHeaderSent, decodedResponseBytes
+        );
         pollItemsByUrl.set(collectionUrl, items);
         pollingHttpCache.rememberResponse(collectionUrl, response);
         failureStage = "dispatch";
         observedAt = Date.now();
         dispatchCollectionDetections(items, {
           source: "collection-html", status: response.status, fetchMs, parseMs,
-          collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
+          collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,
           totalCount: items.length, pageUrl: collectionUrl,
-          ...pollingHttpCache.responseMetrics(
-            response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
-          )
+          ...cacheMetrics
         }, observedAt);
         if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);
         chrome.runtime.sendMessage({
@@ -1264,11 +1267,9 @@
           metrics: {
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
-            collectMs, ...collectMetrics, responseBytes: new TextEncoder().encode(html).byteLength,
+            collectMs, ...collectMetrics, responseBytes: decodedResponseBytes,
             totalCount: items.length, observedAt,
-            ...pollingHttpCache.responseMetrics(
-              response, conditionalRequest.validatorHeaderSent, new TextEncoder().encode(html).byteLength
-            )
+            ...cacheMetrics
           }
         }).catch(() => {});
         collectionPollState.onSuccess(startedAtEpoch);
