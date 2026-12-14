@@ -876,7 +876,7 @@
     if (areaName !== "local") return;
     let monitorConfigurationChanged = false;
     let purchaseSessionChanged = false;
-    for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]) {
+    for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]) {
       if (changes[key]) {
         monitorControl.updateState({ [key]: changes[key].newValue });
         if (key === "purchaseSession") {
@@ -1246,7 +1246,7 @@
         collectionPollState.finish();
       }
     }
-    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"]).then(state => {
+    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]).then(state => {
       monitorControl.replaceState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         monitorControl.setOwner(result?.isOwner === true);
