@@ -958,7 +958,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 ### 今回の実装範囲
 
 - Checkout document lifecycleとarrival→readyの単調時計区間を追加。DOMContentLoaded/load/arrival/readyを一度だけmarkし、未観測値はnull。
-- Checkout到達・準備完了時にdocument readyState / visibilityState、ready阻害理由enumを記録。
+- Checkout到達・準備完了時にdocument readyState / visibilityState、ready阻害理由enumを記録。Background Storageへ許可enum・数値のみを保存し、Performance JSON/CSVへ出力。
 - 新しい定期pollは追加しない。既存MutationObserver / DOMContentLoaded / loadイベントを利用。
 - 実機通常版Chromeで新fieldのPerformance JSON/CSV保存を確認する作業はユーザー側の次回実利用が必要。
 
