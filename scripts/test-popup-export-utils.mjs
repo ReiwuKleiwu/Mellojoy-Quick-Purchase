@@ -46,7 +46,10 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonRawFeaturedImageHost: "cdn.shopify.com", productJsonNormalizedImagesCount: 2,
     productJsonNormalizedFeaturedImagePresent: true, productJsonSnapshotSaveConfirmed: true,
     productJsonSanitizedImagesCount: 2, productJsonSanitizedFeaturedImagePresent: true,
-    productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true }
+    productJsonStoredImagesCount: 2, productJsonStoredFeaturedImagePresent: true,
+    pageStateExtractMs: 1.5, pageStateProductCount: 3, pageStateJsonScriptCount: 4,
+    pageStateJsonScriptBytes: 12345, pageStateJsonParsedScriptCount: 1,
+    pageStateJsonParseCacheHits: 3, pageStateJsonOversizeScriptCount: 0, pageStateJsonParseMs: 0.25 }
 }]);
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
@@ -93,6 +96,15 @@ assert.ok(performanceRows[0].includes("checkoutNavigationMethod") &&
   "Checkout要求・redirect・document commit/completeの工程をCSVへ出力する");
 assert.ok(performanceRows[0].includes("productJsonInFlightHandoffCount"),
   "Product JSONのin-flight handoff件数をCSVへ出力する");
+assert.ok(performanceRows[0].includes("pageStateJsonScriptCount") &&
+  performanceRows[0].includes("pageStateJsonScriptBytes") &&
+  performanceRows[0].includes("pageStateJsonParsedScriptCount") &&
+  performanceRows[0].includes("pageStateJsonParseCacheHits") &&
+  performanceRows[0].includes("pageStateJsonOversizeScriptCount") &&
+  performanceRows[0].includes("pageStateJsonParseMs"),
+  "page bridgeのJSON対象サイズ・parse回数・cache hit・parse時間をCSVへ出力する");
+assert.ok(performanceRows[1].includes('"12345"') && performanceRows[1].includes('"0.25"'),
+  "Page BridgeのUTF-8 bytesとparse時間の実測値をCSV行へ出力する");
 assert.ok(performanceRows[0].includes("domCollectMs") && performanceRows[0].includes("domCardLinkAnalysisCount") &&
   performanceRows[0].includes("domCardLinkCacheHits") && performanceRows[0].includes("domCardMetadataBuildCount") &&
   performanceRows[0].includes("domCardMetadataCacheHits") && performanceRows[0].includes("domDetectedItemCount"),
