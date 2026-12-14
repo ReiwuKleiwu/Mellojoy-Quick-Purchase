@@ -12,6 +12,7 @@ const utils = vm.runInContext("MellojoyCartAddUncertaintyUtils", context);
 assert.ok(backgroundSource.includes('message?.type === "CART_ADD_ATTEMPT_BEGIN"'),
   "Background must serialize and persist cart-add attempt claims");
 assert.ok(backgroundSource.includes("cartAddAttemptLock") &&
+  backgroundSource.includes('message?.type === "CART_ADD_ATTEMPT_UNCERTAIN"') &&
   backgroundSource.includes("canResolveByCartVerification") &&
   backgroundSource.includes("canManuallyResolve"),
   "Background must retain the lock through uncertainty and gate both resolution paths");
@@ -36,7 +37,15 @@ assert.equal(utils.canBegin(null, attempt), true);
 // Simulate durable Chrome Storage. The server accepts the POST, but its commit
 // is delayed beyond the browser's request timeout.
 const storage = new Map();
-storage.set(utils.STORAGE_KEY, attempt);
+let cartAddPostCount = 0;
+function tryDispatchPost(record) {
+  if (!utils.canBegin(storage.get(utils.STORAGE_KEY), record)) return false;
+  storage.set(utils.STORAGE_KEY, record);
+  cartAddPostCount += 1;
+  return true;
+}
+assert.equal(tryDispatchPost(attempt), true);
+assert.equal(cartAddPostCount, 1);
 let serverCart = [];
 let resolveServerCommit;
 const delayedServerCommit = new Promise(resolve => { resolveServerCommit = resolve; });
@@ -59,22 +68,28 @@ const secondAttempt = utils.createAttemptRecord({
   sessionStartedAt: 1765500010000, tabId: 41,
   candidates: [{ code: "A035", variantId: 700000000001, quantity: 1 }]
 });
-assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), false,
+assert.equal(tryDispatchPost(secondAttempt), false,
   "a new session must not POST while the previous outcome is uncertain");
+assert.equal(cartAddPostCount, 1,
+  "the uncertain previous attempt must keep the actual POST count at one");
 
 // The first server request commits after the early/empty cart observation.
 resolveServerCommit();
 await delayedServerCommit;
 serverCart = [{ variantId: 700000000001, quantity: 1 }];
 assert.equal(serverCart.length, 1);
-assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), false,
+assert.equal(tryDispatchPost(secondAttempt), false,
   "late server commit still cannot cause a second POST");
+assert.equal(cartAddPostCount, 1,
+  "late server commit must not increase the POST count");
 
 // Only a complete cart verification for the same session may clear automatically.
 assert.equal(utils.canResolveByCartVerification(storage.get(utils.STORAGE_KEY), session, false), false);
 assert.equal(utils.canResolveByCartVerification(storage.get(utils.STORAGE_KEY), session, true), true);
 storage.delete(utils.STORAGE_KEY);
-assert.equal(utils.canBegin(storage.get(utils.STORAGE_KEY), secondAttempt), true);
+assert.equal(tryDispatchPost(secondAttempt), true,
+  "a new attempt is possible only after verified reconciliation clears the lock");
+assert.equal(cartAddPostCount, 2);
 
 // Manual resolution is also explicit and attempt-specific.
 storage.set(utils.STORAGE_KEY, uncertain);
