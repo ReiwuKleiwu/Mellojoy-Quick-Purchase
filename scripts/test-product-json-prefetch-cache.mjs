@@ -99,3 +99,5 @@ assert.ok(content.includes('else if (key !== "prioritySlots") monitorConfigurati
   "希望枠の順位変更だけで進行中のProduct JSON先読みをAbortしない");
 assert.ok(content.includes("prioritizeSnapshotTasks(snapshotCaptureQueue, monitorControl.getState().prioritySlots || [])"),
   "購入優先枠が変わった場合も未開始の先読みqueueを最新順位で並べ替える");
+assert.ok(content.includes('else if (key === "prioritySlots") pumpProductJsonSnapshotQueue()'),
+  "優先枠変更時に未開始queueを再順位付けし、空きslotをすぐ利用する");
