@@ -123,6 +123,7 @@ const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
 
 const backupUtils = fs.readFileSync("extension/backup-utils.js", "utf8");
 const performanceLogUtils = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const dailyMetricResetUtils = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
 assert.ok(popupStateUtils.includes("function buildProductSeriesEntries") &&
   popupScript.includes("sessionLabel, buildProductSeriesEntries") &&
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
@@ -276,6 +277,7 @@ assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.in
 assert.ok(discoveryUtils.includes("URL完全一致だけを既存商品として除外する"), "名称一致だけで新商品候補を自動除外しないこと");
 assert.ok(popupScript.includes("日本公式の商品ページURLを確認できないため、新規登録を停止しました") && popupScript.includes("同じ商品コードが別商品または別URLで登録済みです"), "公式URL未確認とコード衝突で新規登録を停止すること");
 assert.ok(popupScript.includes("別商品として登録することを確認しますか？"), "同名・別URLの商品を新規登録する場合にユーザー確認を必須にすること");
+assert.ok(dailyMetricResetUtils.includes('timeZone: "Asia/Tokyo"') && dailyMetricResetUtils.includes("performanceMetricsDate") && dailyMetricResetUtils.includes("criticalPerformanceMetrics: []") && background.includes("ensurePerformanceMetricDay()") && popupScript.includes("MellojoyDailyMetricResetUtils.ensureCurrentDay"), "JST日付変更時に通常・重要ログをリセットし、初回移行時は既存ログを保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes('"product-page-html-fetch"'), "HTML代替取得の診断ログを重要ログとして保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_BYTE_LIMIT") && performanceLogUtils.includes("CRITICAL_BYTE_LIMIT"), "ログ保存にバイト上限も設けること");
@@ -1174,3 +1176,4 @@ assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
   "公式注文完了・明示的決済拒否だけを自動判定し、Discord通知後に監視を終了すること");
 execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });

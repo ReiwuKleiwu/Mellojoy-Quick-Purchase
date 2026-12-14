@@ -46,7 +46,8 @@
     "test:detection-dispatch": "node scripts/test-detection-dispatch-controller.mjs",
     "test:full-catalog-checkout-114": "node scripts/test-full-catalog-113-checkout-playwright.mjs",
     "test:product-json-collection": "node scripts/test-product-json-collection.mjs",
-    "test:order-outcome": "node scripts/test-order-outcome-utils.mjs"
+    "test:order-outcome": "node scripts/test-order-outcome-utils.mjs",
+    "test:daily-metric-reset": "node scripts/test-daily-metric-reset.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/background.js", "utf8");
 const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
 const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-utils.js", "utf8");
+const dailyMetricResetUtilsSource = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
 const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
@@ -98,8 +99,10 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(backgroundMonitorOwnershipUtilsSource, context, { filename: path });
       } else if (path === "purchase-session-queue-utils.js") {
         vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: path });
-      } else       if (path === "performance-log-utils.js") {
+      } else if (path === "performance-log-utils.js") {
         vm.runInNewContext(performanceLogUtilsSource, context, { filename: path });
+      } else if (path === "daily-metric-reset-utils.js") {
+        vm.runInNewContext(dailyMetricResetUtilsSource, context, { filename: path });
       } else if (path === "product-json-snapshot-utils.js") {
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
       } else if (path === "discovery-utils.js") {
