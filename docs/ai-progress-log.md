@@ -1795,3 +1795,9 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Initial Validate failure in `scripts/test-batch-communication.mjs`: expected the HTTP 422 response description (e.g. `Insufficient inventory`), but the new generic status error masked it.
 - Adjusted `extension/content.js`: after response URL/origin validation, parse JSON first; for non-2xx responses throw the server-provided `description` / `message` when present (fallback to status text). This still enters the existing uncertain lock path and never treats the POST as success or retries it.
 - Chromium E2E and Package Extension from the initial PR run passed. Validate rerun pending.
+
+
+### PR #333 corrected-head CI result (2026-12-14)
+- Corrected HTTP non-2xx handling to retain Shopify `description` / `message` after response URL/origin validation; it still fails closed and enters persistent uncertain-lock handling.
+- Run #3419 / `49215199324`, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate / Chromium E2E / Package Extension all success. Official Product JSON audit skipped by workflow condition.
+- Windows Chrome for Testing E2E is not triggered for pull_request; it will be checked after the user approves merge and main push starts it. PR #333 remains Draft / Open / unmerged.
