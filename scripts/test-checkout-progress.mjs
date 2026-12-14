@@ -136,8 +136,8 @@ const checkoutReadyProgress = sent.filter(item =>
 assert.equal(checkoutReadyProgress.checkoutReadyAfterQueueMonotonicMs, 500,
   "待機通過からCheckout準備完了までを単調時計で測る");
 assert.equal(checkoutReadyProgress.checkoutUiReady, true, "Checkout準備完了をbooleanで記録する");
-assert.equal(checkoutReadyProgress.checkoutUiReadinessReason, "checkout-body-text",
-  "Checkout本文の準備シグナルで完了したことを記録する");
+assert.equal(checkoutReadyProgress.checkoutUiReadinessReason, "visible-checkout-field",
+  "表示中のCheckoutフォームで準備完了を判定する");
 assert.equal(checkoutReadyProgress.checkoutUiBlockingReason, "ready");
 assert.equal(checkoutReadyProgress.checkoutArrivalToReadyMonotonicMs, 2500,
   "Checkout到着からreadyまでの同一document単調時計区間を記録する");
