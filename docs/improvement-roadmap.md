@@ -893,3 +893,13 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 
 - PR #323（P1-5 catalog / image selective recovery）をSquash Merge。Merge commit / main SHA: `252fdc84648a460b930ce5b8d74f657b1fd0487b`。PR #260は#323で置換したためコメント付きでClosed。
 - PR Run #3079 / `49103092538`: Validate / Chromium E2E success。Push Run #3075 / `49102919020` とmain Run #3080 / `49103301649`: Validate / Chromium E2E / Package Extension success。GitHub-hosted Windows Chrome for Testing Run #22 / `49103301652` success。
+
+
+## 2026-12-14 — JST日付変更時の性能計測データ自動リセット
+
+- 通常性能ログ（最大20,000件）と重要ログ（最大5,000件）を、`Asia/Tokyo` の日付キー `performanceMetricsDate` で日次管理する。
+- 日付が前日から変わった状態で次の計測保存またはPopup表示・JSON/CSV出力が行われた場合、通常・重要ログ、両方のbyte counterを初期化し、新しい日付で保存を開始する。
+- 同じ日付では保持。初回導入時に日付キーがない場合は、既存ログを一度だけ保持したまま日付キーを設定する（アップデート直後の不用意な消去を防止）。
+- 「表示ログ消去」は従来どおりcommunicationLogsだけを消去し、計測データには触れない。
+- 回帰テストはJSTの午前0時境界、通常・重要枠の両方のリセット、同日保持、初回移行保持を対象とする。
+- PR作成後のCIで検証する。日付変更の実機確認は、JST午前0時を跨ぐか、テスト用Storage状態を用いたPC確認が必要。

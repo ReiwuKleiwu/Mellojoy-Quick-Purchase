@@ -1,4 +1,4 @@
-importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
+importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "daily-metric-reset-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js");
@@ -438,6 +438,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   await reconcileProductJsonCollectionAlarm("extension-installed");
 });
 chrome.runtime.onStartup.addListener(async () => {
+  await ensurePerformanceMetricDay();
   await sanitizeStoredCheckoutProgressDiagnostics();
   await chrome.alarms.clear("mellojoy-minute-check");
   await scheduleDailyStart(true);
@@ -458,13 +459,16 @@ function addCommunicationLog(entry) {
   });
   return communicationLogQueue;
 }
+async function ensurePerformanceMetricDay() {
+  const keys = [MellojoyDailyMetricResetUtils.DATE_KEY, "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion"];
+  const storage = await chrome.storage.local.get(keys);
+  const result = MellojoyDailyMetricResetUtils.ensureCurrentDay(storage);
+  if (result.changed) await chrome.storage.local.set(result.values);
+  return { ...storage, ...result.values };
+}
 function addPerformanceMetric(metrics) {
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
-    const storage = await chrome.storage.local.get([
-      "performanceMetrics", "criticalPerformanceMetrics",
-      "performanceMetricsBytes", "criticalPerformanceMetricsBytes",
-      "performanceMetricsSchemaVersion"
-    ]);
+    const storage = await ensurePerformanceMetricDay();
     const next = MellojoyPerformanceLogUtils.appendMetric(storage, {
       at: Date.now(), metrics: MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(metrics)
     });

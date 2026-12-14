@@ -234,7 +234,10 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 
 async function refreshPopup() {
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences"]);
+  const metricDay = MellojoyDailyMetricResetUtils.ensureCurrentDay(state);
+  if (metricDay.changed) await chrome.storage.local.set(metricDay.values);
+  Object.assign(state, metricDay.values);
   const webhookInput = $("#discordWebhookUrl");
   if (webhookInput && document.activeElement !== webhookInput) webhookInput.value = state.discordWebhookUrl || "";
   const webhookStatus = $("#discordWebhookStatus");
@@ -586,8 +589,13 @@ function renderCommunication(logs) {
 }
 function downloadPerformanceData(format) {
   chrome.storage.local.get([
-    "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion"
-  ]).then(storage => {
+    "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsSchemaVersion", "performanceMetricsDate"
+  ]).then(async storage => {
+    const metricDay = MellojoyDailyMetricResetUtils.ensureCurrentDay(storage);
+    if (metricDay.changed) {
+      await chrome.storage.local.set(metricDay.values);
+      storage = { ...storage, ...metricDay.values };
+    }
     const performanceMetrics = MellojoyPerformanceLogUtils.mergeForExport(storage);
     if (!performanceMetrics.length) {
       alert("保存された性能計測データがありません。");
