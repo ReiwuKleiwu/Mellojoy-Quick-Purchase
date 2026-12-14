@@ -1809,7 +1809,7 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Code review found redundant UTF-8 body-size encoding on every HTTP 200: homepage encoded the same HTML twice; collection encoded it four times across dispatch and diagnostic metrics.
 - P2 branch consolidates this to one `TextEncoder` body-size measurement per successful 200 response and reuses the value / validator metrics. This reduces repeated CPU work and temporary allocations only; it does not change request count or transferred bytes.
 - Monitoring cadence (1 second), both page sources, MutationObserver, detection dispatch, Product JSON, purchase preflight, cart / Checkout behavior remain unchanged. No live-site, cart, order-submit, or payment request is used.
-- Offline regression test, Validate, Chromium E2E, and Package Extension all passed in PR Run #3437 (`49223631573`); final diff review completed. PR #335 is ready for Squash Merge. Real traffic benefit remains pending measurement in the next permitted monitoring window.
+- Offline regression test, Validate, Chromium E2E, and Package Extension all passed in PR Run #3437 (`49223631573`); final diff review completed. PR #335 was Squash Merged into main as `43c52e1653b30186173d4502afeae64ac030d76c`; main Validate / Chromium E2E / Package Extension and Windows Chrome for Testing E2E all passed. Real traffic benefit remains pending measurement in the next permitted monitoring window.
 
 
 ## 2026-12-14 — P2 strong ETag一致時のDOM解析省略（実装中）
