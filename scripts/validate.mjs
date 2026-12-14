@@ -18,6 +18,7 @@ const productCatalogDoc = fs.readFileSync("docs/product-catalog.md", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const backgroundMonitorOwnershipUtils = fs.readFileSync("extension/background-monitor-ownership-utils.js", "utf8");
 const purchaseSessionQueueUtils = fs.readFileSync("extension/purchase-session-queue-utils.js", "utf8");
+const cartAddUncertaintyUtils = fs.readFileSync("extension/cart-add-uncertainty-utils.js", "utf8");
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
@@ -45,6 +46,17 @@ const shopifyUrlUtilsScript = fs.readFileSync("extension/shopify-url-utils.js", 
 assert.ok(purchaseDecisionUtils.includes("function selectPriorityCandidates") &&
   purchaseDecisionUtils.includes("variant-sold-out") &&
   purchaseDecisionUtils.includes("inventoryVerified !== true"), "売り切れだけを飛ばし、在庫不明・未検証候補は一括投入を止めること");
+assert.ok(manifest.content_scripts.some(item => item.js?.includes("cart-add-uncertainty-utils.js") &&
+  item.js.indexOf("cart-add-uncertainty-utils.js") < item.js.indexOf("content.js")) &&
+  background.includes('"cart-add-uncertainty-utils.js"') &&
+  cartAddUncertaintyUtils.includes("function canBegin") &&
+  cartAddUncertaintyUtils.includes("function canResolveByCartVerification") &&
+  contentScript.includes('type: "CART_ADD_ATTEMPT_BEGIN"') &&
+  background.includes('message?.type === "CART_ADD_ATTEMPT_BEGIN"') &&
+  background.includes("markCartAddAttemptUncertainForSession") &&
+  background.includes("clearCartAddAttemptLockAfterVerifiedCart") &&
+  background.includes("confirmCartAddUncertain === true"),
+  "カート追加POST前に永続ロックを保存し、全カート照合または明示確認まで再POSTを禁止すること");
 assert.ok(preflightScript.includes("selectPriorityCandidates") &&
   preflightScript.includes("productAvailability: product.available") &&
   preflightScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
@@ -863,7 +875,7 @@ assert.ok(popupStateUtils.includes("function canResetPurchase(status)") &&
   popupScript.includes("canResetPurchase, sessionLabel"), "購入セッションの解除可否と表示名を共通ユーティリティで判定すること");
 assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
 assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
-assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status))'), "解除ボタンのクリック時にも進行中状態を再確認すること");
+assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock)'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
 assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") &&
   domMutationObserverScript.includes("new MutationObserverCtor") &&
@@ -1183,3 +1195,4 @@ assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
 execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-cart-add-uncertainty-lock.mjs"], { stdio: "inherit" });

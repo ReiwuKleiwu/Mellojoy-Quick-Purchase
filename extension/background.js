@@ -1,4 +1,4 @@
-importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "performance-log-utils.js", "daily-metric-reset-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
+importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "cart-add-uncertainty-utils.js", "performance-log-utils.js", "daily-metric-reset-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js");
@@ -119,6 +119,27 @@ const DEFAULTS = {
   enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "停止中"
 };
+async function markCartAddAttemptUncertainForSession(session, reason) {
+  const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+  const key = utils.STORAGE_KEY;
+  const stored = await chrome.storage.local.get(key);
+  const lock = stored[key];
+  if (!utils.matchesSession(lock, session)) return false;
+  const uncertain = utils.markUncertain(lock, lock.attemptId, reason, Date.now());
+  if (!uncertain) return false;
+  await chrome.storage.local.set({ [key]: uncertain });
+  return true;
+}
+async function clearCartAddAttemptLockAfterVerifiedCart(session, verified) {
+  if (verified !== true) return false;
+  const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+  const key = utils.STORAGE_KEY;
+  const stored = await chrome.storage.local.get(key);
+  const lock = stored[key];
+  if (!utils.canResolveByCartVerification(lock, session, true)) return false;
+  await chrome.storage.local.remove(key);
+  return true;
+}
 function mergePurchaseCandidateResults(existing, updates) {
   const results = new Map((Array.isArray(existing) ? existing : [])
     .filter(item => item?.code).map(item => [String(item.code), item]));
@@ -523,12 +544,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
-    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
+    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode",
+    globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
     discoveredProducts = [], deletedDiscoveries = [], discoveryKeywords = [], variantMappings = {},
-    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
+    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false,
+    cartAddAttemptLock = null
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
       !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
@@ -541,7 +564,15 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     senderTabId: sender.tab.id
   });
 
-  if (decision.kind === "legacy-stop") {
+  if (decision.kind === "batch-start" && cartAddAttemptLock) {
+    addCommunicationLog({
+      direction: "停止",
+      message: "前回のカート追加POST結果が未確定のため、新しい購入セッションを開始しません（試行 " +
+        String(cartAddAttemptLock.attemptId || "").slice(0, 12) + "）。"
+    }).catch(() => {});
+    notify("カート追加結果の確認が必要です",
+      "前回のカート追加POST結果が未確定です。公式カートを確認し、設定画面から購入セッションを解除するまで新しいPOSTは行いません。").catch(() => {});
+  } else if (decision.kind === "legacy-stop") {
     const stoppedAt = Date.now();
     const stopped = await purchaseSessionStore.update(current => ({
       ...current,
@@ -964,9 +995,67 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "CART_ADD_ATTEMPT_BEGIN") {
+    if (!sender.tab || !/^https:\/\/www\.mellojoyjapan\.com\//.test(sender.tab.url || "")) {
+      sendResponse({ ok: false, reason: "公式ショップの購入ページからの要求ではありません。" });
+      return false;
+    }
+    const task = purchaseQueue.enqueue(async () => {
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const stored = await chrome.storage.local.get(["purchaseSession", lockKey]);
+      const session = stored.purchaseSession;
+      if (!session || session.status !== "adding-to-cart" || session.mode !== "batch" ||
+          session.tabId !== sender.tab.id ||
+          String(session.sessionId || "") !== String(message.sessionId || "") ||
+          Number(session.startedAt) !== Number(message.sessionStartedAt)) {
+        return { ok: false, reason: "購入セッションが一致しないためPOSTを許可しません。" };
+      }
+      const record = globalThis.MellojoyCartAddUncertaintyUtils.createAttemptRecord({
+        attemptId: message.attemptId,
+        sessionId: message.sessionId,
+        sessionStartedAt: message.sessionStartedAt,
+        tabId: sender.tab.id,
+        candidates: message.candidates,
+        createdAt: Date.now()
+      });
+      if (!record) return { ok: false, reason: "カート追加試行の識別情報が不正です。" };
+      if (!globalThis.MellojoyCartAddUncertaintyUtils.canBegin(stored[lockKey], record)) {
+        return { ok: false, reason: "前回のカート追加結果が未確定です。公式カートを確認してから購入セッションを解除してください。" };
+      }
+      await chrome.storage.local.set({ [lockKey]: record });
+      return { ok: true, attemptId: record.attemptId };
+    });
+    task.then(sendResponse).catch(error => {
+      console.error("Mellojoy cart-add attempt lock failed", error);
+      sendResponse({ ok: false, reason: "カート追加の永続ロックを保存できなかったためPOSTを停止しました。" });
+    });
+    return true;
+  }
+  if (message?.type === "CART_ADD_ATTEMPT_UNCERTAIN") {
+    const task = purchaseQueue.enqueue(async () => {
+      const utils = globalThis.MellojoyCartAddUncertaintyUtils;
+      const key = utils.STORAGE_KEY;
+      const stored = await chrome.storage.local.get(["purchaseSession", key]);
+      const lock = stored[key];
+      if (!sender.tab || sender.tab.id !== Number(lock?.tabId) ||
+          !utils.matchesSession(lock, stored.purchaseSession)) return { ok: false };
+      const uncertain = utils.markUncertain(lock, message.attemptId,
+        message.reason || "カート追加POSTの応答を確認できませんでした。", Date.now());
+      if (!uncertain) return { ok: false };
+      await chrome.storage.local.set({ [key]: uncertain });
+      return { ok: true };
+    });
+    task.then(sendResponse).catch(error => {
+      console.error("Mellojoy uncertain cart-add result persistence failed", error);
+      sendResponse({ ok: false });
+    });
+    return true;
+  }
   if (message?.type === "CART_PAGE_LOADED") {
     const task = purchaseQueue.enqueue(async () => {
-      const { purchaseSession, candidates = [], variantMappings = {} } = await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings"]);
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const { purchaseSession, candidates = [], variantMappings = {} } =
+        await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings", lockKey]);
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
@@ -978,6 +1067,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         : (fallbackCandidate ? [{ ...fallbackCandidate, variantName: fallbackCandidate.variantName || purchaseSession.variantName }] : []);
       if (!expectedCandidates.length) {
         const reason = "希望商品情報を読み込めません";
+        await markCartAddAttemptUncertainForSession(purchaseSession, reason);
         const saved = await purchaseSessionStore.update(current => ({
           ...current, status: "stopped", reason,
           candidateResults: updatePurchaseCandidateResults(current.candidateResults,
@@ -1012,6 +1102,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       addPerformanceMetric(metric).catch(() => {});
       if (!result.ok || message.cartError) {
         const reason = message.cartError || result.reason;
+        await markCartAddAttemptUncertainForSession(purchaseSession, reason);
         const candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults,
           expectedCandidates.map(candidate => ({
             code: candidate.code, name: candidate.name, variantName: candidate.variantName || "",
@@ -1077,6 +1168,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
       ]);
       if (!checkoutSessionSaved.ok) return;
+      await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
       try {
         await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
       } catch {
@@ -1505,9 +1597,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認" }
       });
       if (!saved.ok) return;
+      if (message.status === "stopped") {
+        await markCartAddAttemptUncertainForSession(purchaseSession, message.reason || "購入処理が停止し、カート追加結果を確定できませんでした。");
+      }
       if (message.status === "cart-added") {
         try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
+          await markCartAddAttemptUncertainForSession(purchaseSession, "カートページを開けず、POST結果をカート全体で確認できませんでした。");
           const stopped = await purchaseSessionStore.update(current => ({
             ...current, status: "stopped", reason: "カートページを開けませんでした"
           }), {
@@ -1800,14 +1896,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
     (async () => {
-      const { enabled } = await chrome.storage.local.get("enabled");
-      const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed"];
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const { enabled, purchaseSession, [lockKey]: cartAddAttemptLock } =
+        await chrome.storage.local.get(["enabled", "purchaseSession", lockKey]);
+      if (cartAddAttemptLock &&
+          !globalThis.MellojoyCartAddUncertaintyUtils.canManuallyResolve(
+            cartAddAttemptLock, message.attemptId, message.confirmCartAddUncertain === true
+          )) {
+        return { ok: false, reason: "カート追加POSTの結果が未確定です。公式カートを実際に確認したうえで、確認操作をやり直してください。" };
+      }
+      if (cartAddAttemptLock && purchaseSession?.status === "adding-to-cart" &&
+          Number.isInteger(purchaseSession.tabId) && purchaseSession.sessionId) {
+        // Stop any still-running page request before the user performs the explicit
+        // manual reconciliation. Aborting cannot retract a request already accepted.
+        try {
+          await chrome.tabs.sendMessage(purchaseSession.tabId, {
+            type: "CANCEL_PURCHASE",
+            sessionId: purchaseSession.sessionId,
+            sessionStartedAt: purchaseSession.startedAt
+          });
+        } catch {}
+      }
+      const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed",
+        ...(cartAddAttemptLock && message.confirmCartAddUncertain === true ? ["adding-to-cart"] : [])];
       const result = await purchaseSessionStore.update(current =>
         resettableStatuses.includes(current.status) ? { status: "idle" } : null, {
           expectedStatuses: resettableStatuses, extraState: { status: enabled ? "監視中" : "停止中" }
         });
-      return result.ok ? { ok: true, status: "idle" } :
-        { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
+      if (!result.ok) {
+        return { ok: false, reason: "購入処理が進行中か、セッション状態が更新されました。画面を再確認してください。" };
+      }
+      // The user's explicit confirmation is the only non-automatic way to clear
+      // a lock that could not be reconciled by a verified cart snapshot.
+      if (cartAddAttemptLock) await chrome.storage.local.remove(lockKey);
+      return { ok: true, status: "idle" };
     })().then(sendResponse).catch(error => sendResponse({
       ok: false, reason: String(error?.message || "購入セッションを解除できませんでした。").slice(0, 160)
     }));

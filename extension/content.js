@@ -576,10 +576,12 @@
     const purchaseStartedAt = performance.now();
     purchaseBusy = true;
     let addAttempted = false;
+    let cartAddAttemptId = "";
     let addStatus = 0, addResponseItemCount = 0, addError = "";
     let manualCancelRequested = false;
     let activeBatchRegistration = null;
     let preflightController = null;
+    let addController = null;
     let preflightRootLink = null;
     let purchaseRequest = null;
     let purchaseGeneration = null;
@@ -610,6 +612,7 @@
         cancel: () => {
           manualCancelRequested = true;
           preflightController.abort();
+          addController?.abort();
           cancelProductJsonHandoffs(activeSessionId, activeSessionStartedAt);
         }
       };
@@ -655,7 +658,30 @@
         error.code = "duplicate-cart-add-attempt";
         throw error;
       }
-      const addController = new AbortController();
+      // Background serializes this claim and persists it before any cart POST.
+      // A missing response fails closed: no request is sent without the durable lock.
+      cartAddAttemptId = crypto.randomUUID();
+      const lockResult = await chrome.runtime.sendMessage({
+        type: "CART_ADD_ATTEMPT_BEGIN",
+        attemptId: cartAddAttemptId,
+        sessionId: activeSessionId,
+        sessionStartedAt: activeSessionStartedAt,
+        candidates: verifiedCandidates.map(item => ({
+          code: item.candidate?.code || item.sku || "",
+          variantId: Number(item.variantId) || 0,
+          quantity: 1
+        }))
+      });
+      if (!lockResult?.ok) {
+        const error = new Error(lockResult?.reason || "前回のカート追加結果が未確定のため、新しいPOSTを停止しました");
+        error.name = "AbortError";
+        error.code = "cart-add-uncertainty-lock";
+        throw error;
+      }
+      // Re-check cancellation after the asynchronous durable-lock handshake.
+      // Otherwise a reset racing the lock response could still dispatch the POST.
+      assertPurchaseGeneration();
+      addController = new AbortController();
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       addAttempted = true;
       const cartAddStartedAt = performance.now();
@@ -671,6 +697,13 @@
         if (!response.ok) addError = String(result?.description || result?.message || "HTTP " + response.status);
       } catch (error) {
         addError = String(error?.message || error);
+        await chrome.runtime.sendMessage({
+          type: "CART_ADD_ATTEMPT_UNCERTAIN",
+          attemptId: cartAddAttemptId,
+          sessionId: activeSessionId,
+          sessionStartedAt: activeSessionStartedAt,
+          reason: addError
+        }).catch(() => {});
       } finally {
         clearTimeout(addTimeout);
         phaseMetrics.cartAddRequestMs = performance.now() - cartAddStartedAt;
