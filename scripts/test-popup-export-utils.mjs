@@ -34,7 +34,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonRequestCount: 1, productJsonRetryCount: 0, productJsonHttpStatus: 200,
     productJsonFetchMs: 12, productJsonBodyReadParseMs: 4, productJsonSnapshotBuildMs: 2,
     productJsonImageAuditMs: 1, productJsonSnapshotSaveRoundTripMs: 6, productJsonTotalMs: 25,
-    productJsonPrefetchQueueWaitMs: 1, productJsonPrefetchFirstSeenToStartMs: 25,
+    productJsonSnapshotQueueWaitMs: 7, productJsonPrefetchQueueWaitMs: 1, productJsonPrefetchFirstSeenToStartMs: 25,
     productJsonPrefetchPriorityRank: 1, productJsonPrefetchPrioritySelected: true,
     productJsonSnapshotStorageReadMs: 1,
     productJsonSnapshotSanitizeMs: 0.5, productJsonSnapshotMergeMs: 0.5,
