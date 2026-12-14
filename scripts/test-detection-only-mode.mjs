@@ -13,7 +13,7 @@ assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
 const handlerSource = source.slice(start, end);
 assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
   "検知のみモードでは診断用Product JSON取得も抑止する");
-assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode"])'),
+assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])'),
   "content scriptが検知のみモード設定を読み込む");
 assert.ok(contentSource.includes('if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");'),
   "単品・一括購入関数の内部でも検知のみモードを遮断する");
