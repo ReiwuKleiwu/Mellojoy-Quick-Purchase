@@ -88,3 +88,34 @@ for (const [label, source] of [["homepage", homepagePollSource], ["collection", 
 assert.ok(collectionPollSource.includes("const cacheMetrics = pollingHttpCache.responseMetrics") &&
   (collectionPollSource.match(/\.\.\.cacheMetrics/g) || []).length >= 2,
   "collection poll reuses one validator metrics object for dispatch and performance logging");
+
+const strongEtagUrl = "https://www.mellojoyjapan.com/collections/strong-etag-fixture";
+assert.equal(cache.rememberResponse(strongEtagUrl, response({ etag: '"fixture-strong-v1"' })), true);
+assert.equal(cache.isSameStrongEtag(strongEtagUrl, response({ etag: '"fixture-strong-v1"' })), true,
+  "同じstrong ETagなら同一表現と判定");
+assert.equal(cache.isSameStrongEtag(strongEtagUrl, response({ etag: '"fixture-strong-v2"' })), false,
+  "異なるstrong ETagでは再解析する");
+assert.equal(cache.isSameStrongEtag(strongEtagUrl, response({ etag: 'W/"fixture-strong-v1"' })), false,
+  "weak ETagでは再解析する");
+assert.equal(cache.isSameStrongEtag(strongEtagUrl, response({})), false,
+  "ETagがない場合は再解析する");
+const weakEtagUrl = "https://www.mellojoyjapan.com/collections/weak-etag-fixture";
+cache.rememberResponse(weakEtagUrl, response({ etag: 'W/"weak-v1"' }));
+assert.equal(cache.isSameStrongEtag(weakEtagUrl, response({ etag: 'W/"weak-v1"' })), false,
+  "保存済みETagがweakの場合も再解析する");
+
+const homepagePollStart = content.indexOf("async function pollOfficialPage()");
+const collectionPollStart = content.indexOf("async function pollComparisonCollection()");
+const collectionPollEnd = content.indexOf('chrome.storage.local.get(["enabled"', collectionPollStart);
+const homepagePollSource = content.slice(homepagePollStart, collectionPollStart);
+const collectionPollSource = content.slice(collectionPollStart, collectionPollEnd);
+for (const [label, source] of [["homepage", homepagePollSource], ["collection", collectionPollSource]]) {
+  assert.ok(source.includes("pollingHttpCache.isSameStrongEtag") &&
+    source.includes("Array.isArray(cachedItems)"),
+    label + " only skips parsing when a strong ETag and parsed cache both exist");
+  assert.ok(source.includes("unchangedRepresentation,"),
+    label + " records whether parsing was skipped");
+}
+assert.ok(homepagePollSource.includes("items = cachedItems;") &&
+  collectionPollSource.includes("items = cachedItems;"),
+  "both poll sources reuse cached parsed items only for an unchanged strong representation");
