@@ -10,6 +10,7 @@
   let lastMetricsPublishedAt = 0;
   let pendingMetrics = createEmptyMetrics();
   const textEncoder = new TextEncoder();
+  const scriptByteBuffer = new Uint8Array(MAX_SCRIPT_BYTES + 4);
   function createEmptyMetrics() {
     return { jsonScriptCount: 0, jsonScriptBytes: 0, jsonScriptParsedCount: 0,
       jsonScriptCacheHits: 0, jsonScriptOversizeCount: 0, jsonScriptParseMs: 0, extractMs: 0 };
@@ -88,9 +89,13 @@
         metrics.jsonScriptCacheHits++;
         for (const product of cached.products) addNormalized(product);
       } else {
-        const bytes = textEncoder.encode(raw).byteLength;
+        // Count exact UTF-8 bytes for in-limit scripts; for oversized scripts,
+        // stop after the limit plus one maximum UTF-8 code point to bound allocation/work.
+        const encoded = textEncoder.encodeInto(raw, scriptByteBuffer);
+        const bytes = encoded.written;
+        const oversize = bytes > MAX_SCRIPT_BYTES || encoded.read < raw.length;
         metrics.jsonScriptBytes += bytes;
-        if (bytes > MAX_SCRIPT_BYTES) {
+        if (oversize) {
           metrics.jsonScriptOversizeCount++;
           parsedScriptCache.set(script, { raw, bytes, oversize: true, products: [] });
           continue;
