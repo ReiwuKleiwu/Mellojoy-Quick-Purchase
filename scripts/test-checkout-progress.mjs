@@ -123,7 +123,10 @@ assert.equal(sent.at(-1).queueWaitMonotonicMs, 2000,
 document.body.innerText = "連絡先";
 document.body.fields = [];
 document.body.forms = [{ hidden: false, getAttribute() { return null; }, getBoundingClientRect() { return { width: 400, height: 300 }; } }];
-document.body.iframes = [{}, { }];
+document.body.iframes = [
+  { hidden: false, getAttribute() { return null; }, getBoundingClientRect() { return { width: 200, height: 100 }; } },
+  { hidden: true, getAttribute() { return null; }, getBoundingClientRect() { return { width: 200, height: 100 }; } }
+];
 monotonicNow = 2600;
 observerCallback([{}, {}]);
 await waitForSent(() => sent.some(item => item.state === "checkout-ready"), "Checkout準備完了イベントの送信が完了する");
@@ -144,6 +147,8 @@ assert.equal(checkoutReadyProgress.checkoutArrivalToReadyMonotonicMs, 2500,
 assert.equal(checkoutReadyProgress.checkoutDocumentVisibilityState, "unknown");
 assert.equal(checkoutReadyProgress.checkoutVisibleFormCount, 1);
 assert.equal(checkoutReadyProgress.checkoutIframeCount, 2);
+assert.equal(checkoutReadyProgress.checkoutVisibleIframeCount, 1,
+  "iframeの存在数と表示中の数を分けて記録する");
 assert.equal(checkoutReadyProgress.checkoutBodyPresent, true);
 assert.ok(observedAttributeTargets.includes(document.body.forms[0]),
   "Checkoutフォームだけを対象に可視状態の属性変化を監視する");
@@ -188,7 +193,8 @@ for (const field of [
   "checkoutArrivalToReadyMonotonicMs", "checkoutLifecycleElapsedMs",
   "checkoutDocumentReadyState", "checkoutDocumentVisibilityState", "checkoutUiBlockingReason",
   "checkoutFormCount", "checkoutVisibleFormCount", "checkoutFieldCount",
-  "checkoutVisibleFieldCount", "checkoutIframeCount", "checkoutBodyPresent", "checkoutStructureSignature"
+  "checkoutVisibleFieldCount", "checkoutIframeCount", "checkoutVisibleIframeCount",
+  "checkoutBodyPresent", "checkoutStructureSignature"
 ]) {
   assert.ok(backgroundSource.includes(field), field + "をBackground performance logへ渡す");
   assert.ok(exportUtilsSource.includes('"' + field + '"'), field + "を性能CSVへ出力する");
