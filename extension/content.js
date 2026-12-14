@@ -24,6 +24,7 @@
   // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
   const {
     buildBatchCartPayload,
+    INVENTORY_FRESHNESS_WINDOW_MS,
     normalizeBatchText,
     extractOfficialProductIdentity,
     resolveProductVariant,
@@ -32,8 +33,7 @@
     resolvePurchasableProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
   const { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;
-  // First-seen時に取得した公式Product JSONを短時間だけ保持し、購入直前の再取得を避ける。
-  // generationと5秒の在庫鮮度条件が一致する場合に限って再利用する。
+  // 通常監視中の先読みは継続するが、購入判断では必ず検知後の再取得を行う。
   const recentProductJsonByHandle = new Map();
   const inFlightProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
