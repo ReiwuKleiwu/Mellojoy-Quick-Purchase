@@ -1779,3 +1779,12 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - handoff / roadmap / PR本文のCI状況同期後、最新PR Run #3401（head `a1f771c9dc89ba9e29338b4e986ad6a7494030f0`）のValidate / Chromium E2E / Package Extensionもすべてsuccess。Official Product JSON auditは対象PR以外のworkflow条件によりskip。
 - このheadの追加変更は共有文書とPR本文の同期のみ。コード実装はRun #3394 attempt 2で検証したcode head `05ff52bd7912b5bac968a04b055a1129301f8d13`と同一。
 - PR #332はDraft / Open / mergeable。Windows Chrome for Testing E2Eはworkflow_dispatchまたはmain push待ちで、未実行。マージは行っていない。
+
+
+## 2026-12-14 — P2-5 Cart Add POST redirect / response-origin guard (PR preparation)
+
+- Prerequisite gates: main Run `49213701753` Validate / Chromium E2E / Package Extension all success; Windows Chrome for Testing Run `49213701776` success. Official Product JSON audit skipped by workflow condition.
+- Implemented on `fix/cart-add-redirect-origin-guard-20261214`: Cart Add fetch sets `redirect: "error"`; checks response URL parsing, exact official shop origin, `response.redirected`, successful HTTP status, JSON parse, and `items` array shape before accepting response data.
+- Every rejected response throws inside the existing POST try/catch, which sends `CART_ADD_ATTEMPT_UNCERTAIN`; persistent uncertainty lock is not cleared and no retry is performed.
+- Extended `scripts/test-cart-add-uncertainty-lock.mjs` with assertions for redirect / cross-origin / malformed JSON / malformed payload rejection and routing into uncertainty handling.
+- Pending: Validate / Chromium E2E / Package Extension CI, Windows E2E, PR review. Offline/mock only; no live shop/cart/Checkout/order/payment requests.
