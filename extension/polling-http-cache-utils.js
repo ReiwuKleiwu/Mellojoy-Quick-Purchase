@@ -53,7 +53,7 @@
     function isSameStrongEtag(url, response) {
       const savedEtag = validators.get(String(url || ""))?.etag || "";
       const currentEtag = header(response, "etag");
-      const isStrong = value => value.length >= 2 && value[0] === '"' && value[value.length - 1] === '"' && !value.startsWith("W/");
+      const isStrong = value => value.length >= 2 && value[0] === '"' && value[value.length - 1] === '"' && !value.slice(1, -1).includes('"');
       return isStrong(savedEtag) && isStrong(currentEtag) && savedEtag === currentEtag;
     }
 
