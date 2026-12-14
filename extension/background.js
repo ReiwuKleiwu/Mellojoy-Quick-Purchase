@@ -523,12 +523,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
     "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
-    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode"
+    "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode",
+    globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY
   ]);
   const {
     enabled, monitorStart, candidates = [], lastDetections = {},
     discoveredProducts = [], deletedDiscoveries = [], discoveryKeywords = [], variantMappings = {},
-    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false
+    purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false,
+    cartAddAttemptLock = null
   } = state;
   if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
       !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
@@ -541,7 +543,15 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     senderTabId: sender.tab.id
   });
 
-  if (decision.kind === "legacy-stop") {
+  if (decision.kind === "batch-start" && cartAddAttemptLock) {
+    addCommunicationLog({
+      direction: "停止",
+      message: "前回のカート追加POST結果が未確定のため、新しい購入セッションを開始しません（試行 " +
+        String(cartAddAttemptLock.attemptId || "").slice(0, 12) + "）。"
+    }).catch(() => {});
+    notify("カート追加結果の確認が必要です",
+      "前回のカート追加POST結果が未確定です。公式カートを確認し、設定画面から購入セッションを解除するまで新しいPOSTは行いません。").catch(() => {});
+  } else if (decision.kind === "legacy-stop") {
     const stoppedAt = Date.now();
     const stopped = await purchaseSessionStore.update(current => ({
       ...current,
