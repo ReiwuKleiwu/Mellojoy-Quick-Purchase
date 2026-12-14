@@ -463,11 +463,13 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-prefetch-cache-utils.js") < script.js.indexOf("content.js")) &&
   productJsonPrefetchCacheUtils.includes("function retagFreshEntries") &&
-  contentScript.includes("MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries"),
-  "Product JSON prefetch cache utilityをContent Scriptより先に読み込むこと");
+  productJsonPrefetchCacheUtils.includes("function prioritizeSnapshotTasks") &&
+  contentScript.includes("MellojoyProductJsonPrefetchCacheUtils.retagFreshEntries") &&
+  contentScript.includes("prioritizeSnapshotTasks(events, prioritySlots)"),
+  "Product JSON prefetch cache utilityを先行ロードし、希望枠順の先読みを行うこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(background.includes('"purchase-session-queue-utils.js"') && background.includes('"product-json-snapshot-utils.js"') && background.includes('"discord-webhook-utils.js"'), "Service Workerで購入セッション・Product JSON保存・Discord通知ユーティリティを読み込むこと");
-assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration())"), "初回検知した商品をProduct JSON保存キューへ送ること");
+assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank)"), "初回検知した商品を希望順位・初回検知時刻付きでProduct JSON保存キューへ送ること");
 assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
 assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
 assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 3 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
