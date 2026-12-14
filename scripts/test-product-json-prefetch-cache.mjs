@@ -91,3 +91,7 @@ assert.ok(content.includes("prioritizeSnapshotTasks(events, prioritySlots)") &&
 assert.ok(content.includes("productJsonSnapshotQueueWaitMs") &&
   content.includes("productJsonSnapshotFirstSeenToStartMs") &&
   content.includes("productJsonSnapshotPriorityRank"), "先読み待ち時間・初回検知から開始まで・優先順位を記録する");
+
+assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])') &&
+  content.includes('"detectionOnlyMode", "prioritySlots"'),
+  "希望枠を初期Storage読込と設定変更イベントの両方から最新化する");
