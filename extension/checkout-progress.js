@@ -310,7 +310,7 @@
   });
   observer.observe(document, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled", "src"]
+    attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled"]
   });
   if (document.readyState === "loading") scheduleInspect();
   else inspect();
