@@ -990,3 +990,5 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - オフラインテストはpriority ordering、5秒freshness、Checkout構造イベントの上限・本文再走査停止、navigation timingのnull/0境界を確認する。
 - 実機での速度短縮・1秒達成はまだ未証明。次回通常版Chromeの実利用Performance JSON/CSVで同条件のp50/maxを比較する。
 - 商品識別・Variant ID厳格照合・在庫鮮度5秒・Cart全体検証・二重POST防止・11:55〜12:10監視窓・注文確定/決済を自動化しない境界を維持する。
+
+- 先読み待ち時間は `productJsonPrefetchQueueWaitMs`、Background保存待ちは既存 `productJsonSnapshotQueueWaitMs` として別列に保持し、同じCSV列へ異なる工程値を混在させない。
