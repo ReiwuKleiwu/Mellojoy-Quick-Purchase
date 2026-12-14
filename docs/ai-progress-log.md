@@ -1729,3 +1729,9 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 ### 検証状態
 - GitHub上で実装・テストを追加。PR CIで検証予定。ローカルNode 24テストは未実施。
 - 実機通常版Chromeでの次回販売ログ取得は未実施。新規fieldの実機保存確認が残る。
+
+
+### CI初回指摘と修正（PR #326）
+- 初回CIのCheckout progress統合テストで、テストVMへ新しいlifecycle helperをロードしていないことを検出。fixtureでhelperを先に評価し、window load listenerをモックするよう修正。
+- 追加監査で、Content Scriptからの新fieldがBackground whitelist / CSV固定列に未接続であることを発見。Backgroundでenum・数値を検証してsession/Performance logへ保存し、CSV列へ追加。
+- 修正後head: `8c9f706054b8a0eb23b01b1729d61d1f82a5e300`。このheadのCIはRun #3165（PR）で再検証中。旧headの失敗Runは修正前の結果として扱う。
