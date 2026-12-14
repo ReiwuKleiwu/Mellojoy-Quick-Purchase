@@ -106,6 +106,7 @@
   let checkoutObserverCallbackCount = 0;
   let checkoutObserverRecordCount = 0;
   let checkoutObserverInspectCount = 0;
+  const checkoutLifecycle = globalThis.MellojoyCheckoutLifecycleDiagnosticsUtils.createTracker({ performanceRef: performance, documentRef: document });
   let checkoutObserverTextReadMs = 0;
   let automaticOrderOutcomeSent = false;
   const isCheckoutRoute = () => /^\/checkouts?(?:\/|$)/.test(location.pathname);
@@ -194,10 +195,8 @@
     const readiness = checkoutUiReadiness(pageText);
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
     const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
-    const diagnostics = {
-      ...extractCheckoutQueueDiagnostics(pageText),
-      ...extractCheckoutNavigationTiming()
-    };
+    const queueDiagnostics = extractCheckoutQueueDiagnostics(pageText);
+    const diagnostics = { ...queueDiagnostics, ...extractCheckoutNavigationTiming(), ...checkoutLifecycle.snapshot(), checkoutUiBlockingReason: readiness.ready ? "ready" : (indicator ? "queue-indicator" : (queueDiagnostics.accessChallengeIndicator ? "access-challenge" : "checkout-ui-not-ready")) };
     const withObserverMetrics = () => ({
       ...diagnostics,
       checkoutObserverCallbackCount,
@@ -212,7 +211,9 @@
       return;
     }
     if (isCheckoutRoute() && !checkoutArrivalSent) {
+      checkoutLifecycle.markCheckoutArrival();
       sendProgress("checkout-arrived", "", "", {
+        ...checkoutLifecycle.snapshot(),
         ...withObserverMetrics(),
         checkoutUiReady: readiness.ready,
         checkoutUiReadinessReason: readiness.reason
@@ -238,10 +239,12 @@
       });
     }
     if (isCheckoutRoute() && !checkoutReadySent && readiness.ready) {
+      checkoutLifecycle.markCheckoutReady();
       const checkoutReadyMonotonicAt = readMonotonicNow();
       const checkoutReadyAfterQueueMonotonicMs = queuePassedMonotonicAt === null || checkoutReadyMonotonicAt === null
         ? null : checkoutReadyMonotonicAt - queuePassedMonotonicAt;
       sendProgress("checkout-ready", "", "", {
+        ...checkoutLifecycle.snapshot(),
         ...withObserverMetrics(),
         checkoutUiReady: true,
         checkoutUiReadinessReason: readiness.reason,
@@ -261,15 +264,14 @@
       inspect();
     });
   };
+  document.addEventListener("DOMContentLoaded", () => { checkoutLifecycle.markDomContentLoaded(); scheduleInspect(); }, { once: true });
+  window.addEventListener("load", () => { checkoutLifecycle.markLoad(); scheduleInspect(); }, { once: true });
   const observer = new MutationObserver(records => {
     checkoutObserverCallbackCount += 1;
     checkoutObserverRecordCount += Array.isArray(records) ? records.length : 0;
     scheduleInspect();
   });
   observer.observe(document, { childList: true, subtree: true, characterData: true });
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", inspect, { once: true });
-  } else {
-    inspect();
-  }
+  if (document.readyState === "loading") scheduleInspect();
+  else inspect();
 })();
