@@ -573,7 +573,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       selectedPriorityCodes: audit.selectedPriorityCodes || [],
       priorityCandidateCodes: audit.priorityCandidateCodes || [],
       detectedProductCodes: audit.detectedProductCodes || [],
-      matchedCandidateCodes: audit.matchedCandidateCodes || []
+      matchedCandidateCodes: audit.matchedCandidateCodes || [],
+      priorityCandidatePurchaseFlags: audit.priorityCandidatePurchaseFlags || []
     });
     if (!detectionDecisionAuditFingerprints.has(fingerprint)) {
       detectionDecisionAuditFingerprints.add(fingerprint);
