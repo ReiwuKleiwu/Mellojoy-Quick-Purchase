@@ -9,7 +9,8 @@
     function contextFields(context = {}) {
       return {
         visibilityState: String(context.visibilityState || ""),
-        online: typeof context.online === "boolean" ? context.online : null
+        online: typeof context.online === "boolean" ? context.online : null,
+        extensionVersion: String(context.extensionVersion || "")
       };
     }
     return Object.freeze({
