@@ -70,6 +70,7 @@
         "dom-mutation-observer.js",
         "dom-scan-scheduler.js",
         "dom-scan-executor.js",
+        "monitor-loop-diagnostics-utils.js",
         "batch-purchase-preflight-utils.js",
         "cart-add-attempt-guard-utils.js",
         "cart-add-uncertainty-utils.js",
