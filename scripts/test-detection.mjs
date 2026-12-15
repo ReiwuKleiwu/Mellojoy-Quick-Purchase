@@ -281,6 +281,58 @@ assert.equal(unknownStock.state.purchaseSession.batchCandidates[0]?.detectedStat
 assert.ok(unknownStock.state.purchaseSession.batchCandidates[0]?.inventoryDetectedAt > 0,
   "Product JSON再取得の基準となる検知時刻を保持する");
 
+// 2026-12-15実ログの優先枠パターンを再現：A041だけが第1希望、DOM在庫状態はunknown。
+const a041UnknownStock = await detect({
+  candidates: [{ code: "A041", name: "オー！ドーナツ", variantName: "ムースクリーム", variantId: 50556280537328 }],
+  prioritySlots: [
+    { groupCode: "A041", variantCode: "A041" },
+    { groupCode: "", variantCode: "" },
+    { groupCode: "", variantCode: "" }
+  ],
+  items: [{
+    code: "A041", name: "Mellojoy -ムースクリーム - オー！ドーナツー",
+    url: "https://www.mellojoyjapan.com/products/a041", state: "unknown", isProductPage: false
+  }]
+});
+assert.equal(a041UnknownStock.tabMessages[0]?.message.type, "START_BATCH_PURCHASE",
+  "実ログと同じA041第1希望・DOM在庫unknownでもProduct JSON preflightへ進む");
+
+// 第1希望がA041のままなら、未選択のZ087を自動購入候補へ昇格させない。
+const unselectedDetectedProduct = await detect({
+  candidates: [
+    { code: "A041", name: "オー！ドーナツ", variantId: 50556280537328 },
+    { code: "Z087-1", parentCode: "Z087", name: "モメンドウフ", variantId: 50772836188400 }
+  ],
+  prioritySlots: [
+    { groupCode: "A041", variantCode: "A041" },
+    { groupCode: "", variantCode: "" },
+    { groupCode: "", variantCode: "" }
+  ],
+  items: [{
+    code: "Z087", name: "メロジョイモメンドウフ",
+    url: "https://www.mellojoyjapan.com/products/z087", state: "unknown", isProductPage: false
+  }]
+});
+assert.equal(unselectedDetectedProduct.state.purchaseSession.status, "idle",
+  "優先枠に登録していない検知商品は自動で購入対象にしない");
+
+const decisionAuditContext = {};
+vm.runInNewContext(backgroundDetectionDecisionUtilsSource, decisionAuditContext);
+const unmatchedAudit = decisionAuditContext.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
+  candidates: [{ code: "A041", name: "オー！ドーナツ", variantId: 50556280537328 }],
+  prioritySlots: [{ groupCode: "A041", variantCode: "A041" }],
+  items: [{
+    code: "Z087", name: "メロジョイモメンドウフ",
+    url: "https://www.mellojoyjapan.com/products/z087", state: "unknown", isProductPage: false
+  }]
+});
+assert.equal(unmatchedAudit.reasonCode, "no-selected-product-match",
+  "検知した商品が優先枠と一致しない理由を診断情報へ残す");
+assert.deepEqual(Array.from(unmatchedAudit.diagnostics.selectedPriorityCodes), ["A041"],
+  "診断情報に実際の優先枠コードを残す");
+assert.deepEqual(Array.from(unmatchedAudit.diagnostics.detectedProductCodes), ["Z087"],
+  "診断情報に検知した未選択商品コードを残す");
+
 const keywordOnlyDiscovery = await detect({
   candidates: variants,
   prioritySlots: [],
