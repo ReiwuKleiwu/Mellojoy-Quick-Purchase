@@ -12,6 +12,14 @@
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
     initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
+  const monitorLoopDiagnostics = globalThis.MellojoyMonitorLoopDiagnosticsUtils.createMonitorLoopDiagnostics({
+    sendMetric: metrics => chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {})
+  });
+  const monitorDiagnosticContext = () => ({
+    visibilityState: document.visibilityState,
+    online: typeof navigator !== "undefined" ? navigator.onLine : null,
+    extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
+  });
   let checkoutNavigationRequestHandledAt = 0;
   let cachedCheckoutButton = null;
   let checkoutButtonPreArmedAt = 0;
@@ -849,6 +857,7 @@
     }
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       const nextOwner = message.isOwner === true;
+      monitorLoopDiagnostics.setOwner(nextOwner, monitorDiagnosticContext());
       if (monitorControl.isOwner() && !nextOwner) invalidateMonitorRequests();
       monitorControl.setOwner(nextOwner);
       if (monitorControl.isOwner()) {
@@ -1333,6 +1342,7 @@
     chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]).then(state => {
       monitorControl.replaceState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
+        monitorLoopDiagnostics.setOwner(result?.isOwner === true, monitorDiagnosticContext());
         monitorControl.setOwner(result?.isOwner === true);
         if (monitorControl.isOwner()) requestPageStateSnapshot();
         scheduleScan(true);
@@ -1344,6 +1354,7 @@
     }).catch(() => {});
     // 所有タブだけが約1秒間隔で監視する。他タブは通信・検知を行わない。
     monitorControl.startPolling(() => {
+      monitorLoopDiagnostics.tick(monitorDiagnosticContext());
       pollOfficialPage();
       if (location.pathname === "/") pollComparisonCollection();
     });
