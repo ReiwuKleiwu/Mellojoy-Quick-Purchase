@@ -471,6 +471,8 @@ let productJsonSnapshotQueue = Promise.resolve();
 let productPageHtmlSnapshotQueue = Promise.resolve();
 // 同時に届いた商品検知を直列化し、複数タブ・複数DOM通知による二重開始を防ぐ。
 let detectionQueue = Promise.resolve();
+// 同一の「検知したが希望候補に一致しない」状態を1回だけ記録し、毎秒の監視ログ増加を防ぐ。
+const detectionDecisionAuditFingerprints = new Set();
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
@@ -563,6 +565,34 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
     senderTabId: sender.tab.id
   });
+
+  if (decision.kind === "none" && decision.reasonCode && decision.diagnostics) {
+    const audit = decision.diagnostics;
+    const fingerprint = JSON.stringify({
+      reasonCode: decision.reasonCode,
+      selectedPriorityCodes: audit.selectedPriorityCodes || [],
+      priorityCandidateCodes: audit.priorityCandidateCodes || [],
+      detectedProductCodes: audit.detectedProductCodes || [],
+      matchedCandidateCodes: audit.matchedCandidateCodes || []
+    });
+    if (!detectionDecisionAuditFingerprints.has(fingerprint)) {
+      detectionDecisionAuditFingerprints.add(fingerprint);
+      if (detectionDecisionAuditFingerprints.size > 100) {
+        detectionDecisionAuditFingerprints.delete(detectionDecisionAuditFingerprints.values().next().value);
+      }
+      addPerformanceMetric({
+        source: "detection-decision-audit",
+        extensionVersion: chrome.runtime?.getManifest?.()?.version || "",
+        reasonCode: decision.reasonCode,
+        selectedPriorityCodes: audit.selectedPriorityCodes || [],
+        priorityCandidateCodes: audit.priorityCandidateCodes || [],
+        detectedProductCodes: audit.detectedProductCodes || [],
+        matchedCandidateCodes: audit.matchedCandidateCodes || [],
+        priorityCandidatePurchaseFlags: audit.priorityCandidatePurchaseFlags || [],
+        candidateMatchingMs: decision.candidateMatchingMs
+      }).catch(() => {});
+    }
+  }
 
   if (decision.kind === "batch-start" && cartAddAttemptLock) {
     addCommunicationLog({
