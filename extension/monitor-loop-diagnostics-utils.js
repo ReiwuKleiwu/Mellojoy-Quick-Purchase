@@ -18,21 +18,25 @@
         const next = isOwner === true;
         if (ownerState === next) return false;
         const previous = ownerState;
+        const observedAt = Number(now());
         ownerState = next;
+        // Start the gap clock when ownership is confirmed, not at the first interval tick.
+        // This also catches a long suspension immediately after the initial owner check.
+        lastTickAt = next ? observedAt : 0;
         sendMetric({
           source: "monitor-owner-state",
           event: previous === null ? "initial-check" : "owner-changed",
           isOwner: next,
           previousOwner: previous,
-          observedAt: Number(now()),
+          observedAt,
           ...contextFields(context)
         });
         return true;
       },
       tick(context = {}) {
         const observedAt = Number(now());
-        const gapMs = lastTickAt > 0 ? observedAt - lastTickAt : null;
-        lastTickAt = observedAt;
+        const gapMs = ownerState === true && lastTickAt > 0 ? observedAt - lastTickAt : null;
+        if (ownerState === true) lastTickAt = observedAt;
         if (ownerState !== true || gapMs === null || gapMs <= gapThresholdMs) return gapMs;
         sendMetric({
           source: "monitor-loop-gap",
