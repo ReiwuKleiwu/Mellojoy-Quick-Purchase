@@ -77,6 +77,18 @@
     matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
     const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
     const candidateMatchingMs = Math.max(0, now() - matchingStartedAt);
+    const diagnostics = {
+      selectedPriorityCodes: selectedCodes,
+      priorityCandidateCodes: priorityCandidates.map(candidate => candidate.code),
+      detectedProductCodes: [...new Set(items
+        .filter(item => item?.isProductPage !== true &&
+          String(item.url || "").startsWith("https://www.mellojoyjapan.com/products/"))
+        .map(item => String(item.code || "").trim()).filter(Boolean))],
+      matchedCandidateCodes: uniqueMatches.map(match => match.candidate.code),
+      priorityCandidatePurchaseFlags: priorityCandidates.map(candidate => ({
+        code: candidate.code, enabledForPurchase: typeof candidate.enabledForPurchase === "boolean" ? candidate.enabledForPurchase : null
+      }))
+    };
     if (detectionOnlyMode) {
       return {
         kind: "detection-only", candidateMatchingMs,
@@ -89,11 +101,19 @@
         }))
       };
     }
-    const inStockMatches = uniqueMatches.filter(match => match.page.state === "available");
-    if (!inStockMatches.length) return { kind: "none", candidateMatchingMs };
+    // DOM上の在庫表示はテーマ差・描画タイミングでunknownになり得る。
+    // 明示的な売り切れだけを除外し、unknownは購入直前の最新Product JSON preflightへ渡す。
+    // Product JSON / 選択Variantのavailable=true確認が通らない限り、Cart Addには進まない。
+    const preflightMatches = uniqueMatches.filter(match => match.page.state !== "sold-out");
+    if (!preflightMatches.length) return {
+      kind: "none", candidateMatchingMs,
+      reasonCode: uniqueMatches.length ? "all-matched-products-explicitly-sold-out" :
+        (priorityCandidates.length ? "no-selected-product-match" : "no-priority-candidates"),
+      diagnostics
+    };
     return {
-      kind: "batch-start", candidateMatchingMs, matches: inStockMatches,
-      batchCandidates: inStockMatches.map(match => ({
+      kind: "batch-start", candidateMatchingMs, matches: preflightMatches,
+      batchCandidates: preflightMatches.map(match => ({
         ...match.candidate,
         url: match.page.url,
         variantId: Number(match.candidate.variantId || match.page.variantId) || null,
