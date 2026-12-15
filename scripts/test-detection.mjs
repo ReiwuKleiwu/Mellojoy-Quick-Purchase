@@ -262,7 +262,24 @@ const soldOut = await detect({
 });
 assert.equal(soldOut.tabUpdates.length, 0, "売り切れ表示の商品も商品ページへ個別遷移しない");
 assert.equal(soldOut.tabMessages.length, 0, "売り切れ表示の商品は購入用Product JSON再取得の対象にしない");
-assert.equal(soldOut.state.purchaseSession.status, "idle", "在庫ありを検知した商品がない場合は購入処理を開始しない");
+assert.equal(soldOut.state.purchaseSession.status, "idle", "明示的な売り切れ表示では購入処理を開始しない");
+
+const unknownStock = await detect({
+  candidates: variants,
+  prioritySlots: slots,
+  items: [{
+    code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/unknown-stock",
+    state: "unknown", isProductPage: false
+  }]
+});
+assert.equal(unknownStock.tabMessages[0]?.message.type, "START_BATCH_PURCHASE",
+  "DOM在庫状態がunknownでも希望商品を厳格なProduct JSON preflightへ渡す");
+assert.equal(unknownStock.state.purchaseSession.status, "adding-to-cart",
+  "unknown状態の候補はProduct JSON preflight開始セッションを作る");
+assert.equal(unknownStock.state.purchaseSession.batchCandidates[0]?.detectedState, "unknown",
+  "DOM在庫状態unknownを診断情報として保持する");
+assert.ok(unknownStock.state.purchaseSession.batchCandidates[0]?.inventoryDetectedAt > 0,
+  "Product JSON再取得の基準となる検知時刻を保持する");
 
 const keywordOnlyDiscovery = await detect({
   candidates: variants,
@@ -304,7 +321,7 @@ const keywordNonOfficial = await detect({
 });
 assert.equal(keywordNonOfficial.state.discoveredProducts.length, 0, "コード未確認のキーワード候補は日本公式の商品URLに限定する");
 
-console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / 自由キーワード / コードなし候補 / 購入処理非連動 / 優先順位 / 在庫表示非ゲート");
+console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / 自由キーワード / コードなし候補 / 購入処理非連動 / 優先順位 / DOM在庫unknown時のProduct JSON preflight移行");
 
 
 const bothVariants = await detect({
