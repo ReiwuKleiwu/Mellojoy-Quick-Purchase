@@ -86,7 +86,7 @@
         .map(item => String(item.code || "").trim()).filter(Boolean))],
       matchedCandidateCodes: uniqueMatches.map(match => match.candidate.code),
       priorityCandidatePurchaseFlags: priorityCandidates.map(candidate => ({
-        code: candidate.code, enabledForPurchase: candidate.enabledForPurchase === true
+        code: candidate.code, enabledForPurchase: typeof candidate.enabledForPurchase === "boolean" ? candidate.enabledForPurchase : null
       }))
     };
     if (detectionOnlyMode) {
