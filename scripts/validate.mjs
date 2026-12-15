@@ -67,6 +67,7 @@ assert.ok(pollingContentScripts.indexOf("polling-http-cache-utils.js") >= 0 &&
   fs.readFileSync("scripts/test-polling-http-cache.mjs", "utf8").includes("response.status === 304"),
   "HTML poll validator cache utility is loaded before content.js and covered by offline tests");
 execFileSync(process.execPath, ["scripts/test-polling-http-cache.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-monitor-loop-diagnostics.mjs"], { stdio: "inherit" });
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") >= 0 &&
