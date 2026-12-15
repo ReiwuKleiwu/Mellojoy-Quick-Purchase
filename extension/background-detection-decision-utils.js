@@ -77,6 +77,18 @@
     matches.sort((a, b) => a.priorityIndex - b.priorityIndex);
     const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()];
     const candidateMatchingMs = Math.max(0, now() - matchingStartedAt);
+    const diagnostics = {
+      selectedPriorityCodes: selectedCodes,
+      priorityCandidateCodes: priorityCandidates.map(candidate => candidate.code),
+      detectedProductCodes: [...new Set(items
+        .filter(item => item?.isProductPage !== true &&
+          String(item.url || "").startsWith("https://www.mellojoyjapan.com/products/"))
+        .map(item => String(item.code || "").trim()).filter(Boolean))],
+      matchedCandidateCodes: uniqueMatches.map(match => match.candidate.code),
+      priorityCandidatePurchaseFlags: priorityCandidates.map(candidate => ({
+        code: candidate.code, enabledForPurchase: candidate.enabledForPurchase === true
+      }))
+    };
     if (detectionOnlyMode) {
       return {
         kind: "detection-only", candidateMatchingMs,
@@ -93,7 +105,12 @@
     // 明示的な売り切れだけを除外し、unknownは購入直前の最新Product JSON preflightへ渡す。
     // Product JSON / 選択Variantのavailable=true確認が通らない限り、Cart Addには進まない。
     const preflightMatches = uniqueMatches.filter(match => match.page.state !== "sold-out");
-    if (!preflightMatches.length) return { kind: "none", candidateMatchingMs };
+    if (!preflightMatches.length) return {
+      kind: "none", candidateMatchingMs,
+      reasonCode: uniqueMatches.length ? "all-matched-products-explicitly-sold-out" :
+        (priorityCandidates.length ? "no-selected-product-match" : "no-priority-candidates"),
+      diagnostics
+    };
     return {
       kind: "batch-start", candidateMatchingMs, matches: preflightMatches,
       batchCandidates: preflightMatches.map(match => ({
