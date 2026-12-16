@@ -864,7 +864,7 @@
     if (!response?.ok) throw new Error("同一タブのカート照合要求をBackgroundが受理しませんでした");
     return { cartFetchStatus, cartFetchMs: performance.now() - startedAt, cartError };
   }
-  async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null) {
+  async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null, postDetectionProductJsonHandoff = new Map()) {
     if (purchaseBusy) return;
     const activeSessionStartedAt = Number(sessionStartedAt || monitorControl.getState().purchaseSession?.startedAt) || null;
     const activeSessionId = String(sessionId || monitorControl.getState().purchaseSession?.sessionId || "");
@@ -885,7 +885,8 @@
     const phaseMetrics = {
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
       productJsonMaxMs: null, productJsonRetryCount: 0, variantValidationMs: null, cartAddRequestMs: null,
-      preCartAddReadyMs: null, productJsonPrefetchHitCount: 0, productJsonInFlightHandoffCount: 0
+      preCartAddReadyMs: null, productJsonPrefetchHitCount: 0, productJsonInFlightHandoffCount: 0,
+      productJsonPrefetchOverlapMs: 0, productJsonPrefetchRemainingMs: 0
     };
     try {
       if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
@@ -909,6 +910,7 @@
           preflightController.abort();
           addController?.abort();
           cancelProductJsonHandoffs(activeSessionId, activeSessionStartedAt);
+          for (const entry of postDetectionProductJsonHandoff.values()) abortPostDetectionPurchasePreflight(entry);
         }
       };
       activeBatchPurchase = activeBatchRegistration;
@@ -930,6 +932,7 @@
       const preflight = await globalThis.MellojoyBatchPurchasePreflight.prepare({
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
         assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
+        postDetectionProductJsonByHandle: postDetectionProductJsonHandoff,
         purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
         MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
@@ -1127,6 +1130,10 @@
       }).catch(() => {});
     } finally {
       if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
+      for (const [handle, entry] of postDetectionProductJsonHandoff) {
+        if (entry.state === "pending") abortPostDetectionPurchasePreflight(entry);
+        if (postDetectionProductJsonByHandle.get(handle) === entry) postDetectionProductJsonByHandle.delete(handle);
+      }
       preflightRootLink?.cleanup();
       purchaseRequest?.finish();
       purchaseBusy = false;
@@ -1166,10 +1173,19 @@
     }
     if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
       const candidates = Array.isArray(message.candidates) ? message.candidates : [];
-      // 在庫変化を検知した商品は、先読みcache / 進行中GETを再利用せず最新JSONを取得する。
-      // 先読み自体は通常監視中に継続し、購入開始時に旧世代通信を中断する。
-      invalidateMonitorRequests();
-      startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
+      if (purchaseBusy) {
+        for (const entry of postDetectionProductJsonByHandle.values()) abortPostDetectionPurchasePreflight(entry);
+        postDetectionProductJsonByHandle.clear();
+        return;
+      }
+      // Keep only requests that began after this candidate's first raw detection.
+      // All first-seen monitor snapshots and unselected early requests are invalidated.
+      const postDetectionHandoff = preparePostDetectionProductJsonHandoff(
+        candidates, message.sessionStartedAt, message.sessionId
+      );
+      invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff });
+      startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId,
+        postDetectionHandoff);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
         location.origin === "https://www.mellojoyjapan.com" &&
