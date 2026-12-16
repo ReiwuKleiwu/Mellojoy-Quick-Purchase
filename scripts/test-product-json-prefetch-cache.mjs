@@ -53,13 +53,17 @@ assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
 assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
-  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests();") &&
+  content.slice(batchStart, checkoutStart).includes("preparePostDetectionProductJsonHandoff") &&
+  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff })") &&
   !content.slice(batchStart, checkoutStart).includes("preserveFreshProductJson"),
-  "一括購入開始時は先読みcacheと検知前in-flightを引き継がず無効化する");
-assert.ok(!preflight.includes("recentProductJsonByHandle.get(handle)") &&
+  "一括購入開始時はfirst-seen cacheを無効化し、専用post-detection requestだけを引き継ぐ");
+assert.ok(preflight.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  preflight.includes("requestStartedWallAt >= detectedAt") &&
+  preflight.includes("fetchedAt >= detectedAt") &&
+  !preflight.includes("recentProductJsonByHandle.get(handle)") &&
   !preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
   preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)"),
-  "購入前照合は先読みcacheを使わず、在庫検知後のProduct JSONを取得する");
+  "購入前照合は検知後に開始した新しいProduct JSONのみを再利用し、検知前cacheは使わない");
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
