@@ -199,6 +199,12 @@
         if (entry.startedAt < entry.detectedAt || fetchedAt < entry.detectedAt) {
           throw new Error("検知後に開始・完了したProduct JSONではありません");
         }
+        try {
+          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle, sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href, fetchedAt
+          });
+          chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
+        } catch {}
         entry.state = "completed";
         entry.completedAt = fetchedAt;
         entry.completedPerfAt = performance.now();
@@ -453,7 +459,12 @@
     for (const event of prioritizedEvents) {
       if (event.event === "first-seen" && event.productUrl) {
         const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
-        if (item) queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank);
+        const selectedAvailable = item && globalThis.MellojoyDetectionProductJsonPrefetchUtils
+          .selectPostDetectionPrefetchTasks([item], prioritySlots, event.firstSeenAt, parseOfficialProductHandle).length > 0;
+        // 選択済み商品の明示的な在庫検知は、後段のpost-detection prefetchで1回だけ取得・保存する。
+        if (item && !selectedAvailable) {
+          queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank);
+        }
       }
       chrome.runtime.sendMessage({
         type: "PERFORMANCE_METRICS",
@@ -493,7 +504,14 @@
     getLatestDomMutationMetrics: () => latestDomMutationMetrics
   });
   function dispatchDetections(items, metrics = {}, force = false) {
-    detectionDispatchController.dispatch(items, metrics, force);
+    const observedAt = Number(metrics.observedAt) || Date.now();
+    if (["dom", "page-state", "collection-html"].includes(metrics.source)) {
+      const tasks = globalThis.MellojoyDetectionProductJsonPrefetchUtils.selectPostDetectionPrefetchTasks(
+        items, monitorControl.getState().prioritySlots || [], observedAt, parseOfficialProductHandle
+      );
+      for (const task of tasks) queuePostDetectionProductJson(task.item, task.detectedAt, task.priorityRank);
+    }
+    detectionDispatchController.dispatch(items, { ...metrics, observedAt }, force);
   }
   const scanExecutor = globalThis.MellojoyDomScanExecutor.createScanExecutor({
     isMonitoringActive: (state, clock) =>
