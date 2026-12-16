@@ -14,6 +14,7 @@ import {
 const preflightSource = fs.readFileSync(new URL("../extension/batch-purchase-preflight-utils.js", import.meta.url), "utf8");
 const contentSource = fs.readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
 const backgroundSource = fs.readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+const backgroundDecisionSource = fs.readFileSync(new URL("../extension/background-detection-decision-utils.js", import.meta.url), "utf8");
 const detectionDispatchSource = fs.readFileSync(new URL("../extension/detection-dispatch-utils.js", import.meta.url), "utf8");
 assert.ok(preflightSource.includes("const baselinePromise") &&
   preflightSource.includes("Promise.all([baselinePromise, Promise.allSettled(candidates.map"),
@@ -27,7 +28,7 @@ assert.ok(contentSource.includes("candidates.length > 3") &&
 assert.ok(contentSource.includes("startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics)") &&
   contentSource.includes("preparePostDetectionProductJsonHandoff") &&
   preflightSource.includes("postDetectionProductJsonByHandle?.get(handle)") &&
-  backgroundSource.includes("match.page.firstDetectedAt || match.page.detectedAt"),
+  backgroundDecisionSource.includes("match.page.firstDetectedAt || match.page.detectedAt"),
   "post-detection Product JSON must overlap merge without reusing first-seen cache");
 assert.ok(backgroundSource.includes("purchaseQueue.enqueue") &&
   backgroundSource.includes("validateCartSnapshot(message.cartData"),
