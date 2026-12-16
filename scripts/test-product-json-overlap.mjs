@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 // Production request-gate and retry utilities are used unchanged.
-// Reproduce a selected first-seen Product JSON GET being transferred to purchase preflight.
+// Verify the generic request-gate handoff primitive only; the actual purchase path below uses a separate post-detection request and never transfers this first-seen snapshot.
 const context = {
   AbortController, Promise, Error, TypeError, URL, setTimeout, clearTimeout,
   Math, Number, String, Object, Array, Set, Map, RegExp, JSON,
