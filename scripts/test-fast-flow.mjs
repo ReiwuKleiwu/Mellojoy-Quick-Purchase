@@ -126,9 +126,32 @@ assert.equal(wrongCart.stages.some(stage => stage.name === "checkout-document-ar
 const wrongQuantity = simulateCurrentPurchaseFlow({
   productCount: 1,
   timings: profiles[0].timings,
-  cartSnapshot: { itemCount: 1, variantIds: [710001], quantities: [2] }
+  cartSnapshot: {
+    itemCount: 1, variantIds: [710001], productCodes: ["Z071-1"],
+    productNames: ["Fixture Product 1"], quantities: [2]
+  }
 });
 assert.equal(wrongQuantity.ok, false, "quantity mismatch must stop before Checkout");
+
+const wrongProductName = simulateCurrentPurchaseFlow({
+  productCount: 1,
+  timings: profiles[0].timings,
+  cartSnapshot: {
+    itemCount: 1, variantIds: [710001], productCodes: ["Z071-1"],
+    productNames: ["Different Product"], quantities: [1]
+  }
+});
+assert.equal(wrongProductName.ok, false, "product name mismatch must stop before Checkout");
+
+const wrongItemCount = simulateCurrentPurchaseFlow({
+  productCount: 2,
+  timings: profiles[0].timings,
+  cartSnapshot: {
+    itemCount: 3, variantIds: [710001, 710002], productCodes: ["Z071-1", "Z071-2"],
+    productNames: ["Fixture Product 1", "Fixture Product 2"], quantities: [1, 1]
+  }
+});
+assert.equal(wrongItemCount.ok, false, "extra Cart row must stop before Checkout");
 
 const duplicateHandleCandidates = simulateCurrentPurchaseFlow({
   productCount: 3,
