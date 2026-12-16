@@ -18,12 +18,10 @@
   const monitorDiagnosticContext = () => ({
     visibilityState: document.visibilityState,
     online: typeof navigator !== "undefined" ? navigator.onLine : null,
+    hasFocus: typeof document.hasFocus === "function" ? document.hasFocus() : null,
     extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
   });
-  const monitorLifecycleContext = () => ({
-    ...monitorDiagnosticContext(),
-    hasFocus: typeof document.hasFocus === "function" ? document.hasFocus() : null
-  });
+  const monitorLifecycleContext = monitorDiagnosticContext;
   const recordMonitorLifecycle = event => monitorLoopDiagnostics.recordEvent(
     event.type, monitorLifecycleContext(),
     typeof event.persisted === "boolean" ? { persisted: event.persisted } : {}
