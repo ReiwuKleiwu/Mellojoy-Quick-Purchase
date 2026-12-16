@@ -18,7 +18,7 @@
     return Boolean(code && selectedCodes(prioritySlots).has(code));
   }
 
-  function selectAvailablePriorityTargets(items, prioritySlots, parseHandle) {
+  function selectAvailablePriorityTargets(items, prioritySlots, parseHandle, observedAt = Date.now()) {
     if (typeof parseHandle !== "function") return [];
     const codes = selectedCodes(prioritySlots);
     const targets = new Map();
@@ -32,7 +32,7 @@
         handle,
         code,
         url: String(item.url || ""),
-        observedAt: Number(item.detectedAt) || 0
+        observedAt: Number(item.detectedAt) || Number(observedAt) || 0
       });
     }
     return [...targets.values()];
