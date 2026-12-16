@@ -433,8 +433,8 @@ The shared deterministic model is implemented in `scripts/purchase-flow-benchmar
 
 The model follows the current runtime boundaries rather than adding every request sequentially:
 
-1. Detection aggregation window.
-2. Cart-empty baseline GET and 1–3 Product JSON GETs begin in parallel; Product JSON requests are parallel with each other. The phase duration is the maximum response duration, not their sum.
+1. Detection merge timing is profile-dependent: immediate flush (0ms) when the fresh homepage/collection source pair is already available; 650ms batch-settle for subsequent updates; or 1,500ms initial-merge fallback when a fresh source pair is not available.
+2. Cart-empty baseline GET and Product JSON GETs for unique Handles begin in parallel; Product JSON requests are parallel with each other. The phase duration is the maximum response duration, not their sum.
 3. Durable Cart Add uncertainty-lock handshake with Background / Storage; no POST is sent unless the lock is accepted.
 4. One batched Cart Add POST for all verified candidates.
 5. Background `PURCHASE_RESULT` acceptance / session-update handshake before read-back.
@@ -444,7 +444,7 @@ The model follows the current runtime boundaries rather than adding every reques
 
 The report separates `networkWaitMs` from `extensionInternalMs`. It reports detection→Checkout document arrival as the 1,000ms challenge target, and Checkout arrival→queue/hydration/UI ready as a separate KPI. Shopify queue time after document arrival must not be included in the arrival target.
 
-Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee.
+Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee. The 2026-12-16 follow-up corrects the first P0-C version, which had treated the 650ms batch-settle value as universal; that value applies only to subsequent detection updates, not a fresh source-pair immediate flush or the initial 1,500ms fallback.
 
 Safety regression cases stop before Cart Add for product identity mismatch, registered Variant ID mismatch, unavailable/unknown inventory and non-empty Cart baseline. Cart read-back with a wrong Variant ID, product code/name, quantity, item count or extra row stops before Checkout. Multiple selected candidates sharing a Handle reuse one Product JSON request. A successful multi-item case issues exactly one batch Cart Add POST and ends at Checkout document arrival; no order submission or payment stage exists.
 
