@@ -5,20 +5,23 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #341反映後）
+## 最新状態（2026-12-16 PR #343 main反映後）
 
-- main SHA: `291ff74b60f80012efbdbb29bab83a1799d06209`。拡張機能 / package versionは `0.1.15`。
-- PR #340は5xxの継続再試行を実装。PR #341はmonitor gap / page lifecycle / Long Task / 5xx recovery telemetryと、復旧時点で既に公開済みの商品を拾うmock testを追加。
-- PR #341 merge後main CI: Validate / package-extension / Chromium E2E success。Windows Chrome for Testing E2E success。Official Product JSON auditはworkflow条件によりskip（成功扱いではない）。
-- 最新mainのコード・仕様・テストをCheckout到達高速化の観点で監査。検知側はprioritySlotsから最大3候補のみを渡し、Product JSON取得は同一HandleのPromiseを共有する。全103 leaf候補を購入直前に再取得しているわけではない。
-- 現行購入ゲートは検知後Product JSON、公式商品Handle/URL・商品名・Variant ID照合、商品/Variant available=true、空Cart baseline、Cart Add uncertainty lock、Cart全体read-back（Variant ID・商品名・数量・件数）を要求する。安全条件は高速化のために削除しない。
-- 現行の最も大きな直列区間候補はCart Add後の `/cart` 画面遷移 → Content Script再起動 → `cart.js` read-back → Background照合 → Checkout遷移。Cart全体read-backは維持しつつ、同一タブ内read-backに置き換えて/cartページロードを省けるかmockで検証する。
-- `scripts/test-fast-flow.mjs` の目標は現状3,000msで、roadmapの1,000ms希望と不整合。テストを単純に1,000msへ変更せず、実際のserial/parallel境界に合わせて1 / 2 / 3商品benchmarkへ更新する。
-- 12/16の実利用ログはHTTP 500による監視停止が先に発生し、商品検知・カート処理・Checkout到達まで進んでいない。Checkout速度の新しい実測値として扱わない。
-- 既存実測の参考値: 12/13 detection→cart verified 2,052ms、Checkout request→arrival 6,897ms、cart verified→Checkout ready 891,175ms。12/14はdetection→Checkout arrival約3.769秒とqueue約28分の観測があるが、queue区間・ready区間を混同しない。
-- 次タスク: P0-A 同一タブCart read-back方式のmock実装検証、P0-B工程別/Background queue計測、P0-C 1秒目標に整合するbenchmark更新。詳細はroadmap末尾の2026-12-16項。
-- 安全境界: 実ショップへの監視アクセスはユーザーが許可した時間帯のみ。テストから実店舗Cart / Checkout / order / payment endpointへ送信しない。Checkout画面到達までに限定し、注文確定・決済は自動化しない。
-- Catalog / images / Variant IDs / A041 / review-upload backupは今回変更しない。
+- main SHA: `f421bdb494ad3283317abd528502a03988e748ee`。拡張機能 / package versionは `0.1.15`。
+- PR #340はHTTP 5xx継続retry、PR #341はmonitor gap / page lifecycle / Long Task / recovery telemetryとrecovery catch-up mock testを実装済み。
+- PR #342は全体監査と優先ロードマップを文書化してmain反映済み。
+- PR #343 [same-tab Cart read-back](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/343)をSquash Merge。merge commit / main SHA: `f421bdb494ad3283317abd528502a03988e748ee`。
+- PR #343 CI Run #3553 / `49722603263`: Validate / Chromium E2E / Package Extension success。main push Run #3554 / `49722902432`: 同3項目success。Windows Chrome for Testing Run #50 / `49722902357`: success。Official Product JSON auditはworkflow条件skip（成功扱いではない）。
+- Batch購入はCart Add POST後、同一タブで`cart.js`を再取得し、Backgroundで全Cart照合後に直接Checkoutへ遷移する。中間の`/cart` document loadとContent Script再起動を省略。Cart read-back GET、空Cart baseline、Cart Add uncertainty lock、POST再送禁止、完全なVariant ID / 商品名 / 数量 / 件数照合は維持。
+- Same-tab modeはpurchase sessionに保存し、公式トップページsender URL・session ID / startedAt・tab IDを検証。Backgroundがchecking-cart状態を保存して明示応答した後にだけread-backを開始。検証成功後はsame-tab専用の直接Checkout遷移を行い、legacy `/cart` pathはfallbackとして保持。
+- Mock E2E: 単一fixtureのdetection→Checkout arrival 68ms、A035 404→HTML fallback fixture 563ms。実サイト速度ではなく、外部通信・実Shopify待機列を含まない。Cart baseline + read-backのJSON取得は維持し、成功fixtureで`/cart` document request 0回を確認。
+- Checkout ready 1,538ms / mock queue wait 1,505.2msはCheckout arrivalと別KPI。実サイトでの短縮効果・1秒達成は未検証。
+- `cart-validation` metricに`cartReadbackMode`と`cartReadbackStartDelayMs`を追加。P0-BのBackground queue / storage / navigation timing全体は未完了。
+- 次タスク: **P0-B** Cart Add完了→read-back→Background queue→session storage→Checkout navigation/arrivalの工程別計測。次に**P0-C** 1 / 2 / 3商品mock benchmarkへ更新。既存3,000ms targetを単純に1,000msへ書き換えない。
+- 既存の厳格購入ゲートを維持: 検知後最新Product JSON、公式Handle/商品名/登録Variant ID、商品/Variant available=true、空Cart baseline、Cart全体read-back、重複POST防止、優先枠のみ最大3候補。購入安全確認は速度のために削らない。
+- 12/16の実利用ログはHTTP 500による監視障害が先行し、購入処理へ進んでいない。Checkout速度の実測値として扱わない。
+- 安全境界: 実ショップへの監視アクセスはユーザーが許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。注文確定・決済は自動化しない。
+- Catalog / images / Variant IDs / A041 / review-upload backupはPR #343で変更していない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 
