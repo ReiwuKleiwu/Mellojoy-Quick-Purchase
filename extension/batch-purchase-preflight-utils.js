@@ -81,6 +81,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
       try {
         let product, fetchedAt;
         if (canUsePrefetch) {
+          if (productJsonStartedAt === null) productJsonStartedAt = Number(prefetchEntry.startedAt) || Date.now();
           const prefetched = await prefetchEntry.promise;
           response = prefetched.response;
           phaseMetrics.productJsonRetryCount += Number(prefetched.retryCount) || 0;
@@ -323,7 +324,9 @@ phaseMetrics.detectionToJsonStartMs = detectionObservedAt && productJsonStartedA
 phaseMetrics.pageStateToJsonStartMs = Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
   ? productJsonStartedAt - Number(detectionTiming.pageStateObservedAt) : null;
 phaseMetrics.mergeDispatchToJsonStartMs = detectionSentAt && productJsonStartedAt
-  ? productJsonStartedAt - detectionSentAt : null;
+  ? Math.max(0, productJsonStartedAt - detectionSentAt) : null;
+phaseMetrics.productJsonPrefetchBeforeDispatchMs = detectionSentAt && productJsonStartedAt &&
+  productJsonStartedAt < detectionSentAt ? detectionSentAt - productJsonStartedAt : 0;
 phaseMetrics.backgroundQueueMs = backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt)
   ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null;
 phaseMetrics.backgroundHandlingMs = Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt
