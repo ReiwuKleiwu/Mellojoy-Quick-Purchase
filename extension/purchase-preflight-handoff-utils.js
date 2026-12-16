@@ -18,12 +18,12 @@
     return Boolean(code && selectedCodes(prioritySlots).has(code));
   }
 
-  function selectAvailablePriorityTargets(items, prioritySlots, parseHandle, observedAt = Date.now()) {
+  function selectPriorityDetectionTargets(items, prioritySlots, parseHandle, observedAt = Date.now()) {
     if (typeof parseHandle !== "function") return [];
     const codes = selectedCodes(prioritySlots);
     const targets = new Map();
     for (const item of Array.isArray(items) ? items : []) {
-      if (!item || item.isProductPage === true || item.state !== "available") continue;
+      if (!item || item.isProductPage === true || item.state === "sold-out") continue;
       const code = String(item.code || "").trim().toUpperCase();
       if (!code || !codes.has(code)) continue;
       const handle = parseHandle(item.url);
@@ -70,7 +70,7 @@
 
   globalThis.MellojoyPurchasePreflightHandoffUtils = Object.freeze({
     isPriorityItem,
-    selectAvailablePriorityTargets,
+    selectPriorityDetectionTargets,
     canHandoff,
     canUseCompletedResult
   });
