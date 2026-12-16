@@ -435,10 +435,12 @@ The model follows the current runtime boundaries rather than adding every reques
 
 1. Detection aggregation window.
 2. Cart-empty baseline GET and 1–3 Product JSON GETs begin in parallel; Product JSON requests are parallel with each other. The phase duration is the maximum response duration, not their sum.
-3. One batched Cart Add POST for all verified candidates.
-4. Same-tab `cart.js` read-back fetch + JSON processing.
-5. Background message delivery, serial purchase queue wait, Storage read, full Cart validation, opt-in Storage.set duration.
-6. Checkout navigation dispatch and Checkout document arrival.
+3. Durable Cart Add uncertainty-lock handshake with Background / Storage; no POST is sent unless the lock is accepted.
+4. One batched Cart Add POST for all verified candidates.
+5. Background `PURCHASE_RESULT` acceptance / session-update handshake before read-back.
+6. Same-tab `cart.js` read-back fetch + JSON processing.
+7. `CART_PAGE_LOADED` Background message delivery, serial purchase queue wait, Storage read, full Cart validation, opt-in Storage.set duration.
+8. Checkout navigation dispatch and Checkout document arrival.
 
 The report separates `networkWaitMs` from `extensionInternalMs`. It reports detection→Checkout document arrival as the 1,000ms challenge target, and Checkout arrival→queue/hydration/UI ready as a separate KPI. Shopify queue time after document arrival must not be included in the arrival target.
 
@@ -451,4 +453,4 @@ Safety regression cases stop before Cart Add for product identity mismatch, regi
 
 The model includes the Background `PURCHASE_RESULT` acceptance / session-update handshake between Cart Add completion and the same-tab Cart read-back. Its aggregate duration is represented by `cartReadbackStartDelayMs`; it is not split into unmeasured sub-phases. The subsequent `CART_PAGE_LOADED` message delivery and serial Background purchase queue wait are modeled separately.
 
-The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..N]))`, because the empty-Cart baseline and up to three Product JSON requests start concurrently. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
+The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..uniqueHandles]))`, because the empty-Cart baseline and Product JSON requests for unique Handles start concurrently. Multiple selected variants sharing one Handle reuse one Product JSON request, matching the runtime Promise map. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
