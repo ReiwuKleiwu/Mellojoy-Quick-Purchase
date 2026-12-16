@@ -1102,9 +1102,14 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - 補正後fixture 5件/商品数: 1商品 arrival p50/p95/max 1,342/3,305/3,305ms、2商品 1,362/3,305/3,305ms、3商品 1,362/3,305/3,305ms。各商品数とも1,000ms以内は1/5 fixture。Checkout arrival→ready p50 5,200ms / p95 30,700msは別KPI。
    - 1商品はnetwork wait p50 660ms / extension internal p50 682ms、2・3商品はnetwork p50 680ms / internal p50 682ms。parallel preflightのserial-equivalent比の短縮p50は160ms、p95/maxは520ms。これらは固定遅延の仮定値で、実サイト性能値ではない。
    - 判定: 1秒は高速fixtureのみ到達。通常・混雑fixtureでは未達。1,000msは挑戦目標であり、全fixtureの合格保証や実サイトSLAにしない。
-4. **P1: preflight / read-backの並列境界と不要通信を再検証**
-   - Product JSON候補取得と空Cart baselineは現状並列。最大3候補・同一Handle dedupeを維持し、同じHandleの再取得を増やさない。
-   - Product JSON 404 retry / HTML fallback、Cart Add、Cart read-backの実測を分離し、成功経路にfallbackや再取得が混入していないかmockで検証する。
+4. **[PR #351実装・CI確認中] P1: detection settle中のpost-detection Product JSON先行開始**
+   - 明示的な在庫あり（state=available / available=true）を観測した最大3つのpriority slotだけ、検知時刻を保持してProduct JSON GETを開始する。コード一致・公式Handle一致を必須にし、unknown / sold-out / 未選択候補は対象外。
+   - 既存650ms detection settleと候補統合の間にGETを重ねる。最終候補に一致した場合だけ、同一Handle・同一purchase sessionへhandoffする。
+   - 検知前に開始した通常監視cache / in-flight GETは引き続き購入判断へ流用しない。検知後開始・検知後完了を確認できない場合は既存の通常preflight GETを実行する。
+   - 空Cart baselineと候補Product JSONは引き続き並列。baseline失敗時は先行GETもabort。同一Handleの複数Variant候補は1 GETを共有する。
+   - Product JSON 404 retry / HTML fallback、Cart Add、Cart read-backを削らず、POST前に最新JSON・商品identity・Variant ID・商品/Variant available=trueを検証する。
+   - productJsonPrefetchBeforeDispatchMs / productJsonDetectionToStartMs / hit・in-flight handoff数を記録し、先行GETによる実際の短縮量と追加通信有無を分離する。
+   - mock / offline testで優先枠限定・同一Handle dedupe・検知時刻・session handoff・在庫状態変化時の破棄を検証。実サイト効果は許可監視窓のみで測る。
 5. **P1: 監視・DOMの既存最適化効果を実測**
    - PR #335 / #336 / #293の実利用効果（ETag / 304 / unchanged strong ETag / parse・collect / bytes / CPU / detection latency）を次の許可監視窓のログで確認する。これらは監視負荷改善であり、Checkout直前のserial navigationを直接短縮するものではない。
 6. **P1: Checkout navigation / site waitの切り分け**
@@ -1123,3 +1128,15 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - CI: PR Run #3553 / `49722603263`、main Run #3554 / `49722902432` はValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #50 / `49722902357` success。Official Product JSON auditは条件skip。
 - Mock timing: detection→Checkout arrival 68ms（単一fixture）、A035 404→HTML fallback fixture 563ms。実サイト速度・1秒達成の証拠ではない。Checkout ready 1,538ms / mock queue wait 1,505.2msは別KPIであり、Checkout arrivalと混同しない。
 - P0-A / P0-B / P0-C完了。次はP1 preflight overlap。fresh source pair即時0ms / subsequent batch-settle 650ms / initial merge fallback 1,500msの実条件を維持しつつ、first-seen prefetch（検知前開始）は購入ゲートに再利用しない。raw DOMでpriority candidateの検知時刻を確定した後に新しいProduct JSON GETを開始し、merge完了時にそのpost-detection requestだけをhandoffできるか検証する。既存の厳格在庫確認・Cart照合を削らず、実サイトp50 / p95 / maxはユーザー許可監視窓でのみ採取する。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。
+
+
+### 2026-12-16 — P1 detection settle中のProduct JSON overlap（PR #351）
+
+- DOM / page-state / collection snapshotで明示的に在庫ありを検知した選択済みpriority slotの完全一致コード・公式Product Handleだけを対象に、650ms detection settle中からProduct JSON GETを開始する。
+- 最大3優先枠。未選択商品・unknown / sold-out・商品ページそのもの・公式外URLは対象外。同一Handleの複数Variant候補は1 GETを共有する。
+- 最初の在庫検知時刻をitemへ保持し、後続snapshotでsettle timestampが更新されても購入用inventoryDetectedAtは後ろへずらさない。
+- 最終merge後にBackgroundが同じpriority candidateとして採用した場合のみ、同一Handle・session ID・sessionStartedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。
+- Product JSON取得はcache:no-store、公式origin・Handle・検知後開始/完了を確認。失敗時は既存preflightの404/HTML fallback・4xx停止ルールへ引き継ぐ。成功レスポンスのsnapshot保存はfire-and-forgetで、追加GET・保存完了待ちはしない。
+- 空Cart baselineは既存どおり同時に開始し、baseline失敗時はhandoff GETをabort。商品名・コード・Handle・登録Variant ID・product/variant available=trueの照合、Cart Add uncertainty lock、POST一回、Cart全体read-backは維持。
+- Offline testはpriority-only / exact available / official Handle / same-Handle dedupe / timestamp eligibility / handoff session guardを追加。実サイト通信・Cart・Checkout・注文・決済なし。
+- 実サイトの速度短縮・HTTP負荷は未測定。次回はユーザーが許可した監視窓でのみ、Product JSON GET数・p50/p95・検知→JSON開始・検知→Checkout arrivalを比較する。
