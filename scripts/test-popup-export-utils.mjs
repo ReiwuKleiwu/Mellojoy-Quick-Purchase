@@ -19,6 +19,17 @@ const performanceCsv = utils.buildPerformanceCsv([{
     hasFocus: true, persisted: false, longTaskDurationMs: 1250, longTaskStartTime: 20,
     outageStartedAt: 5000, recoveredAt: 10500, recoveryDurationMs: 5500, failedAttempts: 2, recoveredStatus: 200,
     purchaseSessionStartedAt: 1000, extensionVersion: "0.1.11", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
+    phase: "cart-readback-to-checkout-dispatch", cartAddRequestStartedAt: 1300,
+    cartAddRequestCompletedAt: 1350, cartAddRequestMs: 50, backgroundMessageReceivedAt: 1550,
+    purchaseQueueEnteredAt: 1550, purchaseQueueStartedAt: 1551, purchaseQueueWaitMs: 1,
+    cartReadbackStartedAt: 1400, cartReadbackFetchStartedAt: 1401, cartReadbackFetchCompletedAt: 1425,
+    cartReadbackCompletedAt: 1430, backgroundMessageSentAt: 1431, backgroundMessageLatencyMs: 1,
+    cartReadbackFetchMs: 25, cartReadbackStartDelayMs: 100,
+    cartValidationStartedAt: 1552, cartValidationCompletedAt: 1553, cartValidationMs: 1,
+    sessionStorageReadStartedAt: 1550, sessionStorageReadCompletedAt: 1551, sessionStorageReadMs: 1,
+    sessionStorageWriteStartedAt: 1554, sessionStorageWriteCompletedAt: 1556, sessionStorageWriteMs: 2,
+    checkoutNavigationDispatchStartedAt: 1557, checkoutNavigationDispatchCompletedAt: 1559,
+    checkoutNavigationDispatchMethod: "content-script-message", cartReadbackMode: "same-tab",
     stage: "queue-waiting", queueMeasurementStatus: "complete", queueTimingClock: "performance.now",
     queueEnteredAt: 1600, queueReleasedAt: 1700, checkoutReadyAt: 1800,
     queueWaitMonotonicMs: 100, checkoutReadyAfterQueueMonotonicMs: 100,
@@ -72,6 +83,20 @@ assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].incl
   !performanceRows[0].includes("responseBodyPreview") && !performanceRows[0].includes("errorMessage"),
   "CSVヘッダーに生URL・レスポンス本文・例外メッセージを含めない");
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+for (const field of [
+  "phase", "cartAddRequestStartedAt", "cartAddRequestCompletedAt", "cartAddRequestMs",
+  "backgroundMessageReceivedAt", "purchaseQueueEnteredAt", "purchaseQueueStartedAt",
+  "purchaseQueueWaitMs", "cartReadbackStartedAt", "cartReadbackFetchStartedAt",
+  "cartReadbackFetchCompletedAt", "cartReadbackCompletedAt", "backgroundMessageSentAt",
+  "backgroundMessageLatencyMs", "cartReadbackFetchMs", "cartReadbackStartDelayMs",
+  "cartValidationStartedAt", "cartValidationCompletedAt", "cartValidationMs",
+  "sessionStorageReadStartedAt", "sessionStorageReadCompletedAt", "sessionStorageReadMs",
+  "sessionStorageWriteStartedAt", "sessionStorageWriteCompletedAt", "sessionStorageWriteMs",
+  "checkoutNavigationDispatchStartedAt", "checkoutNavigationDispatchCompletedAt",
+  "checkoutNavigationDispatchMethod", "cartReadbackMode"
+]) {
+  assert.ok(performanceRows[0].includes(field), "P0-B工程計測 " + field + " をCSVへ出力する");
+}
 assert.ok(performanceRows[0].includes("purchaseSessionStartedAt") &&
   performanceRows[0].includes("candidateAggregationMs") &&
   performanceRows[0].includes("detectionToCheckoutMs") &&
@@ -163,6 +188,16 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("checkoutRequestToArrivalMs"
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueWaitMs")], "0", "実測待機0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("navigationTtfbMs")], "0", "実測TTFB 0msをCSVに出力する");
 assert.equal(checkoutValues[checkoutColumns.indexOf("purchaseSessionStartedAt")], "1000");
+for (const [field, expected] of Object.entries({
+  phase: "cart-readback-to-checkout-dispatch", cartAddRequestStartedAt: "1300",
+  cartAddRequestCompletedAt: "1350", cartAddRequestMs: "50", purchaseQueueWaitMs: "1",
+  cartReadbackFetchMs: "25", cartReadbackStartDelayMs: "100", cartValidationMs: "1",
+  sessionStorageReadMs: "1", sessionStorageWriteMs: "2",
+  checkoutNavigationDispatchMs: "0", checkoutNavigationDispatchMethod: "content-script-message",
+  cartReadbackMode: "same-tab"
+})) {
+  assert.equal(checkoutValues[checkoutColumns.indexOf(field)], expected, field + "の値をCSVへ出力する");
+}
 assert.equal(checkoutValues[checkoutColumns.indexOf("stage")], "queue-waiting");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueMeasurementStatus")], "complete");
 assert.equal(checkoutValues[checkoutColumns.indexOf("queueTimingClock")], "performance.now");

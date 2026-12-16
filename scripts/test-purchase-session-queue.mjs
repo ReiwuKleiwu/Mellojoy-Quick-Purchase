@@ -44,6 +44,20 @@ assert.equal(harness.state.purchaseSession.checkoutPageArrivedAt, 150);
 assert.equal(harness.state.purchaseSession.queueStartedAt, 160);
 assert.equal(harness.state.purchaseSession.status, "queue-waiting");
 assert.equal(harness.writes.length, 2);
+assert.equal(firstResult.storageWriteMs, undefined,
+  "ordinary session updates do not add timing overhead or timing fields unless explicitly requested");
+const measuredWrite = await harness.store.update(current => ({
+  ...current, storageWriteProbe: true
+}), {
+  expectedSessionKey: sessionKey,
+  expectedStatuses: ["queue-waiting"],
+  measureStorageWrite: true
+});
+assert.equal(measuredWrite.ok, true);
+assert.ok(Number.isFinite(measuredWrite.storageWriteStartedAt));
+assert.ok(Number.isFinite(measuredWrite.storageWriteCompletedAt));
+assert.ok(Number.isFinite(measuredWrite.storageWriteMs) && measuredWrite.storageWriteMs >= 0,
+  "explicitly measured Storage write returns its own non-negative duration");
 
 const stale = await harness.store.update(current => ({ ...current, status: "stopped", reason: "stale timeout" }), {
   expectedSessionKey: "started:99:17", expectedStatuses: ["checkout-opening"]

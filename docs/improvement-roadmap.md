@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-14  
+更新日: 2026-12-16  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -22,41 +22,17 @@
 
 | 優先 | 項目 | 状態 | 次のアクション |
 |---|---|---|---|
-| P0 | A041のVariant ID不一致時のフォールバック禁止・照合根拠確認 | コード・回帰テスト反映済み／公式JSON照合待ち | 売り切れのため公式JSON確認は保留。A041を未確認・購入対象外のまま維持し、再販時に全Variant IDを照合 |
-| P0 | Checkout計測のnull / 0分離 | 完了（PR #186 main反映済み） | main Run #1278でValidate・Chromium E2E・Package Extension成功。0.1.6 artifact確認済み |
-| P0 | Checkout URL・セッション識別情報のログ保管見直し | コード修正main反映済み／公開バックアップ対応待ち | PR #187とmain Run #1285で検証済み。公開済みFull BackupにCheckoutパス2件があり、ユーザーの保全確認・対応判断待ち |
-| P0 | 購入事前確認処理の責務分離 | PR #191でmain反映・main CI成功 | 旧PR #174は追加差分監査済み・クローズ。重複コード等の追加取り込み不要 |
-| P0 | Playwright E2E失敗原因の自動分類 | 完了（PR #264 main反映・CI成功） | 8種類のfailure stage / codeを出力。未知はunknownとして元のTrace・assertionを優先 |
-| P0 | 検知→Product JSON E2E計測検証 | 完了（PR #265 main反映・CI成功） | 既存critical purchase-flow metricの永続化と主要duration / request countをoffline E2Eでassert。production timing / log schemaは変更なし |
-| P0 | 全商品Product JSON収集Alarmの実行・復旧 | PR #284 main反映・Validate / Chromium E2E成功。オフライン判定テスト追加 | onInstalled / onStartupでAlarm実在確認、欠落Alarm再設定、11:55〜12:10内の未発火予約を復旧実行、期限後expired、stale date / cancelled / completedの再実行防止。次回実機監視でAlarm実測を確認 |
-| P0 | Product JSON監査と保存済みsnapshotの統合 | PR #286 main反映・Validate / Chromium E2E成功。オフライン回帰テスト追加 | collectedHandlesが空でも保存snapshot全件を監査。最新version/Handleを選択し、5分超snapshotは在庫不明・要確認へ降格。同日completedでない限り未取得を未公開と断定しない。実機更新後の9件再監査は未確認 |
-| P1 | 公式Product JSON不足情報のコード別補完 | PR #310 Squash Merge済み（main commit `da0c21b29b9355feee9a00996f00d3ed349c8eb8`）。12/13 snapshot・Full Backup統合監査をmainへ反映 | 27 Handles / 67 versions / 43 Variant IDs、登録Variant ID完全一致22件。102 leaf全体の不足情報・現在在庫は未解決。次回実PC収集で不足Handleだけを追加し、現時点の在庫保証とは分離 |
-| P1 | 購入前Product JSONの監査Snapshot反映 | PR実装中（feat/p1-purchase-json-audit-20261214） | 購入前照合で取得した同一JSONを既存Snapshot保存経路へ非同期送信。追加GET・保存待ちなし。既存監査は全Snapshotを入力に再計算し、100件の未解決は証拠が揃った商品だけを解消 |
-| P1 | 購入前照合とProduct JSON取得の共有 | PR #288 main反映・Validate / Chromium E2E成功。Product JSON 404の限定再試行と既存in-flight handoff guardをmock検証 | Product JSON .js GETだけ404を350ms後に最大1回再試行。通常GET/429は従来どおり。実利用でprefetchHit / inFlightHandoff / retryCountとB002相当の回復を確認。5秒鮮度・generation・session・Variant ID fail-closed維持 |
-| P1 | 監視HTML通信量・検知再dispatchの削減 | PR #291 main反映・Validate / Chromium E2E成功。URL別ETag / Last-Modified条件付きGET、304時parse/collect省略を実装 | 304時はメモリ内itemsのobservedAtを更新しsource pairを維持。次回実利用でvalidatorHeaderSent / 304 / Content-Length / Content-Encoding / decodedResponseBytesを確認。1秒pollと監視窓は維持。P1 #5のUI文言署名分離は別課題 |
-| P1 | DOM検知metadataの署名安定化 | PR #293 main反映・Validate / Chromium E2E成功。操作UIを除いたidentity textとproductTitle優先signatureを実装 | stock判定にはfullTextを維持、identity/name/signatureからbutton・submit・role=button・select・cart/add formを除外。商品title・URL・在庫state・Variant・imageの実変化を保持。次回実利用でchangedCountとduplicateSuppressedCountを比較
-| P1 | AUD-002 既存追跡データ保全 | 一部完了 | PC別バックアップ、SHA-256、復元テスト。確認前に削除・追跡解除・履歴変更しない |
-| P1 | Windows環境 E2E（Chrome for Testing / branded Google Chrome） | PR #308 main Run #49079649151でWindows Chrome for Testing成功。通常版Google Chrome stableはRun #49079252418失敗 | Chrome 137+ / 139+で拡張機能のコマンドラインside-loadが制限され、CI branded Chromeで拡張機能未ロード。Chrome for Testing成功と通常版Chrome実機検証を別々に記録し、通常版Chromeは実PC確認待ち |
-| P1 | Service Worker restart / recovery E2E | PR #309 main反映・Windows Chrome for Testing main Run #49091103111成功 | SW stop/restart・Storage復旧・generation stale response・重複runtime message・Content Script cart-add one-shotをoffline fixtureとWindows browser E2Eで確認。通常版Google Chrome実機・実販売環境での復旧確認は未完了 |
-| P1 | AUD-005 大型ファイル責務分離 | Content Script監視・DOM collector・Popup UI／Storage・Background監視所有者判定の境界分離はPR #206〜#208・#232〜#244・#249でmain反映済み | 購入オーケストレーションの追加分離は状態所有権と中断・generation guardの独立テストが成立する場合のみ検討。validate.mjsの分割は評価済み・現状維持 |
-| P1 | HTML取得・Product JSON重複GET抑止 | PR #193・#210・#218をmain反映済み | in-flight GET共有・所有権移管まで実装完了。12/11ログはPR #218 merge前のため、次回ログでhandoff実利用カウンターとGET dispatch削減を確認 |
-| P1 | キャッシュヒット計測の検証 | 12/12も733計測行でlink / metadata cache hitとも0。各回14 link解析・14 metadata build | WeakMapはcollect呼出し内限定。複数リンクを持たないカード構造なら0は自然だが、poll間の再解析削減は未達。安定識別子ベースの不変metadata cacheを評価 |
-| P1 | Product JSON画像情報欠落の調査 | 12/12実利用ログで9商品分のraw→normalized→sanitized→storedが全件一致・featured image保存確認 | 9/9で画像件数6〜12、Shopify CDN・protocol-relative URL。現時点で画像欠落の再現なし。回帰テスト維持 |
-| P0 | Checkout 14分51秒の原因切り分け | PR #326で待機・アクセス確認・フォーム・iframe数・document lifecycle・Observer負荷を計測。今回の追加でiframe表示数も区別 | 次回実利用ログでqueue / challenge / form / iframe / readyState / DOMContentLoaded / load / readyの各イベントを照合。原因確定前に速度改善を断定しない |
-| P1 | Checkout順番待ち・準備完了時間の短縮 | PR #221・#326、v0.1.12以降に計測基盤を実装。待機区間・Checkout準備区間・Observer負荷を分離 | 実利用ログでqueueMeasurementStatus・queueWaitMs・checkoutReadyAfterQueueMs・checkoutArrivalToReadyMonotonicMsを確認。5分目標はサイト側キューと拡張機能側遅延を分けて評価 |
-| P1 | 同一セッション検知→Checkout到達KPI | PR #316 main反映・Validate / Windows Chromium E2E成功、拡張機能v0.1.11 | 実PCで通常版Chromeに導入し、商品数1/2/3件の同条件ログを複数回採取。中央値・最大値を比較し、遅い工程から改善。実販売環境での短縮は未検証 |
-| P1 | Product JSON先読み・カート照合の短縮 | 先読み優先順位・5秒鮮度内cache / in-flight共有・GET再利用・cart POST / cart fetch / Background queueの個別計測を実装済み | 次回実利用でprefetch hit / handoff / queue wait / Product JSON fetch / cart POST / cart fetch / cart processを比較。安全条件を維持したまま実測で遅い区間だけを最適化 |
-| P1 | 注文結果の記録・Discord即時通知 | PR #312 main反映・Validate / Chromium E2E成功。注文完了／失敗の明示的な手動確認とBackground通知dispatchをmock統合テスト済み | 注文確定・決済は自動化しない。実PCで公式注文結果を確認後、ポップアップの「注文完了を記録・通知」または「購入失敗を記録・通知」を操作し、実Webhook到達・重複抑止・送信失敗時の扱いを確認する |
-| P1 | GitHub Actions PR・main統合確認 | PR #310 / #312 / #316 / #317 / #318 main反映。v0.1.11 release main SHA `9334659971eefd591760198c84fd7647fa201894`、拡張機能v0.1.10 | PR #318 / #320 main反映済み。PR #318 main Run #49099274694 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099274745 success。PR #320はdocs-onlyでValidate / Chromium E2E success。main Run #49099715177 Validate / Chromium E2E / Package Extension success、Windows Chrome for Testing Run #49099715162 success。重複PR #314/#281/#274/#258をクローズし、残る機能PRは#257/#259/#260 |
-| P1 | CSV計測項目・Checkout observer / DOM検知gateの整合 | PR #318 main反映済み（commit `79d5767f78cae0241bf4b0cd9d644cbb52223534`） | CSV一意ヘッダー、queue / navigation診断、Navigation trace相関キー、Checkout observer独立性をValidate / Chromium E2Eで確認。DOM検知gateは12:10で維持 |
-| P1 | 旧式の単品購入経路の安全停止 | PR #330 Squash Merge済み（main commit `2053e660dc4705c235ec7dce6bb13b6fff098b3e`） | `opening-product` 等の旧セッションはlegacy purchaseへ移行せず停止。新しい一括購入経路以外からCart操作しない。 |
-| P1 | カート追加POST結果不明のセッション横断ロック | PR #331 Squash Merge済み（main commit `84ac49e6b6cb94d886f6fd3f28a07c13d558167b`） | POST前の永続試行記録、uncertain状態、SW/セッションをまたぐ再POST防止、明示的な手動照合を実装。遅延反映リスクを案内し、実機の手動解除判断はユーザーが行う。 |
-| P2 | Page Bridge JSON再解析の重複抑止・負荷計測 | PR #332 Draft。最新head `a1f771c9`のRun #3401でValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing未実行 | 同一script node・同一本文のparse cache、metrics-only通知、UTF-8対象サイズ・parse回数・cache hit・処理時間を追加。100 mutation stress test後にCI・差分監査。実機のCPU%改善は未検証。 |
-| P2 | Cart Add POSTのredirect / response origin検証 | 未着手（次の候補） | `redirect: "error"` とresponse URLの公式origin検証を追加。想定外応答は成功扱いせず、POST結果不明として永続lockを維持。mockでredirect・origin mismatch・遅延応答を検証。 |
-| P2 | 検知差・MutationObserver計測の改善 | 計測実装済み／実利用比較待ち | first-seen・ページ間差・Observer発火・走査開始／完了・dispatch遅延は計測可能。実利用で先行検知差と処理短縮効果を評価 |
-| P2 | AUD-007 Checkout Observer負荷改善 | 計測基盤・オフライン最適化済み／実利用比較待ち | callback集約・本文再読取抑止をfixtureで確認。実利用ログでcoalesce率・inspect回数・検知遅延を比較 |
-| P2 | AUD-008 監視通信量・CPU・検知速度改善 | 計測基盤実装済み／実利用比較待ち | request数・HTTP状態・応答サイズ・処理区間は計測可能。実利用ログのp50/p95・失敗率・検知遅延を比較 |
-| P3 | 実機検知のみモード・通知・リリース運用確認 | ユーザー操作待ち | 実注文を行わず実機の検知・通知・ログを確認 |
+| P0-A | 同一タブCart read-back | 完了（PR #343 main反映・PR/main/Windows CI成功） | 実サイトでの短縮効果は許可監視窓で測定。Cart read-backと全安全照合は維持 |
+| P0-B | Cart read-back〜Checkout dispatch工程別計測 | PR #345提出・CI確認中 | Background queue待ち・read-back・検証・Storage read/write・Checkout dispatchを同一sessionで記録し、mock E2E / CSVを検証 |
+| P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 未着手・次順位 | 実際のserial/parallel境界で計測し、Checkout arrivalとCheckout readyを分離 |
+| P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
+| P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
+| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | 既存最適化済み・実利用効果測定待ち | PR #335 / #336 / #293等のETag・parse・dispatch効果を許可監視窓で確認 |
+| P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
+| P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
+| P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
+
+**進行ルール:** P0-A → P0-B → P0-Cの順で進める。P0-Bの工程計測と回帰テストがmain反映するまでP0-C benchmarkの閾値変更は混ぜない。実サイト通信はユーザーが許可した時間帯のみ、注文確定・決済は実行しない。
 
 ### P1. 公式Product JSON不足情報のコード別補完
 
@@ -1108,9 +1084,11 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - PR Run #3553 / `49722603263`: Validate / Chromium E2E / Package Extension success。main Run #3554 / `49722902432`: 同3項目success。Windows Chrome for Testing Run #50 / `49722902357`: success。Official Product JSON auditは条件skip。
    - Mock E2Eの単一fixtureではdetection→Checkout arrival 68ms、A035 404→HTML fallback fixtureでは563ms。実サイトの速度実績ではなく、外部通信・実Shopify待機列を含まない。通常のmock flowでcart page document requestが0回、Cart preflight/read-backは維持された。
    - `cart-validation` metricに`cartReadbackMode`と`cartReadbackStartDelayMs`を追加。工程別・queue計測全体はまだ未完了。
-2. **P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
-   - Cart Add POST完了、read-back開始/完了、Background message受信、purchaseQueue待ち、session storage更新、navigation dispatch、Checkout response/arrivalを同一sessionで記録。
-   - 既存queueを安全に保ったまま、queue待ち時間とtask処理時間を分離する。performance log / CSVへ追加するのは必要な数値・enumだけとし、本文・個人情報・Checkout tokenを保存しない。
+2. **[PR #345提出・CI確認中] P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
+   - 同一タブread-back開始・fetch開始/完了・JSON parse完了・message送信・Background受信、purchaseQueue enqueue/start/wait、Storage read/write、Cart validation、Checkout dispatch start/completeを同一sessionで記録する。
+   - queue待ち時間とtask処理時間を分離する。既存queue順序・session/tab guard・Cart全体照合・uncertainty lockは変更しない。
+   - performance JSON/CSVには数値・固定enumだけを追加し、本文・個人情報・Checkout URL/token・フォーム値を保存しない。未計測はnull、実測0msは0を維持する。
+   - mock E2Eで各timestampの順序・非負duration・same-tab mode・CSV列をassertする。実サイトの実測は許可監視窓まで保留。
 3. **P0-C: 1,000ms目標に対するテスト基準の整合**
    - `scripts/test-fast-flow.mjs` は現状3,000ms targetであり、roadmapの1,000ms希望と不整合。固定遅延の足し算だけで合格値を下げず、現行実装の実際のserial/parallel境界を反映した1 / 2 / 3商品mock benchmarkへ更新する。
    - detection→Checkout page arrivalとCheckout arrival→UI readyを別KPIとする。外部応答・Shopify queue・access challengeは拡張側処理時間と分離し、1秒を保証値として扱わない。

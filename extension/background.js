@@ -1085,10 +1085,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CART_PAGE_LOADED") {
+    const backgroundMessageReceivedAt = Date.now();
+    const purchaseQueueEnteredAt = backgroundMessageReceivedAt;
     const task = purchaseQueue.enqueue(async () => {
+      const purchaseQueueStartedAt = Date.now();
+      const purchaseQueueWaitMs = checkoutTimingUtils.elapsedMs(purchaseQueueEnteredAt, purchaseQueueStartedAt);
       const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const sessionStorageReadStartedAt = Date.now();
       const { purchaseSession, candidates = [], variantMappings = {} } =
         await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings", lockKey]);
+      const sessionStorageReadCompletedAt = Date.now();
       if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
@@ -1120,9 +1126,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           "cart-data-missing|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         return;
       }
+      const cartValidationStartedAt = Date.now();
       const result = validateCartSnapshot(message.cartData, expectedCandidates);
+      const cartValidationCompletedAt = Date.now();
       const metric = {
         source: "cart-validation",
+        backgroundMessageReceivedAt,
+        purchaseQueueEnteredAt,
+        purchaseQueueStartedAt,
+        purchaseQueueWaitMs,
+        sessionStorageReadStartedAt,
+        sessionStorageReadCompletedAt,
+        sessionStorageReadMs: checkoutTimingUtils.elapsedMs(sessionStorageReadStartedAt, sessionStorageReadCompletedAt),
+        cartReadbackFetchStartedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackFetchStartedAt),
+        cartReadbackFetchCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackFetchCompletedAt),
+        cartReadbackCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackCompletedAt),
+        backgroundMessageSentAt: checkoutTimingUtils.toFiniteOrNull(message.backgroundMessageSentAt),
+        backgroundMessageLatencyMs: checkoutTimingUtils.elapsedMs(message.backgroundMessageSentAt, backgroundMessageReceivedAt),
+        cartValidationStartedAt,
+        cartValidationCompletedAt,
+        cartValidationMs: checkoutTimingUtils.elapsedMs(cartValidationStartedAt, cartValidationCompletedAt),
         status: Number(message.cartFetchStatus) || 0,
         fetchMs: Number(message.cartFetchMs) || 0,
         cartReadbackMode: sameTabReadback ? "same-tab" : "cart-page",
@@ -1204,21 +1227,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         purchaseSessionStore.update(() => checkoutSession, {
           inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
           expectedStatuses: ["adding-to-cart", "checking-cart"],
-          extraState: { status: "カート照合完了・チェックアウトへ移動中" }
+          extraState: { status: "カート照合完了・チェックアウトへ移動中" },
+          measureStorageWrite: true
         }),
         chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
       ]);
+      const sessionStorageWriteStartedAt = checkoutSessionSaved.storageWriteStartedAt ?? null;
+      const sessionStorageWriteCompletedAt = checkoutSessionSaved.storageWriteCompletedAt ?? null;
+      const sessionStorageWriteMs = checkoutSessionSaved.storageWriteMs ?? null;
       if (!checkoutSessionSaved.ok) return;
       await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
+      const checkoutNavigationDispatchStartedAt = Date.now();
+      let checkoutNavigationDispatchCompletedAt = null;
+      let checkoutNavigationDispatchMethod = "content-script-message";
       try {
         await chrome.tabs.sendMessage(sender.tab.id, {
           type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt,
           forceDirectNavigation: sameTabReadback
         });
+        checkoutNavigationDispatchCompletedAt = Date.now();
       } catch {
         try {
-          const dispatchedAt = Date.now();
+          checkoutNavigationDispatchMethod = "tabs-update-fallback";
           await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/checkout" });
+          checkoutNavigationDispatchCompletedAt = Date.now();
+          const dispatchedAt = checkoutNavigationDispatchCompletedAt;
           await purchaseSessionStore.update(current => ({
             ...current, checkoutNavigationDispatchedAt: dispatchedAt,
             checkoutNavigationMethod: "tabs-update-fallback",
@@ -1235,6 +1268,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
       }
+      addPerformanceMetric({
+        source: "purchase-flow",
+        phase: "cart-readback-to-checkout-dispatch",
+        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
+        batchCount: expectedCandidates.length,
+        cartReadbackMode: sameTabReadback ? "same-tab" : "cart-page",
+        cartAddRequestStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.purchasePhaseMetrics?.cartAddRequestStartedAt),
+        cartAddRequestCompletedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.purchasePhaseMetrics?.cartAddRequestCompletedAt),
+        cartAddRequestMs: checkoutTimingUtils.toNonNegativeOrNull(purchaseSession.purchasePhaseMetrics?.cartAddRequestMs),
+        backgroundMessageReceivedAt,
+        purchaseQueueEnteredAt,
+        purchaseQueueStartedAt,
+        purchaseQueueWaitMs,
+        cartReadbackStartedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackStartedAt),
+        cartReadbackFetchStartedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackFetchStartedAt),
+        cartReadbackFetchCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackFetchCompletedAt),
+        cartReadbackCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.cartReadbackCompletedAt),
+        backgroundMessageSentAt: checkoutTimingUtils.toFiniteOrNull(message.backgroundMessageSentAt),
+        backgroundMessageLatencyMs: checkoutTimingUtils.elapsedMs(message.backgroundMessageSentAt, backgroundMessageReceivedAt),
+        cartReadbackFetchMs: checkoutTimingUtils.toFiniteOrNull(message.cartFetchMs),
+        cartReadbackStartDelayMs: checkoutTimingUtils.elapsedMs(purchaseSession.cartAddCompletedAt, message.cartReadbackStartedAt),
+        cartValidationStartedAt,
+        cartValidationCompletedAt,
+        cartValidationMs: checkoutTimingUtils.elapsedMs(cartValidationStartedAt, cartValidationCompletedAt),
+        sessionStorageReadStartedAt,
+        sessionStorageReadCompletedAt,
+        sessionStorageReadMs: checkoutTimingUtils.elapsedMs(sessionStorageReadStartedAt, sessionStorageReadCompletedAt),
+        sessionStorageWriteStartedAt,
+        sessionStorageWriteCompletedAt,
+        sessionStorageWriteMs,
+        checkoutNavigationRequestedAt,
+        checkoutNavigationDispatchStartedAt,
+        checkoutNavigationDispatchCompletedAt,
+        checkoutNavigationDispatchMethod,
+        checkoutNavigationDispatchMs: checkoutTimingUtils.elapsedMs(checkoutNavigationDispatchStartedAt, checkoutNavigationDispatchCompletedAt)
+      }).catch(() => {});
       // Variant学習データの構築・保存はCheckout遷移要求の後に行い、画面遷移を待たせない。
       const verifiedVariantMappings = buildVerifiedVariantMappings(expectedCandidates, result.items, variantMappings, Date.now());
       if (JSON.stringify(verifiedVariantMappings) !== JSON.stringify(variantMappings || {})) {
@@ -1555,10 +1624,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "追加応答 " + addItems + "件。カート全体の照合を続けています。",
             "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        cartAddCompletedAt = Date.now();
+        cartAddCompletedAt = checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestCompletedAt) ?? Date.now();
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
         purchasePhaseMetrics = {
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          cartAddRequestStartedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestStartedAt),
+          cartAddRequestCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestCompletedAt),
+          cartAddRequestMs: checkoutTimingUtils.toNonNegativeOrNull(message.metrics?.cartAddRequestMs),
           productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
           productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
           productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,

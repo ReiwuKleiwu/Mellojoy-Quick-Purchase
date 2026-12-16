@@ -623,11 +623,14 @@
     const startedAt = performance.now();
     const readbackStartedAt = Date.now();
     const controller = new AbortController();
+    let cartReadbackFetchStartedAt = null;
+    let cartReadbackFetchCompletedAt = null;
     const timeoutId = setTimeout(() => controller.abort(), 5000);
     let cartData = null;
     let cartFetchStatus = 0;
     let cartError = "";
     try {
+      cartReadbackFetchStartedAt = Date.now();
       const response = await fetch(shopifyAjaxPath("cart.js"), {
         method: "GET", credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json" }, signal: controller.signal
@@ -648,11 +651,15 @@
           quantity: Number(item.quantity) || 0
         })) : null
       };
+      cartReadbackFetchCompletedAt = Date.now();
     } catch (error) {
+      cartReadbackFetchCompletedAt = Date.now();
       cartError = String(error?.message || error);
     } finally {
       clearTimeout(timeoutId);
     }
+    const cartReadbackCompletedAt = Date.now();
+    const backgroundMessageSentAt = Date.now();
     const response = await chrome.runtime.sendMessage({
       type: "CART_PAGE_LOADED",
       readbackMode: "same-tab",
@@ -662,6 +669,10 @@
       cartFetchStatus,
       cartFetchMs: performance.now() - startedAt,
       cartReadbackStartedAt: readbackStartedAt,
+      cartReadbackFetchStartedAt,
+      cartReadbackFetchCompletedAt,
+      cartReadbackCompletedAt,
+      backgroundMessageSentAt,
       cartError
     });
     if (!response?.ok) throw new Error("同一タブのカート照合要求をBackgroundが受理しませんでした");
@@ -783,6 +794,7 @@
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       addAttempted = true;
       const cartAddStartedAt = performance.now();
+      const cartAddRequestStartedAt = Date.now();
       try {
         const response = await fetch(shopifyAjaxPath("cart/add.js"), {
           method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
@@ -828,6 +840,8 @@
       } finally {
         clearTimeout(addTimeout);
         phaseMetrics.cartAddRequestMs = performance.now() - cartAddStartedAt;
+        phaseMetrics.cartAddRequestStartedAt = cartAddRequestStartedAt;
+        phaseMetrics.cartAddRequestCompletedAt = Date.now();
       }
 
       // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
