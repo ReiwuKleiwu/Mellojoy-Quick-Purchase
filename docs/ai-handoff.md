@@ -9,6 +9,12 @@
 
 - main SHA: `1712ca9dcdfa7aa35c749f585dadf0f54c1e3b05`。拡張機能 / package versionは `0.1.15`。
 - P0-A / P0-B / P0-C完了。PR #347で1 / 2 / 3商品benchmarkを追加し、PR #349でdetection merge timingを実装どおりに補正。
+- PR #351候補 branch audit/p1-prefetch-overlap-20261216で、P1のpost-detection Product JSON overlapを実装。PR #351は未merge・CI未確認。
+- DOM / page-state / collectionで明示的なavailable=trueを観測した場合だけ、選択済みpriority slotの完全一致コード・公式Handleに限り、650ms detection settle中からProduct JSON GETを開始する。最大3枠・同一Handle dedupe。
+- 在庫検知時刻をitemへ保持し、Background candidate.inventoryDetectedAtへ引き継ぐ。最終候補に一致したときだけ同一Handle / session ID / startedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。
+- 空Cart baselineとProduct JSONは並列。baseline失敗時は先行GETをabort。GETはcache:no-store、公式origin・Handle・検知後開始/完了を確認。失敗時は既存404 / HTML fallback・4xx停止条件を維持。Snapshot保存はfire-and-forget。
+- P1 tests: scripts/test-detection-product-json-prefetch.mjs、scripts/test-detection.mjs、scripts/test-batch-purchase.mjs。Validateへ追加。PR / main CI未確認。
+- 実サイト通信・Cart / Checkout・注文・決済なし。実サイトの短縮効果・追加GET負荷は未測定。
 - PR #349: detection-dispatchはfresh homepage/collection source pairが揃えばimmediate flush 0ms、subsequent batch-settle 650ms、initial source-pair fallback 1,500ms。初版P0-Cで650msを全profile共通とした仮定は誤りで、follow-upで訂正した。
 - PR #349 CI Run #3656 / `49728201726`: Validate / Chromium E2E / Package Extension success。main Run #3657 / `49728493789`: 同3項目success。Windows Chrome for Testing Run #56 / `49728493765`: success。Official Product JSON auditは条件skip。
 - 補正後の固定遅延fixture 5件: 1商品 arrival p50/p95/max 1,342/3,305/3,305ms、2商品 1,362/3,305/3,305ms、3商品 1,362/3,305/3,305ms。各商品数とも1,000ms以内は1/5 fixture。Checkout arrival→ready p50 5,200ms / p95 30,700msは別KPI。
