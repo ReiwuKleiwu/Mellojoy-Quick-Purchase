@@ -30,6 +30,7 @@
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
     "test:polling-state": "node scripts/test-monitor-polling-state.mjs",
     "test:product-json-prefetch-cache": "node scripts/test-product-json-prefetch-cache.mjs",
+    "test:detection-product-json-prefetch": "node scripts/test-detection-product-json-prefetch.mjs",
     "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
     "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs",
     "test:popup-image-library-storage": "node scripts/test-popup-image-library-storage.mjs",

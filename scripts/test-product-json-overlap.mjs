@@ -108,16 +108,24 @@ const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js",
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
 assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
-  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests();") &&
-  !content.slice(batchStart, checkoutStart).includes("preserveInFlightProductJsonHandles"),
-  "在庫検知時に旧世代の先読み通信を中断し、購入用の最新取得へ切り替える");
+  content.slice(batchStart, checkoutStart).includes("preserveInFlightProductJsonHandles") &&
+  content.slice(batchStart, checkoutStart).includes("canReusePostDetectionPrefetch"),
+  "検知後に開始した対象GETだけを購入sessionへhandoffする");
 assert.ok(preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)") &&
+  preflight.includes("detectionProductJsonPrefetchByHandle?.get(handle)") &&
+  preflight.includes("canReusePostDetectionPrefetch") &&
   !preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
   !preflight.includes("recentProductJsonByHandle.get(handle)"),
-  "購入前照合は検知前in-flightや先読みcacheを再利用しない");
+  "購入前照合は通常監視cacheを使わず、検知後開始GETだけを再利用する");
+assert.ok(content.includes("queuePostDetectionProductJson") &&
+  content.includes("state === \"available\"") &&
+  content.includes("available === true") &&
+  content.includes("active.sessionId === entry.handoffSessionId") &&
+  content.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
+  "明示的な在庫あり・session identity・handoff guardを維持する");
 assert.ok(content.includes("inFlightProductJsonByHandle.set(task.handle, entry)") &&
   content.includes("PRODUCT_JSON_SNAPSHOT"),
-  "通常監視中の先読みとSnapshot保存は継続する");
+  "通常監視中の非優先商品のSnapshot取得と保存は継続する");
 console.log("Post-detection Product JSON refresh: PASS");
 console.log("monitor prefetch continues; purchase invalidates old requests and performs a fresh GET per detected candidate.");
 console.log("実ショップ・実カート・Checkout・注文・決済への通信なし。");
