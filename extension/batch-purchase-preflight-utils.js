@@ -135,6 +135,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         productFetchSourceByHandle.set(handle, "product-json");
         return product;
       } catch (error) {
+        if (canUsePrefetch && error?.name === "AbortError" && !error?.timedOut) throw error;
         // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
         if (error?.name !== "AbortError" || error?.timedOut) {
           try {
