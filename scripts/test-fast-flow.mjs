@@ -14,6 +14,7 @@ import {
 const preflightSource = fs.readFileSync(new URL("../extension/batch-purchase-preflight-utils.js", import.meta.url), "utf8");
 const contentSource = fs.readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
 const backgroundSource = fs.readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+const detectionDispatchSource = fs.readFileSync(new URL("../extension/detection-dispatch-utils.js", import.meta.url), "utf8");
 assert.ok(preflightSource.includes("const baselinePromise") &&
   preflightSource.includes("Promise.all([baselinePromise, Promise.allSettled(candidates.map"),
   "Cart baseline and candidate Product JSON must remain parallel");
@@ -26,6 +27,15 @@ assert.ok(contentSource.includes("candidates.length > 3") &&
 assert.ok(backgroundSource.includes("purchaseQueue.enqueue") &&
   backgroundSource.includes("validateCartSnapshot(message.cartData"),
   "Background queue and full Cart snapshot validation must remain in the purchase path");
+assert.ok(detectionDispatchSource.includes("initialMergeWaitMs = 1500") &&
+  detectionDispatchSource.includes("batchSettleMs = 650") &&
+  detectionDispatchSource.includes("if (sourcePairReady)") &&
+  detectionDispatchSource.includes("flushMergedSnapshot(false, 0)"),
+  "detection timing profiles must reflect immediate fresh source-pair flush, 650ms batch settle, and 1500ms initial fallback");
+assert.deepEqual(
+  [...new Set(profiles.map(profile => profile.timings.detectionMergeMode))].sort(),
+  ["batch-settle", "initial-merge-fallback", "source-pair-immediate"].sort()
+);
 
 const expectedStageOrder = [
   "detection-aggregation",
@@ -51,6 +61,8 @@ for (const productCount of [1, 2, 3]) {
     assert.equal(result.productJsonRequestCount, productCount);
     assert.equal(result.productJsonCandidateCount, productCount);
     assert.equal(result.productJsonParallel, true, "Product JSONは候補Handleごとに並列取得する");
+    assert.equal(result.detectionMergeMode, profile.timings.detectionMergeMode);
+    assert.equal(result.stages[0].durationMs, profile.timings.detectionAggregationMs);
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,

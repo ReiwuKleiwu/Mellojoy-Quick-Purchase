@@ -19,6 +19,7 @@ console.log("現行購入経路 1/2/3商品別ベンチマーク（固定遅延�
 console.log("1,000ms target = detection → Checkout document arrival only");
 console.log("Checkout arrival → Shopify queue / hydration / UI ready is reported separately.");
 console.log("Profile sample count per product count: " + PURCHASE_FLOW_TIMING_PROFILES.length);
+console.log("Detection merge fixtures: immediate fresh source-pair=0ms; subsequent batch settle=650ms; initial source-pair fallback=1500ms.");
 console.log("商品数 | n | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
 for (const productCount of [1, 2, 3]) {
   const results = PURCHASE_FLOW_TIMING_PROFILES.map(profile =>

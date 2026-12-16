@@ -96,6 +96,7 @@ export function simulateCurrentPurchaseFlow({
     ok: false,
     productCount,
     uniqueHandleCount,
+    detectionMergeMode: String(timings.detectionMergeMode || "unspecified"),
     targetMs: CHECKOUT_ARRIVAL_TARGET_MS,
     stages,
     cartAddPostCount: 0,
@@ -197,7 +198,8 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
   {
     name: "fast",
     timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 60, productJsonMs: [80, 90, 100],
+      detectionAggregationMs: 0, detectionMergeMode: "source-pair-immediate",
+    cartBaselineMs: 60, productJsonMs: [80, 90, 100],
       cartAddAttemptLockHandshakeMs: 2, cartAddPostMs: 80, cartReadbackStartDelayMs: 1, cartReadbackFetchMs: 70, backgroundMessageLatencyMs: 1,
       purchaseQueueWaitMs: 0, sessionStorageReadMs: 1, cartValidationMs: 2,
       sessionStorageWriteMs: 2, checkoutNavigationDispatchMs: 1,
@@ -207,7 +209,8 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
   {
     name: "typical",
     timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 100, productJsonMs: [140, 150, 160],
+      detectionAggregationMs: 650, detectionMergeMode: "batch-settle",
+    cartBaselineMs: 100, productJsonMs: [140, 150, 160],
       cartAddAttemptLockHandshakeMs: 3, cartAddPostMs: 120, cartReadbackStartDelayMs: 2, cartReadbackFetchMs: 110, backgroundMessageLatencyMs: 2,
       purchaseQueueWaitMs: 0, sessionStorageReadMs: 2, cartValidationMs: 4,
       sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 1,
@@ -217,7 +220,8 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
   {
     name: "congested",
     timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 160, productJsonMs: [250, 270, 260],
+      detectionAggregationMs: 650, detectionMergeMode: "batch-settle",
+    cartBaselineMs: 160, productJsonMs: [250, 270, 260],
       cartAddAttemptLockHandshakeMs: 4, cartAddPostMs: 150, cartReadbackStartDelayMs: 3, cartReadbackFetchMs: 150, backgroundMessageLatencyMs: 3,
       purchaseQueueWaitMs: 10, sessionStorageReadMs: 2, cartValidationMs: 5,
       sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 2,
@@ -227,7 +231,8 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
   {
     name: "jitter",
     timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 280, productJsonMs: [360, 330, 350],
+      detectionAggregationMs: 650, detectionMergeMode: "batch-settle",
+    cartBaselineMs: 280, productJsonMs: [360, 330, 350],
       cartAddAttemptLockHandshakeMs: 6, cartAddPostMs: 200, cartReadbackStartDelayMs: 5, cartReadbackFetchMs: 250, backgroundMessageLatencyMs: 5,
       purchaseQueueWaitMs: 25, sessionStorageReadMs: 3, cartValidationMs: 7,
       sessionStorageWriteMs: 5, checkoutNavigationDispatchMs: 2,
@@ -237,7 +242,8 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
   {
     name: "slow",
     timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 520, productJsonMs: [680, 610, 650],
+      detectionAggregationMs: 1500, detectionMergeMode: "initial-merge-fallback",
+    cartBaselineMs: 520, productJsonMs: [680, 610, 650],
       cartAddAttemptLockHandshakeMs: 10, cartAddPostMs: 320, cartReadbackStartDelayMs: 8, cartReadbackFetchMs: 400, backgroundMessageLatencyMs: 10,
       purchaseQueueWaitMs: 50, sessionStorageReadMs: 5, cartValidationMs: 10,
       sessionStorageWriteMs: 8, checkoutNavigationDispatchMs: 4,
