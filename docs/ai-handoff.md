@@ -5,18 +5,19 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #352 P1 post-detection Product JSON overlap CI成功・未merge）
+## 最新状態（2026-12-16 PR #352 P1 post-detection Product JSON overlap main反映・CI成功）
 
-- main base SHA: `843877bcfa576025c7182c1713ba4e48f6d0010f`。拡張機能 / package versionは `0.1.15`。
+- main SHA: `9868a785cdf8cd91334c61a1abf808e38a712296`。拡張機能 / package versionは `0.1.15`。
 - P0-A / P0-B / P0-C完了。PR #343同一タブCart read-back、PR #345工程別計測、PR #347 1 / 2 / 3商品benchmark、PR #349 detection merge timing補正はmain反映済み。
-- PR #352 branch `perf/p1-post-detection-prefetch-20261216`: P1のpost-detection Product JSON overlapを実装。PR #352はCI成功・未merge。
-- DOM / page-state / collectionで明示的なavailable=trueを観測した場合だけ、選択済みpriority slotの完全一致コード・公式Handleに限り、650ms detection settle中からProduct JSON GETを開始する。最大3枠。unknown / sold-out / 未選択 / 公式外 / product page itemは対象外。
-- 初回の在庫検知時刻をitem.inventoryDetectedAtへ保持し、後続scanのsettle timestamp更新で後ろへずらさずBackground candidateへ引き継ぐ。同一Handleの別Variantは、そのVariantの検知時刻以降にrequestが開始済みの場合のみ共有し、それより前なら再開始する。
+- PR #352 `perf: overlap selected post-detection Product JSON with detection settle`をSquash Merge。merge commit / main SHA: `9868a785cdf8cd91334c61a1abf808e38a712296`。旧PR #351は重複branchとしてclose（未merge）。
+- P1実装: DOM / page-state / collectionで明示的なavailable=trueを観測した場合だけ、選択済みpriority slotの完全一致コード・公式Handleに限り、650ms detection settle中からProduct JSON GETを開始。最大3枠。unknown / sold-out / 未選択 / 公式外 / product page itemは対象外。
+- 初回の在庫検知時刻をitem.inventoryDetectedAtへ保持し、後続scanのsettle timestamp更新で後ろへずらさずBackground candidateへ引き継ぐ。同一Handleの別Variantは、そのVariantの検知時刻以降にrequestが開始済みの場合だけ共有し、それより前なら再開始する。
 - 最終merge後にBackgroundが同じpriority candidateとして採用した場合だけ、同一Handle / sessionId / sessionStartedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。選択済み候補はgeneric snapshot queue GETを省き、post-detection GETの応答を監査Snapshotへfire-and-forgetで保存する。
 - 空Cart baselineとProduct JSONは並列。baseline失敗時は先行GETをabort。GETはcache:no-store、公式origin・Handle・検知後開始/完了を確認。失敗時は既存の404 / HTML fallback・恒久4xx停止条件を維持。商品identity / exact Variant ID / product・variant available=true、Cart Add uncertainty lock / POST一回 / Cart全体read-back / Checkout gateは変更なし。
 - 追加metrics: detection→Product JSON start、Product JSON prefetch duration、hit / in-flight handoff数、merge dispatch前overlap時間、dispatch時点でprefetchが完了済みかどうか。
 - Tests: scripts/test-detection-product-json-prefetch.mjs、scripts/test-detection.mjs、scripts/test-batch-purchase.mjs、scripts/test-product-json-overlap.mjs、scripts/test-product-json-prefetch-cache.mjs、scripts/test-batch-communication.mjs、scripts/benchmark-detection-to-json.mjs。Validateへ統合。
-- PR Run #3803 / `49733429367`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。Windows Chrome for Testingはmain merge後のpush runで確認する。
+- PR Run #3803 / `49733429367`: Validate / Chromium E2E / Package Extension success。main Run #3811 / `49734216890`: 同3項目success。Official Product JSON auditは条件skip。Windows Chrome for Testing Run #58 / `49734216924` success。
+- main package artifact: `Mellojoy-Quick-Purchase-0.1.15`（artifact ID `16968513948`、Run #3811 / `49734216890`）。ZIP versionは0.1.15のまま。
 - 実サイトの短縮効果・GET負荷は未測定。今回のCIはoffline / mock / Playwright interceptのみ。実サイトアクセス・Cart / Checkout / 注文 / 決済は実施していない。
 - 次の実利用確認はユーザーが明示許可した監視窓だけ。Product JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを同条件で記録する。1秒目標の達成とは扱わない。
 - Catalog / images / Variant IDs / A041 / review-uploadはPR #352で変更していない。

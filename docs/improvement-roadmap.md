@@ -27,7 +27,7 @@
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352実装・PR CI成功 | selected priority candidateのpost-detection Product JSONを650ms settle中に先行開始。実サイトの速度・GET負荷は許可監視窓で確認 |
+| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 main反映・CI成功／実サイト効果測定待ち | 許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
 | P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
@@ -1127,7 +1127,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 通常のChromium E2EでCart baseline + Cart read-backの2回のCart JSON readを確認し、成功fixtureで`/cart` document requestが0回であることをassert。
 - CI: PR Run #3553 / `49722603263`、main Run #3554 / `49722902432` はValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #50 / `49722902357` success。Official Product JSON auditは条件skip。
 - Mock timing: detection→Checkout arrival 68ms（単一fixture）、A035 404→HTML fallback fixture 563ms。実サイト速度・1秒達成の証拠ではない。Checkout ready 1,538ms / mock queue wait 1,505.2msは別KPIであり、Checkout arrivalと混同しない。
-- P0-A / P0-B / P0-C完了。P1 post-detection Product JSON overlapはPR #352で実装し、Validate / Chromium E2E / Package Extensionが成功。fresh source pair即時0ms / subsequent batch-settle 650ms / initial merge fallback 1,500msは変更せず、明示的available=trueのselected priority candidateだけを検知直後にGETする。実サイトp50 / p95 / maxとGET数・reuse数・fallback数はユーザー許可監視窓でのみ採取する。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。
+- P0-A / P0-B / P0-C完了。P1 post-detection Product JSON overlapはPR #352でmain反映済み。PR / mainのValidate・Chromium E2E・Package ExtensionとWindows Chrome for Testingが成功。fresh source pair即時0ms / subsequent batch-settle 650ms / initial merge fallback 1,500msは変更せず、明示的available=trueのselected priority candidateだけを検知直後にGETする。実サイトp50 / p95 / maxとGET数・reuse数・fallback数はユーザー許可監視窓でのみ採取する。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。
 
 
 ### 2026-12-16 — P1 detection settle中のProduct JSON overlap（PR #352）
@@ -1141,3 +1141,4 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Offline testはpriority-only / exact available / official Handle / same-Handle dedupe / timestamp eligibility / handoff session guardを追加。実サイト通信・Cart・Checkout・注文・決済なし。
 - 実サイトの速度短縮・HTTP負荷は未測定。次回はユーザーが許可した監視窓でのみ、Product JSON GET数・p50/p95・検知→JSON開始・検知→Checkout arrivalを比較する。
 - PR Run #3803 / `49733429367`: Validate / Chromium E2E / Package Extensionすべてsuccess。Official Product JSON auditは条件skip。実サイトへのアクセス・Cart / Checkout / 注文 / 決済は未実施。
+- main Run #3811 / `49734216890`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。Windows Chrome for Testing Run #58 / `49734216924` success。main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.15`（artifact ID `16968513948`）。
