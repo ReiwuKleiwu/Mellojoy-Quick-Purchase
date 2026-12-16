@@ -915,7 +915,9 @@ assert.ok(monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 
 assert.ok(monitorNetworkUtils.includes("function pollingResponsePolicy("), "HTTP応答を安全停止・再試行に分類すること");
 assert.ok(monitorNetworkUtils.includes("function pollingFailureDecision("), "通信失敗回数に応じて段階的再試行・停止を判定すること");
 assert.ok(contentScript.includes("response.status") && contentScript.includes("responsePolicy.stop"), "HTTP状態に応じて監視を制御すること");
-assert.ok(contentScript.includes("if (!response.ok) throw new Error"), "HTTPエラー時も再試行間隔を延ばすこと");
+assert.ok(contentScript.includes("if (!response.ok) {") &&
+  contentScript.includes("httpError.retryableServerError = response.status >= 500 && response.status <= 599"),
+  "HTTPエラー時に5xxを一時障害として段階再試行へ分類すること");
 assert.ok(contentScript.includes('pollingResponsePolicy(response.status, response.url)'), "公式サイト外への転送を含む不正応答を検知すること");
 assert.ok(background.includes('message?.type === "MONITOR_ACCESS_BLOCKED"'), "通信条件による監視停止をバックグラウンドへ反映すること");
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
