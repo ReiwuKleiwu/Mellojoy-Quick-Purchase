@@ -269,7 +269,7 @@ const unknownStock = await detect({
   prioritySlots: slots,
   items: [{
     code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/unknown-stock",
-    state: "unknown", isProductPage: false
+    state: "unknown", isProductPage: false, detectedAt: 1760000000100, firstDetectedAt: 1760000000000
   }]
 });
 assert.equal(unknownStock.tabMessages[0]?.message.type, "START_BATCH_PURCHASE",
@@ -278,8 +278,8 @@ assert.equal(unknownStock.state.purchaseSession.status, "adding-to-cart",
   "unknown状態の候補はProduct JSON preflight開始セッションを作る");
 assert.equal(unknownStock.state.purchaseSession.batchCandidates[0]?.detectedState, "unknown",
   "DOM在庫状態unknownを診断情報として保持する");
-assert.ok(unknownStock.state.purchaseSession.batchCandidates[0]?.inventoryDetectedAt > 0,
-  "Product JSON再取得の基準となる検知時刻を保持する");
+assert.equal(unknownStock.state.purchaseSession.batchCandidates[0]?.inventoryDetectedAt, 1760000000000,
+  "Product JSON再取得の基準はマージ完了時刻でなく最初のraw detection時刻を保持する");
 
 // 2026-12-15実ログの優先枠パターンを再現：A041だけが第1希望、DOM在庫状態はunknown。
 const a041UnknownStock = await detect({
@@ -332,20 +332,6 @@ assert.deepEqual(Array.from(unmatchedAudit.diagnostics.selectedPriorityCodes), [
   "診断情報に実際の優先枠コードを残す");
 assert.deepEqual(Array.from(unmatchedAudit.diagnostics.detectedProductCodes), ["Z087"],
   "診断情報に検知した未選択商品コードを残す");
-
-const detectionPrefetchTimestamp = decisionAuditContext.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
-  candidates: [{ code: "A041", name: "オー！ドーナツ", variantId: 50556280537328 }],
-  prioritySlots: [{ groupCode: "A041", variantCode: "A041" }],
-  items: [{
-    code: "A041", name: "Mellojoy - オー！ドーナツ",
-    url: "https://www.mellojoyjapan.com/products/a041", state: "available",
-    inventoryDetectedAt: 1000, detectedAt: 1650, isProductPage: false
-  }],
-  now: () => 2000
-});
-assert.equal(detectionPrefetchTimestamp.kind, "batch-start");
-assert.equal(detectionPrefetchTimestamp.batchCandidates[0].inventoryDetectedAt, 1000,
-  "dispatch settle後も、先行Product JSONの開始基準となる最初の在庫検知時刻を維持する");
 
 const keywordOnlyDiscovery = await detect({
   candidates: variants,
