@@ -12,6 +12,7 @@ import {
 const expectedStageOrder = [
   "detection-aggregation",
   "parallel-cart-baseline-and-product-json",
+  "cart-add-uncertainty-lock-handshake",
   "single-batch-cart-add-post",
   "purchase-result-background-handshake-before-readback",
   "same-tab-cart-readback-fetch-and-json",
@@ -30,7 +31,8 @@ for (const productCount of [1, 2, 3]) {
     const result = simulateCurrentPurchaseFlow({ productCount, timings: profile.timings });
     assert.equal(result.ok, true, profile.name + " / " + productCount + "商品は安全条件を満たす");
     assert.equal(result.productJsonRequestCount, productCount);
-    assert.equal(result.productJsonParallel, true, "Product JSONは候補数分を並列取得する");
+    assert.equal(result.productJsonCandidateCount, productCount);
+    assert.equal(result.productJsonParallel, true, "Product JSONは候補Handleごとに並列取得する");
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,
@@ -109,6 +111,18 @@ const wrongQuantity = simulateCurrentPurchaseFlow({
   cartSnapshot: { itemCount: 1, variantIds: [710001], quantities: [2] }
 });
 assert.equal(wrongQuantity.ok, false, "quantity mismatch must stop before Checkout");
+
+const duplicateHandleCandidates = simulateCurrentPurchaseFlow({
+  productCount: 3,
+  uniqueHandleCount: 1,
+  timings: profiles[0].timings
+});
+assert.equal(duplicateHandleCandidates.ok, true);
+assert.equal(duplicateHandleCandidates.productJsonCandidateCount, 3);
+assert.equal(duplicateHandleCandidates.productJsonRequestCount, 1,
+  "same Handle candidates share one Product JSON request");
+assert.equal(duplicateHandleCandidates.cartAddPostCount, 1,
+  "three selected candidates still use one batch Cart Add POST");
 
 console.log("P0-C 1/2/3商品・実処理境界ベンチマーク: PASS");
 console.log("並列preflight / 単一batch POST / 同一タブread-back / Background queue / Storage / Checkout arrivalを検証");
