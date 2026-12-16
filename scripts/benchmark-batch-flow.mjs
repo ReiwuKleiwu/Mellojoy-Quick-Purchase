@@ -19,7 +19,7 @@ console.log("現行購入経路 1/2/3商品別ベンチマーク（固定遅延�
 console.log("1,000ms target = detection → Checkout document arrival only");
 console.log("Checkout arrival → Shopify queue / hydration / UI ready is reported separately.");
 console.log("Profile sample count per product count: " + PURCHASE_FLOW_TIMING_PROFILES.length);
-console.log("商品数 | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
+console.log("商品数 | n | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
 for (const productCount of [1, 2, 3]) {
   const results = PURCHASE_FLOW_TIMING_PROFILES.map(profile =>
     simulateCurrentPurchaseFlow({ productCount, timings: profile.timings })
@@ -30,7 +30,7 @@ for (const productCount of [1, 2, 3]) {
   const ready = results.map(result => result.checkoutArrivalToReadyMs);
   const hits = results.filter(result => result.withinArrivalTarget).length;
   console.log(
-    productCount + " | " + format(arrivals) + " | " + format(network) + " | " +
+    productCount + " | " + results.length + " | " + format(arrivals) + " | " + format(network) + " | "
     format(internal) + " | " + format(ready) + " | " + hits + "/" + results.length
   );
 
