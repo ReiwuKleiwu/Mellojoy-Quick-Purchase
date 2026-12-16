@@ -31,10 +31,20 @@ function defaultVariantIds(count) {
   return Array.from({ length: count }, (_, index) => 710001 + index);
 }
 
-function makeDefaultCart(count, variantIds) {
+function defaultProductCodes(count) {
+  return Array.from({ length: count }, (_, index) => "Z071-" + (index + 1));
+}
+
+function defaultProductNames(count) {
+  return Array.from({ length: count }, (_, index) => "Fixture Product " + (index + 1));
+}
+
+function makeDefaultCart(count, variantIds, productCodes, productNames) {
   return {
     itemCount: count,
     variantIds: [...variantIds],
+    productCodes: [...productCodes],
+    productNames: [...productNames],
     quantities: Array.from({ length: count }, () => 1)
   };
 }
@@ -43,12 +53,14 @@ export function simulateCurrentPurchaseFlow({
   productCount,
   timings,
   expectedVariantIds = defaultVariantIds(productCount),
+  expectedProductCodes = defaultProductCodes(productCount),
+  expectedProductNames = defaultProductNames(productCount),
   uniqueHandleCount = productCount,
   variantIdentityMatches = true,
   productIdentityMatches = true,
   allVariantsAvailable = true,
   cartBaselineEmpty = true,
-  cartSnapshot = makeDefaultCart(productCount, expectedVariantIds),
+  cartSnapshot = makeDefaultCart(productCount, expectedVariantIds, expectedProductCodes, expectedProductNames),
   cartReadbackMatches = true
 }) {
   if (!Number.isInteger(productCount) || productCount < 1 || productCount > MAX_PURCHASE_CANDIDATES) {
@@ -57,6 +69,12 @@ export function simulateCurrentPurchaseFlow({
   if (!Array.isArray(expectedVariantIds) || expectedVariantIds.length !== productCount ||
       expectedVariantIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
     throw new TypeError("Every candidate requires an exact registered Variant ID");
+  }
+  if (!Array.isArray(expectedProductCodes) || expectedProductCodes.length !== productCount ||
+      expectedProductCodes.some(code => typeof code !== "string" || !code.trim()) ||
+      !Array.isArray(expectedProductNames) || expectedProductNames.length !== productCount ||
+      expectedProductNames.some(name => typeof name !== "string" || !name.trim())) {
+    throw new TypeError("Every candidate requires an expected product code and name");
   }
   if (!Number.isInteger(uniqueHandleCount) || uniqueHandleCount < 1 || uniqueHandleCount > productCount) {
     throw new RangeError("uniqueHandleCount must be between 1 and productCount");
@@ -112,12 +130,18 @@ export function simulateCurrentPurchaseFlow({
   elapsedMs = recordStage(stages, "session-storage-read", timings.sessionStorageReadMs);
   elapsedMs = recordStage(stages, "full-cart-snapshot-validation", timings.cartValidationMs);
 
-  const expectedCart = makeDefaultCart(productCount, expectedVariantIds);
+  const expectedCart = makeDefaultCart(productCount, expectedVariantIds, expectedProductCodes, expectedProductNames);
   const cartValid = cartReadbackMatches === true &&
     cartSnapshot?.itemCount === productCount &&
     Array.isArray(cartSnapshot.variantIds) &&
     cartSnapshot.variantIds.length === productCount &&
     cartSnapshot.variantIds.every((id, index) => id === expectedCart.variantIds[index]) &&
+    Array.isArray(cartSnapshot.productCodes) &&
+    cartSnapshot.productCodes.length === productCount &&
+    cartSnapshot.productCodes.every((code, index) => code === expectedCart.productCodes[index]) &&
+    Array.isArray(cartSnapshot.productNames) &&
+    cartSnapshot.productNames.length === productCount &&
+    cartSnapshot.productNames.every((name, index) => name === expectedCart.productNames[index]) &&
     Array.isArray(cartSnapshot.quantities) &&
     cartSnapshot.quantities.length === productCount &&
     cartSnapshot.quantities.every(quantity => quantity === 1);
