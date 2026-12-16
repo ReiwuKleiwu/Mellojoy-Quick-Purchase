@@ -558,14 +558,19 @@
       if (detectedAt && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
         entry, detectedAt, Date.now(), INVENTORY_FRESHNESS_WINDOW_MS
       )) {
+        const handoffSessionId = String(sessionId || "");
+        const handoffSessionStartedAt = Number(sessionStartedAt) || 0;
+        if (!handoffSessionId || handoffSessionStartedAt <= 0) {
+          abortPostDetectionPurchasePreflight(entry);
+          continue;
+        }
         entry.handoffRequested = true;
-        entry.handoffSessionId = String(sessionId || "");
-        entry.handoffSessionStartedAt = Number(sessionStartedAt) || 0;
+        entry.handoffSessionId = handoffSessionId;
+        entry.handoffSessionStartedAt = handoffSessionStartedAt;
         entry.wasPendingAtHandoff = entry.state === "pending";
         entry.handoffAt = Date.now();
         entry.handoffAtPerf = performance.now();
-        if (entry.handoffSessionId && entry.handoffSessionStartedAt > 0) handoff.set(handle, entry);
-        else abortPostDetectionPurchasePreflight(entry);
+        handoff.set(handle, entry);
       } else {
         abortPostDetectionPurchasePreflight(entry);
       }
@@ -889,7 +894,8 @@
       cartBaselineMs: null, productJsonWallMs: null, productJsonTotalMs: null,
       productJsonMaxMs: null, productJsonRetryCount: 0, variantValidationMs: null, cartAddRequestMs: null,
       preCartAddReadyMs: null, productJsonPrefetchHitCount: 0, productJsonInFlightHandoffCount: 0,
-      productJsonPrefetchOverlapMs: 0, productJsonPrefetchRemainingMs: 0
+      productJsonPrefetchOverlapMs: 0, productJsonPrefetchRemainingMs: 0,
+      productJsonPrefetchFallbackCount: 0
     };
     try {
       if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
