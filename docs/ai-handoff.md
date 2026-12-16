@@ -5,7 +5,7 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #347 P0-C main反映・CI成功）
+## 最新状態（2026-12-16 PR #347 P0-C main反映・P1 detection prefetch実装中）
 
 - main SHA: `4b8c2cc89818d6900a1fa5db0911c81f5e5a8877`。拡張機能 / package versionは `0.1.15`。
 - PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期、PR #345 P0-B工程別計測、PR #346 P0-B完了文書同期、PR #347 P0-C benchmarkはmain反映済み。
@@ -18,7 +18,13 @@
 - Safety tests: product identity / exact registered Variant ID / available=true / empty Cart baseline不成立はPOST前に停止。Cart product code/name / Variant ID / quantity / item count mismatchはCheckout前に停止。success caseは1回のbatch POST。注文確定・決済の工程は存在しない。
 - 次の優先: P1 preflight / read-backの並列境界と不要通信を再監査し、detection aggregation 650msとProduct JSON開始の重なりしろを検証。既存の厳格な在庫・Cart安全確認は削らない。
 - 実サイト速度は未測定。実サイト監視アクセスはユーザーが明示許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。
-- Catalog / images / Variant IDs / A041 / review-uploadはPR #347で変更していない。
+- PR #349候補 branch `audit/p1-prefetch-overlap-20261216`で、P1のpost-detection Product JSON overlapを実装。未merge・CI未確認。
+- DOM / page-state / collectionで明示的なavailable=trueを観測した場合だけ、選択済みpriority slotの完全一致コード・公式Handleに限り、650ms detection settle中からProduct JSON GETを開始する。最大3枠・同一Handle dedupe。
+- 在庫検知時刻をitemへ保持し、Backgroundのcandidate.inventoryDetectedAtへ引き継ぐ。最終候補に一致したときだけ同一Handle / session ID / startedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。
+- 空Cart baselineとProduct JSONは並列。baseline失敗時は先行GETをabort。GETはcache:no-store、公式origin・Handle・検知後開始/完了を確認。失敗時は既存404 / HTML fallback・4xx停止条件を維持。Snapshot保存はfire-and-forget。
+- P1 tests added: `scripts/test-detection-product-json-prefetch.mjs`（priority-only / exact available / official Handle / same-Handle dedupe / timestamp eligibility / pending-completed-failed eligibility）、`scripts/test-detection.mjs`（元の在庫検知時刻を維持）、`scripts/test-batch-purchase.mjs`（handoff guard）。Validateへ追加。
+- P1 CI未実行。実サイト通信・Cart / Checkout・注文・決済なし。実サイトの短縮効果・追加GET負荷は未測定。
+- Catalog / images / Variant IDs / A041 / review-uploadはPR #349候補差分で変更していない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 
