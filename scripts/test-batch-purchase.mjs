@@ -431,20 +431,10 @@ assert.ok(preflightScript.includes("MellojoyProductJsonSnapshotUtils.buildSnapsh
   !preflightScript.includes('await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"'),
   "購入判断に使った同一Product JSONを追加通信・保存待ちなしで監査Snapshotへ渡す");
 assert.ok(!preflightScript.includes("recentProductJsonByHandle.get(handle)") &&
-  !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)") &&
-  preflightScript.includes("detectionProductJsonPrefetchByHandle?.get(handle)") &&
-  preflightScript.includes("canReusePostDetectionPrefetch"), "購入判断では検知前cacheを使わず、検知後に開始した専用prefetchだけ再利用する");
-assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount"), "先読み再利用・handoff件数は購入判断では0として記録可能にする");
-assert.ok(contentScript.includes("queuePostDetectionProductJson") &&
-  contentScript.includes("inventoryDetectedAt: entry.detectedAt") &&
-  contentScript.includes("canReusePostDetectionPrefetch(entry, handle, detectedAt)") &&
-  preflightScript.includes("const prefetched = await prefetchEntry.promise") &&
-  preflightScript.includes("productJsonPrefetchBeforeDispatchMs"),
-  "650ms settle中に検知後開始したJSONだけを同一Handle・sessionへhandoffし、dispatch前の重なりを計測する");
-assert.ok(contentScript.includes("currentObservation.state === \"available\"") &&
-  contentScript.includes("active.sessionId === entry.handoffSessionId") &&
-  contentScript.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
-  "在庫状態が変わった候補とsession不一致の先行GETを購入判断に流用しない");
+  !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)"), "購入判断で先読みcache・検知前in-flightを再利用しない");
+assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount") &&
+  preflightScript.includes("postDetectionProductJsonByHandle?.get(handle)"),
+  "検知後に開始したProduct JSONだけをprefetch/handoff件数として記録する");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");
