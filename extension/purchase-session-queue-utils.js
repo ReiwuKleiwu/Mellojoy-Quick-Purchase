@@ -37,8 +37,17 @@
         const next = await mutator(current);
         if (!next || typeof next !== "object" || Array.isArray(next)) return { ok: false, reason: "no-session-change", previousSession: current };
         const extraState = typeof options.extraState === "function" ? options.extraState(current, next) : (options.extraState || {});
+        const storageWriteStartedAt = options.measureStorageWrite === true ? Date.now() : null;
         await storage.set({ purchaseSession: next, ...extraState });
-        return { ok: true, previousSession: current, session: next };
+        const storageWriteCompletedAt = options.measureStorageWrite === true ? Date.now() : null;
+        return {
+          ok: true, previousSession: current, session: next,
+          ...(options.measureStorageWrite === true ? {
+            storageWriteStartedAt,
+            storageWriteCompletedAt,
+            storageWriteMs: Math.max(0, storageWriteCompletedAt - storageWriteStartedAt)
+          } : {})
+        };
       };
       return options.inQueue ? execute() : queue.enqueue(execute);
     }
