@@ -53,14 +53,17 @@ assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
 assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
-  content.slice(batchStart, checkoutStart).includes("preserveInFlightProductJsonHandles") &&
-  content.slice(batchStart, checkoutStart).includes("canReusePostDetectionPrefetch") &&
+  content.slice(batchStart, checkoutStart).includes("preparePostDetectionProductJsonHandoff") &&
+  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff })") &&
   !content.slice(batchStart, checkoutStart).includes("preserveFreshProductJson"),
-  "一括購入開始時は検知前cacheを破棄し、検知後の専用GETだけをsessionへ引き継ぐ");
-assert.ok(!preflight.includes("recentProductJsonByHandle.get(handle)") &&
+  "一括購入開始時はfirst-seen cacheを無効化し、専用post-detection requestだけを引き継ぐ");
+assert.ok(preflight.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  preflight.includes("requestStartedWallAt >= detectedAt") &&
+  preflight.includes("fetchedAt >= detectedAt") &&
+  !preflight.includes("recentProductJsonByHandle.get(handle)") &&
   !preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
   preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)"),
-  "購入前照合は先読みcacheを使わず、在庫検知後のProduct JSONを取得する");
+  "購入前照合は検知後に開始した新しいProduct JSONのみを再利用し、検知前cacheは使わない");
 const saveAt = content.indexOf('const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT"');
 const cacheAt = content.indexOf("recentProductJsonByHandle.set(task.handle");
 assert.ok(saveAt >= 0 && cacheAt > saveAt, "snapshot保存確認後にだけ購入再利用cacheへ登録");
@@ -79,13 +82,10 @@ assert.ok(content.includes("productJsonPrefetchQueueWaitMs") &&
 assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])') &&
   content.includes('"detectionOnlyMode", "prioritySlots"'),
   "希望枠を初期Storage読込と設定変更イベントの両方から最新化する");
-assert.ok(content.includes('else if (key === "prioritySlots") {') &&
-  content.includes('selectedCodes.has(String(entry.code || "").trim().toUpperCase())') &&
-  content.includes("pumpProductJsonSnapshotQueue()") &&
+assert.ok(content.includes('else if (key === "prioritySlots") pumpProductJsonSnapshotQueue()') &&
   content.includes("else monitorConfigurationChanged = true"),
-  "希望枠変更時は未選択候補のpost-detection GETをAbortし、通常queueを再順位付けする");
+  "希望枠の順位変更だけで進行中のProduct JSON先読みをAbortせず、未開始queueだけ再順位付けする");
 assert.ok(content.includes("prioritizeSnapshotTasks(snapshotCaptureQueue, monitorControl.getState().prioritySlots || [])"),
   "購入優先枠が変わった場合も未開始の先読みqueueを最新順位で並べ替える");
-assert.ok(content.includes('else if (key === "prioritySlots") {') &&
-  content.includes("pumpProductJsonSnapshotQueue()"),
+assert.ok(content.includes('else if (key === "prioritySlots") pumpProductJsonSnapshotQueue()'),
   "優先枠変更時に未開始queueを再順位付けし、空きslotをすぐ利用する");
