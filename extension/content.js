@@ -151,7 +151,7 @@
     const detectedAtValue = Number(detectedAt);
     if (!handle || !Number.isFinite(detectedAtValue) || detectedAtValue <= 0) return;
     const existing = detectionProductJsonPrefetchByHandle.get(handle);
-    if (existing && Number(existing.detectedAt) >= detectedAtValue &&
+    if (existing && existing.code === String(item?.code || "") &&
         ["pending", "completed"].includes(existing.state)) return;
     if (existing?.state === "pending") existing.request?.controller.abort();
     const request = monitorRequestGate.begin(monitorRequestGate.getGeneration());
@@ -506,6 +506,20 @@
   function dispatchDetections(items, metrics = {}, force = false) {
     const observedAt = Number(metrics.observedAt) || Date.now();
     if (["dom", "page-state", "collection-html"].includes(metrics.source)) {
+      const priorityCodes = new Set(globalThis.MellojoyDetectionProductJsonPrefetchUtils
+        .selectedCodes(monitorControl.getState().prioritySlots || []));
+      const observedSelected = (Array.isArray(items) ? items : []).filter(item =>
+        priorityCodes.has(String(item?.code || "").trim().toUpperCase())
+      );
+      for (const [handle, entry] of detectionProductJsonPrefetchByHandle) {
+        const currentObservation = observedSelected.find(item =>
+          String(item?.code || "").trim().toUpperCase() === String(entry.code || "").trim().toUpperCase()
+        );
+        if (currentObservation && !(currentObservation.state === "available" && currentObservation.available === true)) {
+          if (entry.state === "pending") entry.request?.controller.abort();
+          detectionProductJsonPrefetchByHandle.delete(handle);
+        }
+      }
       const tasks = globalThis.MellojoyDetectionProductJsonPrefetchUtils.selectPostDetectionPrefetchTasks(
         items, monitorControl.getState().prioritySlots || [], observedAt, parseOfficialProductHandle
       );
