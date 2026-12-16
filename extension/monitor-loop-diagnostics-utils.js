@@ -10,8 +10,29 @@
       return {
         visibilityState: String(context.visibilityState || ""),
         online: typeof context.online === "boolean" ? context.online : null,
+        hasFocus: typeof context.hasFocus === "boolean" ? context.hasFocus : null,
         extensionVersion: String(context.extensionVersion || "")
       };
+    }
+    function recordEvent(event, context = {}, details = {}) {
+      const observedAt = Number(now());
+      sendMetric({
+        source: "monitor-lifecycle", event: String(event || "unknown"), observedAt,
+        isOwner: ownerState === true, lastTickAt,
+        sinceLastTickMs: ownerState === true && lastTickAt > 0 ? Math.max(0, observedAt - lastTickAt) : null,
+        ...contextFields(context), ...details
+      });
+    }
+    function recordLongTask(durationMs, startTime, context = {}) {
+      const duration = Number(durationMs);
+      if (!Number.isFinite(duration) || duration < 250) return false;
+      sendMetric({
+        source: "monitor-long-task", longTaskDurationMs: duration,
+        longTaskStartTime: Number.isFinite(Number(startTime)) ? Number(startTime) : null,
+        observedAt: Number(now()), isOwner: ownerState === true, lastTickAt,
+        ...contextFields(context)
+      });
+      return true;
     }
     return Object.freeze({
       setOwner(isOwner, context = {}) {
@@ -41,12 +62,17 @@
         sendMetric({
           source: "monitor-loop-gap",
           gapMs,
+          expectedIntervalMs: 1000,
+          delayBeyondIntervalMs: Math.max(0, gapMs - 1000),
+          lastTickAt: observedAt - gapMs,
           observedAt,
           isOwner: true,
           ...contextFields(context)
         });
         return gapMs;
       },
+      recordEvent,
+      recordLongTask,
       getOwnerState() { return ownerState; },
       getLastTickAt() { return lastTickAt; }
     });

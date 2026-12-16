@@ -1210,3 +1210,7 @@ execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { s
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-cart-add-uncertainty-lock.mjs"], { stdio: "inherit" });
+
+execFileSync(process.execPath, ["scripts/test-monitor-polling-state.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-popup-export-utils.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-monitor-recovery-catchup.mjs"], { stdio: "inherit" });

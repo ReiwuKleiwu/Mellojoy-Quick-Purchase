@@ -2,6 +2,10 @@
   "use strict";
   const PERFORMANCE_COLUMNS = Object.freeze([
     "at", "timestamp", "source", "status", "fetchMs", "parseMs", "collectMs",
+    "gapMs", "expectedIntervalMs", "delayBeyondIntervalMs", "lastTickAt", "sinceLastTickMs",
+    "isOwner", "previousOwner", "visibilityState", "online", "hasFocus", "persisted",
+    "longTaskDurationMs", "longTaskStartTime",
+    "outageStartedAt", "recoveredAt", "recoveryDurationMs", "failedAttempts", "recoveredStatus",
     "domCollectMs", "domCardLinkAnalysisCount", "domCardLinkCacheHits",
     "domCardMetadataBuildCount", "domCardMetadataCacheHits", "domDetectedItemCount",
     "duplicateSuppressedCount", "detectionDispatchAttemptCount",
