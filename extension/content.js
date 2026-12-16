@@ -972,13 +972,16 @@
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
-        location.origin === "https://www.mellojoyjapan.com" && /^\/cart(?:\/|$)/.test(location.pathname)) {
+        location.origin === "https://www.mellojoyjapan.com" &&
+        (/^\/cart(?:\/|$)/.test(location.pathname) ||
+          (message.forceDirectNavigation === true && location.pathname === "/"))) {
       const requestedAt = Number(message.requestedAt);
       if (!Number.isFinite(requestedAt) || requestedAt <= 0 || requestedAt === checkoutNavigationRequestHandledAt) return;
       checkoutNavigationRequestHandledAt = requestedAt;
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
-            Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
+            Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt ||
+            (message.forceDirectNavigation === true && purchaseSession.cartReadbackMode !== "same-tab")) return;
         try {
           sessionStorage.setItem("mellojoyPurchaseSessionIdentity", JSON.stringify({
             startedAt: Number(purchaseSession.startedAt) || null,
