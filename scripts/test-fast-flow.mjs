@@ -75,9 +75,12 @@ for (const productCount of [1, 2, 3]) {
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,
-      Math.max(profile.timings.cartBaselineMs, ...profile.timings.productJsonMs.slice(0, productCount)),
-      "空Cart baselineとProduct JSONの並列区間は最長の応答時間で決まる");
+      Math.max(profile.timings.cartBaselineMs,
+        Math.max(0, Math.max(...profile.timings.productJsonMs.slice(0, productCount)) - profile.timings.detectionAggregationMs)),
+      "空Cart baselineと検知集約後に残るProduct JSON時間の並列区間は最長の応答時間で決まる");
     assert.ok(result.preflightParallelSavingsMs >= 0);
+    assert.equal(result.networkWaitMs + result.extensionInternalMs, result.detectionToCheckoutArrivalMs,
+      "network wait and extension-internal phases must sum to Checkout document arrival");
     assert.ok(result.stages.find(stage => stage.name === "purchase-result-background-handshake-before-readback").durationMs >= 0);
     assert.equal(result.detectionToCheckoutArrivalMs, result.elapsedMs);
     assert.equal(result.withinArrivalTarget, result.elapsedMs <= CHECKOUT_ARRIVAL_TARGET_MS);
