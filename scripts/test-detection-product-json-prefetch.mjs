@@ -43,6 +43,14 @@ assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, detectedAt: 900 }
   "古い在庫検知に紐づくGETはhandoffしない");
 assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, handle: "other" }, "series-z071", 1000), false,
   "Handle不一致はhandoffしない");
+assert.equal(utils.canReusePostDetectionPrefetch({
+  handle: "series-z071", detectedAt: 1000, startedAt: 1200, state: "completed"
+}, "series-z071", 1100), true,
+  "同一Handleの別Variantも、その候補検知後に開始したrequestなら共有できる");
+assert.equal(utils.canReusePostDetectionPrefetch({
+  handle: "series-z071", detectedAt: 1000, startedAt: 1200, state: "completed"
+}, "series-z071", 1300), false,
+  "別Variantの検知後に開始していないrequestは共有しない");
 assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, state: "aborted" }, "series-z071", 1000), false,
   "aborted requestはhandoffしない");
 
