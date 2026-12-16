@@ -1274,6 +1274,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(purchaseSession.startedAt),
         batchCount: expectedCandidates.length,
         cartReadbackMode: sameTabReadback ? "same-tab" : "cart-page",
+        cartAddRequestStartedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestStartedAt),
+        cartAddRequestCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestCompletedAt),
+        cartAddRequestMs: checkoutTimingUtils.toNonNegativeOrNull(message.metrics?.cartAddRequestMs),
         backgroundMessageReceivedAt,
         purchaseQueueEnteredAt,
         purchaseQueueStartedAt,
@@ -1621,10 +1624,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             "追加応答 " + addItems + "件。カート全体の照合を続けています。",
             "cart-add|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
         }
-        cartAddCompletedAt = Date.now();
+        cartAddCompletedAt = checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestCompletedAt) ?? Date.now();
         const cartProcessMs = Number(message.metrics?.cartProcessMs);
         purchasePhaseMetrics = {
           cartProcessMs: Number.isFinite(cartProcessMs) ? cartProcessMs : null,
+          cartAddRequestStartedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestStartedAt),
+          cartAddRequestCompletedAt: checkoutTimingUtils.toFiniteOrNull(message.metrics?.cartAddRequestCompletedAt),
+          cartAddRequestMs: checkoutTimingUtils.toNonNegativeOrNull(message.metrics?.cartAddRequestMs),
           productJsonWallMs: Number.isFinite(Number(message.metrics?.productJsonWallMs)) ? Number(message.metrics.productJsonWallMs) : null,
           productJsonTotalMs: Number.isFinite(Number(message.metrics?.productJsonTotalMs)) ? Number(message.metrics.productJsonTotalMs) : null,
           productJsonMaxMs: Number.isFinite(Number(message.metrics?.productJsonMaxMs)) ? Number(message.metrics.productJsonMaxMs) : null,
