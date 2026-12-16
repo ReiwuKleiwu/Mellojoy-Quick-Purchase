@@ -1,10 +1,6 @@
 export const CHECKOUT_ARRIVAL_TARGET_MS = 1000;
 export const MAX_PURCHASE_CANDIDATES = 3;
 
-const NETWORK_FIELDS = [
-  "cartBaselineMs", "productJsonMs", "cartAddPostMs",
-  "cartReadbackFetchMs", "checkoutNavigationToArrivalMs"
-];
 const INTERNAL_FIELDS = [
   "detectionAggregationMs", "cartAddAttemptLockHandshakeMs", "cartReadbackStartDelayMs",
   "backgroundMessageLatencyMs", "purchaseQueueWaitMs",
