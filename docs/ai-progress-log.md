@@ -1981,3 +1981,17 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 ### 次の作業
 - P0-A / P0-B / P0-C完了。次はP1 preflight / read-back並列境界と不要通信の監査。特に650ms detection aggregation中にProduct JSONを開始できる余地を調べる。
 - ただし、在庫検知後の最新Product JSON、Variant ID、available=true、空Cart baseline、Cart全体read-back、uncertainty lock、POST再送禁止は維持する。実サイト通信はユーザー許可時間帯のみ。注文確定・決済は実行しない。
+
+## 2026-12-16 — P0-C detection merge timing correction (PR #349)
+
+- Audit found the first P0-C model incorrectly treated `batchSettleMs=650` as universal. Actual `detection-dispatch-utils.js` flushes immediately at 0ms when a fresh homepage/collection source pair is already available; uses 650ms for subsequent batch settle; and uses 1,500ms initial merge fallback when no fresh source pair is available.
+- PR #349 corrected fixture modes and added static regression assertions for the actual source-pair immediate branch and the 650ms / 1,500ms constants. It did not change runtime detection behavior.
+- PR Run #3656 / `49728201726`: Validate / Chromium E2E / Package Extension success. main Run #3657 / `49728493789`: same three success. Windows Chrome for Testing Run #56 / `49728493765`: success. Official Product JSON audit skipped by condition.
+- Corrected benchmark: 1 product arrival p50/p95/max 1,342/3,305/3,305ms; 2 products 1,362/3,305/3,305ms; 3 products 1,362/3,305/3,305ms. 1,000ms target hit 1/5 profiles for each count. Checkout arrival→ready p50 5,200ms / p95 30,700ms remains separate.
+- The earlier P0-C p95/max 2,455ms results are superseded; 3,305ms reflects the 1,500ms initial merge fallback profile. All figures are deterministic fixed-delay fixtures, not live store measurements.
+
+### P1 preflight overlap audit
+- `START_BATCH_PURCHASE` currently invalidates monitor requests before starting purchase preflight. This is intentional: first-seen Product JSON snapshots may have started before inventory detection and cannot be trusted as the latest post-detection stock gate.
+- The current `batch-purchase-preflight-utils.js` starts fresh Product JSON GETs only after the detection dispatcher has flushed the merged snapshot. Product JSON requests for unique Handles and the empty-Cart baseline then run in parallel.
+- The detection aggregator already exposes immediate / 650ms / 1,500ms branches. The next safe optimization is not to reuse first-seen cache; it is to start a distinct read-only Product JSON request only after a priority candidate's raw DOM detection timestamp, then hand off only that post-detection request after the final merged decision. The purchase gate must verify requestStartedAt >= firstDetectedAt, fetchedAt >= firstDetectedAt and the existing freshness window.
+- Do not change merge windows, reuse pre-detection in-flight requests, or weaken latest Product JSON / exact Variant ID / available=true / empty Cart / full Cart read-back checks without dedicated mock tests.
