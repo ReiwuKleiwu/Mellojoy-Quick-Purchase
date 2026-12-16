@@ -985,8 +985,8 @@
             sessionId: String(purchaseSession.sessionId || "")
           }));
         } catch {}
-        const button = checkoutButtonIsUsable(cachedCheckoutButton)
-          ? cachedCheckoutButton : findCheckoutButton();
+        const button = message.forceDirectNavigation ? null :
+          (checkoutButtonIsUsable(cachedCheckoutButton) ? cachedCheckoutButton : findCheckoutButton());
         if (button) cachedCheckoutButton = button;
         const method = button ? "checkout-button" : "direct-navigation";
         chrome.runtime.sendMessage({
