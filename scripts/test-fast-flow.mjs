@@ -2,65 +2,13 @@ import assert from "node:assert/strict";
 import {
   CHECKOUT_ARRIVAL_TARGET_MS,
   percentile,
+  PURCHASE_FLOW_TIMING_PROFILES as profiles,
   simulateCurrentPurchaseFlow
 } from "./purchase-flow-benchmark-utils.mjs";
 
 // Deterministic offline fixtures only. The stage order mirrors the current
 // implementation: parallel preflight -> one batch POST -> same-tab read-back
 // -> Background queue/validation/storage -> Checkout dispatch -> document arrival.
-const profiles = [
-  {
-    name: "fast",
-    timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 60, productJsonMs: [80, 90, 100],
-      cartAddPostMs: 80, cartReadbackFetchMs: 70, backgroundMessageLatencyMs: 1,
-      purchaseQueueWaitMs: 0, sessionStorageReadMs: 1, cartValidationMs: 2,
-      sessionStorageWriteMs: 2, checkoutNavigationDispatchMs: 1,
-      checkoutNavigationToArrivalMs: 60, checkoutQueueWaitMs: 0, checkoutHydrationMs: 100
-    }
-  },
-  {
-    name: "typical",
-    timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 100, productJsonMs: [140, 150, 160],
-      cartAddPostMs: 120, cartReadbackFetchMs: 110, backgroundMessageLatencyMs: 2,
-      purchaseQueueWaitMs: 0, sessionStorageReadMs: 2, cartValidationMs: 4,
-      sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 1,
-      checkoutNavigationToArrivalMs: 80, checkoutQueueWaitMs: 1500, checkoutHydrationMs: 150
-    }
-  },
-  {
-    name: "congested",
-    timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 160, productJsonMs: [250, 270, 260],
-      cartAddPostMs: 150, cartReadbackFetchMs: 150, backgroundMessageLatencyMs: 3,
-      purchaseQueueWaitMs: 10, sessionStorageReadMs: 2, cartValidationMs: 5,
-      sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 2,
-      checkoutNavigationToArrivalMs: 110, checkoutQueueWaitMs: 5000, checkoutHydrationMs: 200
-    }
-  },
-  {
-    name: "jitter",
-    timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 280, productJsonMs: [360, 330, 350],
-      cartAddPostMs: 200, cartReadbackFetchMs: 250, backgroundMessageLatencyMs: 5,
-      purchaseQueueWaitMs: 25, sessionStorageReadMs: 3, cartValidationMs: 7,
-      sessionStorageWriteMs: 5, checkoutNavigationDispatchMs: 2,
-      checkoutNavigationToArrivalMs: 180, checkoutQueueWaitMs: 12000, checkoutHydrationMs: 350
-    }
-  },
-  {
-    name: "slow",
-    timings: {
-      detectionAggregationMs: 650, cartBaselineMs: 520, productJsonMs: [680, 610, 650],
-      cartAddPostMs: 320, cartReadbackFetchMs: 400, backgroundMessageLatencyMs: 10,
-      purchaseQueueWaitMs: 50, sessionStorageReadMs: 5, cartValidationMs: 10,
-      sessionStorageWriteMs: 8, checkoutNavigationDispatchMs: 4,
-      checkoutNavigationToArrivalMs: 300, checkoutQueueWaitMs: 30000, checkoutHydrationMs: 700
-    }
-  }
-];
-
 const expectedStageOrder = [
   "detection-aggregation",
   "parallel-cart-baseline-and-product-json",
