@@ -22,7 +22,9 @@ const cartAddUncertaintyUtils = fs.readFileSync("extension/cart-add-uncertainty-
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
+const purchasePreflightHandoffUtils = fs.readFileSync("extension/purchase-preflight-handoff-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
+const detectionAggregationUtils = fs.readFileSync("extension/detection-aggregation-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const domProductIdentityTest = fs.readFileSync("scripts/test-dom-product-identity.mjs", "utf8");
 const domProductCollectorAdapterScript = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
@@ -71,10 +73,24 @@ execFileSync(process.execPath, ["scripts/test-monitor-loop-diagnostics.mjs"], { 
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
   purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") >= 0 &&
-  purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
+  purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") < purchaseContentScript.js.indexOf("purchase-preflight-handoff-utils.js") &&
+  purchaseContentScript.js.indexOf("purchase-preflight-handoff-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
   contentScript.includes("globalThis.MellojoyBatchPurchasePreflight.prepare") &&
-  preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
+  preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })") &&
+  purchasePreflightHandoffUtils.includes("function canHandoff"),
   "購入前読み取り処理を独立モジュールとしてcontent.jsより先に読み込むこと");
+assert.ok(
+  contentScript.includes("startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics)") &&
+  contentScript.includes("preparePostDetectionProductJsonHandoff") &&
+  contentScript.includes("invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff })") &&
+  preflightScript.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  preflightScript.includes("requestStartedWallAt >= detectedAt") &&
+  preflightScript.includes("fetchedAt >= detectedAt") &&
+  backgroundDetectionDecisionUtils.includes("match.page.firstDetectedAt || match.page.detectedAt") &&
+  detectionAggregationUtils.includes("firstDetectedAt"),
+  "購入候補の最初のraw detection後に開始したProduct JSONだけをmerge後の購入preflightへhandoffすること");
+execFileSync(process.execPath, ["scripts/test-purchase-preflight-handoff.mjs"], { stdio: "inherit" });
+
 assert.ok(preflightScript.includes("^(?:A|B|D|Z)\\d{3}") &&
   !preflightScript.includes("A|D|Z") &&
   !preflightScript.includes("cart/add.js") &&
