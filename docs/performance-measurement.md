@@ -410,6 +410,7 @@ Batch purchase emits a privacy-minimized `purchase-flow` metric with phase `cart
 
 | Field | Meaning |
 |---|---|
+| `cartAddRequestStartedAt` / `cartAddRequestCompletedAt` / `cartAddRequestMs` | Actual Cart Add POST attempt start, response/uncertain outcome completion, and monotonic duration |
 | `cartReadbackStartedAt` / `cartReadbackFetchStartedAt` | Same-tab read-back start and actual `cart.js` fetch start |
 | `cartReadbackFetchCompletedAt` / `cartReadbackCompletedAt` | Fetch+JSON parsing completion and read-back payload completion |
 | `backgroundMessageSentAt` / `backgroundMessageReceivedAt` | Content Script send and Background listener receipt |
