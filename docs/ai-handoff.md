@@ -1,27 +1,24 @@
 # AI shared handoff
 
-最終更新: 2026-12-14  
+最終更新: 2026-12-16  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-14 P1購入安全対策・P2 HTML監視最適化をmain反映済み）
+## 最新状態（2026-12-16 PR #341反映後）
 
-- 最新のコード変更を含むmain SHA（PR #337反映後）: `266b89979ecff934ffb1ff84ed86b455aedb199a`。拡張機能・package versionは `0.1.15`。
-- PR #330〜#333の購入安全対策・Page Bridge最適化はmain反映済み。旧式単品購入経路の安全停止、Cart Addの不確実POST永続ロック、Page Bridge JSON parse cache、Cart Add redirect拒否・response origin検証を維持。
-- PR #335 [perf: avoid repeated HTML polling body encoding](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/335)をSquash Merge。merge commit `43c52e1653b30186173d4502afeae64ac030d76c`。HTML 200応答ごとのUTF-8 byte計測を1回に集約し、collectionのvalidator metrics objectを再利用。CPU処理・一時割当の重複を減らす変更であり、HTTP request数・wire bytesは減らさない。
-- PR #336 [perf: skip DOM parsing for unchanged strong ETag responses](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/336)をSquash Merge。merge commit `47c8964bacfa54e7b892b09c54f6f1da78488265`。同じURLで前回保存済みstrong ETagと今回の200応答ETagが完全一致し、解析済みitems cacheがある場合のみDOMParser / collectを省略。weak / missing / changed ETag、items cache欠落時は従来どおり解析。HTML本文の受信・読取、通常の検知dispatchは維持するため、HTTP request数・転送bytesは減らさない。
-- PR #337 [docs: record P2 strong ETag integration results](https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/337)をSquash Merge。merge commit / 現在main SHA `266b89979ecff934ffb1ff84ed86b455aedb199a`。handoff / roadmap / progress logの状態同期。
-- PR #335 Run #3437 / `49223631573`、PR #336 Run #3454 / `49226866305`、PR #337 Run #3459 / `49227701054` はそれぞれValidate / Chromium E2E / Package Extension success。PR #336後のmain Run #3455 / `49227203991` も3項目success、Windows Chrome for Testing Run #42 / `49227204008` success。
-- 現在main Run #3460 / `49228023633`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditはworkflow条件によりskip（成功扱いではない）。Windows E2EはPR #336のコードheadに対するRun #42 successを確認。PR #337は文書のみ。
-- main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15`: artifact ID `16723344559`、181,777 bytes、SHA-256 `f448e9de0e97d8b1ae140785b4a40dfdb58c06734421c1e2e5957bca613d1c73`。114-record virtual checkout report artifact ID `16724360240`。どちらもRun #3460由来。
-- P2の実サイト効果は未実測。ETag / 304率、strong ETag一致率、parse / collect省略回数、検知漏れの有無、PR #293の実利用効果、CPU・p50/p95・検知遅延の比較は次の許可された実監視で確認する。次回予定は2026-12-15 12:00 JST以降。許可時刻前に実サイトへ監視アクセスしない。
-- 12/12のHTML body baselineはhomepage 326応答 / 151.51 MiB、collection 327応答 / 169.16 MiB、合計320.67 MiB。これはresponse.text()後のdecoded body sizeであり、wire transfer bytesではない。Content-Length / Content-Encodingを使った実転送量と混同しない。
-- 12/14購入未完了ログの現時点の仮説: 在庫検知からCheckout到達まで約3.769秒という計測に対し、待機列が約28分観測された区間が大きな時間的ボトルネック候補。ただし、待機列通過後の在庫状態・Checkout準備完了・セッション状態との対応が未確定のため、購入未完了の確定原因とはしない。過去に観測されたcart verificationからCheckout準備完了までの約14分51秒も、queue区間との重複を切り分ける必要がある。
-- 次回実測では `validatorHeaderSent`、`responseNotModified`、Content-Length、Content-Encoding、`unchangedRepresentation`、parseMs / collectMs、商品情報変化、`changedCount`、`duplicateSuppressedCount`、CPU負荷、p50/p95、detection latencyを確認する。1秒監視、トップページ・商品一覧の両方、最新Product JSONによる購入判定を維持する。
-- 1秒監視、トップページ / 商品一覧の両監視、MutationObserver、検知dispatch、Product JSON先読み・購入判定、Variant厳格照合、Cart検証、二重POST防止を維持する。注文確定・決済は自動化しない。実注文・決済リクエストを実行しない。
-- Canonical catalog: 114 records / 103 leaf records。今回のP2変更ではカタログ・商品画像・Variant ID・A041・バックアップを変更していない。
-- 次の作業: 次回許可監視窓で実測ログを取得し、304 / 200解析省略の実利用率と検知完全性を検証。その後、PR #293の効果と総合KPIを同条件で比較する。実測前に通信量削減・速度改善・検知漏れなしを確定扱いしない。
+- main SHA: `291ff74b60f80012efbdbb29bab83a1799d06209`。拡張機能 / package versionは `0.1.15`。
+- PR #340は5xxの継続再試行を実装。PR #341はmonitor gap / page lifecycle / Long Task / 5xx recovery telemetryと、復旧時点で既に公開済みの商品を拾うmock testを追加。
+- PR #341 merge後main CI: Validate / package-extension / Chromium E2E success。Windows Chrome for Testing E2E success。Official Product JSON auditはworkflow条件によりskip（成功扱いではない）。
+- 最新mainのコード・仕様・テストをCheckout到達高速化の観点で監査。検知側はprioritySlotsから最大3候補のみを渡し、Product JSON取得は同一HandleのPromiseを共有する。全103 leaf候補を購入直前に再取得しているわけではない。
+- 現行購入ゲートは検知後Product JSON、公式商品Handle/URL・商品名・Variant ID照合、商品/Variant available=true、空Cart baseline、Cart Add uncertainty lock、Cart全体read-back（Variant ID・商品名・数量・件数）を要求する。安全条件は高速化のために削除しない。
+- 現行の最も大きな直列区間候補はCart Add後の `/cart` 画面遷移 → Content Script再起動 → `cart.js` read-back → Background照合 → Checkout遷移。Cart全体read-backは維持しつつ、同一タブ内read-backに置き換えて/cartページロードを省けるかmockで検証する。
+- `scripts/test-fast-flow.mjs` の目標は現状3,000msで、roadmapの1,000ms希望と不整合。テストを単純に1,000msへ変更せず、実際のserial/parallel境界に合わせて1 / 2 / 3商品benchmarkへ更新する。
+- 12/16の実利用ログはHTTP 500による監視停止が先に発生し、商品検知・カート処理・Checkout到達まで進んでいない。Checkout速度の新しい実測値として扱わない。
+- 既存実測の参考値: 12/13 detection→cart verified 2,052ms、Checkout request→arrival 6,897ms、cart verified→Checkout ready 891,175ms。12/14はdetection→Checkout arrival約3.769秒とqueue約28分の観測があるが、queue区間・ready区間を混同しない。
+- 次タスク: P0-A 同一タブCart read-back方式のmock実装検証、P0-B工程別/Background queue計測、P0-C 1秒目標に整合するbenchmark更新。詳細はroadmap末尾の2026-12-16項。
+- 安全境界: 実ショップへの監視アクセスはユーザーが許可した時間帯のみ。テストから実店舗Cart / Checkout / order / payment endpointへ送信しない。Checkout画面到達までに限定し、注文確定・決済は自動化しない。
+- Catalog / images / Variant IDs / A041 / review-upload backupは今回変更しない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 

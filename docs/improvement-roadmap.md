@@ -1077,3 +1077,48 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - main Run #3455 / `49227203991`: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #42 / `49227204008` success。
 - main Extension ZIP artifact `Mellojoy-Quick-Purchase-0.1.15` SHA256: `c67caec0593f4e0cfb653fd8c58d11329d80b9499c18955c7596af3addd498f6`。
 - 実サイトでのstrong ETag一致率・DOM解析短縮・検知漏れ有無は次回許可監視窓で確認する。通信量削減とは扱わない。
+
+
+## 2026-12-16 — 全体監査・Checkout到達高速化の優先順位更新
+
+### 監査対象とmain基準
+- 監査基準main: `291ff74b60f80012efbdbb29bab83a1799d06209`（PR #341反映後）。リポジトリtreeは274 blob。仕様・handoff・roadmap・performance資料・manifest・主要runtime経路・関連テストを横断確認。
+- PR #340: HTTP 5xxを監視停止条件にせず、最大30秒間隔で再試行を継続。
+- PR #341: page lifecycle / Long Task / monitor gap / 5xx recovery telemetryと、復旧時点で既に公開済みの商品を検知するmock regressionを追加。
+- PR #341 main CI: Validate / package-extension / Chromium E2E success。Windows Chrome for Testing E2E success。Official Product JSON auditはworkflow条件によりskip（成功扱いではない）。
+- 2026-12-16の実利用ログは監視段階でHTTP 500が続き、旧停止条件により商品検知から購入処理へ進めなかった。したがって同日のログはCheckout高速化の測定値ではない。
+
+### 現行購入経路の監査結果
+- 検知側はprioritySlotsから最大3候補を選択し、`startBatchPurchase` も1〜3候補を強制する。Product JSON preflightが全カタログ103候補を取得している、という懸念は該当しない。
+- 同一HandleのProduct JSON取得はMap内のPromiseを共有し、重複GETを抑制する。
+- 購入判断は検知後に開始したProduct JSON取得を必須とし、商品Handle / 商品名等 / Variant ID / 商品・選択Variantのavailable=trueを照合する。既存の先読みcacheや検知前in-flightを購入認可に流用しない。
+- カート追加前に空カートbaselineを読み取り、Cart Add POST後は不確実応答を再送せず、Cart全体のread-backでVariant ID・商品名・数量・件数を検証する。これらは安全ゲートであり、単純に削除しない。
+- Checkout progress scriptはCheckout / 注文結果routeに限定して起動し、固定300ms pollingを使わずMutationObserver / lifecycleイベントを使う。従ってトップページでCheckout observerが常時本文を走査する、という懸念は該当しない。
+- 404時のProduct JSON再試行（350ms待機）とHTML fallbackは通常成功時の経路ではなく、404時だけの遅延要因。429やその他の恒久4xxへ追加fallbackを広げない。
+- Checkout到達前の現行経路は、Cart Add後にBackgroundが `/cart` へtab navigationし、CartページのContent Scriptが `cart.js` を再取得、Backgroundが全体照合後にCheckout遷移を指示する。全体照合は維持すべきだが、照合のための完全な`/cart`ページロードは削減候補。
+
+### 優先ロードマップ（Checkout到達時間を最優先）
+1. **P0-A: 同一タブCart read-back方式の検証**
+   - Cart Add POST後、同じページ上で `cart.js` を取得してCart全体を照合し、成功時のみCheckoutへ直接遷移する案をmockで検証する。
+   - 現行の`/cart`ページ遷移・Content Script再起動・cart.js GETを、同一タブread-backへ置換できるか検討する。
+   - 既存カートbaseline、Cart Add uncertainty lock、完全なCart read-back、Variant ID・商品名・数量・件数照合、セッション/タブ照合を維持する。曖昧・応答不明・不一致は停止し、POSTを再送しない。
+   - 既存`CART_PAGE_LOADED` / `PURCHASE_RESULT`状態遷移とService Worker restartを含むmock E2Eを追加。実店舗Cart/Checkout endpointは使用しない。
+2. **P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
+   - Cart Add POST完了、read-back開始/完了、Background message受信、purchaseQueue待ち、session storage更新、navigation dispatch、Checkout response/arrivalを同一sessionで記録。
+   - 既存queueを安全に保ったまま、queue待ち時間とtask処理時間を分離する。performance log / CSVへ追加するのは必要な数値・enumだけとし、本文・個人情報・Checkout tokenを保存しない。
+3. **P0-C: 1,000ms目標に対するテスト基準の整合**
+   - `scripts/test-fast-flow.mjs` は現状3,000ms targetであり、roadmapの1,000ms希望と不整合。固定遅延の足し算だけで合格値を下げず、現行実装の実際のserial/parallel境界を反映した1 / 2 / 3商品mock benchmarkへ更新する。
+   - detection→Checkout page arrivalとCheckout arrival→UI readyを別KPIとする。外部応答・Shopify queue・access challengeは拡張側処理時間と分離し、1秒を保証値として扱わない。
+4. **P1: preflight / read-backの並列境界と不要通信を再検証**
+   - Product JSON候補取得と空Cart baselineは現状並列。最大3候補・同一Handle dedupeを維持し、同じHandleの再取得を増やさない。
+   - Product JSON 404 retry / HTML fallback、Cart Add、Cart read-backの実測を分離し、成功経路にfallbackや再取得が混入していないかmockで検証する。
+5. **P1: 監視・DOMの既存最適化効果を実測**
+   - PR #335 / #336 / #293の実利用効果（ETag / 304 / unchanged strong ETag / parse・collect / bytes / CPU / detection latency）を次の許可監視窓のログで確認する。これらは監視負荷改善であり、Checkout直前のserial navigationを直接短縮するものではない。
+6. **P1: Checkout navigation / site waitの切り分け**
+   - navigation dispatch→start→TTFB→commit→document arrivalを外部応答と拡張側待ちに分ける。Checkout到達後のqueue / access challenge / hydrationは別区間として扱い、正規の待機・確認を迂回しない。
+
+### 速度改善の評価基準・不変条件
+- 最終希望は商品検知からCheckout画面到達まで1,000ms以内。ただしProduct JSON GET / Cart baseline GET / Cart Add POST / Cart read-back GET / Shopify navigationは外部通信を含むため、現行の複数serial round-tripを含む限り、常時1秒を保証できない。まずページ遷移を一つ減らす案を検証し、同一条件のp50 / p95 / max / sample countで評価する。
+- detection→Checkout page arrivalを主KPIとし、Checkout arrival→UI ready / queue waitは別KPI。過去の891,175msはCheckout到達ではなく、Cart verified→Checkout ready区間であり、Checkout到達時間と混同しない。
+- 商品名・公式Handle/URL・登録Variant IDの厳格照合、検知後最新Product JSON、商品/Variant available=true、空Cart baseline、Cart全体read-back、二重POST防止、優先枠のみ、最大3商品、11:55〜12:10監視窓を維持する。
+- 注文確定・決済・実購入は自動化しない。実店舗のCart / Checkout endpointへのテスト通信を行わず、すべてmock / fixtureで検証する。
