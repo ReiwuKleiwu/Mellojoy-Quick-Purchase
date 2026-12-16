@@ -5,9 +5,9 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #355 / #356 post-detection Product JSON handoff・重複GET抑止 main反映）
+## 最新状態（2026-12-16 PR #355 / #356 post-detection Product JSON handoff・重複GET抑止 main反映・CI成功）
 
-- main SHA: `7dfdf661fdf853222e9aba7bc36f69b75355b432`。拡張機能 / package versionは `0.1.16`。
+- main SHA: `0515a1844c43370aa2715fb4df25b73d81aeb7e1`（handoff更新前）。拡張機能 / package versionは `0.1.16`。
 - PR #355 Squash Merge: `f9930405980734d988c0212340665ea843b3d8e9`。selected priority候補のraw detection後に専用 `cache: no-store` Product JSON GETを開始し、最大3 unique Handlesで同一Handleをdedupe。検知後に開始・完了したfresh requestだけをpurchase sessionへhandoff。
 - PR #356 Squash Merge: `7dfdf661fdf853222e9aba7bc36f69b75355b432`。同一Handleの1秒poll繰り返し観測でpending / completed / failed speculative GETを再起動しない。stale requestはhandoffで拒否し、通常purchase preflightが新しいGETを行う。aborted entryのみ再試行可能。
 - Product JSONのfirst-seen monitor snapshotや検知前in-flight requestは購入根拠にしない。requestStartedAt / fetchedAt / failedAt、既存freshness window、official origin、Handle、商品identity、exact Variant ID、available=trueを維持。
