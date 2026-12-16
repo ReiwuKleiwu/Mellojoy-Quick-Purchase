@@ -89,8 +89,14 @@ export function simulateCurrentPurchaseFlow({
     productJsonMs: timings.productJsonMs.slice(0, uniqueHandleCount).map((value, index) =>
       assertDuration(value, "productJsonMs[" + index + "]"))
   };
+  const detectionAggregationMs = assertDuration(timings.detectionAggregationMs, "detectionAggregationMs");
   const maxProductJsonMs = Math.max(...parallelInputs.productJsonMs);
-  const preflightParallelMs = Math.max(parallelInputs.cartBaselineMs, maxProductJsonMs);
+  const productJsonPrefetchOverlapMs = Math.min(detectionAggregationMs, maxProductJsonMs);
+  const productJsonPrefetchRemainingMs = Math.max(0, maxProductJsonMs - detectionAggregationMs);
+  // Product JSON starts after the first raw detection and runs during merge.
+  // Empty-Cart baseline starts after the merged decision; any remaining Product JSON
+  // work continues in parallel with that baseline request.
+  const preflightParallelMs = Math.max(parallelInputs.cartBaselineMs, productJsonPrefetchRemainingMs);
   const preflightSequentialEquivalentMs = parallelInputs.cartBaselineMs + maxProductJsonMs;
   const result = {
     ok: false,
@@ -103,12 +109,15 @@ export function simulateCurrentPurchaseFlow({
     productJsonRequestCount: uniqueHandleCount,
     productJsonCandidateCount: productCount,
     productJsonParallel: true,
+    productJsonPrefetchOverlapMs,
+    productJsonPrefetchRemainingMs,
     preflightParallelMs,
     preflightSequentialEquivalentMs,
     preflightParallelSavingsMs: preflightSequentialEquivalentMs - preflightParallelMs
   };
 
-  let elapsedMs = recordStage(stages, "detection-aggregation", timings.detectionAggregationMs);
+  let elapsedMs = recordStage(stages, "detection-aggregation-with-post-detection-product-json-prefetch", detectionAggregationMs);
+  elapsedMs = recordStage(stages, "post-merge-cart-baseline-and-remaining-product-json", preflightParallelMs);
   if (!productIdentityMatches || !variantIdentityMatches || !allVariantsAvailable) {
     return {
       ...result, elapsedMs, stoppedAt: "product-json-preflight",
@@ -119,8 +128,6 @@ export function simulateCurrentPurchaseFlow({
   if (cartBaselineEmpty !== true) {
     return { ...result, elapsedMs, stoppedAt: "cart-baseline", reason: "cart-not-empty" };
   }
-
-  elapsedMs = recordStage(stages, "parallel-cart-baseline-and-product-json", preflightParallelMs);
   elapsedMs = recordStage(stages, "cart-add-uncertainty-lock-handshake", timings.cartAddAttemptLockHandshakeMs);
   elapsedMs = recordStage(stages, "single-batch-cart-add-post", timings.cartAddPostMs);
   result.cartAddPostCount = 1;
@@ -160,11 +167,10 @@ export function simulateCurrentPurchaseFlow({
   const checkoutQueueWaitMs = assertDuration(timings.checkoutQueueWaitMs, "checkoutQueueWaitMs");
   const checkoutHydrationMs = assertDuration(timings.checkoutHydrationMs, "checkoutHydrationMs");
   const checkoutArrivalToReadyMs = checkoutQueueWaitMs + checkoutHydrationMs;
-  const networkWaitMs = NETWORK_FIELDS.reduce((sum, key) => {
-    if (key === "productJsonMs") return sum + preflightParallelMs;
-    if (key === "cartBaselineMs") return sum;
-    return sum + assertDuration(timings[key], key);
-  }, 0);
+  const networkWaitMs = preflightParallelMs +
+    assertDuration(timings.cartAddPostMs, "cartAddPostMs") +
+    assertDuration(timings.cartReadbackFetchMs, "cartReadbackFetchMs") +
+    assertDuration(timings.checkoutNavigationToArrivalMs, "checkoutNavigationToArrivalMs");
   const extensionInternalMs = INTERNAL_FIELDS.reduce((sum, key) =>
     sum + assertDuration(timings[key], key), 0);
 
