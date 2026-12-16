@@ -1650,8 +1650,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.status === "stopped") {
         await markCartAddAttemptUncertainForSession(purchaseSession, message.reason || "購入処理が停止し、カート追加結果を確定できませんでした。");
       }
-      if (message.status === "cart-added" && message.cartReadbackMode !== "same-tab") {
-        try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
+      if (message.status === "cart-added") {
+        if (message.cartReadbackMode !== "same-tab") {
+          try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
           await markCartAddAttemptUncertainForSession(purchaseSession, "カートページを開けず、POST結果をカート全体で確認できませんでした。");
           const stopped = await purchaseSessionStore.update(current => ({
@@ -1664,6 +1665,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           await notify("カート確認を停止しました", "公式カートページを開けませんでした。");
           notifyDiscordEvent("購入失敗", "カートページを開けず安全停止", "公式カートページを開けませんでした。",
             "cart-page-open-failed|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+          }
         }
       } else if (message.status === "checkout-ready") {
         await notify("チェックアウト画面を開きました", "商品・数量・配送先・支払い方法を確認し、注文確定はご自身で行ってください。");
