@@ -1223,17 +1223,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       };
       // セッション保存とタイムアウト監視の準備を並行し、直列の待ち時間をなくす。
       // webNavigationの追跡リスナーはService Worker起動時から登録済み。
-      const sessionStorageWriteStartedAt = Date.now();
       const [checkoutSessionSaved] = await Promise.all([
         purchaseSessionStore.update(() => checkoutSession, {
           inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
           expectedStatuses: ["adding-to-cart", "checking-cart"],
-          extraState: { status: "カート照合完了・チェックアウトへ移動中" }
+          extraState: { status: "カート照合完了・チェックアウトへ移動中" },
+          measureStorageWrite: true
         }),
         chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
       ]);
-      const sessionStorageWriteCompletedAt = Date.now();
-      const sessionStorageWriteMs = checkoutTimingUtils.elapsedMs(sessionStorageWriteStartedAt, sessionStorageWriteCompletedAt);
+      const sessionStorageWriteStartedAt = checkoutSessionSaved.storageWriteStartedAt ?? null;
+      const sessionStorageWriteCompletedAt = checkoutSessionSaved.storageWriteCompletedAt ?? null;
+      const sessionStorageWriteMs = checkoutSessionSaved.storageWriteMs ?? null;
       if (!checkoutSessionSaved.ok) return;
       await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
       const checkoutNavigationDispatchStartedAt = Date.now();
