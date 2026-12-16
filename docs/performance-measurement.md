@@ -454,3 +454,14 @@ Safety regression cases stop before Cart Add for product identity mismatch, regi
 The model includes the Background `PURCHASE_RESULT` acceptance / session-update handshake between Cart Add completion and the same-tab Cart read-back. Its aggregate duration is represented by `cartReadbackStartDelayMs`; it is not split into unmeasured sub-phases. The subsequent `CART_PAGE_LOADED` message delivery and serial Background purchase queue wait are modeled separately.
 
 The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..uniqueHandles]))`, because the empty-Cart baseline and Product JSON requests for unique Handles start concurrently. Multiple selected variants sharing one Handle reuse one Product JSON request, matching the runtime Promise map. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
+
+## P1 — Post-detection Product JSON overlap
+
+- `productJsonPrefetchHitCount`: completed post-detection Product JSON GET reused after the merged decision.
+- `productJsonInFlightHandoffCount`: post-detection Product JSON GET still in flight at `START_BATCH_PURCHASE` and handed to the active purchase session.
+- `productJsonPrefetchOverlapMs`: maximum portion of the Product JSON GET overlapped with detection merge / Background decision.
+- `productJsonPrefetchRemainingMs`: maximum Product JSON wait remaining after the merged decision arrived.
+- First-seen monitor snapshots are a separate data path and are never used as the purchase stock gate. A selected priority candidate may start a new `cache: no-store` Product JSON GET only after raw DOM detection; the merged candidate's `firstDetectedAt` is the lower bound for request start and response time.
+- Only selected priority candidates are eligible, deduplicated by Handle and capped at three. A completed, in-flight or failed post-detection GET is handed off only if `requestStartedAt >= inventoryDetectedAt`, `fetchedAt` / `failedAt >= inventoryDetectedAt`, and the existing freshness window is satisfied. Pre-detection, stale, aborted or unrelated requests are not reused.
+- Empty-Cart baseline still starts after the merged decision and runs in parallel with any remaining Product JSON wait. The strict Product JSON availability / registered Variant ID / product identity gate, empty-Cart check, uncertainty lock, one Cart Add POST and full same-tab Cart read-back remain mandatory.
+- These overlap metrics are included in performance CSV export. They measure extension scheduling and request overlap, not Shopify TTFB or live-store latency.
