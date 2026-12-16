@@ -395,6 +395,40 @@ try {
   }
   assert.ok(purchaseFlowMetric, "The successful offline purchase must persist its critical purchase-flow timing metric");
   const flowMetrics = purchaseFlowMetric.metrics;
+  let phaseTimingMetric = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const metricState = await popup.evaluate(() =>
+      new Promise(resolve => chrome.storage.local.get("criticalPerformanceMetrics", resolve))
+    );
+    phaseTimingMetric = [...(metricState.criticalPerformanceMetrics || [])].reverse().find(entry =>
+      entry?.metrics?.source === "purchase-flow" &&
+      entry.metrics.phase === "cart-readback-to-checkout-dispatch" &&
+      Number(entry.metrics.purchaseSessionStartedAt) === Number(successfulCheckoutState.purchaseSession.startedAt)
+    ) || null;
+    if (phaseTimingMetric) break;
+    await page.waitForTimeout(50);
+  }
+  assert.ok(phaseTimingMetric, "Same-tab Cart read-back and Checkout dispatch phase timings must be persisted");
+  const phase = phaseTimingMetric.metrics;
+  for (const field of [
+    "backgroundMessageReceivedAt", "purchaseQueueEnteredAt", "purchaseQueueStartedAt",
+    "purchaseQueueWaitMs", "cartReadbackStartedAt", "cartReadbackFetchStartedAt",
+    "cartReadbackFetchCompletedAt", "cartReadbackCompletedAt", "backgroundMessageSentAt",
+    "backgroundMessageLatencyMs", "cartReadbackFetchMs", "cartReadbackStartDelayMs",
+    "cartValidationStartedAt", "cartValidationCompletedAt", "cartValidationMs",
+    "sessionStorageReadStartedAt", "sessionStorageReadCompletedAt", "sessionStorageReadMs",
+    "sessionStorageWriteStartedAt", "sessionStorageWriteCompletedAt", "sessionStorageWriteMs",
+    "checkoutNavigationDispatchStartedAt", "checkoutNavigationDispatchCompletedAt",
+    "checkoutNavigationDispatchMs"
+  ]) {
+    assert.ok(Number.isFinite(phase[field]) && phase[field] >= 0,
+      "P0-B phase timing must be finite and non-negative: " + field);
+  }
+  assert.equal(phase.cartReadbackMode, "same-tab");
+  assert.ok(phase.purchaseQueueStartedAt >= phase.purchaseQueueEnteredAt,
+    "Queue wait timestamps must be ordered");
+  assert.ok(phase.checkoutNavigationDispatchCompletedAt >= phase.checkoutNavigationDispatchStartedAt,
+    "Checkout dispatch timestamps must be ordered");
   assert.ok(Number(purchaseFlowMetric.at) >= detectionObservedAt,
     "The persisted purchase-flow metric must be recorded after the fixture detection session starts");
   assert.ok(Number.isFinite(flowMetrics.detectionToJsonStartMs) && flowMetrics.detectionToJsonStartMs >= 0,
@@ -444,7 +478,12 @@ try {
     detectionToCheckoutArrivalMs,
     cartVerifiedToCheckoutReadyMs: checkoutTiming.cartVerifiedToCheckoutReadyMs,
     checkoutRequestToReadyMs: checkoutTiming.checkoutRequestToReadyMs,
-    queueWaitMs: checkoutTiming.queueWaitMs
+    queueWaitMs: checkoutTiming.queueWaitMs,
+    sameTabCartReadbackFetchMs: phase.cartReadbackFetchMs,
+    backgroundQueueWaitMs: phase.purchaseQueueWaitMs,
+    cartValidationMs: phase.cartValidationMs,
+    sessionStorageWriteMs: phase.sessionStorageWriteMs,
+    checkoutNavigationDispatchMs: phase.checkoutNavigationDispatchMs
   }, null, 2));
   await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("順番待ち"));
   checkoutQueueScenario = "normal";
