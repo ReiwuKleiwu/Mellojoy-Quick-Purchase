@@ -89,6 +89,13 @@
       !["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status);
   }
   function invalidateMonitorRequests(options = {}) {
+    const preservedPostDetection = options.preservePostDetectionProductJsonByHandle instanceof Map
+      ? options.preservePostDetectionProductJsonByHandle : null;
+    for (const [handle, entry] of postDetectionProductJsonByHandle) {
+      if (preservedPostDetection?.get(handle) === entry) continue;
+      entry.controller?.abort();
+      postDetectionProductJsonByHandle.delete(handle);
+    }
     const previousGeneration = monitorRequestGate.getGeneration();
     const preserveRequests = [];
     if (options.preserveInFlightProductJsonHandles instanceof Set && options.purchaseSession) {
