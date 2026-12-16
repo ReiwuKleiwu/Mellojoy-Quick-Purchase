@@ -519,15 +519,29 @@
         const currentObservation = observedSelected.find(item =>
           String(item?.code || "").trim().toUpperCase() === String(entry.code || "").trim().toUpperCase()
         );
-        if (currentObservation && !(currentObservation.state === "available" && currentObservation.available === true)) {
-          if (entry.state === "pending") entry.request?.controller.abort();
-          detectionProductJsonPrefetchByHandle.delete(handle);
+        if (currentObservation) {
+          const currentHandle = parseOfficialProductHandle(currentObservation.url, "https://www.mellojoyjapan.com");
+          if (!(currentObservation.state === "available" && currentObservation.available === true) ||
+              (currentHandle && currentHandle !== handle)) {
+            if (entry.state === "pending") entry.request?.controller.abort();
+            detectionProductJsonPrefetchByHandle.delete(handle);
+          }
         }
       }
       const tasks = globalThis.MellojoyDetectionProductJsonPrefetchUtils.selectPostDetectionPrefetchTasks(
         items, monitorControl.getState().prioritySlots || [], observedAt, parseOfficialProductHandle
       );
       for (const task of tasks) queuePostDetectionProductJson(task.item, task.detectedAt, task.priorityRank);
+      const enrichedItems = (Array.isArray(items) ? items : []).map(item => {
+        const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
+        const entry = handle ? detectionProductJsonPrefetchByHandle.get(handle) : null;
+        return entry && entry.code === String(item?.code || "") &&
+          item?.state === "available" && item?.available === true
+          ? { ...item, inventoryDetectedAt: entry.detectedAt }
+          : item;
+      });
+      detectionDispatchController.dispatch(enrichedItems, { ...metrics, observedAt }, force);
+      return;
     }
     detectionDispatchController.dispatch(items, { ...metrics, observedAt }, force);
   }
