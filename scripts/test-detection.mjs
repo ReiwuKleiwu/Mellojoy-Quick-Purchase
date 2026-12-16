@@ -333,6 +333,20 @@ assert.deepEqual(Array.from(unmatchedAudit.diagnostics.selectedPriorityCodes), [
 assert.deepEqual(Array.from(unmatchedAudit.diagnostics.detectedProductCodes), ["Z087"],
   "診断情報に検知した未選択商品コードを残す");
 
+const detectionPrefetchTimestamp = decisionAuditContext.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
+  candidates: [{ code: "A041", name: "オー！ドーナツ", variantId: 50556280537328 }],
+  prioritySlots: [{ groupCode: "A041", variantCode: "A041" }],
+  items: [{
+    code: "A041", name: "Mellojoy - オー！ドーナツ",
+    url: "https://www.mellojoyjapan.com/products/a041", state: "available",
+    inventoryDetectedAt: 1000, detectedAt: 1650, isProductPage: false
+  }],
+  now: () => 2000
+});
+assert.equal(detectionPrefetchTimestamp.kind, "batch-start");
+assert.equal(detectionPrefetchTimestamp.batchCandidates[0].inventoryDetectedAt, 1000,
+  "dispatch settle後も、先行Product JSONの開始基準となる最初の在庫検知時刻を維持する");
+
 const keywordOnlyDiscovery = await detect({
   candidates: variants,
   prioritySlots: [],
