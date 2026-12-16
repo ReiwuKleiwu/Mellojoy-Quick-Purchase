@@ -151,8 +151,8 @@
     const detectedAtValue = Number(detectedAt);
     if (!handle || !Number.isFinite(detectedAtValue) || detectedAtValue <= 0) return;
     const existing = detectionProductJsonPrefetchByHandle.get(handle);
-    if (existing && existing.code === String(item?.code || "") &&
-        ["pending", "completed"].includes(existing.state)) return;
+    if (existing && ["pending", "completed"].includes(existing.state) &&
+        (existing.code === String(item?.code || "") || Number(existing.startedAt) >= detectedAtValue)) return;
     const olderSnapshotRequest = inFlightProductJsonByHandle.get(handle);
     if (olderSnapshotRequest?.state === "pending") olderSnapshotRequest.request?.controller.abort();
     for (let index = snapshotCaptureQueue.length - 1; index >= 0; index -= 1) {
