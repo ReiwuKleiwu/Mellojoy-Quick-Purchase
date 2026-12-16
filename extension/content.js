@@ -794,6 +794,7 @@
       const addTimeout = setTimeout(() => addController.abort(), 5000);
       addAttempted = true;
       const cartAddStartedAt = performance.now();
+      const cartAddRequestStartedAt = Date.now();
       try {
         const response = await fetch(shopifyAjaxPath("cart/add.js"), {
           method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
@@ -839,6 +840,8 @@
       } finally {
         clearTimeout(addTimeout);
         phaseMetrics.cartAddRequestMs = performance.now() - cartAddStartedAt;
+        phaseMetrics.cartAddRequestStartedAt = cartAddRequestStartedAt;
+        phaseMetrics.cartAddRequestCompletedAt = Date.now();
       }
 
       // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
