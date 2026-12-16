@@ -11,6 +11,8 @@
     "test:batch": "node scripts/test-batch-purchase.mjs",
     "test:batch-cancel": "node scripts/test-batch-manual-cancel.mjs",
     "test:e2e": "node scripts/test-chromium-e2e.mjs",
+    "test:fast-flow": "node scripts/test-fast-flow.mjs",
+    "benchmark:batch-flow": "node scripts/benchmark-batch-flow.mjs",
     "check:syntax": "node scripts/check-js-syntax.mjs",
     "test:manifest": "node scripts/test-manifest-dependencies.mjs",
     "test:popup-state": "node scripts/test-popup-state-utils.mjs",
