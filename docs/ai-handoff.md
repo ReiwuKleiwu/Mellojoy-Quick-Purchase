@@ -5,15 +5,17 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #345 P0-B CI確認中）
+## 最新状態（2026-12-16 PR #345 P0-B main反映・CI成功）
 
-- main SHA: `af59c7fadaa218288d5d177221a79a19565c1809`。拡張機能 / package versionは `0.1.15`。
-- PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期はmain反映済み。
-- PR #343 (#343)でBatch購入の中間`/cart` document loadとContent Script再起動を省略。同一タブの`cart.js` read-back、空Cart baseline、全Cart照合、Variant ID / 商品名 / 数量 / 件数、uncertainty lock、二重POST防止を維持。PR / main / Windows CIはValidate・Chromium E2E・Package成功、Official Product JSON auditは条件skip。
-- **PR #345 P0-B工程別計測を実装中**: `cartReadbackStartedAt` / fetch start/end / payload completion / message send、Background receive、purchaseQueue entered/started/wait、Storage read/write、Cart validation、Checkout dispatch start/completeを記録。Performance JSON/CSVへ数値と固定enumのみを出力し、本文・個人情報・Checkout token/URL・フォーム値は記録しない。metrics保存は非同期でCheckout dispatchを待たせない。
-- PR #345 CI Run #3571 / `49724183599`はValidate / Chromium E2E / Package Extension実行中（最新確認時）。Official Product JSON auditは条件skip。CI成功前にmergeしない。
-- P0-BのオフラインChromium E2Eでは各phase timestampの順序、durationの非負、same-tab mode、CSV列をassertする。実サイトの時間短縮はまだ測定していない。
-- 次のP0-Cは`scripts/test-fast-flow.mjs`を1 / 2 / 3商品別・実際のserial/parallel境界へ更新する。現状3,000ms targetを数値だけ1,000msへ下げない。
+- main SHA: `a00a9b275ce794b831d4b75059640c5216fc16d7`。拡張機能 / package versionは `0.1.15`。
+- PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期、PR #345 P0-B工程別計測はmain反映済み。
+- PR #343: Batch購入の中間`/cart` document loadとContent Script再起動を省略。同一タブの`cart.js` read-back、空Cart baseline、全Cart照合、Variant ID / 商品名 / 数量 / 件数、uncertainty lock、二重POST防止を維持。
+- PR #345: Cart Add POST開始/完了/所要時間、same-tab Cart read-back開始/fetch開始・完了/JSON payload完了/message送信、Background受信、purchaseQueue enqueue/start/wait、Storage read、Cart validation、実際のChrome Storage.set()開始/完了/所要時間、Checkout dispatch start/completeを追加。Performance CSVへ出力。
+- Storage write計測は`purchaseSessionStore.update(..., {measureStorageWrite:true})`のopt-in。通常のsession更新に余計な計測を追加しない。Performance metric保存は非同期でCheckout dispatchをブロックしない。
+- PR #345 CI Run #3604 / `49725004954`: Validate / Chromium E2E / Package Extension success。main Run #3606 / `49725239078`: 同3項目success。Windows Chrome for Testing Run #52 / `49725239052`: success。Official Product JSON auditは条件skip。
+- Mock E2E単一fixture: detection→Checkout arrival 72ms、Cart read-back fetch 3ms、Background queue wait 0ms、Cart validation 0ms、Storage.set 3ms、Checkout dispatch 1ms。A035 404→HTML fallback fixture 617ms。実サイト速度ではなく、Shopify外部通信・実待機列を含まない。
+- 114-record offline Playwright checkout verification: PASS。注文送信試行0、決済要求0。これはロジック/fixture検証であり、実サイト通信なし。
+- P0-A / P0-B完了。次の最優先は**P0-C**: `scripts/test-fast-flow.mjs`を1 / 2 / 3商品別・実際のserial/parallel境界に更新。既存3,000ms targetを数値だけ1,000msへ下げない。
 - 1,000msはdetection→Checkout page arrivalの挑戦目標であり、外部Product JSON / Cart / Shopify Checkout応答を含め常時保証しない。Checkout arrival→UI ready / queue waitは別KPI。
 - 厳格購入ゲートは維持: 検知後最新Product JSON、公式Handle / 商品名 / 登録Variant ID、商品・選択Variant available=true、空Cart baseline、Cart全体read-back、二重POST防止、優先枠のみ最大3候補。注文確定・決済は自動化しない。
 - 実サイト監視アクセスはユーザーが明示許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。
