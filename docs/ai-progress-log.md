@@ -1995,3 +1995,17 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - The current `batch-purchase-preflight-utils.js` starts fresh Product JSON GETs only after the detection dispatcher has flushed the merged snapshot. Product JSON requests for unique Handles and the empty-Cart baseline then run in parallel.
 - The detection aggregator already exposes immediate / 650ms / 1,500ms branches. The next safe optimization is not to reuse first-seen cache; it is to start a distinct read-only Product JSON request only after a priority candidate's raw DOM detection timestamp, then hand off only that post-detection request after the final merged decision. The purchase gate must verify requestStartedAt >= firstDetectedAt, fetchedAt >= firstDetectedAt and the existing freshness window.
 - Do not change merge windows, reuse pre-detection in-flight requests, or weaken latest Product JSON / exact Variant ID / available=true / empty Cart / full Cart read-back checks without dedicated mock tests.
+
+
+## 2026-12-16 — P1 detection settle中のpost-detection Product JSON overlap（PR #351候補）
+
+### 実装
+- detection-product-json-prefetch-utils.jsを追加。最大3つのpriority slotに完全一致し、公式商品URL・state=available・available=trueを満たす商品だけをprefetch対象に選ぶ。同一Handleは1 taskへdedupe。
+- Content ScriptはDOM / page-state / collection snapshotで検知した直後にGETを開始し、650ms detection settle中に通信を重ねる。unknown / sold-out / 未選択 / 公式外 / product page itemは対象外。
+- 初回の在庫検知時刻をitem.inventoryDetectedAtとして保持。後続scanでsettle snapshot timestampが更新されても在庫検知時刻は後ろへずらさず、Background candidateへ伝播する。
+- 最終merge後にBackgroundが同じ優先候補として採用した場合だけ、同一Handle・sessionId・sessionStartedAtへhandoff。monitorRequestGateのgeneration invalidationでは対象pending requestだけpreserve。通常monitor cache・検知前in-flightは購入判断へ流用しない。
+- Batch preflightは専用post-detection mapだけを再利用し、startedAt/fetchedAt >= inventoryDetectedAtを再確認。pending時はawaitしてから従来のidentity/Variant/available gateを実施。cache:no-store、official origin・Handle照合。
+- Product JSON失敗は既存preflightの診断・404/HTML fallback・恒久4xx停止ルールへ引き継ぐ。空Cart baselineは従来どおり同時開始し、失敗時はprefetchをabort。Snapshot保存はfire-and-forget、追加GETなし。
+- Cart Add uncertainty lock、POST一回、Cart全体read-back、Checkout前一致検証、注文/決済非自動化は変更なし。
+- Offline tests: scripts/test-detection-product-json-prefetch.mjs / scripts/test-detection.mjs / scripts/test-batch-purchase.mjs。PR CI未実行。実サイト通信・Cart・Checkout・注文・決済なし。
+- 実サイトの追加GET負荷と短縮効果は未測定。次回はユーザー許可監視窓でのみProduct JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを比較する。
