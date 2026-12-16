@@ -1997,7 +1997,7 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Do not change merge windows, reuse pre-detection in-flight requests, or weaken latest Product JSON / exact Variant ID / available=true / empty Cart / full Cart read-back checks without dedicated mock tests.
 
 
-## 2026-12-16 — P1 detection settle中のpost-detection Product JSON overlap（PR #351候補）
+## 2026-12-16 — P1 detection settle中のpost-detection Product JSON overlap（PR #352）
 
 ### 実装
 - detection-product-json-prefetch-utils.jsを追加。最大3つのpriority slotに完全一致し、公式商品URL・state=available・available=trueを満たす商品だけをprefetch対象に選ぶ。同一Handleは1 taskへdedupe。
@@ -2007,5 +2007,5 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Batch preflightは専用post-detection mapだけを再利用し、startedAt/fetchedAt >= inventoryDetectedAtを再確認。pending時はawaitしてから従来のidentity/Variant/available gateを実施。cache:no-store、official origin・Handle照合。
 - Product JSON失敗は既存preflightの診断・404/HTML fallback・恒久4xx停止ルールへ引き継ぐ。空Cart baselineは従来どおり同時開始し、失敗時はprefetchをabort。Snapshot保存はfire-and-forget、追加GETなし。
 - Cart Add uncertainty lock、POST一回、Cart全体read-back、Checkout前一致検証、注文/決済非自動化は変更なし。
-- Offline tests: scripts/test-detection-product-json-prefetch.mjs / scripts/test-detection.mjs / scripts/test-batch-purchase.mjs。PR CI未実行。実サイト通信・Cart・Checkout・注文・決済なし。
-- 実サイトの追加GET負荷と短縮効果は未測定。次回はユーザー許可監視窓でのみProduct JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを比較する。
+- Offline tests: scripts/test-detection-product-json-prefetch.mjs / scripts/test-detection.mjs / scripts/test-batch-purchase.mjs / scripts/test-product-json-overlap.mjs / scripts/test-product-json-prefetch-cache.mjs / scripts/test-batch-communication.mjs / scripts/benchmark-detection-to-json.mjs。PR Run #3803 / 49733429367でValidate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。実サイト通信・Cart・Checkout・注文・決済なし。
+- 実サイトの追加GET負荷と短縮効果は未測定。PR #352はCI成功・未merge。次回はユーザー許可監視窓でのみProduct JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを比較する。
