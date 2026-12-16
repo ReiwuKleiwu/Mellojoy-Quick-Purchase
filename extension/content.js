@@ -439,7 +439,10 @@
     );
     for (const target of targets) {
       const existing = postDetectionProductJsonByHandle.get(target.handle);
-      if (existing && !existing.controller?.signal?.aborted &&
+      const ageSinceInitialDetection = Number(observedAt) - Number(existing?.detectedAt || 0);
+      const sameDetectionWindow = !Number.isFinite(ageSinceInitialDetection) ||
+        ageSinceInitialDetection < 0 || ageSinceInitialDetection <= 2600;
+      if (existing && !existing.controller?.signal?.aborted && sameDetectionWindow &&
           Date.now() - Number(existing.requestStartedAt || 0) <= INVENTORY_FRESHNESS_WINDOW_MS) continue;
 
       // A first-seen snapshot is not a purchase gate. Cancel any older monitor
