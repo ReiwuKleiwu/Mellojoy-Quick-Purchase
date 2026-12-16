@@ -38,6 +38,8 @@ assert.equal(handoff.canHandoff(pending, 900, 1200, 5000), true,
   "post-detection in-flight request can be handed off");
 assert.equal(handoff.canHandoff(pending, 1100, 1200, 5000), false,
   "request started before detection cannot be handed off");
+assert.equal(handoff.canHandoff(pending, 900, 7000, 5000), false,
+  "stale in-flight request cannot be handed off");
 assert.equal(handoff.canHandoff({
   ...pending, controller: { signal: { aborted: true } }
 }, 900, 1200, 5000), false, "aborted request cannot be handed off");
