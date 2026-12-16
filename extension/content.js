@@ -20,6 +20,31 @@
     online: typeof navigator !== "undefined" ? navigator.onLine : null,
     extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
   });
+  const monitorLifecycleContext = () => ({
+    ...monitorDiagnosticContext(),
+    hasFocus: typeof document.hasFocus === "function" ? document.hasFocus() : null
+  });
+  const recordMonitorLifecycle = event => monitorLoopDiagnostics.recordEvent(
+    event.type, monitorLifecycleContext(),
+    typeof event.persisted === "boolean" ? { persisted: event.persisted } : {}
+  );
+  document.addEventListener("visibilitychange", recordMonitorLifecycle, false);
+  for (const eventName of ["pagehide", "pageshow", "freeze", "resume", "online", "offline"]) {
+    window.addEventListener(eventName, recordMonitorLifecycle, false);
+  }
+  // Long Task API is observational only; it never delays polling or changes ownership.
+  try {
+    if (typeof PerformanceObserver === "function" &&
+        Array.isArray(PerformanceObserver.supportedEntryTypes) &&
+        PerformanceObserver.supportedEntryTypes.includes("longtask")) {
+      const monitorLongTaskObserver = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          monitorLoopDiagnostics.recordLongTask(entry.duration, entry.startTime, monitorLifecycleContext());
+        }
+      });
+      monitorLongTaskObserver.observe({ type: "longtask", buffered: true });
+    }
+  } catch {}
   let checkoutNavigationRequestHandledAt = 0;
   let cachedCheckoutButton = null;
   let checkoutButtonPreArmedAt = 0;
