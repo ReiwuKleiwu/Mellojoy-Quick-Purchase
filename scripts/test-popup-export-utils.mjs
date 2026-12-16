@@ -17,6 +17,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     gapMs: 20017, expectedIntervalMs: 1000, delayBeyondIntervalMs: 19017, lastTickAt: 1000,
     sinceLastTickMs: 20017, isOwner: true, previousOwner: false, visibilityState: "visible", online: true,
     hasFocus: true, persisted: false, longTaskDurationMs: 1250, longTaskStartTime: 20,
+    outageStartedAt: 5000, recoveredAt: 10500, recoveryDurationMs: 5500, failedAttempts: 2, recoveredStatus: 200,
     purchaseSessionStartedAt: 1000, extensionVersion: "0.1.11", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
     stage: "queue-waiting", queueMeasurementStatus: "complete", queueTimingClock: "performance.now",
     queueEnteredAt: 1600, queueReleasedAt: 1700, checkoutReadyAt: 1800,
@@ -60,7 +61,8 @@ assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
 assert.ok(performanceRows[0].includes("gapMs") && performanceRows[0].includes("expectedIntervalMs") &&
   performanceRows[0].includes("delayBeyondIntervalMs") && performanceRows[0].includes("lastTickAt") &&
   performanceRows[0].includes("visibilityState") && performanceRows[0].includes("online") &&
-  performanceRows[0].includes("hasFocus") && performanceRows[0].includes("longTaskDurationMs"),
+  performanceRows[0].includes("hasFocus") && performanceRows[0].includes("longTaskDurationMs") &&
+  performanceRows[0].includes("recoveryDurationMs") && performanceRows[0].includes("failedAttempts"),
   "監視ループの遅延・ページ状態・Long TaskをCSVへ出力する");
 assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
   performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
@@ -181,6 +183,9 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("delayBeyondIntervalMs")], "
 assert.equal(checkoutValues[checkoutColumns.indexOf("visibilityState")], "visible");
 assert.equal(checkoutValues[checkoutColumns.indexOf("online")], "true");
 assert.equal(checkoutValues[checkoutColumns.indexOf("longTaskDurationMs")], "1250");
+assert.equal(checkoutValues[checkoutColumns.indexOf("recoveryDurationMs")], "5500");
+assert.equal(checkoutValues[checkoutColumns.indexOf("failedAttempts")], "2");
+assert.equal(checkoutValues[checkoutColumns.indexOf("recoveredStatus")], "200");
 assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
 assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
 assert.equal(checkoutValues[checkoutColumns.indexOf("cartAddToCartVerifiedMs")], "200");
