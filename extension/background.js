@@ -683,7 +683,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     const batchCandidates = decision.batchCandidates;
     const uniqueMatches = decision.matches;
     const candidateMatchingMs = decision.candidateMatchingMs;
-    const detectionObservedAt = Math.min(...uniqueMatches.map(match => Number(match.page.detectedAt) || Date.now()));
+    const detectionObservedAt = Math.min(...uniqueMatches.map(match => Number(match.page.inventoryDetectedAt) || Number(match.page.detectedAt) || Date.now()));
     const candidateMatchedAt = Date.now();
     const startedAt = candidateMatchedAt;
     const session = {
