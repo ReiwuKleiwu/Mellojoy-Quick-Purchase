@@ -1528,7 +1528,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const task = purchaseQueue.enqueue(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) {
-        return { ok: false, reason: "purchase-session-not-applicable" };
+        return { ok: true, cartReadbackAllowed: false, reason: "purchase-session-not-applicable" };
+      }
+      if (message.status === "cart-added" && message.cartReadbackMode === "same-tab") {
+        const senderPageUrl = String(sender.url || sender.tab?.url || "");
+        if (!/^https:\/\/www\.mellojoyjapan\.com\/(?:[?#]|$)/.test(senderPageUrl)) {
+          return { ok: true, cartReadbackAllowed: false, reason: "same-tab-readback-requires-official-homepage" };
+        }
       }
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       let cartAddCompletedAt = null;
