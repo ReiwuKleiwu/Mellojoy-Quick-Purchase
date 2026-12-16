@@ -411,6 +411,7 @@ try {
   assert.ok(phaseTimingMetric, "Same-tab Cart read-back and Checkout dispatch phase timings must be persisted");
   const phase = phaseTimingMetric.metrics;
   for (const field of [
+    "cartAddRequestStartedAt", "cartAddRequestCompletedAt", "cartAddRequestMs",
     "backgroundMessageReceivedAt", "purchaseQueueEnteredAt", "purchaseQueueStartedAt",
     "purchaseQueueWaitMs", "cartReadbackStartedAt", "cartReadbackFetchStartedAt",
     "cartReadbackFetchCompletedAt", "cartReadbackCompletedAt", "backgroundMessageSentAt",
@@ -425,6 +426,10 @@ try {
       "P0-B phase timing must be finite and non-negative: " + field);
   }
   assert.equal(phase.cartReadbackMode, "same-tab");
+  assert.ok(phase.cartAddRequestCompletedAt >= phase.cartAddRequestStartedAt,
+    "Actual Cart Add POST response completion must precede same-tab read-back");
+  assert.ok(phase.cartReadbackStartedAt >= phase.cartAddRequestCompletedAt,
+    "Same-tab Cart read-back must start only after Cart Add POST completes");
   assert.ok(phase.purchaseQueueStartedAt >= phase.purchaseQueueEnteredAt,
     "Queue wait timestamps must be ordered");
   assert.ok(phase.checkoutNavigationDispatchCompletedAt >= phase.checkoutNavigationDispatchStartedAt,
