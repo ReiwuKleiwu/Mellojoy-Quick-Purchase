@@ -28,6 +28,23 @@ assert.deepEqual(Array.from(targets, item => item.handle), ["butter", "matcha", 
 assert.equal(handoff.isPriorityItem({ code: "Z072" }, slots), true);
 assert.equal(handoff.isPriorityItem({ code: "Z099" }, slots), false);
 
+assert.equal(handoff.shouldStartPostDetectionPreflight(null), true,
+  "the first raw detection starts one post-detection Product JSON request");
+assert.equal(handoff.shouldStartPostDetectionPreflight({
+  state: "pending", requestStartedAt: 1000, controller: { signal: { aborted: false } }
+}), false, "repeated 1-second observations reuse the same pending request");
+assert.equal(handoff.shouldStartPostDetectionPreflight({
+  state: "completed", requestStartedAt: 1000, controller: { signal: { aborted: false } },
+  result: { ok: true, fetchedAt: 1200 }
+}), false, "repeated observations do not restart even a completed speculative request");
+assert.equal(handoff.shouldStartPostDetectionPreflight({
+  state: "failed", requestStartedAt: 1000, controller: { signal: { aborted: false } },
+  result: { ok: false, failedAt: 1200 }
+}), false, "a failed speculative request is handed to the existing fallback path without retry storms");
+assert.equal(handoff.shouldStartPostDetectionPreflight({
+  state: "pending", requestStartedAt: 1000, controller: { signal: { aborted: true } }
+}), true, "an aborted request may be restarted for a later detection");
+
 const pending = {
   purchasePreflight: true,
   state: "pending",
