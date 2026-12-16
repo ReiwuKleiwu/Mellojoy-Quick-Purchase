@@ -71,6 +71,9 @@
   // 通常監視中の先読みは継続するが、購入判断では必ず検知後の再取得を行う。
   const recentProductJsonByHandle = new Map();
   const inFlightProductJsonByHandle = new Map();
+  // This map contains only fresh Product JSON requests started after a raw
+  // selected-candidate detection. It is separate from first-seen monitor snapshots.
+  const postDetectionProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
   const pollingRecoveryTracker = globalThis.MellojoyPollingStateUtils.createRecoveryTracker({
