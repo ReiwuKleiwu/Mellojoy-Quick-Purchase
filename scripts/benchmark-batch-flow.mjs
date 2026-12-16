@@ -30,7 +30,7 @@ for (const productCount of [1, 2, 3]) {
   const ready = results.map(result => result.checkoutArrivalToReadyMs);
   const hits = results.filter(result => result.withinArrivalTarget).length;
   console.log(
-    productCount + " | " + results.length + " | " + format(arrivals) + " | " + format(network) + " | "
+    productCount + " | " + results.length + " | " + format(arrivals) + " | " + format(network) + " | " +
     format(internal) + " | " + format(ready) + " | " + hits + "/" + results.length
   );
 
