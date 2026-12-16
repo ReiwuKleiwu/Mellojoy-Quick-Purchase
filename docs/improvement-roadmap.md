@@ -27,7 +27,7 @@
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 main反映・CI成功／実サイト効果測定待ち | 許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
+| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・PR CI成功／post-merge main・Windows CI確認中／実サイト効果測定待ち | 許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
 | P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
@@ -106,7 +106,7 @@
 - ETag / Last-Modifiedの実サポート・304率・Content-Length / Content-Encodingは、PR #291後の次回実機ログで初めて評価する。実測前に通信削減効果を断定しない。
 - 今回のオフライン変更では1秒poll、homepage / collection両方の取得、MutationObserver、検知dispatch、Product JSON・購入処理を変更しない。
 
-### P0 — 在庫検知時の最新Product JSON確認（PR作業中）
+### P0 — 在庫検知時の最新Product JSON確認（PR #355 / #356 main反映・CI確認中）
 
 - 通常監視中のProduct JSON先読みは継続する。
 - 在庫ありを検知した希望商品だけを一括購入候補にし、購入開始時に先読みcache・検知前in-flight通信を無効化する。
@@ -115,6 +115,9 @@
 - 複数候補は最新取得・照合を並列実行し、available=trueの確認済み商品をまとめてカートへ追加する。最新取得で売り切れと確認できた候補だけ除外し、通信失敗・在庫不明・識別不一致があれば一括追加を停止する。
 - カート全体のVariant ID・商品名・数量をread-back検証してからCheckoutへ進む。注文確定・決済は自動化しない。
 - Validate / Chromium E2Eと実機ログで、候補選別・再取得開始時刻・重複GET抑止・一括カート照合を確認する。
+- **PR #355 main反映:** 選択済みpriority候補のraw detection後に専用の `cache: no-store` Product JSON GETを開始し、最大3 unique Handlesへ制限。同一Handleは共有し、request start / response timestampと既存freshness windowを満たす場合だけ最終購入sessionへhandoff。first-seen monitor snapshotは購入根拠にしない。
+- **PR #356 main反映:** 1秒HTML / DOM pollingで同一Handleが繰り返し観測されても、pending / completed / failedの先行GETを再起動しない。最終merge時に古い場合はhandoffを拒否し、通常の購入preflightで新しいGETを行う。再取得ループを避けつつ最新在庫ゲートを維持。
+- PR #355 / #356のValidate・Chromium E2E・Package Extensionは成功。PR #356で拡張機能versionを0.1.16へ更新。main post-merge CI / Windows E2Eの完了を確認してから配布扱いにする。
 
 ### 優先順位の判断基準
 
