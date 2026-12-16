@@ -6,7 +6,8 @@ const NETWORK_FIELDS = [
   "cartReadbackFetchMs", "checkoutNavigationToArrivalMs"
 ];
 const INTERNAL_FIELDS = [
-  "detectionAggregationMs", "cartReadbackStartDelayMs", "backgroundMessageLatencyMs", "purchaseQueueWaitMs",
+  "detectionAggregationMs", "cartAddAttemptLockHandshakeMs", "cartReadbackStartDelayMs",
+  "backgroundMessageLatencyMs", "purchaseQueueWaitMs",
   "sessionStorageReadMs", "cartValidationMs", "sessionStorageWriteMs",
   "checkoutNavigationDispatchMs"
 ];
@@ -42,6 +43,7 @@ export function simulateCurrentPurchaseFlow({
   productCount,
   timings,
   expectedVariantIds = defaultVariantIds(productCount),
+  uniqueHandleCount = productCount,
   variantIdentityMatches = true,
   productIdentityMatches = true,
   allVariantsAvailable = true,
@@ -56,14 +58,17 @@ export function simulateCurrentPurchaseFlow({
       expectedVariantIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
     throw new TypeError("Every candidate requires an exact registered Variant ID");
   }
-  if (!timings || !Array.isArray(timings.productJsonMs) || timings.productJsonMs.length < productCount) {
-    throw new TypeError("One Product JSON timing is required for each candidate");
+  if (!Number.isInteger(uniqueHandleCount) || uniqueHandleCount < 1 || uniqueHandleCount > productCount) {
+    throw new RangeError("uniqueHandleCount must be between 1 and productCount");
+  }
+  if (!timings || !Array.isArray(timings.productJsonMs) || timings.productJsonMs.length < uniqueHandleCount) {
+    throw new TypeError("One Product JSON timing is required for each unique handle");
   }
 
   const stages = [];
   const parallelInputs = {
     cartBaselineMs: assertDuration(timings.cartBaselineMs, "cartBaselineMs"),
-    productJsonMs: timings.productJsonMs.slice(0, productCount).map((value, index) =>
+    productJsonMs: timings.productJsonMs.slice(0, uniqueHandleCount).map((value, index) =>
       assertDuration(value, "productJsonMs[" + index + "]"))
   };
   const maxProductJsonMs = Math.max(...parallelInputs.productJsonMs);
@@ -72,10 +77,12 @@ export function simulateCurrentPurchaseFlow({
   const result = {
     ok: false,
     productCount,
+    uniqueHandleCount,
     targetMs: CHECKOUT_ARRIVAL_TARGET_MS,
     stages,
     cartAddPostCount: 0,
-    productJsonRequestCount: productCount,
+    productJsonRequestCount: uniqueHandleCount,
+    productJsonCandidateCount: productCount,
     productJsonParallel: true,
     preflightParallelMs,
     preflightSequentialEquivalentMs,
@@ -95,6 +102,7 @@ export function simulateCurrentPurchaseFlow({
   }
 
   elapsedMs = recordStage(stages, "parallel-cart-baseline-and-product-json", preflightParallelMs);
+  elapsedMs = recordStage(stages, "cart-add-uncertainty-lock-handshake", timings.cartAddAttemptLockHandshakeMs);
   elapsedMs = recordStage(stages, "single-batch-cart-add-post", timings.cartAddPostMs);
   result.cartAddPostCount = 1;
   elapsedMs = recordStage(stages, "purchase-result-background-handshake-before-readback", timings.cartReadbackStartDelayMs);
@@ -166,7 +174,7 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
     name: "fast",
     timings: {
       detectionAggregationMs: 650, cartBaselineMs: 60, productJsonMs: [80, 90, 100],
-      cartAddPostMs: 80, cartReadbackStartDelayMs: 1, cartReadbackFetchMs: 70, backgroundMessageLatencyMs: 1,
+      cartAddAttemptLockHandshakeMs: 2, cartAddPostMs: 80, cartReadbackStartDelayMs: 1, cartReadbackFetchMs: 70, backgroundMessageLatencyMs: 1,
       purchaseQueueWaitMs: 0, sessionStorageReadMs: 1, cartValidationMs: 2,
       sessionStorageWriteMs: 2, checkoutNavigationDispatchMs: 1,
       checkoutNavigationToArrivalMs: 60, checkoutQueueWaitMs: 0, checkoutHydrationMs: 100
@@ -176,7 +184,7 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
     name: "typical",
     timings: {
       detectionAggregationMs: 650, cartBaselineMs: 100, productJsonMs: [140, 150, 160],
-      cartAddPostMs: 120, cartReadbackStartDelayMs: 2, cartReadbackFetchMs: 110, backgroundMessageLatencyMs: 2,
+      cartAddAttemptLockHandshakeMs: 3, cartAddPostMs: 120, cartReadbackStartDelayMs: 2, cartReadbackFetchMs: 110, backgroundMessageLatencyMs: 2,
       purchaseQueueWaitMs: 0, sessionStorageReadMs: 2, cartValidationMs: 4,
       sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 1,
       checkoutNavigationToArrivalMs: 80, checkoutQueueWaitMs: 1500, checkoutHydrationMs: 150
@@ -186,7 +194,7 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
     name: "congested",
     timings: {
       detectionAggregationMs: 650, cartBaselineMs: 160, productJsonMs: [250, 270, 260],
-      cartAddPostMs: 150, cartReadbackStartDelayMs: 3, cartReadbackFetchMs: 150, backgroundMessageLatencyMs: 3,
+      cartAddAttemptLockHandshakeMs: 4, cartAddPostMs: 150, cartReadbackStartDelayMs: 3, cartReadbackFetchMs: 150, backgroundMessageLatencyMs: 3,
       purchaseQueueWaitMs: 10, sessionStorageReadMs: 2, cartValidationMs: 5,
       sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 2,
       checkoutNavigationToArrivalMs: 110, checkoutQueueWaitMs: 5000, checkoutHydrationMs: 200
@@ -196,7 +204,7 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
     name: "jitter",
     timings: {
       detectionAggregationMs: 650, cartBaselineMs: 280, productJsonMs: [360, 330, 350],
-      cartAddPostMs: 200, cartReadbackStartDelayMs: 5, cartReadbackFetchMs: 250, backgroundMessageLatencyMs: 5,
+      cartAddAttemptLockHandshakeMs: 6, cartAddPostMs: 200, cartReadbackStartDelayMs: 5, cartReadbackFetchMs: 250, backgroundMessageLatencyMs: 5,
       purchaseQueueWaitMs: 25, sessionStorageReadMs: 3, cartValidationMs: 7,
       sessionStorageWriteMs: 5, checkoutNavigationDispatchMs: 2,
       checkoutNavigationToArrivalMs: 180, checkoutQueueWaitMs: 12000, checkoutHydrationMs: 350
@@ -206,7 +214,7 @@ export const PURCHASE_FLOW_TIMING_PROFILES = [
     name: "slow",
     timings: {
       detectionAggregationMs: 650, cartBaselineMs: 520, productJsonMs: [680, 610, 650],
-      cartAddPostMs: 320, cartReadbackStartDelayMs: 8, cartReadbackFetchMs: 400, backgroundMessageLatencyMs: 10,
+      cartAddAttemptLockHandshakeMs: 10, cartAddPostMs: 320, cartReadbackStartDelayMs: 8, cartReadbackFetchMs: 400, backgroundMessageLatencyMs: 10,
       purchaseQueueWaitMs: 50, sessionStorageReadMs: 5, cartValidationMs: 10,
       sessionStorageWriteMs: 8, checkoutNavigationDispatchMs: 4,
       checkoutNavigationToArrivalMs: 300, checkoutQueueWaitMs: 30000, checkoutHydrationMs: 700
