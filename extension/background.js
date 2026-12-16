@@ -1294,8 +1294,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return await recordDiagnostic("rejected", "sender-route-not-checkout");
       }
       if (state === "checkout-error" && errorCode === "navigation-dispatch-failed" &&
-          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl)) {
-        return await recordDiagnostic("rejected", "sender-route-not-cart");
+          senderPageUrl &&
+          !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl) &&
+          !(purchaseSession.cartReadbackMode === "same-tab" &&
+            /^https:\/\/www\.mellojoyjapan\.com\/(?:[?#]|$)/.test(senderPageUrl))) {
+        return await recordDiagnostic("rejected", "sender-route-not-cart-or-same-tab-home");
       }
       const next = { ...purchaseSession };
       // 保存するのは表示タイトル・待ち時間表記・チャレンジ種別だけ。Checkout本文や入力値は保存しない。
