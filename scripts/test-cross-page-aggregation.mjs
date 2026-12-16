@@ -67,6 +67,9 @@ const merged = merge(snapshots, 10200);
 assert.deepEqual(Array.from(merged, item => item.code), ["A018", "A021", "A029"], "トップと一覧の別商品を1セットへ統合し、同一SKUを重複排除する");
 assert.equal(merged.find(item => item.code === "A021").state, "available", "より新しいページ観測を採用する");
 assert.equal(merged.find(item => item.code === "A021").name, "癒しの猫爪（一覧表記）", "重複SKUは最新スナップショットの情報を採用する");
+assert.equal(merged.find(item => item.code === "A021").detectedAt, 10100, "detectedAtは最新スナップショット時刻を保持する");
+assert.equal(merged.find(item => item.code === "A021").firstDetectedAt, 10000,
+  "firstDetectedAtは最初に観測されたページ時刻を保持する");
 
 const conflicting = merge([
   { source: "homepage", observedAt: 11000, items: [{ ...homepage[0], state: "available" }] },
