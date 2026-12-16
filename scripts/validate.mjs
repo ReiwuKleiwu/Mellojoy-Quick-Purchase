@@ -22,6 +22,7 @@ const cartAddUncertaintyUtils = fs.readFileSync("extension/cart-add-uncertainty-
 const cartValidationUtils = fs.readFileSync("extension/cart-validation-utils.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
 const preflightScript = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
+const detectionProductJsonPrefetchUtils = fs.readFileSync("extension/detection-product-json-prefetch-utils.js", "utf8");
 const detectionDispatchUtils = fs.readFileSync("extension/detection-dispatch-utils.js", "utf8");
 const domProductCollectorScript = fs.readFileSync("extension/dom-product-collector.js", "utf8");
 const domProductIdentityTest = fs.readFileSync("scripts/test-dom-product-identity.mjs", "utf8");
@@ -60,6 +61,12 @@ assert.ok(manifest.content_scripts.some(item => item.js?.includes("cart-add-unce
 assert.ok(preflightScript.includes("selectPriorityCandidates") &&
   preflightScript.includes("productAvailability: product.available") &&
   preflightScript.includes("variantAvailability: variant.available"), "商品全体と選択Variantの在庫状態を優先候補判定へ渡すこと");
+assert.ok(detectionProductJsonPrefetchUtils.includes("selectPostDetectionPrefetchTasks") &&
+  detectionProductJsonPrefetchUtils.includes("canReusePostDetectionPrefetch") &&
+  contentScript.includes("queuePostDetectionProductJson") &&
+  contentScript.includes("preserveInFlightProductJsonHandles") &&
+  preflightScript.includes("detectionProductJsonPrefetchByHandle?.get(handle)"),
+  "在庫検知後に開始した選択商品JSONだけを650ms dispatch settle中からhandoffすること");
 const pollingContentScripts = manifest.content_scripts.find(item => item.js?.includes("content.js"))?.js || [];
 assert.ok(pollingContentScripts.indexOf("polling-http-cache-utils.js") >= 0 &&
   pollingContentScripts.indexOf("polling-http-cache-utils.js") < pollingContentScripts.indexOf("content.js") &&
@@ -70,7 +77,8 @@ execFileSync(process.execPath, ["scripts/test-polling-http-cache.mjs"], { stdio:
 execFileSync(process.execPath, ["scripts/test-monitor-loop-diagnostics.mjs"], { stdio: "inherit" });
 const purchaseContentScript = manifest.content_scripts.find(item => item.js?.includes("content.js"));
 assert.ok(purchaseContentScript &&
-  purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("detection-product-json-prefetch-utils.js") >= 0 &&
+  purchaseContentScript.js.indexOf("detection-product-json-prefetch-utils.js") < purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") &&
   purchaseContentScript.js.indexOf("batch-purchase-preflight-utils.js") < purchaseContentScript.js.indexOf("content.js") &&
   contentScript.includes("globalThis.MellojoyBatchPurchasePreflight.prepare") &&
   preflightScript.includes("global.MellojoyBatchPurchasePreflight = Object.freeze({ prepare })"),
@@ -1232,6 +1240,7 @@ execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { s
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-cart-add-uncertainty-lock.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-detection-product-json-prefetch.mjs"], { stdio: "inherit" });
 
 execFileSync(process.execPath, ["scripts/test-monitor-polling-state.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-popup-export-utils.mjs"], { stdio: "inherit" });
