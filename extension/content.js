@@ -29,15 +29,19 @@
     typeof event.persisted === "boolean" ? { persisted: event.persisted } : {}
   );
   document.addEventListener("visibilitychange", recordMonitorLifecycle, false);
-  for (const eventName of ["pagehide", "pageshow", "freeze", "resume", "online", "offline"]) {
+  for (const eventName of ["pagehide", "pageshow", "online", "offline"]) {
     window.addEventListener(eventName, recordMonitorLifecycle, false);
   }
+  for (const eventName of ["freeze", "resume"]) {
+    document.addEventListener(eventName, recordMonitorLifecycle, false);
+  }
   // Long Task API is observational only; it never delays polling or changes ownership.
+  let monitorLongTaskObserver = null;
   try {
     if (typeof PerformanceObserver === "function" &&
         Array.isArray(PerformanceObserver.supportedEntryTypes) &&
         PerformanceObserver.supportedEntryTypes.includes("longtask")) {
-      const monitorLongTaskObserver = new PerformanceObserver(list => {
+      monitorLongTaskObserver = new PerformanceObserver(list => {
         for (const entry of list.getEntries()) {
           monitorLoopDiagnostics.recordLongTask(entry.duration, entry.startTime, monitorLifecycleContext());
         }
