@@ -619,6 +619,54 @@
   }
   const shopifyAjaxPath = path =>
     globalThis.MellojoyShopifyUrlUtils.shopifyAjaxPath(path, window.Shopify?.routes?.root);
+  async function readBackCartInCurrentTab(sessionStartedAt, sessionId) {
+    const startedAt = performance.now();
+    const readbackStartedAt = Date.now();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    let cartData = null;
+    let cartFetchStatus = 0;
+    let cartError = "";
+    try {
+      const response = await fetch(shopifyAjaxPath("cart.js"), {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json" }, signal: controller.signal
+      });
+      cartFetchStatus = response.status;
+      if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+        throw new Error("公式カート情報の取得に失敗しました（HTTP " + response.status + "）");
+      }
+      const cart = await response.json();
+      cartData = {
+        item_count: Number(cart.item_count) || 0,
+        items: Array.isArray(cart.items) ? cart.items.map(item => ({
+          sku: String(item.sku || ""),
+          product_title: String(item.product_title || ""),
+          title: String(item.title || ""),
+          variant_title: String(item.variant_title || ""),
+          variant_id: Number(item.variant_id) || null,
+          quantity: Number(item.quantity) || 0
+        })) : null
+      };
+    } catch (error) {
+      cartError = String(error?.message || error);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    const response = await chrome.runtime.sendMessage({
+      type: "CART_PAGE_LOADED",
+      readbackMode: "same-tab",
+      sessionStartedAt: Number(sessionStartedAt) || null,
+      sessionId: String(sessionId || ""),
+      cartData,
+      cartFetchStatus,
+      cartFetchMs: performance.now() - startedAt,
+      cartReadbackStartedAt: readbackStartedAt,
+      cartError
+    });
+    if (!response?.ok) throw new Error("同一タブのカート照合要求をBackgroundが受理しませんでした");
+    return { cartFetchStatus, cartFetchMs: performance.now() - startedAt, cartError };
+  }
   async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null) {
     if (purchaseBusy) return;
     const activeSessionStartedAt = Number(sessionStartedAt || monitorControl.getState().purchaseSession?.startedAt) || null;
@@ -803,9 +851,10 @@
           reasonCode: rejected?.diagnostic?.reasonCode || ""
         };
       });
-      chrome.runtime.sendMessage({
+      const purchaseResultResponse = await chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT",
         status: "cart-added",
+        cartReadbackMode: "same-tab",
         sessionStartedAt: activeSessionStartedAt,
         sessionId: activeSessionId,
         batchCandidates: verifiedCandidates.map(item => item.candidate),
@@ -822,7 +871,11 @@
           cartAddResponseItems: addResponseItemCount,
           cartAddError: addError
         }
-      }).catch(() => {});
+      });
+      if (!purchaseResultResponse?.cartReadbackAllowed) {
+        throw new Error("カート照合の開始をBackgroundで確認できなかったため停止しました");
+      }
+      await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId);
     } catch (error) {
       // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
       if (error?.code === "duplicate-cart-add-attempt") return;
@@ -919,21 +972,24 @@
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
-        location.origin === "https://www.mellojoyjapan.com" && /^\/cart(?:\/|$)/.test(location.pathname)) {
+        location.origin === "https://www.mellojoyjapan.com" &&
+        (/^\/cart(?:\/|$)/.test(location.pathname) ||
+          (message.forceDirectNavigation === true && location.pathname === "/"))) {
       const requestedAt = Number(message.requestedAt);
       if (!Number.isFinite(requestedAt) || requestedAt <= 0 || requestedAt === checkoutNavigationRequestHandledAt) return;
       checkoutNavigationRequestHandledAt = requestedAt;
       chrome.storage.local.get("purchaseSession").then(({ purchaseSession }) => {
         if (purchaseSession?.status !== "checkout-opening" ||
-            Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt) return;
+            Number(purchaseSession.checkoutNavigationRequestedAt) !== requestedAt ||
+            (message.forceDirectNavigation === true && purchaseSession.cartReadbackMode !== "same-tab")) return;
         try {
           sessionStorage.setItem("mellojoyPurchaseSessionIdentity", JSON.stringify({
             startedAt: Number(purchaseSession.startedAt) || null,
             sessionId: String(purchaseSession.sessionId || "")
           }));
         } catch {}
-        const button = checkoutButtonIsUsable(cachedCheckoutButton)
-          ? cachedCheckoutButton : findCheckoutButton();
+        const button = message.forceDirectNavigation ? null :
+          (checkoutButtonIsUsable(cachedCheckoutButton) ? cachedCheckoutButton : findCheckoutButton());
         if (button) cachedCheckoutButton = button;
         const method = button ? "checkout-button" : "direct-navigation";
         chrome.runtime.sendMessage({

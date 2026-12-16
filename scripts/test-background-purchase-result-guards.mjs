@@ -101,11 +101,12 @@ const handler = vm.runInContext(`
   }
 `, context, { timeout: 1000 });
 
-function dispatch(message) {
+function dispatch(message, senderUrl = "https://www.mellojoyjapan.com/products/mock-product") {
   return new Promise((resolve, reject) => {
     try {
       const keepChannelOpen = handler(message, {
-        tab: { id: 41, url: "https://www.mellojoyjapan.com/products/mock-product" }
+        url: senderUrl,
+        tab: { id: 41, url: senderUrl }
       }, resolve);
       assert.equal(keepChannelOpen, true, "Background keeps the async response channel open");
     } catch (error) {
@@ -159,6 +160,21 @@ assert.deepEqual(state.purchaseSession, beforeStale,
   "same-ID response with obsolete session start timestamp must be rejected");
 assert.equal(cartNavigationDispatches, 1);
 
-console.log("P1-2 Background PURCHASE_RESULT generation and duplicate-message guards: PASS");
+// A fresh active session using the same-tab path must be acknowledged without
+// dispatching the intermediate /cart document navigation.
+state.purchaseSession = { ...state.purchaseSession, status: "adding-to-cart" };
+const sameTabResponse = await dispatch(
+  { ...activeResult, cartReadbackMode: "same-tab" },
+  "https://www.mellojoyjapan.com/"
+);
+assert.equal(sameTabResponse.ok, true);
+assert.equal(sameTabResponse.cartReadbackAllowed, true,
+  "Background must explicitly authorize read-back only after persisting checking-cart");
+assert.equal(state.purchaseSession.status, "checking-cart");
+assert.equal(state.purchaseSession.cartReadbackMode, "same-tab");
+assert.equal(cartNavigationDispatches, 1,
+  "same-tab read-back must not navigate through the /cart document");
+
+console.log("P0 same-tab Cart read-back Background handoff: PASS");
 console.log("Verified: actual Background handler, shared serial queue, stale sessionId/startedAt rejection, one cart navigation for duplicate delivery.");
 console.log("Mock Chrome Storage/tabs only; no live store, cart API, Checkout, order, payment, or Discord traffic.");

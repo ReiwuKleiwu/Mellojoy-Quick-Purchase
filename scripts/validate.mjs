@@ -650,7 +650,13 @@ assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェッ�
 assert.ok(cartValidationUtils.includes("function validateCartSnapshot(cart, candidates)"), "Shopifyカート内容の構造化検証関数が独立ユーティリティにあること");
 assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
-assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "カート追加後は公式カートページで照合すること");
+assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "旧経路の安全なカートページ照合fallbackを維持すること");
+assert.ok(contentScript.includes('cartReadbackMode: "same-tab"') &&
+  contentScript.includes("await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId)") &&
+  background.includes('purchaseSession.cartReadbackMode === "same-tab"') &&
+  background.includes('message.cartReadbackMode !== "same-tab"') &&
+  background.includes("forceDirectNavigation: sameTabReadback"),
+  "batch購入は同一タブでcart.js全体をread-backし、照合後に/cart documentを経由せずCheckoutへ進むこと");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
 assert.ok(cartValidationUtils.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
@@ -813,7 +819,10 @@ assert.ok(background.includes("createSerialQueue()") && background.includes("pur
 assert.ok(background.includes('message?.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
-assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
+assert.ok(background.includes("/cart(?:[/?#]|$)/.test(senderPageUrl)") &&
+  background.includes("sameTabReadback") &&
+  background.includes("purchaseSession.cartReadbackMode === \"same-tab\""),
+  "旧カートページと同一タブ公式トップページの両方で送信元URL・セッションを検証すること");
 assert.ok(background.includes("senderUrl &&") && background.includes("/checkouts?(?:[/?#]|$)/.test(senderUrl)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");

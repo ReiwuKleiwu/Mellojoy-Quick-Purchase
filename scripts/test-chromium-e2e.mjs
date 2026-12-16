@@ -22,6 +22,7 @@ let a035HtmlScenario = "valid";
 let checkoutQueueScenario = "normal";
 let checkoutGetCount = 0;
 let cartReadCount = 0;
+let cartPageDocumentRequestCount = 0;
 let variantMismatchCartReadCount = 0;
 const a035Handle = "mellojoy-メロージョイ-ミニランド-a035-開封後のキャンセルができません-ブラインドボックスのおもちゃ-12歳以上対象";
 const a035OfficialTitle = "Mellojoy - もちもちもち - メロージョイ ミニランド【A035】【 開封後のキャンセルができません】【ブラインドボックスのおもちゃ】";
@@ -177,6 +178,9 @@ try {
   const storeRouteHandler = async route => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.origin !== "https://www.mellojoyjapan.com") return route.abort();
+    if (requestUrl.pathname === "/cart" && route.request().method() === "GET") {
+      cartPageDocumentRequestCount += 1;
+    }
     if (decodeURIComponent(requestUrl.pathname) === `/products/${a035Handle}.js` && route.request().method() === "GET") {
       a035ProductJsonRequestCount += 1;
       return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Not Found" }) });
@@ -449,6 +453,8 @@ try {
   assert.deepEqual(cartAddPayloads[0], { items: [{ id: 700001, quantity: 1 }] },
     "Only the exact resolved Variant ID may be added, with quantity one");
   assert.ok(cartReadCount >= 2, "The flow must read the cart before adding and verify it after adding");
+  assert.equal(cartPageDocumentRequestCount, 0,
+    "The successful batch flow must verify /cart.js in the active tab without loading the /cart document");
   const cartVerifiedCandidate = { ...expectedCandidate, variantId: 700001 };
 
   // Use a fresh tab for A035 so the previous checkout scenario cannot leak delayed
