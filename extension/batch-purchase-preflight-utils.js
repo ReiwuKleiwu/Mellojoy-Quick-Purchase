@@ -85,6 +85,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           }
           productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedAtPerf);
           productRequestDurations.set(handle, Number(earlyResult.durationMs) || 0);
+          if (productJsonStartedAt === null) productJsonStartedAt = requestStartedWallAt;
           productFetchedAtByHandle.set(handle, fetchedAt);
           productFetchSourceByHandle.set(handle, "post-detection-prefetch");
           phaseMetrics.productJsonRetryCount += Number(earlyResult.retryCount) || 0;
