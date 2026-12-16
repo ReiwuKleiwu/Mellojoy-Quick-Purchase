@@ -14,6 +14,9 @@ const performanceCsv = utils.buildPerformanceCsv([{
   at: 0,
   metrics: { source: "page,comparison", status: "ready", reason: 'say "hello"', cartQuantity: 2,
     checkoutNavigationDispatchMs: 0, checkoutRequestToArrivalMs: null, queueWaitMs: 0, navigationTtfbMs: 0,
+    gapMs: 20017, expectedIntervalMs: 1000, delayBeyondIntervalMs: 19017, lastTickAt: 1000,
+    sinceLastTickMs: 20017, isOwner: true, previousOwner: false, visibilityState: "visible", online: true,
+    hasFocus: true, persisted: false, longTaskDurationMs: 1250, longTaskStartTime: 20,
     purchaseSessionStartedAt: 1000, extensionVersion: "0.1.11", batchCount: 2, detectionObservedAt: 900, candidateMatchedAt: 950,
     stage: "queue-waiting", queueMeasurementStatus: "complete", queueTimingClock: "performance.now",
     queueEnteredAt: 1600, queueReleasedAt: 1700, checkoutReadyAt: 1800,
@@ -54,6 +57,11 @@ const performanceCsv = utils.buildPerformanceCsv([{
 assert.ok(performanceCsv.startsWith("\uFEFF"));
 const performanceRows = performanceCsv.slice(1).split("\r\n");
 assert.ok(performanceRows[0].startsWith("at,timestamp,source,status,"));
+assert.ok(performanceRows[0].includes("gapMs") && performanceRows[0].includes("expectedIntervalMs") &&
+  performanceRows[0].includes("delayBeyondIntervalMs") && performanceRows[0].includes("lastTickAt") &&
+  performanceRows[0].includes("visibilityState") && performanceRows[0].includes("online") &&
+  performanceRows[0].includes("hasFocus") && performanceRows[0].includes("longTaskDurationMs"),
+  "監視ループの遅延・ページ状態・Long TaskをCSVへ出力する");
 assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
   performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
   performanceRows[0].includes("responseBodyClass") && performanceRows[0].includes("responseBodyLength") &&
@@ -168,6 +176,11 @@ assert.equal(checkoutValues[checkoutColumns.indexOf("type")], "navigation-start"
 assert.equal(checkoutValues[checkoutColumns.indexOf("hostClass")], "official");
 assert.equal(checkoutValues[checkoutColumns.indexOf("routeClass")], "checkout");
 assert.equal(checkoutValues[checkoutColumns.indexOf("extensionVersion")], "0.1.11");
+assert.equal(checkoutValues[checkoutColumns.indexOf("gapMs")], "20017");
+assert.equal(checkoutValues[checkoutColumns.indexOf("delayBeyondIntervalMs")], "19017");
+assert.equal(checkoutValues[checkoutColumns.indexOf("visibilityState")], "visible");
+assert.equal(checkoutValues[checkoutColumns.indexOf("online")], "true");
+assert.equal(checkoutValues[checkoutColumns.indexOf("longTaskDurationMs")], "1250");
 assert.equal(checkoutValues[checkoutColumns.indexOf("detectionToCheckoutMs")], "650");
 assert.equal(checkoutValues[checkoutColumns.indexOf("candidateAggregationMs")], "50");
 assert.equal(checkoutValues[checkoutColumns.indexOf("cartAddToCartVerifiedMs")], "200");
