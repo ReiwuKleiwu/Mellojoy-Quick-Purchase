@@ -38,8 +38,8 @@ assert.deepEqual(
 );
 
 const expectedStageOrder = [
-  "detection-aggregation",
-  "parallel-cart-baseline-and-product-json",
+  "detection-aggregation-with-post-detection-product-json-prefetch",
+  "post-merge-cart-baseline-and-remaining-product-json",
   "cart-add-uncertainty-lock-handshake",
   "single-batch-cart-add-post",
   "purchase-result-background-handshake-before-readback",
@@ -63,6 +63,10 @@ for (const productCount of [1, 2, 3]) {
     assert.equal(result.productJsonParallel, true, "Product JSONは候補Handleごとに並列取得する");
     assert.equal(result.detectionMergeMode, profile.timings.detectionMergeMode);
     assert.equal(result.stages[0].durationMs, profile.timings.detectionAggregationMs);
+    assert.equal(result.productJsonPrefetchOverlapMs,
+      Math.min(profile.timings.detectionAggregationMs, Math.max(...profile.timings.productJsonMs)));
+    assert.equal(result.productJsonPrefetchRemainingMs,
+      Math.max(0, Math.max(...profile.timings.productJsonMs) - profile.timings.detectionAggregationMs));
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,
