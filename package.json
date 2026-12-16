@@ -12,6 +12,7 @@
     "test:batch-cancel": "node scripts/test-batch-manual-cancel.mjs",
     "test:e2e": "node scripts/test-chromium-e2e.mjs",
     "test:fast-flow": "node scripts/test-fast-flow.mjs",
+    "test:preflight-handoff": "node scripts/test-purchase-preflight-handoff.mjs",
     "benchmark:batch-flow": "node scripts/benchmark-batch-flow.mjs",
     "check:syntax": "node scripts/check-js-syntax.mjs",
     "test:manifest": "node scripts/test-manifest-dependencies.mjs",
