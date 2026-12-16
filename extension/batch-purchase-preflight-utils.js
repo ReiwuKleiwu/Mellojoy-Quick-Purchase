@@ -65,8 +65,8 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
       }
       const prefetchEntry = detectionProductJsonPrefetchByHandle?.get(handle);
-      const canUsePrefetch = globalThis.MellojoyDetectionProductJsonPrefetchUtils
-        .canReusePostDetectionPrefetch(prefetchEntry, handle, inventoryDetectedAt);
+      const canUsePrefetch = Boolean(globalThis.MellojoyDetectionProductJsonPrefetchUtils
+        ?.canReusePostDetectionPrefetch?.(prefetchEntry, handle, inventoryDetectedAt));
       if (canUsePrefetch && prefetchEntry.state === "pending") phaseMetrics.productJsonInFlightHandoffCount += 1;
       if (canUsePrefetch) phaseMetrics.productJsonPrefetchHitCount += 1;
       if (productJsonWallStartedAt === null) {
