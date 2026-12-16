@@ -5,26 +5,25 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #347 P0-C main反映・P1 detection prefetch実装中）
+## 最新状態（2026-12-16 PR #349 detection merge benchmark correction main反映）
 
-- main SHA: `4b8c2cc89818d6900a1fa5db0911c81f5e5a8877`。拡張機能 / package versionは `0.1.15`。
-- PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期、PR #345 P0-B工程別計測、PR #346 P0-B完了文書同期、PR #347 P0-C benchmarkはmain反映済み。
-- P0-A / P0-B / P0-C完了。PR #347で`scripts/purchase-flow-benchmark-utils.mjs`を追加し、`scripts/test-fast-flow.mjs` / `scripts/benchmark-batch-flow.mjs`を現行実装境界に沿う1 / 2 / 3商品benchmarkへ更新。package scriptsとCI step名も更新。
-- P0-Cのモデル: detection aggregation → 空Cart baseline + unique HandleごとのProduct JSON並列preflight → Cart Add uncertainty-lock handshake → 1回のbatch Cart Add POST → PURCHASE_RESULT受理・session保存handshake → same-tab cart.js read-back → CART_PAGE_LOADED message / Background queue → Storage read → full Cart validation → Storage.set → Checkout dispatch → Checkout document arrival。
-- 同一Handle候補はProduct JSON GETをdedupe。1 / 2 / 3商品×5固定profileのp50 / p95 / max、network wait / extension internal work、Checkout arrival→readyを別々に出力。1,000msはCheckout document arrivalだけのchallenge target。
-- PR Run #3640 / `49726732180`: Validate / Chromium E2E / Package Extension success。main Run #3641 / `49726977237`: 同3項目success。Windows Chrome for Testing Run #54 / `49726977118`: success。Official Product JSON auditは条件skip。
-- 固定遅延fixture: 1商品 arrival p50/p95/max 1,342/2,455/2,455ms、2商品 1,362/2,455/2,455ms、3商品 1,362/2,455/2,455ms。各商品数で1,000ms以内は1/5 fixture。Checkout arrival→ready p50 5,200ms / p95 30,700msは別KPI。
-- 1商品network wait p50 660ms / extension internal p50 682ms、2・3商品network p50 680ms / internal p50 682ms。parallel preflightのserial-equivalent比短縮p50 160ms、p95/max 520ms。固定遅延の仮定値であり、実サイト性能値ではない。
-- Safety tests: product identity / exact registered Variant ID / available=true / empty Cart baseline不成立はPOST前に停止。Cart product code/name / Variant ID / quantity / item count mismatchはCheckout前に停止。success caseは1回のbatch POST。注文確定・決済の工程は存在しない。
-- 次の優先: P1 preflight / read-backの並列境界と不要通信を再監査し、detection aggregation 650msとProduct JSON開始の重なりしろを検証。既存の厳格な在庫・Cart安全確認は削らない。
-- 実サイト速度は未測定。実サイト監視アクセスはユーザーが明示許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。
-- PR #349候補 branch `audit/p1-prefetch-overlap-20261216`で、P1のpost-detection Product JSON overlapを実装。未merge・CI未確認。
+- main SHA: `1712ca9dcdfa7aa35c749f585dadf0f54c1e3b05`。拡張機能 / package versionは `0.1.15`。
+- P0-A / P0-B / P0-C完了。PR #347で1 / 2 / 3商品benchmarkを追加し、PR #349でdetection merge timingを実装どおりに補正。
+- PR #351候補 branch audit/p1-prefetch-overlap-20261216で、P1のpost-detection Product JSON overlapを実装。PR #351は未merge・CI未確認。
 - DOM / page-state / collectionで明示的なavailable=trueを観測した場合だけ、選択済みpriority slotの完全一致コード・公式Handleに限り、650ms detection settle中からProduct JSON GETを開始する。最大3枠・同一Handle dedupe。
-- 在庫検知時刻をitemへ保持し、Backgroundのcandidate.inventoryDetectedAtへ引き継ぐ。最終候補に一致したときだけ同一Handle / session ID / startedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。
+- 在庫検知時刻をitemへ保持し、Background candidate.inventoryDetectedAtへ引き継ぐ。最終候補に一致したときだけ同一Handle / session ID / startedAtへhandoff。検知前の通常snapshot cache / in-flight GETは引き続き破棄する。
 - 空Cart baselineとProduct JSONは並列。baseline失敗時は先行GETをabort。GETはcache:no-store、公式origin・Handle・検知後開始/完了を確認。失敗時は既存404 / HTML fallback・4xx停止条件を維持。Snapshot保存はfire-and-forget。
-- P1 tests added: `scripts/test-detection-product-json-prefetch.mjs`（priority-only / exact available / official Handle / same-Handle dedupe / timestamp eligibility / pending-completed-failed eligibility）、`scripts/test-detection.mjs`（元の在庫検知時刻を維持）、`scripts/test-batch-purchase.mjs`（handoff guard）。Validateへ追加。
-- P1 CI未実行。実サイト通信・Cart / Checkout・注文・決済なし。実サイトの短縮効果・追加GET負荷は未測定。
-- Catalog / images / Variant IDs / A041 / review-uploadはPR #349候補差分で変更していない。
+- P1 tests: scripts/test-detection-product-json-prefetch.mjs、scripts/test-detection.mjs、scripts/test-batch-purchase.mjs。Validateへ追加。PR / main CI未確認。
+- 実サイト通信・Cart / Checkout・注文・決済なし。実サイトの短縮効果・追加GET負荷は未測定。
+- PR #349: detection-dispatchはfresh homepage/collection source pairが揃えばimmediate flush 0ms、subsequent batch-settle 650ms、initial source-pair fallback 1,500ms。初版P0-Cで650msを全profile共通とした仮定は誤りで、follow-upで訂正した。
+- PR #349 CI Run #3656 / `49728201726`: Validate / Chromium E2E / Package Extension success。main Run #3657 / `49728493789`: 同3項目success。Windows Chrome for Testing Run #56 / `49728493765`: success。Official Product JSON auditは条件skip。
+- 補正後の固定遅延fixture 5件: 1商品 arrival p50/p95/max 1,342/3,305/3,305ms、2商品 1,362/3,305/3,305ms、3商品 1,362/3,305/3,305ms。各商品数とも1,000ms以内は1/5 fixture。Checkout arrival→ready p50 5,200ms / p95 30,700msは別KPI。
+- Network wait p50: 1商品660ms、2/3商品680ms。Extension internal p50: 682ms。Parallel preflightのserial-equivalent比短縮p50 160ms、p95/max 520ms。すべて固定遅延fixture値で、実サイト性能値ではない。
+- P1次作業: first-seen Product JSON prefetchは検知前に開始するため、購入ゲートに流用しない。`START_BATCH_PURCHASE`でmonitor requestをinvalidateする現在の安全動作を維持しつつ、raw DOMでpriority candidateの検知時刻を確定した後に新しいProduct JSON GETを開始し、merge待ち中のpost-detection requestだけをhandoffできるかmock検証する。
+- P1では0ms / 650ms / 1,500msのmerge条件を変更しない。Product JSON request start時刻がcandidateのfirstDetectedAt以後、fetchedAtも同時刻以後、freshness window内であることを必須にする。検知前first-seen requestのcache / in-flight handoffを購入判定に再利用しない。
+- 厳格購入ゲート維持: 検知後最新Product JSON、公式Handle / 商品名 / 登録Variant ID、商品・選択Variant available=true、空Cart baseline、Cart全体read-back、uncertainty lock、二重POST防止、優先枠のみ最大3候補。
+- 実サイト速度は未測定。実サイト監視アクセスはユーザーが明示許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。
+- Catalog / images / Variant IDs / A041 / review-uploadはPR #349で変更していない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 
