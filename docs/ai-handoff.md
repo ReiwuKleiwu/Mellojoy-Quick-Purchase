@@ -5,6 +5,21 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
+## 最新状態（2026-12-16 PR #355 / #356 post-detection Product JSON handoff・重複GET抑止 main反映）
+
+- main SHA: `7dfdf661fdf853222e9aba7bc36f69b75355b432`。拡張機能 / package versionは `0.1.16`。
+- PR #355 Squash Merge: `f9930405980734d988c0212340665ea843b3d8e9`。selected priority候補のraw detection後に専用 `cache: no-store` Product JSON GETを開始し、最大3 unique Handlesで同一Handleをdedupe。検知後に開始・完了したfresh requestだけをpurchase sessionへhandoff。
+- PR #356 Squash Merge: `7dfdf661fdf853222e9aba7bc36f69b75355b432`。同一Handleの1秒poll繰り返し観測でpending / completed / failed speculative GETを再起動しない。stale requestはhandoffで拒否し、通常purchase preflightが新しいGETを行う。aborted entryのみ再試行可能。
+- Product JSONのfirst-seen monitor snapshotや検知前in-flight requestは購入根拠にしない。requestStartedAt / fetchedAt / failedAt、既存freshness window、official origin、Handle、商品identity、exact Variant ID、available=trueを維持。
+- Empty-Cart baselineとの並列処理、Cart Add uncertainty lock、単一Cart Add POST、同一タブCart全体read-back、Checkout到達までの自動処理、注文確定・決済の非自動化は維持。
+- PR #355 Run #49738845644: Validate / Chromium E2E / Package Extension success。main Run #49740268349: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49740113196: success。
+- PR #356 Run #49740452210: Validate / Chromium E2E / Package Extension success。main post-merge Run #49740723531およびWindows Chrome for Testing Run #49740723307の完了結果・artifactは確認待ち。
+- 0.1.16はPR #356のPackage Extension jobで生成確認済み。main post-merge artifact ID・ZIPサイズ・checksumはCI完了後に確認する。
+- 実サイトの追加GET負荷・検知→Checkout短縮効果は未測定。今回のテストはmock / offline / virtual inventoryのみ。実サイトアクセス・Cart / Checkout / 注文 / 決済は実施していない。
+- 次回の実利用確認はユーザーが明示許可した監視窓のみ。Product JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを同条件で記録する。1秒目標の達成とは扱わない。
+- Catalog / images / Variant IDs / A041 / review-uploadはPR #355 / #356で変更していない。
+
+
 ## 最新状態（2026-12-16 PR #352 P1 post-detection Product JSON overlap main反映・CI成功）
 
 - main SHA: `9868a785cdf8cd91334c61a1abf808e38a712296`。拡張機能 / package versionは `0.1.15`。
