@@ -543,8 +543,7 @@
       const enrichedItems = (Array.isArray(items) ? items : []).map(item => {
         const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
         const entry = handle ? detectionProductJsonPrefetchByHandle.get(handle) : null;
-        return entry && priorityCodes.has(String(item?.code || "").trim().toUpperCase()) &&
-          item?.state === "available" && item?.available === true
+        return entry && priorityCodes.has(String(item?.code || "").trim().toUpperCase())
           ? { ...item, inventoryDetectedAt: entry.detectedAt }
           : item;
       });
