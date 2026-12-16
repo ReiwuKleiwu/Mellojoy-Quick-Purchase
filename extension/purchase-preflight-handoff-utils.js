@@ -18,22 +18,35 @@
     return Boolean(code && selectedCodes(prioritySlots).has(code));
   }
 
-  function selectPriorityDetectionTargets(items, prioritySlots, parseHandle, observedAt = Date.now()) {
+  function selectPriorityDetectionTargets(items, prioritySlots, parseHandle, observedAt = Date.now(), maxTargets = 3) {
     if (typeof parseHandle !== "function") return [];
-    const codes = selectedCodes(prioritySlots);
+    const rankByCode = new Map();
+    for (const [index, slot] of (Array.isArray(prioritySlots) ? prioritySlots : []).entries()) {
+      const values = typeof slot === "string" ? [slot] : [slot?.variantCode, slot?.groupCode];
+      for (const value of values) {
+        const code = String(value || "").trim().toUpperCase();
+        if (code && (!rankByCode.has(code) || index + 1 < rankByCode.get(code))) rankByCode.set(code, index + 1);
+      }
+    }
+    const candidates = (Array.isArray(items) ? items : [])
+      .filter(item => item && item.isProductPage !== true && item.state !== "sold-out" &&
+        rankByCode.has(String(item.code || "").trim().toUpperCase()))
+      .sort((a, b) => rankByCode.get(String(a.code || "").trim().toUpperCase()) -
+        rankByCode.get(String(b.code || "").trim().toUpperCase()));
     const targets = new Map();
-    for (const item of Array.isArray(items) ? items : []) {
-      if (!item || item.isProductPage === true || item.state === "sold-out") continue;
+    const limit = Math.max(1, Math.min(3, Number(maxTargets) || 3));
+    for (const item of candidates) {
       const code = String(item.code || "").trim().toUpperCase();
-      if (!code || !codes.has(code)) continue;
       const handle = parseHandle(item.url);
       if (!handle || targets.has(handle)) continue;
       targets.set(handle, {
         handle,
         code,
         url: String(item.url || ""),
+        priorityRank: rankByCode.get(code),
         observedAt: Number(item.detectedAt) || Number(observedAt) || 0
       });
+      if (targets.size >= limit) break;
     }
     return [...targets.values()];
   }
