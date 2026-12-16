@@ -24,6 +24,11 @@ assert.ok(contentSource.includes("candidates.length > 3") &&
   contentSource.includes('shopifyAjaxPath("cart/add.js")') &&
   contentSource.includes("readBackCartInCurrentTab"),
   "the runtime must keep the 3-candidate cap, one batch Cart Add, and same-tab read-back");
+assert.ok(contentSource.includes("startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics)") &&
+  contentSource.includes("preparePostDetectionProductJsonHandoff") &&
+  preflightSource.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  backgroundSource.includes("match.page.firstDetectedAt || match.page.detectedAt"),
+  "post-detection Product JSON must overlap merge without reusing first-seen cache");
 assert.ok(backgroundSource.includes("purchaseQueue.enqueue") &&
   backgroundSource.includes("validateCartSnapshot(message.cartData"),
   "Background queue and full Cart snapshot validation must remain in the purchase path");
