@@ -401,8 +401,183 @@
     mergeDetectionSnapshots,
     getLatestDomMutationMetrics: () => latestDomMutationMetrics
   });
+  function isPostDetectionPurchasePreflightCurrent(entry) {
+    if (!entry?.controller || entry.controller.signal.aborted) return false;
+    if (entry.handoffRequested) {
+      const active = activeBatchPurchase;
+      return purchaseBusy && Boolean(active) &&
+        active.sessionId === entry.handoffSessionId &&
+        active.sessionStartedAt === entry.handoffSessionStartedAt &&
+        !monitorControl.getState().detectionOnlyMode &&
+        location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
+    }
+    const state = monitorControl.getState();
+    const session = state.purchaseSession || { status: "idle" };
+    return monitorControl.isOwner() && state.enabled === true && !state.detectionOnlyMode &&
+      session.status === "idle" && location.origin === "https://www.mellojoyjapan.com" &&
+      location.pathname === "/" &&
+      globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+  }
+
+  function abortPostDetectionPurchasePreflight(entry) {
+    try { entry?.controller?.abort(); } catch {}
+  }
+
+  function startPostDetectionProductJsonPreflight(items, observedAt, metrics = {}) {
+    const state = monitorControl.getState();
+    const session = state.purchaseSession || { status: "idle" };
+    if (metrics.notModified === true || Number(metrics.status) === 304 ||
+        !monitorControl.isOwner() || state.enabled !== true || state.detectionOnlyMode ||
+        session.status !== "idle" || purchaseBusy ||
+        location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/" ||
+        !globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock())) return;
+
+    const targets = globalThis.MellojoyPurchasePreflightHandoffUtils.selectAvailablePriorityTargets(
+      items, state.prioritySlots || [],
+      rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+      observedAt
+    );
+    for (const target of targets) {
+      const existing = postDetectionProductJsonByHandle.get(target.handle);
+      if (existing && !existing.controller?.signal?.aborted &&
+          Date.now() - Number(existing.requestStartedAt || 0) <= INVENTORY_FRESHNESS_WINDOW_MS) continue;
+
+      // A first-seen snapshot is not a purchase gate. Cancel any older monitor
+      // request for this Handle and start a distinct no-store GET after detection.
+      const monitorEntry = inFlightProductJsonByHandle.get(target.handle);
+      if (monitorEntry?.state === "pending") {
+        monitorEntry.request?.controller?.abort();
+        if (inFlightProductJsonByHandle.get(target.handle) === monitorEntry) {
+          inFlightProductJsonByHandle.delete(target.handle);
+        }
+      }
+      recentProductJsonByHandle.delete(target.handle);
+      for (let index = snapshotCaptureQueue.length - 1; index >= 0; index--) {
+        if (snapshotCaptureQueue[index]?.handle === target.handle) snapshotCaptureQueue.splice(index, 1);
+      }
+      snapshotCaptureQueued.delete(target.handle);
+
+      if (existing) abortPostDetectionPurchasePreflight(existing);
+      const controller = new AbortController();
+      const entry = {
+        purchasePreflight: true,
+        handle: target.handle,
+        productCode: target.code,
+        detectedAt: Number(target.observedAt) || Number(observedAt),
+        requestStartedAt: Date.now(),
+        requestStartedPerfAt: performance.now(),
+        controller,
+        state: "pending",
+        handoffRequested: false,
+        handoffSessionId: "",
+        handoffSessionStartedAt: 0,
+        result: null
+      };
+      entry.promise = (async () => {
+        try {
+          const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(entry.handle) + ".js");
+          const fetched = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
+            method: "GET", credentials: "same-origin", cache: "no-store",
+            headers: { Accept: "application/json" }
+          }, {
+            signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            retryableStatuses: [404],
+            isCurrent: () => isPostDetectionPurchasePreflightCurrent(entry)
+          });
+          const response = fetched.response;
+          if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
+            const error = new Error("検知後Product JSON取得失敗（HTTP " + response.status + "）");
+            error.httpStatus = response.status;
+            error.permanentHttpFailure = response.status === 404 ||
+              (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
+            throw error;
+          }
+          const product = await response.json();
+          const fetchedAt = Date.now();
+          if (fetchedAt < entry.detectedAt || !isPostDetectionPurchasePreflightCurrent(entry)) {
+            const error = new Error("検知後Product JSONの時刻または所有権を確認できません");
+            error.name = "AbortError";
+            throw error;
+          }
+          const completedAtPerf = performance.now();
+          entry.state = "completed";
+          entry.result = {
+            ok: true, product, requestStartedAt: entry.requestStartedAt,
+            requestStartedPerfAt: entry.requestStartedPerfAt, fetchedAt,
+            completedAtPerf, durationMs: completedAtPerf - entry.requestStartedPerfAt,
+            retryCount: Number(fetched.retryCount) || 0
+          };
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "post-detection-product-json-prefetch", event: "completed",
+            productCode: entry.productCode, productHandle: entry.handle,
+            detectedAt: entry.detectedAt, requestStartedAt: entry.requestStartedAt,
+            fetchedAt, elapsedMs: entry.result.durationMs, retryCount: entry.result.retryCount
+          }}).catch(() => {});
+          return entry.result;
+        } catch (error) {
+          const failedAt = Date.now();
+          entry.state = "failed";
+          entry.result = {
+            ok: false, error, failedAt, requestStartedAt: entry.requestStartedAt,
+            requestStartedPerfAt: entry.requestStartedPerfAt,
+            completedAtPerf: performance.now(),
+            durationMs: performance.now() - entry.requestStartedPerfAt
+          };
+          chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+            source: "post-detection-product-json-prefetch", event: "failed",
+            productCode: entry.productCode, productHandle: entry.handle,
+            detectedAt: entry.detectedAt, requestStartedAt: entry.requestStartedAt,
+            failedAt, elapsedMs: entry.result.durationMs,
+            httpStatus: Number(error?.httpStatus) || null,
+            errorName: String(error?.name || "Error"),
+            error: String(error?.message || error).slice(0, 180)
+          }}).catch(() => {});
+          return entry.result;
+        }
+      })();
+      entry.promise.catch(() => {});
+      postDetectionProductJsonByHandle.set(target.handle, entry);
+    }
+  }
+
+  function preparePostDetectionProductJsonHandoff(candidates, sessionStartedAt, sessionId) {
+    const detectedAtByHandle = new Map();
+    for (const candidate of Array.isArray(candidates) ? candidates : []) {
+      const handle = parseOfficialProductHandle(candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl,
+        "https://www.mellojoyjapan.com");
+      const detectedAt = Number(candidate?.inventoryDetectedAt);
+      if (!handle || !Number.isFinite(detectedAt) || detectedAt <= 0) continue;
+      detectedAtByHandle.set(handle, Math.max(detectedAtByHandle.get(handle) || 0, detectedAt));
+    }
+    const handoff = new Map();
+    for (const [handle, entry] of postDetectionProductJsonByHandle) {
+      const detectedAt = detectedAtByHandle.get(handle);
+      if (detectedAt && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
+        entry, detectedAt, Date.now(), INVENTORY_FRESHNESS_WINDOW_MS
+      )) {
+        entry.handoffRequested = true;
+        entry.handoffSessionId = String(sessionId || "");
+        entry.handoffSessionStartedAt = Number(sessionStartedAt) || 0;
+        entry.wasPendingAtHandoff = entry.state === "pending";
+        entry.handoffAt = Date.now();
+        entry.handoffAtPerf = performance.now();
+        if (entry.handoffSessionId && entry.handoffSessionStartedAt > 0) handoff.set(handle, entry);
+        else abortPostDetectionPurchasePreflight(entry);
+      } else {
+        abortPostDetectionPurchasePreflight(entry);
+      }
+    }
+    for (const handle of postDetectionProductJsonByHandle.keys()) {
+      if (!handoff.has(handle)) postDetectionProductJsonByHandle.delete(handle);
+    }
+    return handoff;
+  }
+
   function dispatchDetections(items, metrics = {}, force = false) {
-    detectionDispatchController.dispatch(items, metrics, force);
+    const observedAt = Number(metrics.observedAt) || Date.now();
+    const dispatchMetrics = { ...metrics, observedAt };
+    startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics);
+    detectionDispatchController.dispatch(items, dispatchMetrics, force);
   }
   const scanExecutor = globalThis.MellojoyDomScanExecutor.createScanExecutor({
     isMonitoringActive: (state, clock) =>
