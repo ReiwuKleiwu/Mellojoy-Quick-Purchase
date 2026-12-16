@@ -482,7 +482,9 @@
     for (const item of globalThis.MellojoyProductJsonPrefetchCacheUtils
       .prioritizeSnapshotTasks(items, prioritySlots)) {
       const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
-      if (handle && snapshotCaptureFailedAt.has(handle)) {
+      const selectedAvailable = globalThis.MellojoyDetectionProductJsonPrefetchUtils
+        .selectPostDetectionPrefetchTasks([item], prioritySlots, observedAt, parseOfficialProductHandle).length > 0;
+      if (handle && snapshotCaptureFailedAt.has(handle) && !selectedAvailable) {
         queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), observedAt, item.priorityRank);
       }
     }
