@@ -1091,6 +1091,9 @@
       const requestStartedAt = performance.now();
       let failureStage = "fetch";
       let responseStatus = 0;
+      let responseRedirected = false;
+      let responseUrlOrigin = "";
+      let responseUrlPath = "";
       try {
         // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
         const pollUrl = location.href;
@@ -1104,6 +1107,12 @@
         });
         if (!isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
+        responseRedirected = response.redirected === true;
+        try {
+          const finalResponseUrl = new URL(response.url);
+          responseUrlOrigin = finalResponseUrl.origin;
+          responseUrlPath = finalResponseUrl.pathname;
+        } catch {}
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
         if (responsePolicy.stop) {
@@ -1127,7 +1136,12 @@
           pollState.onSuccess(requestStartedAtEpoch);
           return;
         }
-        if (!response.ok) throw new Error("公式ページの取得に失敗");
+        if (!response.ok) {
+          const httpError = new Error("公式ページの取得に失敗");
+          httpError.httpStatus = response.status;
+          httpError.retryableServerError = response.status >= 500 && response.status <= 599;
+          throw httpError;
+        }
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - requestStartedAt;
@@ -1158,6 +1172,7 @@
         if (location.pathname === "/") recordPageComparison("homepage", items);
         const metrics = {
           source: "poll-html", status: response.status, fetchMs, parseMs, collectMs,
+          responseRedirected, responseUrlOrigin, responseUrlPath,
           unchangedRepresentation, ...collectMetrics,
           responseBytes: decodedResponseBytes,
           totalCount: items.length,
@@ -1180,7 +1195,8 @@
             elapsedMs: performance.now() - requestStartedAt,
             requestStartedAt: requestStartedAtEpoch,
             failedAt: Date.now(),
-            responseStatus,
+            responseStatus, responseRedirected, responseUrlOrigin, responseUrlPath,
+            retryableServerError: error?.retryableServerError === true,
             failureStage,
             failureCount: pollState.getFailureCount(),
             retryDelayMs: decision.delayMs,
@@ -1220,6 +1236,9 @@
       let observedAt = Date.now();
       let failureStage = "fetch";
       let responseStatus = 0;
+      let responseRedirected = false;
+      let responseUrlOrigin = "";
+      let responseUrlPath = "";
       try {
         const collectionUrl = "https://www.mellojoyjapan.com/collections/all";
         const conditionalRequest = pollingHttpCache.buildRequest(collectionUrl, "text/html");
@@ -1229,6 +1248,12 @@
         });
         if (collectionPollStopped || !isMonitorRequestCurrent(request)) return;
         responseStatus = response.status;
+        responseRedirected = response.redirected === true;
+        try {
+          const finalResponseUrl = new URL(response.url);
+          responseUrlOrigin = finalResponseUrl.origin;
+          responseUrlPath = finalResponseUrl.pathname;
+        } catch {}
         failureStage = "response-body";
         const responsePolicy = pollingResponsePolicy(response.status, response.url);
         if (responsePolicy.stop) {
@@ -1252,7 +1277,12 @@
           collectionPollState.onSuccess(startedAtEpoch);
           return;
         }
-        if (!response.ok) throw new Error("公式商品一覧ページの取得に失敗しました");
+        if (!response.ok) {
+          const httpError = new Error("公式商品一覧ページの取得に失敗しました");
+          httpError.httpStatus = response.status;
+          httpError.retryableServerError = response.status >= 500 && response.status <= 599;
+          throw httpError;
+        }
         const html = await response.text();
         if (!isMonitorRequestCurrent(request)) return;
         const fetchMs = performance.now() - startedAt;
@@ -1296,7 +1326,8 @@
           metrics: {
             source: "page-comparison-poll", pageType: "collection",
             pageUrl: collectionUrl, status: response.status, fetchMs, parseMs,
-            collectMs, unchangedRepresentation, ...collectMetrics, responseBytes: decodedResponseBytes,
+            collectMs, responseRedirected, responseUrlOrigin, responseUrlPath,
+            unchangedRepresentation, ...collectMetrics, responseBytes: decodedResponseBytes,
             totalCount: items.length, observedAt,
             ...cacheMetrics
           }
@@ -1315,7 +1346,8 @@
             requestStartedAt: startedAtEpoch,
             failedAt: Date.now(),
             observedAt,
-            responseStatus,
+            responseStatus, responseRedirected, responseUrlOrigin, responseUrlPath,
+            retryableServerError: error?.retryableServerError === true,
             failureStage,
             failureCount: collectionPollState.getFailureCount(),
             retryDelayMs: decision.delayMs,
