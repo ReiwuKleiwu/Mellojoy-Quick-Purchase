@@ -13,6 +13,7 @@ const expectedStageOrder = [
   "detection-aggregation",
   "parallel-cart-baseline-and-product-json",
   "single-batch-cart-add-post",
+  "purchase-result-background-handshake-before-readback",
   "same-tab-cart-readback-fetch-and-json",
   "background-message-delivery",
   "background-purchase-queue-wait",
@@ -36,6 +37,7 @@ for (const productCount of [1, 2, 3]) {
       Math.max(profile.timings.cartBaselineMs, ...profile.timings.productJsonMs.slice(0, productCount)),
       "空Cart baselineとProduct JSONの並列区間は最長の応答時間で決まる");
     assert.ok(result.preflightParallelSavingsMs >= 0);
+    assert.ok(result.stages.find(stage => stage.name === "purchase-result-background-handshake-before-readback").durationMs >= 0);
     assert.equal(result.detectionToCheckoutArrivalMs, result.elapsedMs);
     assert.equal(result.withinArrivalTarget, result.elapsedMs <= CHECKOUT_ARRIVAL_TARGET_MS);
     assert.ok(result.detectionToCheckoutReadyMs >= result.detectionToCheckoutArrivalMs);
