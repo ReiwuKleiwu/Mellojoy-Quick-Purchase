@@ -11,7 +11,7 @@ const slots = [
   { variantCode: "Z072-2", groupCode: "Z072" },
   { variantCode: "Z079-1", groupCode: "Z079" }
 ];
-const targets = handoff.selectAvailablePriorityTargets([
+const targets = handoff.selectPriorityDetectionTargets([
   { code: "Z072-2", state: "available", url: "https://www.mellojoyjapan.com/products/butter" },
   { code: "Z072", state: "available", url: "https://www.mellojoyjapan.com/products/butter" },
   { code: "Z079-1", state: "sold-out", url: "https://www.mellojoyjapan.com/products/matcha" },
