@@ -107,7 +107,7 @@ assert.equal(consumeAfterThrow, 0, "収集失敗時は強制送信フラグを�
 assert.ok(contentSource.includes("MellojoyDomScanExecutor.createScanExecutor"),
   "Content Scriptが本番スキャン実行モジュールを利用する");
 assert.ok(contentSource.includes("scanExecutor.execute(") &&
-  contentSource.includes("recordPageComparison(\"homepage\", scan.items)") &&
+  contentSource.includes("recordPageComparison(\"homepage\", scan.items, observedAt)") &&
   contentSource.includes("dispatchDetections(scan.items"),
   "Content Scriptはページ比較・検知統合の既存境界を維持する");
 assert.ok(contentSource.includes("isMonitorablePage: (pathname, sessionStatus)") &&
