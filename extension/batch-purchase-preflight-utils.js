@@ -117,8 +117,10 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         if (failureFresh) earlyError = earlyResult.error;
       }
 
-      const requestStartedAt = performance.now();
-      const requestStartedWallAt = Date.now();
+      const requestStartedAt = earlyError
+        ? Number(earlyEntry.requestStartedPerfAt) : performance.now();
+      const requestStartedWallAt = earlyError
+        ? Number(earlyEntry.requestStartedAt) : Date.now();
       if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
         throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
       }
