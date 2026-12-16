@@ -819,7 +819,10 @@ assert.ok(background.includes("createSerialQueue()") && background.includes("pur
 assert.ok(background.includes('message?.status === "checkout-ready" &&') &&
   background.includes('"checkout-opening", "checkout-arrived", "queue-waiting", "checkout-ready"'),
   "Checkout画面到達後の状態通知だけを許可し、カート確認前のcheckout通知を拒否すること");
-assert.ok(background.includes("/cart(?:[/?#]|$)/.test(sender.tab.url)"), "カート確認メッセージの送信元URLを確認すること");
+assert.ok(background.includes("/cart(?:[/?#]|$)/.test(senderPageUrl)") &&
+  background.includes("sameTabReadback") &&
+  background.includes("purchaseSession.cartReadbackMode === \"same-tab\""),
+  "旧カートページと同一タブ公式トップページの両方で送信元URL・セッションを検証すること");
 assert.ok(background.includes("senderUrl &&") && background.includes("/checkouts?(?:[/?#]|$)/.test(senderUrl)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
 assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
