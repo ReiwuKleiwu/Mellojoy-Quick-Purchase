@@ -1845,3 +1845,17 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #293の実利用効果はchangedCount / duplicateSuppressedCountと商品情報の実変化を照合。CPU負荷・p50/p95・detection latencyも比較する。
 - 1秒監視・両ページ監視・最新Product JSON購入判定を維持し、実注文・決済リクエストは実行しない。
 
+
+
+## 2026-12-16 — Checkout到達高速化を目的としたmain全体監査
+
+- 監査基準main: `291ff74b60f80012efbdbb29bab83a1799d06209`（PR #341反映後）。repository tree 274 blob。仕様・handoff・roadmap・性能資料・manifest・主要runtimeコード・関連テストを横断確認。
+- 最新状態: PR #340のHTTP 5xx継続retry、PR #341のmonitor gap / lifecycle / Long Task / recovery telemetryとrecovery catch-up mock testはmain反映済み。PR #341 merge後main CIはValidate / package-extension / Chromium E2E success、Windows Chrome for Testing E2E success。Official Product JSON auditは条件skip。
+- 購入候補数の過剰処理という懸念は不成立。Background detectionはprioritySlotsから選んだ候補だけをSTART_BATCH_PURCHASEへ渡し、Content Scriptは1〜3候補を強制。Product JSON preflightは同一HandleのPromiseを共有する。
+- 商品判定は検知後に開始した最新Product JSONを使い、Handle / 商品名等 / Variant ID / 商品と選択Variantのavailable=trueを検証。先読みcacheや検知前in-flightを購入認可に使わない。空Cart baseline・Cart Add uncertainty lock・Cart全体read-backも存在し、安全ゲートとして維持する。
+- 主な高速化候補: Cart Add後にBackgroundがタブを`/cart`へ遷移し、Cart page Content Scriptが`cart.js`を再取得してからBackground照合・Checkout遷移する。read-back自体は必要だが、同一タブでCart APIを読み戻し、全体照合後に直接Checkoutへ進むことで完全な/cart page loadを削減できる可能性がある。まだ実装・実測済みではなく、mockでセッション遷移・重複POST防止・不確実応答・全Cart照合を検証する必要がある。
+- `scripts/test-fast-flow.mjs` は3,000ms targetで、現在のroadmapの1,000ms目標と不整合。実装境界に合わせた1 / 2 / 3商品benchmarkへ更新し、単純に数値だけ下げない。
+- 既存のCheckout progress observerはCheckout / order-result routeに限定され、fixed 300ms pollingなし。Product JSONは最大3候補で同一Handle dedupe。これらを不要な重複処理として誤って削除しない。
+- 12/16実利用はHTTP 500連続でmonitoringが停止し、purchase pathに到達していないためCheckout速度評価には使えない。過去の891,175msはcart verified→Checkout ready区間であり、Checkout arrivalの6,897msや12/14のdetection→arrival約3.769秒とは別KPI。
+- Roadmapとhandoffをこの監査結果に同期。今回のPRは共有文書のみを更新し、購入コード・Catalog・画像・Variant ID・Storage schema・review-uploadを変更しない。
+- 次候補はroadmap P0-A同一タブCart read-back、P0-B queue / phase timing、P0-C benchmark整合。すべてmock/offlineのみ。実店舗Cart / Checkout / order / payment requestなし。注文確定・決済の自動化なし。
