@@ -17,7 +17,7 @@
         value?.isProductPage !== true &&
         String(value?.code || "").trim().toUpperCase() === code &&
         value?.state === "available" && value?.available === true &&
-        /^https:\/\/www\\.mellojoyjapan\\.com\/products\//.test(String(value?.url || ""))
+        /^https:\/\/www\.mellojoyjapan\.com\/products\//.test(String(value?.url || ""))
       );
       if (!item) continue;
       const handle = parseHandle(item.url, "https://www.mellojoyjapan.com");
