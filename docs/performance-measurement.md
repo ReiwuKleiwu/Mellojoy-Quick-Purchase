@@ -446,7 +446,7 @@ The report separates `networkWaitMs` from `extensionInternalMs`. It reports dete
 
 Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee.
 
-Safety regression cases stop before Cart Add for product identity mismatch, registered Variant ID mismatch, unavailable/unknown inventory and non-empty Cart baseline. Cart read-back with a wrong Variant ID, wrong quantity, wrong item count or extra row stops before Checkout. A successful multi-item case issues exactly one batch Cart Add POST and ends at Checkout document arrival; no order submission or payment stage exists.
+Safety regression cases stop before Cart Add for product identity mismatch, registered Variant ID mismatch, unavailable/unknown inventory and non-empty Cart baseline. Cart read-back with a wrong Variant ID, product code/name, quantity, item count or extra row stops before Checkout. Multiple selected candidates sharing a Handle reuse one Product JSON request. A successful multi-item case issues exactly one batch Cart Add POST and ends at Checkout document arrival; no order submission or payment stage exists.
 
 
 ### P0-C benchmark interpretation
