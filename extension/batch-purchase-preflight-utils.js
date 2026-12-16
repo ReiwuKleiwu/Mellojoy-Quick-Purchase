@@ -2,7 +2,8 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics,
+    assertPurchaseGeneration, phaseMetrics, postDetectionProductJsonByHandle = new Map(),
+    INVENTORY_FRESHNESS_WINDOW_MS = 5000,
     purchaseSessionId, purchaseSessionStartedAt, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
@@ -54,6 +55,65 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
   assertPurchaseGeneration();
   if (!productRequests.has(handle)) {
     productRequests.set(handle, (async () => {
+      const earlyEntry = postDetectionProductJsonByHandle?.get(handle);
+      let earlyError = null;
+      if (earlyEntry?.purchasePreflight === true && earlyEntry.handoffRequested === true &&
+          earlyEntry.handoffSessionId === String(purchaseSessionId || "") &&
+          earlyEntry.handoffSessionStartedAt === Number(purchaseSessionStartedAt)) {
+        const earlyResult = earlyEntry.state === "pending"
+          ? await earlyEntry.promise : earlyEntry.result;
+        assertPurchaseGeneration();
+        const detectedAt = Number(inventoryDetectedAt);
+        const now = Date.now();
+        const requestStartedWallAt = Number(earlyResult?.requestStartedAt);
+        const fetchedAt = Number(earlyResult?.fetchedAt);
+        const failedAt = Number(earlyResult?.failedAt);
+        const requestStartedPerfAt = Number(earlyResult?.requestStartedPerfAt);
+        const completedAtPerf = Number(earlyResult?.completedAtPerf);
+        const resultFresh = earlyResult?.ok === true &&
+          Number.isFinite(requestStartedWallAt) && requestStartedWallAt >= detectedAt &&
+          Number.isFinite(fetchedAt) && fetchedAt >= detectedAt &&
+          now >= fetchedAt && now - fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS;
+        const failureFresh = earlyResult?.ok === false &&
+          Number.isFinite(requestStartedWallAt) && requestStartedWallAt >= detectedAt &&
+          Number.isFinite(failedAt) && failedAt >= detectedAt &&
+          now >= failedAt && now - failedAt <= INVENTORY_FRESHNESS_WINDOW_MS &&
+          earlyResult.error?.name !== "AbortError";
+        if (resultFresh) {
+          if (productJsonWallStartedAt === null || requestStartedPerfAt < productJsonWallStartedAt) {
+            productJsonWallStartedAt = requestStartedPerfAt;
+          }
+          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedAtPerf);
+          productRequestDurations.set(handle, Number(earlyResult.durationMs) || 0);
+          productFetchedAtByHandle.set(handle, fetchedAt);
+          productFetchSourceByHandle.set(handle, "post-detection-prefetch");
+          phaseMetrics.productJsonRetryCount += Number(earlyResult.retryCount) || 0;
+          if (earlyEntry.wasPendingAtHandoff) phaseMetrics.productJsonInFlightHandoffCount += 1;
+          else phaseMetrics.productJsonPrefetchHitCount += 1;
+          const overlapMs = Math.max(0, Math.min(completedAtPerf, earlyEntry.handoffAtPerf) - requestStartedPerfAt);
+          const remainingMs = Math.max(0, completedAtPerf - earlyEntry.handoffAtPerf);
+          phaseMetrics.productJsonPrefetchOverlapMs = Math.max(
+            Number(phaseMetrics.productJsonPrefetchOverlapMs) || 0, overlapMs
+          );
+          phaseMetrics.productJsonPrefetchRemainingMs = Math.max(
+            Number(phaseMetrics.productJsonPrefetchRemainingMs) || 0, remainingMs
+          );
+          try {
+            const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(earlyResult.product, {
+              handle,
+              sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
+              fetchedAt
+            });
+            chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
+          } catch (snapshotError) {
+            console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
+              String(snapshotError?.message || snapshotError).slice(0, 120));
+          }
+          return earlyResult.product;
+        }
+        if (failureFresh) earlyError = earlyResult.error;
+      }
+
       const requestStartedAt = performance.now();
       const requestStartedWallAt = Date.now();
       if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
@@ -66,6 +126,8 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
       const requestUrl = new URL(requestPath, location.origin).href;
       let response = null;
       try {
+        if (earlyError?.name === "AbortError") throw earlyError;
+        if (earlyError) throw earlyError;
         if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
         assertPurchaseGeneration();
         const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
@@ -107,6 +169,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         return product;
       } catch (error) {
         // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
+        if (error?.name === "AbortError" && !error?.timedOut) throw error;
         if (error?.name !== "AbortError" || error?.timedOut) {
           try {
             const metrics = await MellojoyProductJsonDiagnostics.createFailureMetric({
