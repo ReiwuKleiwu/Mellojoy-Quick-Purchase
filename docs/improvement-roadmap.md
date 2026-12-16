@@ -1098,11 +1098,16 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - Checkout到達前の現行経路は、Cart Add後にBackgroundが `/cart` へtab navigationし、CartページのContent Scriptが `cart.js` を再取得、Backgroundが全体照合後にCheckout遷移を指示する。全体照合は維持すべきだが、照合のための完全な`/cart`ページロードは削減候補。
 
 ### 優先ロードマップ（Checkout到達時間を最優先）
-1. **P0-A: 同一タブCart read-back方式の検証**
-   - Cart Add POST後、同じページ上で `cart.js` を取得してCart全体を照合し、成功時のみCheckoutへ直接遷移する案をmockで検証する。
-   - 現行の`/cart`ページ遷移・Content Script再起動・cart.js GETを、同一タブread-backへ置換できるか検討する。
-   - 既存カートbaseline、Cart Add uncertainty lock、完全なCart read-back、Variant ID・商品名・数量・件数照合、セッション/タブ照合を維持する。曖昧・応答不明・不一致は停止し、POSTを再送しない。
-   - 既存`CART_PAGE_LOADED` / `PURCHASE_RESULT`状態遷移とService Worker restartを含むmock E2Eを追加。実店舗Cart/Checkout endpointは使用しない。
+1. **[完了] P0-A: 同一タブCart read-back実装・mock検証（PR #343）**
+   - PR #343をSquash Merge。main merge commit: `f421bdb494ad3283317abd528502a03988e748ee`。
+   - Batch購入ではCart Add POST後、現在の公式商品ページ上で`cart.js`を取得し、BackgroundでCart全体を照合してからCheckoutへ直接遷移する。中間の`/cart` document loadとContent Script再起動を省略した。
+   - Cart read-back GET自体は省略していない。空Cart baseline GETとCart Add POSTも維持し、Cart Add後の全体read-backでVariant ID・商品名・数量・件数を検証する。
+   - `PURCHASE_RESULT`でchecking-cart状態とsame-tab modeをStorageへ保存し、Backgroundの受理応答後にのみread-backを開始する。Cart検証側は公式トップページのsender URL・同一session/tab・保存済みmodeを照合する。
+   - 検証成功時のみ直接Checkoutへ遷移。Content Script側もsame-tab modeかつcheckout-opening sessionを確認する。旧`/cart`遷移経路はlegacy fallbackとして残す。
+   - Cart Add uncertainty lock、曖昧なPOST結果の再送禁止、検知後Product JSON、厳格Variant ID、空Cart baseline、完全なCart照合は変更していない。
+   - PR Run #3553 / `49722603263`: Validate / Chromium E2E / Package Extension success。main Run #3554 / `49722902432`: 同3項目success。Windows Chrome for Testing Run #50 / `49722902357`: success。Official Product JSON auditは条件skip。
+   - Mock E2Eの単一fixtureではdetection→Checkout arrival 68ms、A035 404→HTML fallback fixtureでは563ms。実サイトの速度実績ではなく、外部通信・実Shopify待機列を含まない。通常のmock flowでcart page document requestが0回、Cart preflight/read-backは維持された。
+   - `cart-validation` metricに`cartReadbackMode`と`cartReadbackStartDelayMs`を追加。工程別・queue計測全体はまだ未完了。
 2. **P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
    - Cart Add POST完了、read-back開始/完了、Background message受信、purchaseQueue待ち、session storage更新、navigation dispatch、Checkout response/arrivalを同一sessionで記録。
    - 既存queueを安全に保ったまま、queue待ち時間とtask処理時間を分離する。performance log / CSVへ追加するのは必要な数値・enumだけとし、本文・個人情報・Checkout tokenを保存しない。
@@ -1118,7 +1123,15 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - navigation dispatch→start→TTFB→commit→document arrivalを外部応答と拡張側待ちに分ける。Checkout到達後のqueue / access challenge / hydrationは別区間として扱い、正規の待機・確認を迂回しない。
 
 ### 速度改善の評価基準・不変条件
-- 最終希望は商品検知からCheckout画面到達まで1,000ms以内。ただしProduct JSON GET / Cart baseline GET / Cart Add POST / Cart read-back GET / Shopify navigationは外部通信を含むため、現行の複数serial round-tripを含む限り、常時1秒を保証できない。まずページ遷移を一つ減らす案を検証し、同一条件のp50 / p95 / max / sample countで評価する。
+- 最終希望は商品検知からCheckout画面到達まで1,000ms以内。ただしProduct JSON GET / Cart baseline GET / Cart Add POST / Cart read-back GET / Shopify navigationは外部通信を含み、常時1秒を保証できない。PR #343で中間`/cart` document loadは省略したが、Cart read-back GETは維持している。実サイトの短縮効果は未測定であり、許可された実監視窓で同条件のp50 / p95 / max / sample countを比較する。
 - detection→Checkout page arrivalを主KPIとし、Checkout arrival→UI ready / queue waitは別KPI。過去の891,175msはCheckout到達ではなく、Cart verified→Checkout ready区間であり、Checkout到達時間と混同しない。
 - 商品名・公式Handle/URL・登録Variant IDの厳格照合、検知後最新Product JSON、商品/Variant available=true、空Cart baseline、Cart全体read-back、二重POST防止、優先枠のみ、最大3商品、11:55〜12:10監視窓を維持する。
 - 注文確定・決済・実購入は自動化しない。実店舗のCart / Checkout endpointへのテスト通信を行わず、すべてmock / fixtureで検証する。
+
+
+### 2026-12-16 — P0-A 同一タブCart read-back main反映
+- PR #343をSquash Mergeし、Batch購入経路の`/cart` document navigationを省略。Cart全体read-back GETは維持し、成功した照合後だけCheckoutへ直接遷移する。
+- 通常のChromium E2EでCart baseline + Cart read-backの2回のCart JSON readを確認し、成功fixtureで`/cart` document requestが0回であることをassert。
+- CI: PR Run #3553 / `49722603263`、main Run #3554 / `49722902432` はValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #50 / `49722902357` success。Official Product JSON auditは条件skip。
+- Mock timing: detection→Checkout arrival 68ms（単一fixture）、A035 404→HTML fallback fixture 563ms。実サイト速度・1秒達成の証拠ではない。Checkout ready 1,538ms / mock queue wait 1,505.2msは別KPIであり、Checkout arrivalと混同しない。
+- P0-A完了。次はP0-BのBackground queue / Cart read-back / session storage / Checkout navigation各区間の計測を追加し、続けてP0-Cの1 / 2 / 3商品benchmarkへ進む。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。

@@ -1859,3 +1859,29 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 12/16実利用はHTTP 500連続でmonitoringが停止し、purchase pathに到達していないためCheckout速度評価には使えない。過去の891,175msはcart verified→Checkout ready区間であり、Checkout arrivalの6,897msや12/14のdetection→arrival約3.769秒とは別KPI。
 - Roadmapとhandoffをこの監査結果に同期。今回のPRは共有文書のみを更新し、購入コード・Catalog・画像・Variant ID・Storage schema・review-uploadを変更しない。
 - 次候補はroadmap P0-A同一タブCart read-back、P0-B queue / phase timing、P0-C benchmark整合。すべてmock/offlineのみ。実店舗Cart / Checkout / order / payment requestなし。注文確定・決済の自動化なし。
+
+
+## 2026-12-16 — PR #343 同一タブCart read-back実装・main統合
+
+### 実装
+- PR #343 `perf: verify cart in the active tab before checkout`を作成しSquash Merge。merge commit / main SHA: `f421bdb494ad3283317abd528502a03988e748ee`。
+- Batch購入のCart Add POST成功/不確実応答後、同一タブ上で`cart.js`を取得し、既存`CART_PAGE_LOADED` Background検証へ渡す。
+- Backgroundがchecking-cart状態と`cartReadbackMode: same-tab`をStorageへ保存し、明示応答した場合のみContent Scriptがread-backを開始。公式トップページsender URL、session ID / startedAt、tab ID、保存済みreadback modeを照合する。
+- Cart全体のVariant ID / 商品名 / 数量 / item count / row count検証は従来の`cart-validation-utils.js`を継続利用。検証成功後だけ直接Checkoutへ遷移し、same-tab時はCheckout button探索を避けて`/checkout`へ進む。
+- legacy `/cart` navigation pathは既存単一商品経路向けfallbackとして保持。Cart read-back GET自体は削除せず、空Cart baseline GET、Cart Add POST、POST uncertainty lock、二重POST禁止も維持。
+- `cart-validation` metricへ`cartReadbackMode`と`cartReadbackStartDelayMs`を追加。
+
+### テストと結果
+- `scripts/test-background-purchase-result-guards.mjs`: same-tab modeでchecking-cart保存後に明示応答し、中間`/cart` navigationを行わないことを追加検証。
+- `scripts/test-chromium-e2e.mjs`: Cart preflight + post-add read-back GETが実行され、成功fixtureで`/cart` document requestが0回であることを追加assert。
+- `scripts/validate.mjs`: same-tab pathとsender URL / session gateを静的検証。
+- PR Run #3553 / `49722603263`: Validate / Chromium E2E / Package Extension success。main Run #3554 / `49722902432`: 同3項目success。Windows Chrome for Testing Run #50 / `49722902357`: success。Official Product JSON auditは条件skip。
+- Mock timing（単一fixture）: detection→Checkout arrival 68ms、A035 404→HTML fallback detection→Checkout arrival 563ms。Checkout arrival→ready 1,538ms、mock queue wait 1,505.2msは別区間。すべてmock値で、実サイト性能を示さない。
+- 114-record offline Playwright verification: fastest 21.266ms / median 22.88ms / slowest 62.117ms。注文送信0、決済要求0。これはロジック/fixture検証で実サイト通信なし。
+
+### 次
+- P0-A同一タブCart read-backは実装・mock検証・main統合まで完了。実サイト速度短縮は未測定。
+- P0-B: Cart Add completion / read-back start+complete / Background message receive / purchaseQueue wait / storage update / navigation dispatch / Checkout response-arrivalを分離計測。個人情報・本文・Checkout tokenは記録しない。
+- P0-C: `scripts/test-fast-flow.mjs`の3,000ms targetと1,000ms希望の不整合を解消。固定値を下げるのではなく、1 / 2 / 3候補の実際のserial/parallel境界に合わせてbenchmarkを更新。
+- 実サイト監視は許可時間帯のみ。Cart / Checkout / order / payment endpointへのmock外通信なし。注文確定・決済を自動化しない。
+- Catalog / images / Variant IDs / A041 / review-uploadは変更なし。
