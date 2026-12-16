@@ -35,5 +35,30 @@ assert.equal(stopped.getNextAt(), Number.MAX_SAFE_INTEGER, "停止時は通常po
 assert.equal(stopped.tryStart(Number.MAX_SAFE_INTEGER - 1), false, "停止状態は再試行しない");
 const custom = create({ intervalMs: 250 }); custom.onSuccess(1000);
 assert.equal(custom.getNextAt(), 1250, "明示したintervalを適用");
+
+let recoveryNow = 5000;
+const recoveryMetrics = [];
+const recoveryTracker = context.MellojoyPollingStateUtils.createRecoveryTracker({
+  now: () => recoveryNow,
+  sendMetric: metric => recoveryMetrics.push(metric)
+});
+assert.equal(recoveryTracker.onFailure("homepage", { retryableServerError: true }, recoveryNow), true);
+recoveryNow += 2000;
+assert.equal(recoveryTracker.onFailure("homepage", { retryableServerError: true }, recoveryNow), true);
+assert.equal(recoveryTracker.onFailure("collection", new Error("network"), recoveryNow), false,
+  "HTTP 5xx以外はサーバー障害の計測対象にしない");
+recoveryNow += 3500;
+assert.equal(recoveryTracker.onSuccess("homepage", 200, recoveryNow), true);
+assert.equal(recoveryMetrics.length, 1);
+assert.equal(recoveryMetrics[0].source, "poll-recovery");
+assert.equal(recoveryMetrics[0].pageType, "homepage");
+assert.equal(recoveryMetrics[0].outageStartedAt, 5000);
+assert.equal(recoveryMetrics[0].recoveredAt, 10500);
+assert.equal(recoveryMetrics[0].recoveryDurationMs, 5500);
+assert.equal(recoveryMetrics[0].failedAttempts, 2);
+assert.equal(recoveryMetrics[0].recoveredStatus, 200);
+assert.equal(recoveryTracker.onSuccess("homepage", 304, recoveryNow), false,
+  "復旧計測は一度だけ記録する");
+
 console.log("Polling state machine tests: PASS");
 console.log("in-flight / 1-second cadence / backoff / stop / recovery verified offline.");
