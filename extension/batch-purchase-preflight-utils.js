@@ -114,7 +114,11 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           }
           return earlyResult.product;
         }
-        if (failureFresh) earlyError = earlyResult.error;
+        if (failureFresh) {
+          earlyError = earlyResult.error;
+          phaseMetrics.productJsonPrefetchFallbackCount =
+            (Number(phaseMetrics.productJsonPrefetchFallbackCount) || 0) + 1;
+        }
       }
 
       const requestStartedAt = earlyError
