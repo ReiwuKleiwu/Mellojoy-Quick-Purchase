@@ -402,3 +402,25 @@ Product JSONの `images` / `featured_image` は、値そのものをログへ出
 解析cacheはscript DOM nodeをWeakMap keyとして保持し、nodeが破棄されればcacheも解放対象になる。script本文が変わった場合は再parseし、同一本文ならparse結果を再利用する。商品snapshotが変化した場合だけ通常のsnapshotを送信し、metrics-only messageではContent Scriptから商品候補を再dispatchしない。
 
 この指標はPage Bridgeの処理量・parse削減を測る代理指標であり、ブラウザ全体のCPU使用率ではない。実機ログでcache hit、parse回数、対象サイズ、parseMs、検知遅延を比較し、検知速度を維持したまま重複処理が減ったかを判断する。
+
+
+## P0-B — Same-tab Cart read-back to Checkout dispatch phase timings
+
+Batch purchase emits a privacy-minimized `purchase-flow` metric with phase `cart-readback-to-checkout-dispatch` after the existing full Cart verification and Checkout navigation dispatch. The companion `cart-validation` metric captures the validation-side timings, including failed validation attempts.
+
+| Field | Meaning |
+|---|---|
+| `cartReadbackStartedAt` / `cartReadbackFetchStartedAt` | Same-tab read-back start and actual `cart.js` fetch start |
+| `cartReadbackFetchCompletedAt` / `cartReadbackCompletedAt` | Fetch+JSON parsing completion and read-back payload completion |
+| `backgroundMessageSentAt` / `backgroundMessageReceivedAt` | Content Script send and Background listener receipt |
+| `purchaseQueueEnteredAt` / `purchaseQueueStartedAt` / `purchaseQueueWaitMs` | Serial queue entry, task start and queue wait |
+| `sessionStorageReadStartedAt` / `sessionStorageReadCompletedAt` / `sessionStorageReadMs` | Background session/catalog state read |
+| `cartValidationStartedAt` / `cartValidationCompletedAt` / `cartValidationMs` | Full Cart snapshot validation |
+| `sessionStorageWriteStartedAt` / `sessionStorageWriteCompletedAt` / `sessionStorageWriteMs` | Persisting checkout-opening session (alarm setup is concurrent) |
+| `checkoutNavigationDispatchStartedAt` / `checkoutNavigationDispatchCompletedAt` / `checkoutNavigationDispatchMs` | Runtime message round-trip or tabs.update fallback dispatch |
+
+`cartReadbackFetchMs` is the Content Script's monotonic fetch+JSON duration; the epoch timestamps provide cross-context correlation. `backgroundMessageLatencyMs` measures message-send to Background receipt. `cartReadbackStartDelayMs` measures Cart Add completion to read-back start. Queue wait and task work are kept separate. These are internal-extension phase timings, not Shopify network TTFB or Checkout arrival; existing navigation trace metrics remain the source for document start/response/commit/arrival.
+
+Only timestamps, durations, counts and fixed mode/method enums are stored. No response body, product-page body, Checkout URL/token, form values, customer data or credentials are added. Missing values remain null; a measured zero remains 0. Metrics are appended asynchronously and do not block Checkout dispatch.
+
+Offline regression coverage asserts ordered timestamps, finite non-negative durations, same-tab mode, CSV column presence, and continued full Cart verification. No live store request is used by these tests.
