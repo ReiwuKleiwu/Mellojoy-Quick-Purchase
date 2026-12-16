@@ -189,6 +189,8 @@
         if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
           const error = new Error("検知後Product JSON取得失敗（HTTP " + response.status + "）");
           error.httpStatus = response.status;
+          error.permanentHttpFailure = response.status === 404 ||
+            (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
           throw error;
         }
         const product = await response.json();
@@ -224,6 +226,8 @@
         entry.error = error;
         entry.response = response;
         entry.retryCount = retryCount;
+        entry.completedPerfAt = performance.now();
+        entry.durationMs = entry.completedPerfAt - entry.startedPerfAt;
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
           source: "detection-product-json-prefetch", productCode: entry.code,
           productJsonRequestCount: response ? 1 : null,
