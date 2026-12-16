@@ -20,11 +20,22 @@
         const identity = code ? "code:" + code : pathname ? "url:" + pathname : "";
         if (!identity) continue;
         const previous = merged.get(identity);
+        const firstDetectedAt = previous
+          ? Math.min(Number(previous.firstDetectedAt) || previous.observedAt, snapshot.observedAt)
+          : snapshot.observedAt;
         if (!previous || snapshot.observedAt > previous.observedAt) {
-          merged.set(identity, { item: { ...item, detectedAt: snapshot.observedAt }, observedAt: snapshot.observedAt });
-        } else if (snapshot.observedAt === previous.observedAt && previous.item.state !== item.state) {
-          // 同時刻にページ間で在庫表示が食い違う場合はunknownに倒し、Product JSONで再確認する。
-          previous.item = { ...previous.item, state: "unknown", available: false };
+          merged.set(identity, {
+            item: { ...item, detectedAt: snapshot.observedAt, firstDetectedAt },
+            observedAt: snapshot.observedAt,
+            firstDetectedAt
+          });
+        } else {
+          previous.firstDetectedAt = firstDetectedAt;
+          previous.item = { ...previous.item, firstDetectedAt };
+          if (snapshot.observedAt === previous.observedAt && previous.item.state !== item.state) {
+            // 同時刻にページ間で在庫表示が食い違う場合はunknownに倒し、Product JSONで再確認する。
+            previous.item = { ...previous.item, state: "unknown", available: false };
+          }
         }
       }
     }
