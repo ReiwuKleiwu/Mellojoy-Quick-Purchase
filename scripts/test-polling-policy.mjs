@@ -3,8 +3,11 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 const source = fs.readFileSync("extension/content.js", "utf8");
 const utility = fs.readFileSync("extension/monitor-network-utils.js", "utf8");
+const pollingStateUtility = fs.readFileSync("extension/monitor-polling-state-utils.js", "utf8");
 const context = vm.createContext({ URL, AbortController });
 vm.runInContext(utility, context, { timeout: 1000 });
+vm.runInContext(pollingStateUtility, context, { timeout: 1000 });
+const createPollingState = context.MellojoyPollingStateUtils.createPollingState;
 const policy = context.MellojoyMonitorNetwork.pollingResponsePolicy;
 const decide = context.MellojoyMonitorNetwork.pollingFailureDecision;
 assert.equal(typeof policy, "function", "HTTP応答ポリシーを監視通信ユーティリティから取得できる");
@@ -25,6 +28,31 @@ for (const [count, delay] of [[1, 1000], [2, 2000], [3, 4000], [4, 8000], [5, 15
 }
 const blocked = new Error("HTTP 429"); blocked.stopPolling = true;
 assert.equal(decide(blocked, 1).stop, true, "429は即時停止");
+
+// Retry timing is verified against the real polling state machine, not only the policy helper.
+const pollingState = createPollingState({ intervalMs: 1000 });
+let now = 10000;
+for (const [count, delay] of [[1, 1000], [2, 2000], [3, 4000], [4, 8000], [5, 15000], [6, 30000], [7, 30000]]) {
+  assert.equal(pollingState.tryStart(now), true, "5xx " + count + "回目の試行開始");
+  const decision = pollingState.onFailure(serverError, now, decide);
+  assert.equal(decision.stop, false, "5xx " + count + "回目で監視を継続");
+  assert.equal(pollingState.getFailureCount(), count, "5xx連続失敗数を保持");
+  assert.equal(pollingState.getNextAt(), now + delay, "5xx " + count + "回目の次回時刻");
+  pollingState.finish();
+  now += delay;
+}
+assert.equal(pollingState.tryStart(now), true, "30秒バックオフ後に監視を再開");
+pollingState.onSuccess(now);
+assert.equal(pollingState.getFailureCount(), 0, "成功時に連続失敗数をリセット");
+assert.equal(pollingState.getNextAt(), now + 1000, "成功後は通常1秒間隔へ復帰");
+pollingState.finish();
+
+const blockedState = createPollingState();
+assert.equal(blockedState.tryStart(50000), true);
+const blockedDecision = blockedState.onFailure(blocked, 50000, decide);
+assert.equal(blockedDecision.stop, true, "429は監視停止");
+assert.equal(blockedState.getNextAt(), Number.MAX_SAFE_INTEGER, "429停止後は再試行しない");
+blockedState.finish();
 assert.equal((source.match(/type: "MONITOR_ACCESS_BLOCKED"/g) || []).length, 2, "両監視経路で停止を通知");
 console.log("通信再試行ポリシー: PASS（4xx/不正URL即時停止、HTTP 5xxは最大30秒間隔で継続再試行、一般通信障害は3回連続で停止）");
 console.log("オフライン実行: 実ショップ・カート・注文・決済には接続していません。");
