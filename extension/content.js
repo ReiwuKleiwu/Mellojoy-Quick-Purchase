@@ -432,7 +432,7 @@
         location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/" ||
         !globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock())) return;
 
-    const targets = globalThis.MellojoyPurchasePreflightHandoffUtils.selectAvailablePriorityTargets(
+    const targets = globalThis.MellojoyPurchasePreflightHandoffUtils.selectPriorityDetectionTargets(
       items, state.prioritySlots || [],
       rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
       observedAt
