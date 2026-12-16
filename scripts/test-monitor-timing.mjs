@@ -73,7 +73,7 @@ assert.ok(!source.includes("await probeAjaxProduct(items)"), "JSON診断の完�
 
 assert.ok(source.includes("const collectMetrics = {};") && source.includes("items = collect(parsed, location.href, collectMetrics);"),
   "トップページHTML収集でカードキャッシュ計測を有効にする");
-assert.ok(source.includes("source: \"poll-html\", status: response.status, fetchMs, parseMs, collectMs,\n          unchangedRepresentation, ...collectMetrics,"),
+assert.ok(source.includes("source: \"poll-html\", status: response.status, fetchMs, parseMs, collectMs,\n          responseRedirected, responseUrlOrigin, responseUrlPath,\n          unchangedRepresentation, ...collectMetrics,"),
   "トップページHTML計測ログにカード解析・キャッシュ指標を含める");
 assert.ok(source.includes("items = collect(parsed, collectionUrl, collectMetrics);"),
   "商品一覧HTML収集でカードキャッシュ計測を有効にする");
