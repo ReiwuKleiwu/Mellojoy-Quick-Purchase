@@ -60,7 +60,9 @@
         !Number.isFinite(currentTime) || !Number.isFinite(maxAge) || maxAge < 0 ||
         !Number.isFinite(requestStartedAt) || requestStartedAt < detectedAt ||
         entry.controller?.signal?.aborted === true) return false;
-    if (entry.state === "pending") return true;
+    if (entry.state === "pending") {
+      return currentTime >= requestStartedAt && currentTime - requestStartedAt <= maxAge;
+    }
     if (entry.state === "completed") {
       const fetchedAt = Number(entry.result?.fetchedAt);
       return entry.result?.ok === true && Number.isFinite(fetchedAt) &&
