@@ -469,10 +469,10 @@
     for (const event of prioritizedEvents) {
       if (event.event === "first-seen" && event.productUrl) {
         const item = (items || []).find(candidate => String(candidate.url || "") === event.productUrl);
-        const selectedAvailable = item && globalThis.MellojoyDetectionProductJsonPrefetchUtils
-          .selectPostDetectionPrefetchTasks([item], prioritySlots, event.firstSeenAt, parseOfficialProductHandle).length > 0;
-        // 選択済み商品の明示的な在庫検知は、後段のpost-detection prefetchで1回だけ取得・保存する。
-        if (item && !selectedAvailable) {
+        const selectedPriorityItem = item && globalThis.MellojoyDetectionProductJsonPrefetchUtils
+          .selectedCodes(prioritySlots).includes(String(item.code || "").trim().toUpperCase());
+        // 選択済み候補のsnapshot queue GETは重複させず、available検知後の専用GETで取得・保存する。
+        if (item && !selectedPriorityItem) {
           queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank);
         }
       }
@@ -488,9 +488,9 @@
     for (const item of globalThis.MellojoyProductJsonPrefetchCacheUtils
       .prioritizeSnapshotTasks(items, prioritySlots)) {
       const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
-      const selectedAvailable = globalThis.MellojoyDetectionProductJsonPrefetchUtils
-        .selectPostDetectionPrefetchTasks([item], prioritySlots, observedAt, parseOfficialProductHandle).length > 0;
-      if (handle && snapshotCaptureFailedAt.has(handle) && !selectedAvailable) {
+      const selectedPriorityItem = globalThis.MellojoyDetectionProductJsonPrefetchUtils
+        .selectedCodes(prioritySlots).includes(String(item?.code || "").trim().toUpperCase());
+      if (handle && snapshotCaptureFailedAt.has(handle) && !selectedPriorityItem) {
         queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), observedAt, item.priorityRank);
       }
     }
