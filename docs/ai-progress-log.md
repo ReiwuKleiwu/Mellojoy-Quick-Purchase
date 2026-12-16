@@ -2009,3 +2009,15 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Cart Add uncertainty lock、POST一回、Cart全体read-back、Checkout前一致検証、注文/決済非自動化は変更なし。
 - Offline tests: scripts/test-detection-product-json-prefetch.mjs / scripts/test-detection.mjs / scripts/test-batch-purchase.mjs / scripts/test-product-json-overlap.mjs / scripts/test-product-json-prefetch-cache.mjs / scripts/test-batch-communication.mjs / scripts/benchmark-detection-to-json.mjs。PR Run #3803 / 49733429367でValidate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。実サイト通信・Cart・Checkout・注文・決済なし。
 - 実サイトの追加GET負荷と短縮効果は未測定。PR #352はCI成功・未merge。次回はユーザー許可監視窓でのみProduct JSON GET数 / reuse / fallback / detection→JSON start / detection→Checkout arrivalを比較する。
+
+
+## 2026-12-16 — PR #352 main統合・CI完了
+
+- PR #352 Squash Merge commit / main SHA: 9868a785cdf8cd91334c61a1abf808e38a712296。
+- PR #352 Run #3803 / 49733429367: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。
+- Main Run #3811 / 49734216890: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。
+- Windows Chrome for Testing Run #58 / 49734216924: success。
+- Main ZIP artifact: Mellojoy-Quick-Purchase-0.1.15、artifact ID 16968513948、Run #3811 / 49734216890。拡張機能versionは0.1.15のまま。
+- PR #351は古いbase上の重複branchとしてclose（未merge）。PR #352のみmainへ反映。
+- 実サイトProduct JSON / Cart / Checkoutへの通信は行っていない。追加GET負荷と実サイトの短縮効果は未測定。次はユーザーが明示許可した監視窓でのみ確認する。
+- 次に必要なユーザー作業: ZIP 0.1.15を拡張機能へ読み込み、公式ショップの監視を許可する日時を指定する。注文確定・決済は自動化しない。
