@@ -9,7 +9,8 @@ const handoff = context.MellojoyPurchasePreflightHandoffUtils;
 
 const slots = [
   { variantCode: "Z072-2", groupCode: "Z072" },
-  { variantCode: "Z079-1", groupCode: "Z079" }
+  { variantCode: "Z079-1", groupCode: "Z079" },
+  { variantCode: "Z050-1", groupCode: "Z050" }
 ];
 const targets = handoff.selectPriorityDetectionTargets([
   { code: "Z072-2", state: "available", url: "https://www.mellojoyjapan.com/products/butter" },
@@ -17,11 +18,13 @@ const targets = handoff.selectPriorityDetectionTargets([
   { code: "Z079-1", state: "sold-out", url: "https://www.mellojoyjapan.com/products/matcha" },
   { code: "Z099-1", state: "available", url: "https://www.mellojoyjapan.com/products/unselected" },
   { code: "Z079-1", state: "available", isProductPage: true, url: "https://www.mellojoyjapan.com/products/matcha" },
-  { code: "Z079-1", state: "unknown", url: "https://www.mellojoyjapan.com/products/matcha" }
+  { code: "Z079-1", state: "unknown", url: "https://www.mellojoyjapan.com/products/matcha" },
+  { code: "Z050-1", state: "available", url: "https://www.mellojoyjapan.com/products/fruit" },
+  { code: "Z050-2", state: "available", url: "https://www.mellojoyjapan.com/products/fruit-extra" }
 ], slots, raw => new URL(raw).pathname.split("/").pop());
 
-assert.deepEqual(targets.map(item => item.handle), ["butter", "matcha"],
-  "available or unknown selected priority targets are returned and duplicate Handles are deduped");
+assert.deepEqual(targets.map(item => item.handle), ["butter", "matcha", "fruit"],
+  "available or unknown selected priority targets are returned, duplicate Handles are deduped, and early requests stay capped at three");
 assert.equal(handoff.isPriorityItem({ code: "Z072" }, slots), true);
 assert.equal(handoff.isPriorityItem({ code: "Z099" }, slots), false);
 
