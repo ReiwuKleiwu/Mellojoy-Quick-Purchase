@@ -657,6 +657,17 @@ assert.ok(contentScript.includes('cartReadbackMode: "same-tab"') &&
   background.includes('message.cartReadbackMode !== "same-tab"') &&
   background.includes("forceDirectNavigation: sameTabReadback"),
   "batch購入は同一タブでcart.js全体をread-backし、照合後に/cart documentを経由せずCheckoutへ進むこと");
+assert.ok(contentScript.includes("cartReadbackFetchStartedAt") &&
+  contentScript.includes("cartReadbackFetchCompletedAt") &&
+  contentScript.includes("backgroundMessageSentAt") &&
+  background.includes("purchaseQueueWaitMs") &&
+  background.includes("cartValidationMs") &&
+  background.includes("sessionStorageWriteMs") &&
+  background.includes("checkoutNavigationDispatchStartedAt") &&
+  background.includes('phase: "cart-readback-to-checkout-dispatch"') &&
+  popupExportUtils.includes('"purchaseQueueWaitMs"') &&
+  popupExportUtils.includes('"sessionStorageWriteMs"'),
+  "P0-B must persist same-tab read-back, Background queue, validation, Storage, and Checkout dispatch timings");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
 assert.ok(cartValidationUtils.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
