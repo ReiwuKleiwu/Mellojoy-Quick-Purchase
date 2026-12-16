@@ -55,6 +55,7 @@ const performanceCsv = utils.buildPerformanceCsv([{
     productJsonSnapshotSanitizeMs: 0.5, productJsonSnapshotMergeMs: 0.5,
     productJsonSnapshotStorageWriteMs: 2, productJsonSnapshotBackgroundMs: 5,
     productJsonInFlightHandoffCount: 1,
+    productJsonPrefetchOverlapMs: 420, productJsonPrefetchRemainingMs: 35,
     productJsonRawImagesFieldType: "array", productJsonRawImagesCount: 2,
     productJsonRawImageValueTypes: "string", productJsonRawImageUrlFormats: "absolute-https", productJsonRawImageHosts: "cdn.shopify.com",
     productJsonRawFeaturedImageType: "string", productJsonRawFeaturedImagePresent: true, productJsonRawFeaturedImageFormat: "absolute-https",
@@ -75,6 +76,9 @@ assert.ok(performanceRows[0].includes("gapMs") && performanceRows[0].includes("e
   performanceRows[0].includes("hasFocus") && performanceRows[0].includes("longTaskDurationMs") &&
   performanceRows[0].includes("recoveryDurationMs") && performanceRows[0].includes("failedAttempts"),
   "監視ループの遅延・ページ状態・Long TaskをCSVへ出力する");
+assert.ok(performanceRows[0].includes("productJsonPrefetchOverlapMs") &&
+  performanceRows[0].includes("productJsonPrefetchRemainingMs"),
+  "検知後Product JSONのmerge待ちoverlapとmerge後残時間をCSVへ出力する");
 assert.ok(performanceRows[0].includes("requestHostClass") && performanceRows[0].includes("requestRouteClass") &&
   performanceRows[0].includes("responseHostClass") && performanceRows[0].includes("responseRouteClass") &&
   performanceRows[0].includes("responseBodyClass") && performanceRows[0].includes("responseBodyLength") &&
