@@ -2021,3 +2021,14 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #351は古いbase上の重複branchとしてclose（未merge）。PR #352のみmainへ反映。
 - 実サイトProduct JSON / Cart / Checkoutへの通信は行っていない。追加GET負荷と実サイトの短縮効果は未測定。次はユーザーが明示許可した監視窓でのみ確認する。
 - 次に必要なユーザー作業: ZIP 0.1.15を拡張機能へ読み込み、公式ショップの監視を許可する日時を指定する。注文確定・決済は自動化しない。
+
+
+## 2026-12-16 — P1 post-detection Product JSON overlap / repeated-detection guard（PR #355 / #356）
+
+- PR #355 `perf: gate Product JSON handoff on first raw detection`をSquash Merge。merge commit `f9930405980734d988c0212340665ea843b3d8e9`。selected priority候補のraw detection後に専用no-store GETを開始し、最大3 unique Handles・同一Handle dedupe・検知時刻を満たすfresh requestだけをpurchase sessionへhandoff。first-seen monitor snapshotは購入判断に使用しない。
+- PR #355 Run #49738845644: Validate / 114-record virtual-inventory Checkout / Chromium extension E2E / Package Extension success。Official Product JSON auditは条件skip。Main Run #49740268349: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #49740113196: success。
+- Merge後監査で、同一Handleが1秒pollで繰り返し観測されると、2.6秒 detection windowの経過後にspeculative GETをabort・再開始する可能性を確認。古い先行取得は購入handoff時にfreshness gateで拒否し、通常preflightが新規GETする方針を維持したまま、同一検知中の重複speculative GETを抑止する修正を追加。
+- PR #356 `fix: prevent repeated post-detection Product JSON requests`をSquash Merge。merge commit `7dfdf661fdf853222e9aba7bc36f69b75355b432`。pending / completed / failed requestは同じHandleの繰り返し観測で再起動しない。aborted entryだけ再試行可能。stale entryはhandoff不可となり、通常の購入preflightがfresh GETを実行する。
+- PR #356で回帰テストを追加し、Manifest / package.json / package-lock.jsonを0.1.16へ統一。PR Run #49740452210: Validate / Chromium extension E2E / Package Extension success。Official Product JSON auditは条件skip。
+- PR #355 / #356ともにmock / offline / virtual inventoryのみ。実サイトアクセス、Cart Add、注文確定、決済は実施していない。実サイトでのGET負荷・検知→Checkout短縮効果は次回ユーザー許可監視窓で測定する。
+- main post-merge Run #49740723531（Validate）およびWindows Chrome for Testing Run #49740723307の完了結果・0.1.16 artifactは追記確認する。
