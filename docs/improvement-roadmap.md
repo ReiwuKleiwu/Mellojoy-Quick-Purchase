@@ -1096,7 +1096,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - Product JSON取得はunique Handleごとにdedupeし、異なるHandleは同一preflight内で並列。空Cart baselineと同時に開始する。同じHandleの別Variant候補は1回のProduct JSON取得を共有する。商品数に対して全段階を単純に3倍加算しない。
    - detection→Checkout document arrivalを1,000ms targetで集計し、network waitとextension internal workを分ける。Checkout arrival→Shopify queue / hydration / UI readyは別KPIとし、arrival targetへ加算しない。
    - p50 / p95 / max / sample countを1 / 2 / 3商品別に出力。serial-equivalent preflightとの差分は理論上の比較値としてのみ表示する。
-   - Variant ID / 商品identity / available=true / 空Cart baseline / Cart全体read-back / 数量・件数一致 / POST一回・再送なしの停止条件を回帰テストする。1,000msは挑戦目標であり、全fixtureの合格保証や実サイトSLAにしない。
+   - Variant ID / 商品identity / available=true / 空Cart baseline / Cart全体read-back / 商品コード・商品名・数量・件数一致 / POST一回・再送なしの停止条件を回帰テストする。同一Handleの複数候補はProduct JSON取得をdedupeする。1,000msは挑戦目標であり、全fixtureの合格保証や実サイトSLAにしない。
 4. **P1: preflight / read-backの並列境界と不要通信を再検証**
    - Product JSON候補取得と空Cart baselineは現状並列。最大3候補・同一Handle dedupeを維持し、同じHandleの再取得を増やさない。
    - Product JSON 404 retry / HTML fallback、Cart Add、Cart read-backの実測を分離し、成功経路にfallbackや再取得が混入していないかmockで検証する。
