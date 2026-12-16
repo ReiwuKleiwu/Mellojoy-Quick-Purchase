@@ -75,6 +75,9 @@
   const inFlightProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
   const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
+  const pollingRecoveryTracker = globalThis.MellojoyPollingStateUtils.createRecoveryTracker({
+    sendMetric: metrics => chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {})
+  });
   function isMonitorRequestCurrent(request) {
     if (!request?.isCurrent() || !monitorControl.isOwner()) return false;
     const state = monitorControl.getState();
@@ -1162,6 +1165,7 @@
             parseMs: 0, collectMs: 0, responseBytes: 0, totalCount: Array.isArray(cachedItems) ? cachedItems.length : null,
             notModified: true, ...cacheMetrics
           }}).catch(() => {});
+          pollingRecoveryTracker.onSuccess("homepage", response.status);
           pollState.onSuccess(requestStartedAtEpoch);
           return;
         }
@@ -1212,9 +1216,11 @@
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
         // JSON診断はHTML監視を待たせず、商品一覧から既知の商品1件だけ別処理で確認する。
+        pollingRecoveryTracker.onSuccess("homepage", response.status);
         pollState.onSuccess(requestStartedAtEpoch);
       } catch (error) {
         if (request.isInvalidated()) return;
+        pollingRecoveryTracker.onFailure("homepage", error, Date.now());
         const decision = pollState.onFailure(error, Date.now(), pollingFailureDecision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -1303,6 +1309,7 @@
             responseBytes: 0, totalCount: Array.isArray(cachedItems) ? cachedItems.length : null, observedAt,
             notModified: true, ...cacheMetrics
           }}).catch(() => {});
+          pollingRecoveryTracker.onSuccess("collection", response.status);
           collectionPollState.onSuccess(startedAtEpoch);
           return;
         }
@@ -1361,9 +1368,11 @@
             ...cacheMetrics
           }
         }).catch(() => {});
+        pollingRecoveryTracker.onSuccess("collection", response.status);
         collectionPollState.onSuccess(startedAtEpoch);
       } catch (error) {
         if (collectionPollStopped || request.isInvalidated()) return;
+        pollingRecoveryTracker.onFailure("collection", error, Date.now());
         const decision = collectionPollState.onFailure(error, Date.now(), pollingFailureDecision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
