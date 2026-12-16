@@ -24,7 +24,7 @@ const items = [
 const slots = [{ variantCode: "Z071-1" }, { variantCode: "Z071-2" }, { variantCode: "A041" }];
 const tasks = utils.selectPostDetectionPrefetchTasks(items, slots, 1000, parseHandle);
 assert.equal(tasks.length, 2, "最大3優先枠から公式URL・available=trueの候補だけを選ぶ");
-assert.deepEqual(tasks.map(item => item.code), ["Z071-1", "A041"], "優先枠順を維持し、同一HandleのGETをdedupeする");
+assert.deepEqual(JSON.parse(JSON.stringify(tasks.map(item => item.code))), ["Z071-1", "A041"], "優先枠順を維持し、同一HandleのGETをdedupeする");
 assert.ok(tasks.every(item => item.detectedAt === 1000), "検知時刻をタスクへ保持する");
 assert.equal(utils.selectPostDetectionPrefetchTasks(items, slots, 0, parseHandle).length, 0,
   "検知時刻がない場合はprefetchしない");
