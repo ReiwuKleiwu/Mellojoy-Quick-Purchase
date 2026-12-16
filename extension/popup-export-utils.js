@@ -60,6 +60,7 @@
     "checkoutIframeCount", "checkoutVisibleIframeCount", "checkoutBodyPresent", "checkoutStructureSignature",
     "checkoutUiReady", "checkoutUiReadinessReason",
     "productJsonWallMs", "productJsonMaxMs", "productJsonPrefetchHitCount", "productJsonInFlightHandoffCount",
+    "productJsonPrefetchOverlapMs", "productJsonPrefetchRemainingMs", "productJsonPrefetchFallbackCount",
     "variantValidationMs", "preCartAddReadyMs", "cartAddRequestMs",
     "domMutationObservedAt", "domScanStartedAt", "domScanCompletedAt",
     "domMutationToScanStartMs", "domMutationToScanCompleteMs", "domMutationToScanMs",
