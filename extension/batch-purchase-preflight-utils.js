@@ -111,17 +111,19 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           fetchedAt = Date.now();
         }
         if (!product || fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
-        // 購入判断に使った同じレスポンスを監査Snapshotへ渡す。追加GETや保存完了待ちは行わない。
-        try {
-          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
-            handle,
-            sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
-            fetchedAt
-          });
-          chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
-        } catch (snapshotError) {
-          console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
-            String(snapshotError?.message || snapshotError).slice(0, 120));
+        // 先行prefetchは取得時にSnapshotを送信済み。通常preflight取得だけここで送る。
+        if (!canUsePrefetch) {
+          try {
+            const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+              handle,
+              sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
+              fetchedAt
+            });
+            chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
+          } catch (snapshotError) {
+            console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
+              String(snapshotError?.message || snapshotError).slice(0, 120));
+          }
         }
         productFetchedAtByHandle.set(handle, fetchedAt);
         productFetchSourceByHandle.set(handle, "product-json");
@@ -208,7 +210,11 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         }
       } finally {
         linkedRequest?.cleanup();
-        if (!canUsePrefetch) {
+        if (canUsePrefetch) {
+          const completedPerfAt = Number(prefetchEntry.completedPerfAt) || performance.now();
+          productRequestDurations.set(handle, Number(prefetchEntry.durationMs) || Math.max(0, completedPerfAt - Number(prefetchEntry.startedPerfAt)));
+          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedPerfAt);
+        } else {
           const requestFinishedAt = performance.now();
           productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
           productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
