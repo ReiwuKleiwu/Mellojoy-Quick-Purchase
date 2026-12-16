@@ -1885,3 +1885,26 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - P0-C: `scripts/test-fast-flow.mjs`の3,000ms targetと1,000ms希望の不整合を解消。固定値を下げるのではなく、1 / 2 / 3候補の実際のserial/parallel境界に合わせてbenchmarkを更新。
 - 実サイト監視は許可時間帯のみ。Cart / Checkout / order / payment endpointへのmock外通信なし。注文確定・決済を自動化しない。
 - Catalog / images / Variant IDs / A041 / review-uploadは変更なし。
+
+
+## 2026-12-16 — P0-B 工程別計測 PR #345（CI確認中）
+
+### 実装差分
+- PR #345 `perf: instrument same-tab cart readback to checkout dispatch`を提出。
+- Content Script: 同一タブCart read-back開始、cart.js fetch開始/完了、JSON正規化完了、Background message送信時刻を記録。
+- Background: CART_PAGE_LOADED受信、purchaseQueue enqueue / task start / queue wait、session Storage read、Cart snapshot validation、checkout-opening session Storage write、Checkout navigation dispatch start / completeを計測。
+- `cart-validation`と`purchase-flow`（phase=`cart-readback-to-checkout-dispatch`）へ分けて保存。Checkout到達・navigation responseは既存navigation traceを使い、別KPIを維持。
+- Popup Performance CSVに工程時刻・duration・固定enum列を追加。nullは未計測、0は実測0msとして維持。
+- 計測保存は非同期でCheckout dispatchをブロックしない。ログには本文・個人情報・Checkout URL/token・フォーム値を追加しない。
+- 既存の空Cart baseline、検知後Product JSON、登録Variant ID照合、Cart全体read-back、uncertainty lock、二重POST防止、session/tab guardは変更なし。
+
+### テスト
+- Chromium E2E: same-tab mode、各phaseの時刻順序、duration非負、queue wait、Storage read/write、Cart validation、Checkout dispatch、既存Cart full read-backをassert。
+- CSV export test: 工程計測のheaderと値、null/0の既存境界を確認。
+- Validate static check: P0-Bの各計測境界とCSV exportを確認。
+- PR Run #3571 / `49724183599` は最新確認時点でValidate / Chromium E2E / Package Extension実行中。CI成功前にmergeしない。
+
+### 次
+- CI失敗があればログを確認し修正、全required job成功後にPR差分を最終監査してmerge。
+- merge後にmain CI / Windows Chrome for Testing E2Eを確認。
+- P0-B完了後、P0-Cの1 / 2 / 3商品benchmarkへ進む。実サイト通信はユーザー許可時間帯のみ、注文確定・決済は行わない。
