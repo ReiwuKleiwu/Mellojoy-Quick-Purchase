@@ -1,113 +1,166 @@
 import assert from "node:assert/strict";
+import {
+  CHECKOUT_ARRIVAL_TARGET_MS,
+  percentile,
+  simulateCurrentPurchaseFlow
+} from "./purchase-flow-benchmark-utils.mjs";
 
-// Deterministic, offline simulation of the Mellojoy-like purchase flow.
-// No browser, network, store account, cart, or payment is accessed.
-// Stage durations are controlled fixtures, not measurements of the live store.
-
-const TARGET_MS = 3000;
-
-function simulateFastPurchaseFlow({
-  stageMs,
-  cart = { itemCount: 1, variantId: 710006, sku: "Z071-6", quantity: 1 },
-  expectedVariantId = 710006,
-  variantMatches = true,
-  inventoryAvailable = true
-}) {
-  const stages = [];
-  let elapsedMs = 0;
-  const record = (name, durationMs) => {
-    assert.ok(Number.isFinite(durationMs) && durationMs >= 0, `不正な計測値: ${name}`);
-    elapsedMs += durationMs;
-    stages.push({ name, durationMs, elapsedMs });
-  };
-
-  record("商品検知・商品名照合", stageMs.detect);
-  if (!expectedVariantId) return { ok: false, stoppedAt: "商品検知・商品名照合", reason: "variant ID不明", elapsedMs, stages };
-
-  record("商品ページ遷移・表示", stageMs.navigate);
-  record("商品情報・variant ID照合", stageMs.verifyProduct);
-  if (!variantMatches) {
-    return { ok: false, stoppedAt: "商品情報・variant ID照合", reason: "variant ID不一致", elapsedMs, stages };
+// Deterministic offline fixtures only. The stage order mirrors the current
+// implementation: parallel preflight -> one batch POST -> same-tab read-back
+// -> Background queue/validation/storage -> Checkout dispatch -> document arrival.
+const profiles = [
+  {
+    name: "fast",
+    timings: {
+      detectionAggregationMs: 650, cartBaselineMs: 60, productJsonMs: [80, 90, 100],
+      cartAddPostMs: 80, cartReadbackFetchMs: 70, backgroundMessageLatencyMs: 1,
+      purchaseQueueWaitMs: 0, sessionStorageReadMs: 1, cartValidationMs: 2,
+      sessionStorageWriteMs: 2, checkoutNavigationDispatchMs: 1,
+      checkoutNavigationToArrivalMs: 60, checkoutQueueWaitMs: 0, checkoutHydrationMs: 100
+    }
+  },
+  {
+    name: "typical",
+    timings: {
+      detectionAggregationMs: 650, cartBaselineMs: 100, productJsonMs: [140, 150, 160],
+      cartAddPostMs: 120, cartReadbackFetchMs: 110, backgroundMessageLatencyMs: 2,
+      purchaseQueueWaitMs: 0, sessionStorageReadMs: 2, cartValidationMs: 4,
+      sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 1,
+      checkoutNavigationToArrivalMs: 80, checkoutQueueWaitMs: 1500, checkoutHydrationMs: 150
+    }
+  },
+  {
+    name: "congested",
+    timings: {
+      detectionAggregationMs: 650, cartBaselineMs: 160, productJsonMs: [250, 270, 260],
+      cartAddPostMs: 150, cartReadbackFetchMs: 150, backgroundMessageLatencyMs: 3,
+      purchaseQueueWaitMs: 10, sessionStorageReadMs: 2, cartValidationMs: 5,
+      sessionStorageWriteMs: 3, checkoutNavigationDispatchMs: 2,
+      checkoutNavigationToArrivalMs: 110, checkoutQueueWaitMs: 5000, checkoutHydrationMs: 200
+    }
+  },
+  {
+    name: "jitter",
+    timings: {
+      detectionAggregationMs: 650, cartBaselineMs: 280, productJsonMs: [360, 330, 350],
+      cartAddPostMs: 200, cartReadbackFetchMs: 250, backgroundMessageLatencyMs: 5,
+      purchaseQueueWaitMs: 25, sessionStorageReadMs: 3, cartValidationMs: 7,
+      sessionStorageWriteMs: 5, checkoutNavigationDispatchMs: 2,
+      checkoutNavigationToArrivalMs: 180, checkoutQueueWaitMs: 12000, checkoutHydrationMs: 350
+    }
+  },
+  {
+    name: "slow",
+    timings: {
+      detectionAggregationMs: 650, cartBaselineMs: 520, productJsonMs: [680, 610, 650],
+      cartAddPostMs: 320, cartReadbackFetchMs: 400, backgroundMessageLatencyMs: 10,
+      purchaseQueueWaitMs: 50, sessionStorageReadMs: 5, cartValidationMs: 10,
+      sessionStorageWriteMs: 8, checkoutNavigationDispatchMs: 4,
+      checkoutNavigationToArrivalMs: 300, checkoutQueueWaitMs: 30000, checkoutHydrationMs: 700
+    }
   }
-  if (inventoryAvailable !== true) {
-    return { ok: false, stoppedAt: "商品情報・variant ID照合", reason: inventoryAvailable === false ? "在庫切れ" : "在庫不明", elapsedMs, stages };
-  }
+];
 
-  record("カート投入", stageMs.addToCart);
-  record("カート内容照合", stageMs.verifyCart);
-  const cartValid = cart.itemCount === 1 && cart.variantId === expectedVariantId && cart.quantity === 1;
-  if (!cartValid) {
-    return { ok: false, stoppedAt: "カート内容照合", reason: "カート内容不一致", elapsedMs, stages };
-  }
+const expectedStageOrder = [
+  "detection-aggregation",
+  "parallel-cart-baseline-and-product-json",
+  "single-batch-cart-add-post",
+  "same-tab-cart-readback-fetch-and-json",
+  "background-message-delivery",
+  "background-purchase-queue-wait",
+  "session-storage-read",
+  "full-cart-snapshot-validation",
+  "checkout-session-storage-write",
+  "checkout-navigation-dispatch",
+  "checkout-document-arrival"
+];
 
-  record("チェックアウト画面到達", stageMs.checkout);
-  return {
-    ok: true,
-    elapsedMs,
-    withinTarget: elapsedMs <= TARGET_MS,
-    targetMs: TARGET_MS,
-    stages
-  };
+const report = [];
+for (const productCount of [1, 2, 3]) {
+  const runs = profiles.map(profile => {
+    const result = simulateCurrentPurchaseFlow({ productCount, timings: profile.timings });
+    assert.equal(result.ok, true, profile.name + " / " + productCount + "商品は安全条件を満たす");
+    assert.equal(result.productJsonRequestCount, productCount);
+    assert.equal(result.productJsonParallel, true, "Product JSONは候補数分を並列取得する");
+    assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
+    assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
+    assert.equal(result.preflightParallelMs,
+      Math.max(profile.timings.cartBaselineMs, ...profile.timings.productJsonMs.slice(0, productCount)),
+      "空Cart baselineとProduct JSONの並列区間は最長の応答時間で決まる");
+    assert.ok(result.preflightParallelSavingsMs >= 0);
+    assert.equal(result.detectionToCheckoutArrivalMs, result.elapsedMs);
+    assert.equal(result.withinArrivalTarget, result.elapsedMs <= CHECKOUT_ARRIVAL_TARGET_MS);
+    assert.ok(result.detectionToCheckoutReadyMs >= result.detectionToCheckoutArrivalMs);
+    assert.ok(result.networkWaitMs >= 0 && result.extensionInternalMs >= 0);
+    assert.equal(result.completedAt, "checkout-document-arrival",
+      "自動化の終点はCheckout document arrivalで、注文・決済を含まない");
+    return { profile: profile.name, result };
+  });
+  report.push({ productCount, runs });
 }
 
-const fast = simulateFastPurchaseFlow({
-  stageMs: { detect: 250, navigate: 450, verifyProduct: 250, addToCart: 350, verifyCart: 250, checkout: 300 }
-});
-assert.equal(fast.ok, true, "正常な模擬フローはチェックアウト画面まで進む");
-assert.equal(fast.elapsedMs, 1850, "模擬所要時間を正しく合算する");
-assert.equal(fast.withinTarget, true, "3秒以内の模擬ケースを合格にする");
-assert.equal(fast.stages.length, 6, "6段階すべてを計測する");
+for (const { productCount, runs } of report) {
+  const arrivals = runs.map(run => run.result.detectionToCheckoutArrivalMs);
+  const readyAfterArrival = runs.map(run => run.result.checkoutArrivalToReadyMs);
+  const targetHits = runs.filter(run => run.result.withinArrivalTarget).length;
+  console.log(
+    productCount + "商品 | arrival p50/p95/max " +
+    percentile(arrivals, 0.5).toFixed(1) + "/" +
+    percentile(arrivals, 0.95).toFixed(1) + "/" +
+    Math.max(...arrivals).toFixed(1) + "ms | " +
+    "arrival→ready p50/p95/max " +
+    percentile(readyAfterArrival, 0.5).toFixed(1) + "/" +
+    percentile(readyAfterArrival, 0.95).toFixed(1) + "/" +
+    Math.max(...readyAfterArrival).toFixed(1) + "ms | " +
+    "1,000ms target " + targetHits + "/" + runs.length
+  );
+}
 
-const slow = simulateFastPurchaseFlow({
-  stageMs: { detect: 500, navigate: 900, verifyProduct: 400, addToCart: 600, verifyCart: 400, checkout: 400 }
+// The 1,000ms target applies only to document arrival. A Shopify queue wait
+// after arrival must not inflate or alter the detection-to-arrival KPI.
+const noQueue = simulateCurrentPurchaseFlow({
+  productCount: 1,
+  timings: { ...profiles[0].timings, checkoutQueueWaitMs: 0 }
 });
-assert.equal(slow.ok, true, "遅延ケースでも安全条件が満たされればチェックアウト到達を模擬する");
-assert.equal(slow.elapsedMs, 3200, "遅延ケースの所要時間を正しく合算する");
-assert.equal(slow.withinTarget, false, "3秒を超えた模擬ケースは未達と判定する");
+const queued = simulateCurrentPurchaseFlow({
+  productCount: 1,
+  timings: { ...profiles[0].timings, checkoutQueueWaitMs: 12000 }
+});
+assert.equal(queued.detectionToCheckoutArrivalMs, noQueue.detectionToCheckoutArrivalMs);
+assert.equal(queued.checkoutArrivalToReadyMs - noQueue.checkoutArrivalToReadyMs, 12000);
 
-const wrongCart = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  cart: { itemCount: 2, variantId: 710006, sku: "Z071-6", quantity: 1 }
-});
-assert.equal(wrongCart.ok, false, "余分な商品があるカートは停止する");
-assert.equal(wrongCart.stoppedAt, "カート内容照合", "カート照合段階で停止する");
-assert.equal(wrongCart.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "不一致カートからチェックアウトへ進まない");
+// Safety gates: no Cart Add before exact product/Variant/inventory/baseline checks.
+for (const scenario of [
+  { label: "product identity mismatch", productIdentityMatches: false },
+  { label: "registered Variant ID mismatch", variantIdentityMatches: false },
+  { label: "unavailable Variant", allVariantsAvailable: false },
+  { label: "non-empty cart baseline", cartBaselineEmpty: false }
+]) {
+  const stopped = simulateCurrentPurchaseFlow({
+    productCount: 1, timings: profiles[0].timings, ...scenario
+  });
+  assert.equal(stopped.ok, false, scenario.label);
+  assert.equal(stopped.cartAddPostCount, 0, scenario.label + " must stop before POST");
+}
 
-const wrongVariantId = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  cart: { itemCount: 1, variantId: 710007, sku: "Z071-6", quantity: 1 }
+const wrongCart = simulateCurrentPurchaseFlow({
+  productCount: 2,
+  timings: profiles[0].timings,
+  cartSnapshot: { itemCount: 2, variantIds: [710001, 710099], quantities: [1, 1] }
 });
-assert.equal(wrongVariantId.ok, false, "別variant IDのカートは停止する");
-assert.equal(wrongVariantId.stages.some(stage => stage.name === "チェックアウト画面到達"), false, "variant ID不一致でチェックアウトへ進まない");
+assert.equal(wrongCart.ok, false, "wrong Variant ID in Cart read-back must stop");
+assert.equal(wrongCart.cartAddPostCount, 1, "read-back mismatch is discovered after one POST");
+assert.equal(wrongCart.stages.some(stage => stage.name === "checkout-document-arrival"), false,
+  "Cart mismatch must never reach Checkout");
 
-const mismatchedProductVariant = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  variantMatches: false
+const wrongQuantity = simulateCurrentPurchaseFlow({
+  productCount: 1,
+  timings: profiles[0].timings,
+  cartSnapshot: { itemCount: 1, variantIds: [710001], quantities: [2] }
 });
-assert.equal(mismatchedProductVariant.ok, false, "Product JSON上のvariant ID不一致は停止する");
-assert.equal(mismatchedProductVariant.stages.some(stage => stage.name === "カート投入"), false, "variant ID不一致ではカート追加を試みない");
+assert.equal(wrongQuantity.ok, false, "quantity mismatch must stop before Checkout");
 
-const skuMismatchOnly = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  cart: { itemCount: 1, variantId: 710006, sku: "Z071-7", quantity: 1 }
-});
-assert.equal(skuMismatchOnly.ok, true, "variant IDが一致していればSKU不一致だけでは停止しない");
-
-const soldOut = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  inventoryAvailable: false
-});
-assert.equal(soldOut.ok, false, "available=falseは商品とvariant IDを特定できても停止する");
-assert.equal(soldOut.stages.some(stage => stage.name === "カート投入"), false, "売り切れVariantはカートへ追加しない");
-const availabilityUnknown = simulateFastPurchaseFlow({
-  stageMs: { detect: 200, navigate: 300, verifyProduct: 200, addToCart: 300, verifyCart: 200, checkout: 100 },
-  inventoryAvailable: null
-});
-assert.equal(availabilityUnknown.ok, false, "在庫不明は停止する");
-assert.equal(availabilityUnknown.stages.some(stage => stage.name === "カート投入"), false, "在庫不明Variantはカートへ追加しない");
-
-console.log("3秒以内・高速購入フロー模擬テスト");
-console.log(`正常ケース: ${fast.elapsedMs}ms / ${TARGET_MS}ms ${fast.withinTarget ? "PASS" : "FAIL"}`);
-console.log(`遅延ケース: ${slow.elapsedMs}ms / ${TARGET_MS}ms ${slow.withinTarget ? "PASS" : "TARGET MISS"}`);
-console.log("安全停止テスト: variant ID不一致 / 余分な商品 / 在庫なし・不明をカート追加前に除外 PASS");
-console.log("注意: すべて固定遅延によるオフライン模擬値。実サイトの速度を示すものではありません。");
+console.log("P0-C 1/2/3商品・実処理境界ベンチマーク: PASS");
+console.log("並列preflight / 単一batch POST / 同一タブread-back / Background queue / Storage / Checkout arrivalを検証");
+console.log("1,000msはCheckout document arrivalの挑戦目標。Checkout arrival→queue / hydration / readyは別KPI。");
+console.log("すべて固定遅延によるオフラインfixture。実サイト通信・注文送信・決済要求は0。");
