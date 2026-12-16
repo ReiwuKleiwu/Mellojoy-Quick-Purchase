@@ -23,7 +23,7 @@ const targets = handoff.selectPriorityDetectionTargets([
   { code: "Z050-2", state: "available", url: "https://www.mellojoyjapan.com/products/fruit-extra" }
 ], slots, raw => new URL(raw).pathname.split("/").pop());
 
-assert.deepEqual(targets.map(item => item.handle), ["butter", "matcha", "fruit"],
+assert.deepEqual(Array.from(targets, item => item.handle), ["butter", "matcha", "fruit"],
   "available or unknown selected priority targets are returned, duplicate Handles are deduped, and early requests stay capped at three");
 assert.equal(handoff.isPriorityItem({ code: "Z072" }, slots), true);
 assert.equal(handoff.isPriorityItem({ code: "Z099" }, slots), false);
