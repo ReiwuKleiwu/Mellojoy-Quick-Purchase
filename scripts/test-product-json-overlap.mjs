@@ -120,8 +120,8 @@ assert.ok(preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)
 assert.ok(content.includes("queuePostDetectionProductJson") &&
   content.includes("state === \"available\"") &&
   content.includes("available === true") &&
-  content.includes("entry.handoffSessionId === active.sessionId") &&
-  content.includes("entry.handoffSessionStartedAt === active.sessionStartedAt"),
+  content.includes("active.sessionId === entry.handoffSessionId") &&
+  content.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
   "明示的な在庫あり・session identity・handoff guardを維持する");
 assert.ok(content.includes("inFlightProductJsonByHandle.set(task.handle, entry)") &&
   content.includes("PRODUCT_JSON_SNAPSHOT"),
