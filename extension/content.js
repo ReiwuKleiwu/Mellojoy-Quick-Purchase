@@ -383,7 +383,7 @@
   }
   function dispatchCollectionDetections(items, metrics = {}, observedAt = Date.now()) {
     recordPageComparison("collection", items, observedAt);
-    dispatchDetections(items, { ...metrics, source: "collection-html" });
+    dispatchDetections(items, { ...metrics, source: "collection-html", observedAt });
   }
 
 
@@ -618,10 +618,11 @@
         }
       });
       if (!scan) return;
-      if (scan.withinWindow && scan.pathname === "/") recordPageComparison("homepage", scan.items);
+      const observedAt = Date.now();
+      if (scan.withinWindow && scan.pathname === "/") recordPageComparison("homepage", scan.items, observedAt);
       if (scan.domMutationMetrics) latestDomMutationMetrics = scan.domMutationMetrics;
       dispatchDetections(scan.items, {
-        collectMs: scan.collectMs, ...scan.collectMetrics, source: "dom",
+        collectMs: scan.collectMs, ...scan.collectMetrics, source: "dom", observedAt,
         ...(scan.domMutationMetrics || {})
       }, scan.force);
     }
