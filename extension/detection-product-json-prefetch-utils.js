@@ -12,7 +12,9 @@
     if (!Number.isFinite(detectedAt) || detectedAt <= 0 || typeof parseHandle !== "function") return [];
     const sourceItems = Array.isArray(items) ? items : [];
     const tasks = [], seenHandles = new Set();
-    for (const code of selectedCodes(prioritySlots)) {
+    const codes = selectedCodes(prioritySlots);
+    for (let slotIndex = 0; slotIndex < codes.length; slotIndex += 1) {
+      const code = codes[slotIndex];
       const item = sourceItems.find(value =>
         value?.isProductPage !== true &&
         String(value?.code || "").trim().toUpperCase() === code &&
@@ -23,7 +25,7 @@
       const handle = parseHandle(item.url, "https://www.mellojoyjapan.com");
       if (!handle || seenHandles.has(handle)) continue;
       seenHandles.add(handle);
-      tasks.push({ code, handle, item, detectedAt, priorityRank: tasks.length + 1 });
+      tasks.push({ code, handle, item, detectedAt, priorityRank: slotIndex + 1 });
     }
     return tasks;
   }
