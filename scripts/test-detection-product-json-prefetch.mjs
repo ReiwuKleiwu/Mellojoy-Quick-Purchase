@@ -39,8 +39,8 @@ assert.equal(utils.canReusePostDetectionPrefetch(complete, "series-z071", 1000),
   "検知後に取得完了したJSONはsession開始後も再利用可能");
 assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, startedAt: 999 }, "series-z071", 1000), false,
   "検知前に開始したGETはhandoffしない");
-assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, detectedAt: 900 }, "series-z071", 1000), false,
-  "古い在庫検知に紐づくGETはhandoffしない");
+assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, detectedAt: 0 }, "series-z071", 1000), false,
+  "検知時刻を持たないGETはhandoffしない");
 assert.equal(utils.canReusePostDetectionPrefetch({ ...pending, handle: "other" }, "series-z071", 1000), false,
   "Handle不一致はhandoffしない");
 assert.equal(utils.canReusePostDetectionPrefetch({
