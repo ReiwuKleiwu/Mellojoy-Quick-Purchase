@@ -23,7 +23,7 @@
 | 優先 | 項目 | 状態 | 次のアクション |
 |---|---|---|---|
 | P0-A | 同一タブCart read-back | 完了（PR #343 main反映・PR/main/Windows CI成功） | 実サイトでの短縮効果は許可監視窓で測定。Cart read-backと全安全照合は維持 |
-| P0-B | Cart read-back〜Checkout dispatch工程別計測 | PR #345提出・CI確認中 | Background queue待ち・read-back・検証・Storage read/write・Checkout dispatchを同一sessionで記録し、mock E2E / CSVを検証 |
+| P0-B | Cart read-back〜Checkout dispatch工程別計測 | 完了（PR #345 main反映・PR/main/Windows CI成功） | Background queue待ち・read-back・検証・Storage read/write・Checkout dispatchを同一sessionで記録し、mock E2E / CSVを検証 |
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 未着手・次順位 | 実際のserial/parallel境界で計測し、Checkout arrivalとCheckout readyを分離 |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
@@ -1084,11 +1084,12 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - PR Run #3553 / `49722603263`: Validate / Chromium E2E / Package Extension success。main Run #3554 / `49722902432`: 同3項目success。Windows Chrome for Testing Run #50 / `49722902357`: success。Official Product JSON auditは条件skip。
    - Mock E2Eの単一fixtureではdetection→Checkout arrival 68ms、A035 404→HTML fallback fixtureでは563ms。実サイトの速度実績ではなく、外部通信・実Shopify待機列を含まない。通常のmock flowでcart page document requestが0回、Cart preflight/read-backは維持された。
    - `cart-validation` metricに`cartReadbackMode`と`cartReadbackStartDelayMs`を追加。工程別・queue計測全体はまだ未完了。
-2. **[PR #345提出・CI確認中] P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
+2. **[完了・PR #345 main反映] P0-B: Cart Add完了からCheckout dispatchまでの工程別計測**
    - 同一タブread-back開始・fetch開始/完了・JSON parse完了・message送信・Background受信、purchaseQueue enqueue/start/wait、Storage read/write、Cart validation、Checkout dispatch start/completeを同一sessionで記録する。
    - queue待ち時間とtask処理時間を分離する。既存queue順序・session/tab guard・Cart全体照合・uncertainty lockは変更しない。
    - performance JSON/CSVには数値・固定enumだけを追加し、本文・個人情報・Checkout URL/token・フォーム値を保存しない。未計測はnull、実測0msは0を維持する。
-   - mock E2Eで各timestampの順序・非負duration・same-tab mode・CSV列をassertする。実サイトの実測は許可監視窓まで保留。
+   - mock E2Eで各timestampの順序・非負duration・same-tab mode・CSV列をassert済み。PR Run #3604 / `49725004954`、main Run #3606 / `49725239078`、Windows Chrome for Testing Run #52 / `49725239052` はValidate / Chromium E2E / Package Extensionがすべてsuccess。Official Product JSON auditは条件skip。
+   - Mock E2E単一fixture: detection→Checkout arrival 72ms、Cart read-back fetch 3ms、Background queue wait 0ms、Cart validation 0ms、Storage.set 3ms、Checkout dispatch 1ms。A035 404→HTML fallback fixtureは617ms。実サイトの性能値ではない。
 3. **P0-C: 1,000ms目標に対するテスト基準の整合**
    - `scripts/test-fast-flow.mjs` は現状3,000ms targetであり、roadmapの1,000ms希望と不整合。固定遅延の足し算だけで合格値を下げず、現行実装の実際のserial/parallel境界を反映した1 / 2 / 3商品mock benchmarkへ更新する。
    - detection→Checkout page arrivalとCheckout arrival→UI readyを別KPIとする。外部応答・Shopify queue・access challengeは拡張側処理時間と分離し、1秒を保証値として扱わない。
@@ -1112,4 +1113,4 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 通常のChromium E2EでCart baseline + Cart read-backの2回のCart JSON readを確認し、成功fixtureで`/cart` document requestが0回であることをassert。
 - CI: PR Run #3553 / `49722603263`、main Run #3554 / `49722902432` はValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #50 / `49722902357` success。Official Product JSON auditは条件skip。
 - Mock timing: detection→Checkout arrival 68ms（単一fixture）、A035 404→HTML fallback fixture 563ms。実サイト速度・1秒達成の証拠ではない。Checkout ready 1,538ms / mock queue wait 1,505.2msは別KPIであり、Checkout arrivalと混同しない。
-- P0-A完了。次はP0-BのBackground queue / Cart read-back / session storage / Checkout navigation各区間の計測を追加し、続けてP0-Cの1 / 2 / 3商品benchmarkへ進む。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。
+- P0-A / P0-B完了。次はP0-Cの1 / 2 / 3商品benchmarkへ進む。PR #345で追加した工程別計測と既存navigation traceを使い、Checkout arrivalとCheckout readyを分離する。実サイト通信は許可時間帯以外行わず、注文確定・決済は実行しない。
