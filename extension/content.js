@@ -933,6 +933,7 @@
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
         assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
         postDetectionProductJsonByHandle: postDetectionProductJsonHandoff,
+        INVENTORY_FRESHNESS_WINDOW_MS,
         purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
         MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
