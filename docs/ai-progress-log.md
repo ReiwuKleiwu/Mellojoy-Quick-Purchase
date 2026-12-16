@@ -1955,3 +1955,29 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 ### 次
 - PR #347 CIでValidate / Chromium E2E / Package Extensionを確認。失敗は修正後に再検証し、CI成功前にmergeしない。
 - main反映後、P0-C完了をroadmap / handoffへ同期。実サイトp50 / p95 / maxはユーザー許可の監視時間帯でのみ採取する。
+
+
+## 2026-12-16 — P0-C benchmark main統合
+
+### Main反映
+- PR #347 `perf: benchmark current 1-2-3 product checkout flow`をSquash Merge。main merge commit: `4b8c2cc89818d6900a1fa5db0911c81f5e5a8877`。
+- `scripts/purchase-flow-benchmark-utils.mjs`を追加し、test / benchmarkで同一のcurrent-flow modelを共有。
+- `scripts/test-fast-flow.mjs`を旧3,000ms sequential toy modelから、1 / 2 / 3候補×5 fixed profilesの現行実装境界モデルへ更新。
+- `scripts/benchmark-batch-flow.mjs`は商品数別にarrival p50 / p95 / max / sample count、network wait、extension internal work、arrival→ready、stage durations、serial-equivalent preflight savingsを出力。
+- `package.json`に`test:fast-flow` / `benchmark:batch-flow`を追加。CI workflowのstep名をP0-C 1/2/3 product phase benchmarkへ変更。
+- Model boundaries: detection aggregation → parallel empty-Cart baseline + unique-Handle Product JSON → durable Cart Add uncertainty-lock handshake → one batch Cart Add POST → PURCHASE_RESULT/session-update handshake → same-tab cart.js read-back → Background message / purchase queue → Storage read → full Cart validation → Storage.set → Checkout dispatch → document arrival。
+- 同一Handleの別Variant候補は1回のProduct JSON取得を共有。Cart baselineと異なるHandleのProduct JSONは並列開始。
+- Cart read-back検証はVariant ID・商品コード・商品名・数量・件数を確認し、不一致時はCheckout前に停止。成功ケースは1回のbatch POST。注文・決済の工程はなし。
+- 1,000ms targetはCheckout document arrivalのみ。Checkout arrival→Shopify queue / hydration / UI readyは別KPI。network waitとextension internal workも別集計。
+
+### CI・Benchmark結果
+- PR Run #3640 / `49726732180`: Validate / Chromium E2E / Package Extension success。main Run #3641 / `49726977237`: 同3項目success。Windows Chrome for Testing Run #54 / `49726977118`: success。Official Product JSON auditは条件skip。
+- 1商品: arrival p50/p95/max 1,342 / 2,455 / 2,455ms、network wait p50 660ms、extension internal p50 682ms、arrival→ready p50 5,200ms、1,000ms target 1/5。
+- 2商品: arrival p50/p95/max 1,362 / 2,455 / 2,455ms、network wait p50 680ms、extension internal p50 682ms、arrival→ready p50 5,200ms、target 1/5。
+- 3商品: arrival p50/p95/max 1,362 / 2,455 / 2,455ms、network wait p50 680ms、extension internal p50 682ms、arrival→ready p50 5,200ms、target 1/5。
+- Parallel preflightのserial-equivalent比較: p50短縮160ms、p95/max 520ms。商品数を増やしても遅延が3倍にならないこと、unique Handle dedupeをテスト。
+- すべて決定論的固定遅延fixture。実サイトの応答速度・実測改善ではない。1,000msはchallenge targetであり、典型・混雑fixtureで未達。
+
+### 次の作業
+- P0-A / P0-B / P0-C完了。次はP1 preflight / read-back並列境界と不要通信の監査。特に650ms detection aggregation中にProduct JSONを開始できる余地を調べる。
+- ただし、在庫検知後の最新Product JSON、Variant ID、available=true、空Cart baseline、Cart全体read-back、uncertainty lock、POST再送禁止は維持する。実サイト通信はユーザー許可時間帯のみ。注文確定・決済は実行しない。
