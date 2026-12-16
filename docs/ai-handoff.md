@@ -5,21 +5,19 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #345 P0-B main反映・CI成功）
+## 最新状態（2026-12-16 PR #347 P0-C benchmark CI確認中）
 
-- main SHA: `a00a9b275ce794b831d4b75059640c5216fc16d7`。拡張機能 / package versionは `0.1.15`。
-- PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期、PR #345 P0-B工程別計測はmain反映済み。
-- PR #343: Batch購入の中間`/cart` document loadとContent Script再起動を省略。同一タブの`cart.js` read-back、空Cart baseline、全Cart照合、Variant ID / 商品名 / 数量 / 件数、uncertainty lock、二重POST防止を維持。
-- PR #345: Cart Add POST開始/完了/所要時間、same-tab Cart read-back開始/fetch開始・完了/JSON payload完了/message送信、Background受信、purchaseQueue enqueue/start/wait、Storage read、Cart validation、実際のChrome Storage.set()開始/完了/所要時間、Checkout dispatch start/completeを追加。Performance CSVへ出力。
-- Storage write計測は`purchaseSessionStore.update(..., {measureStorageWrite:true})`のopt-in。通常のsession更新に余計な計測を追加しない。Performance metric保存は非同期でCheckout dispatchをブロックしない。
-- PR #345 CI Run #3604 / `49725004954`: Validate / Chromium E2E / Package Extension success。main Run #3606 / `49725239078`: 同3項目success。Windows Chrome for Testing Run #52 / `49725239052`: success。Official Product JSON auditは条件skip。
-- Mock E2E単一fixture: detection→Checkout arrival 72ms、Cart read-back fetch 3ms、Background queue wait 0ms、Cart validation 0ms、Storage.set 3ms、Checkout dispatch 1ms。A035 404→HTML fallback fixture 617ms。実サイト速度ではなく、Shopify外部通信・実待機列を含まない。
-- 114-record offline Playwright checkout verification: PASS。注文送信試行0、決済要求0。これはロジック/fixture検証であり、実サイト通信なし。
-- P0-A / P0-B完了。次の最優先は**P0-C**: `scripts/test-fast-flow.mjs`を1 / 2 / 3商品別・実際のserial/parallel境界に更新。既存3,000ms targetを数値だけ1,000msへ下げない。
-- 1,000msはdetection→Checkout page arrivalの挑戦目標であり、外部Product JSON / Cart / Shopify Checkout応答を含め常時保証しない。Checkout arrival→UI ready / queue waitは別KPI。
-- 厳格購入ゲートは維持: 検知後最新Product JSON、公式Handle / 商品名 / 登録Variant ID、商品・選択Variant available=true、空Cart baseline、Cart全体read-back、二重POST防止、優先枠のみ最大3候補。注文確定・決済は自動化しない。
-- 実サイト監視アクセスはユーザーが明示許可した時間帯のみ。mock / offline CIはlive Cart / Checkout / order / payment endpointへ送信しない。
-- Catalog / images / Variant IDs / A041 / review-uploadはPR #345で変更していない。
+- main SHA: `d7be3d7a071236e7bba026f7c9def55ea5238d4c`。拡張機能 / package versionは `0.1.15`。
+- PR #340 HTTP 5xx継続retry、PR #341 monitor gap / lifecycle / Long Task / recovery telemetry、PR #342全体監査roadmap、PR #343同一タブCart read-back、PR #344文書同期、PR #345 P0-B工程別計測、PR #346 P0-B完了文書同期はmain反映済み。
+- PR #345 main commit `a00a9b275ce794b831d4b75059640c5216fc16d7`。PR Run #3604 / `49725004954`、main Run #3606 / `49725239078`、Windows Chrome for Testing Run #52 / `49725239052` はValidate / Chromium E2E / Package Extension成功。Official Product JSON auditは条件skip。
+- P0-A / P0-B完了。PR #347でP0-C 1 / 2 / 3商品benchmarkを実装中。共通モデル`scripts/purchase-flow-benchmark-utils.mjs`を`scripts/test-fast-flow.mjs`と`scripts/benchmark-batch-flow.mjs`から利用する。
+- P0-Cは現行実装順に沿って、detection aggregation → 空Cart baselineとProduct JSONの並列preflight → 1回のbatch Cart Add POST → same-tab cart.js read-back → Background queue / Storage read / full Cart validation / Storage.set → Checkout dispatch → document arrivalをモデル化。
+- 1 / 2 / 3商品×5固定fixtureでp50 / p95 / maxを出力。network wait / extension internal workを分離。Checkout arrival→Shopify queue / hydration / UI readyは別KPI。1,000msはCheckout document arrivalの挑戦目標であり保証値ではない。
+- Safety fixtures: 商品identity / 登録Variant ID / available=true / empty Cart baseline不成立はCart Add前に停止。Cart read-backのVariant ID / quantity / item count mismatchはCheckout前に停止。成功ケースは1回のbatch POSTだけ。注文確定・決済はモデル・自動化の対象外。
+- PR #347 CIは最新確認時点で未完了。CI成功前にmergeしない。
+- 実サイト速度は未測定。PR #345の72ms / 617ms等はmock fixture値のみ。実サイト監視アクセスはユーザーが明示許可した時間帯のみ。
+- 厳格購入ゲート維持: 検知後最新Product JSON、公式Handle / 商品名 / 登録Variant ID、商品・選択Variant available=true、空Cart baseline、Cart全体read-back、uncertainty lock、二重POST防止、優先枠のみ最大3候補。
+- Catalog / images / Variant IDs / A041 / review-uploadはP0-Cで変更しない。
 
 ## 2026-12-12 — PR #300 Z002公式商品名の厳格照合（main反映・post-merge CI成功）
 

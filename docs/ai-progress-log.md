@@ -1933,3 +1933,25 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - P0-A same-tab Cart read-back、P0-B phase timingは完了。
 - 次はP0-C: `scripts/test-fast-flow.mjs`を1 / 2 / 3商品別、実際のserial/parallel境界に沿って更新する。Checkout arrivalとCheckout readyを別KPIとし、3,000ms targetを単純に1,000msへ書き換えない。
 - 実サイト通信はユーザー許可時間帯のみ。注文確定・決済は行わない。Catalog / Variant IDs / A041 / review-uploadは変更なし。
+
+
+## 2026-12-16 — P0-C 1 / 2 / 3商品別benchmark実装（PR #347 CI確認中）
+
+### 実装
+- `scripts/purchase-flow-benchmark-utils.mjs`を新規作成し、現行処理境界を表現する決定論モデルを共有。
+- `scripts/test-fast-flow.mjs`: 1 / 2 / 3商品×5固定profileをテスト。Product JSONは商品数分並列、空Cart baselineと並列preflight。商品数分のProduct JSON遅延を直列加算しない。
+- `scripts/benchmark-batch-flow.mjs`: 1 / 2 / 3商品別にdetection→Checkout document arrival、network wait、extension internal work、arrival→readyをp50 / p95 / maxで出力。sample countを5とする。
+- 現行境界を明示: detection aggregation → parallel Cart baseline + Product JSON → one batch Cart Add POST → same-tab cart.js read-back → Background message / purchase queue → Storage read → full Cart validation → Storage.set → Checkout dispatch → document arrival。
+- 1,000msはdocument arrivalだけのchallenge target。Checkout到達後のShopify queue / hydration / UI readyは別KPI。
+- `networkWaitMs`と`extensionInternalMs`を別計上し、parallel preflightとserial-equivalentの理論差分を表示。
+- `package.json`に`test:fast-flow` / `benchmark:batch-flow`を追加。CI workflowのstep名も3秒targetからP0-C 1/2/3商品phase benchmarkへ変更。
+
+### Safety / regression
+- Product identity / exact registered Variant ID / available=true / empty Cart baseline不成立時はCart Add前に停止。
+- Cart read-backのVariant ID / quantity / item count mismatchはCheckout前に停止。
+- 成功ケースは1回のbatch POSTのみ。注文確定・決済の工程をモデルに含めない。
+- すべて固定遅延のoffline fixtureであり、実サイトの通信・注文・決済は行わない。
+
+### 次
+- PR #347 CIでValidate / Chromium E2E / Package Extensionを確認。失敗は修正後に再検証し、CI成功前にmergeしない。
+- main反映後、P0-C完了をroadmap / handoffへ同期。実サイトp50 / p95 / maxはユーザー許可の監視時間帯でのみ採取する。

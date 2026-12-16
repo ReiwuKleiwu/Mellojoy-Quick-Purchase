@@ -1,67 +1,52 @@
-import { performance } from "node:perf_hooks";
+import {
+  CHECKOUT_ARRIVAL_TARGET_MS,
+  percentile,
+  PURCHASE_FLOW_TIMING_PROFILES,
+  simulateCurrentPurchaseFlow
+} from "./purchase-flow-benchmark-utils.mjs";
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const CONFIG = {
-  detectionMergeMs: 650,
-  cartPreflightMs: 100,
-  productJsonMs: 150,
-  cartAddMs: 120,
-  cartVerificationMs: 110,
-  checkoutNavigationMs: 80
+const summary = values => ({
+  p50: percentile(values, 0.5),
+  p95: percentile(values, 0.95),
+  max: Math.max(...values)
+});
+const format = values => {
+  const stats = summary(values);
+  return stats.p50.toFixed(1) + "/" + stats.p95.toFixed(1) + "/" + stats.max.toFixed(1);
 };
 
-async function simulatePurchaseFlow(productCount, parallelPreflight) {
-  const started = performance.now();
-  await sleep(CONFIG.detectionMergeMs);
-
-  const cartPreflight = async () => {
-    await sleep(CONFIG.cartPreflightMs);
-    return { empty: true };
-  };
-  const productValidation = async () => {
-    await Promise.all(Array.from({ length: productCount }, () => sleep(CONFIG.productJsonMs)));
-    return { allAvailable: true };
-  };
-
-  let cart, products;
-  if (parallelPreflight) {
-    [cart, products] = await Promise.all([cartPreflight(), productValidation()]);
-  } else {
-    cart = await cartPreflight();
-    products = await productValidation();
-  }
-  if (!cart.empty || !products.allAvailable) throw new Error("preflight rejected");
-
-  await sleep(CONFIG.cartAddMs); // 1回の複数商品 /cart/add.js
-  await sleep(CONFIG.cartVerificationMs); // /cart.js 全行・SKU・数量照合
-  await sleep(CONFIG.checkoutNavigationMs); // 公式チェックアウト画面の表示完了相当
-  return performance.now() - started;
-}
-
-function percentile(values, p) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
-}
-
-console.log("仮想購入フロー計測（実ネットワーク・実ショップには接続しない）");
-console.log("前提(ms): " + JSON.stringify(CONFIG));
-console.log("各商品数×各方式を3回実行。時間は検知集約開始から公式チェックアウト到達相当まで。");
-console.log("商品数 | 旧順序 p50 | 並列化後 p50 | 短縮(ms) | 旧順序範囲 | 並列化後範囲");
-for (const count of [1, 2, 3]) {
-  const oldRuns = [];
-  const newRuns = [];
-  for (let i = 0; i < 3; i++) {
-    oldRuns.push(await simulatePurchaseFlow(count, false));
-    newRuns.push(await simulatePurchaseFlow(count, true));
-  }
-  const oldMedian = percentile(oldRuns, 0.5);
-  const newMedian = percentile(newRuns, 0.5);
-  console.log(
-    count + " | " + oldMedian.toFixed(1) + " | " + newMedian.toFixed(1) +
-    " | " + (oldMedian - newMedian).toFixed(1) +
-    " | " + Math.min(...oldRuns).toFixed(1) + "–" + Math.max(...oldRuns).toFixed(1) +
-    " | " + Math.min(...newRuns).toFixed(1) + "–" + Math.max(...newRuns).toFixed(1)
+console.log("現行購入経路 1/2/3商品別ベンチマーク（固定遅延・オフライン決定論モデル）");
+console.log("1,000ms target = detection → Checkout document arrival only");
+console.log("Checkout arrival → Shopify queue / hydration / UI ready is reported separately.");
+console.log("Profile sample count per product count: " + PURCHASE_FLOW_TIMING_PROFILES.length);
+console.log("商品数 | n | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
+for (const productCount of [1, 2, 3]) {
+  const results = PURCHASE_FLOW_TIMING_PROFILES.map(profile =>
+    simulateCurrentPurchaseFlow({ productCount, timings: profile.timings })
   );
+  const arrivals = results.map(result => result.detectionToCheckoutArrivalMs);
+  const network = results.map(result => result.networkWaitMs);
+  const internal = results.map(result => result.extensionInternalMs);
+  const ready = results.map(result => result.checkoutArrivalToReadyMs);
+  const hits = results.filter(result => result.withinArrivalTarget).length;
+  console.log(
+    productCount + " | " + results.length + " | " + format(arrivals) + " | " + format(network) + " | " +
+    format(internal) + " | " + format(ready) + " | " + hits + "/" + results.length
+  );
+
+  const stageNames = results[0].stages.map(stage => stage.name);
+  console.log("  工程別 p50/p95/max(ms):");
+  for (const stageName of stageNames) {
+    const values = results.map(result =>
+      result.stages.find(stage => stage.name === stageName).durationMs
+    );
+    console.log("  - " + stageName + ": " + format(values));
+  }
+  const preflightSavings = results.map(result => result.preflightParallelSavingsMs);
+  console.log("  - parallel preflight saving vs serial-equivalent: " + format(preflightSavings));
 }
-console.log("注: これは固定遅延を与えた仮想環境の比較値。実店舗の応答速度・在庫確保・注文成立時間を保証しない。");
-console.log("最終注文確定・決済は計測対象外。ユーザーが公式チェックアウトで行う。");
+console.log("Target: " + CHECKOUT_ARRIVAL_TARGET_MS + "ms (challenge target, not guaranteed SLA).");
+console.log("No product-page navigation: Product JSON requests and empty-Cart baseline are modeled in parallel.");
+console.log("One batched Cart Add POST; same-tab cart.js read-back and full Cart validation are mandatory.");
+console.log("No order submission or payment stage is modeled or executed.");
+console.log("All values are deterministic fixture assumptions, not live store/network measurements.");

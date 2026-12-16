@@ -425,3 +425,32 @@ Batch purchase emits a privacy-minimized `purchase-flow` metric with phase `cart
 Only timestamps, durations, counts and fixed mode/method enums are stored. No response body, product-page body, Checkout URL/token, form values, customer data or credentials are added. Missing values remain null; a measured zero remains 0. Metrics are appended asynchronously and do not block Checkout dispatch.
 
 Offline regression coverage asserts ordered timestamps, finite non-negative durations, same-tab mode, CSV column presence, and continued full Cart verification. No live store request is used by these tests.
+
+
+## P0-C — 1 / 2 / 3 product current-flow benchmark
+
+The shared deterministic model is implemented in `scripts/purchase-flow-benchmark-utils.mjs` and used by both `scripts/test-fast-flow.mjs` (invariants / safety regressions) and `scripts/benchmark-batch-flow.mjs` (p50 / p95 / max reporting). Five fixed profiles are evaluated for each candidate count.
+
+The model follows the current runtime boundaries rather than adding every request sequentially:
+
+1. Detection aggregation window.
+2. Cart-empty baseline GET and 1–3 Product JSON GETs begin in parallel; Product JSON requests are parallel with each other. The phase duration is the maximum response duration, not their sum.
+3. Durable Cart Add uncertainty-lock handshake with Background / Storage; no POST is sent unless the lock is accepted.
+4. One batched Cart Add POST for all verified candidates.
+5. Background `PURCHASE_RESULT` acceptance / session-update handshake before read-back.
+6. Same-tab `cart.js` read-back fetch + JSON processing.
+7. `CART_PAGE_LOADED` Background message delivery, serial purchase queue wait, Storage read, full Cart validation, opt-in Storage.set duration.
+8. Checkout navigation dispatch and Checkout document arrival.
+
+The report separates `networkWaitMs` from `extensionInternalMs`. It reports detection→Checkout document arrival as the 1,000ms challenge target, and Checkout arrival→queue/hydration/UI ready as a separate KPI. Shopify queue time after document arrival must not be included in the arrival target.
+
+Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee.
+
+Safety regression cases stop before Cart Add for product identity mismatch, registered Variant ID mismatch, unavailable/unknown inventory and non-empty Cart baseline. Cart read-back with a wrong Variant ID, product code/name, quantity, item count or extra row stops before Checkout. Multiple selected candidates sharing a Handle reuse one Product JSON request. A successful multi-item case issues exactly one batch Cart Add POST and ends at Checkout document arrival; no order submission or payment stage exists.
+
+
+### P0-C benchmark interpretation
+
+The model includes the Background `PURCHASE_RESULT` acceptance / session-update handshake between Cart Add completion and the same-tab Cart read-back. Its aggregate duration is represented by `cartReadbackStartDelayMs`; it is not split into unmeasured sub-phases. The subsequent `CART_PAGE_LOADED` message delivery and serial Background purchase queue wait are modeled separately.
+
+The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..uniqueHandles]))`, because the empty-Cart baseline and Product JSON requests for unique Handles start concurrently. Multiple selected variants sharing one Handle reuse one Product JSON request, matching the runtime Promise map. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
