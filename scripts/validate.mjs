@@ -657,7 +657,9 @@ assert.ok(contentScript.includes('cartReadbackMode: "same-tab"') &&
   background.includes('message.cartReadbackMode !== "same-tab"') &&
   background.includes("forceDirectNavigation: sameTabReadback"),
   "batch購入は同一タブでcart.js全体をread-backし、照合後に/cart documentを経由せずCheckoutへ進むこと");
-assert.ok(contentScript.includes("cartReadbackFetchStartedAt") &&
+assert.ok(contentScript.includes("cartAddRequestStartedAt") &&
+  contentScript.includes("cartAddRequestCompletedAt") &&
+  contentScript.includes("cartReadbackFetchStartedAt") &&
   contentScript.includes("cartReadbackFetchCompletedAt") &&
   contentScript.includes("backgroundMessageSentAt") &&
   background.includes("purchaseQueueWaitMs") &&
