@@ -80,7 +80,7 @@ assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart",
   content.includes('"detectionOnlyMode", "prioritySlots"'),
   "希望枠を初期Storage読込と設定変更イベントの両方から最新化する");
 assert.ok(content.includes('else if (key === "prioritySlots") {') &&
-  content.includes("selectedCodes.has(String(entry.code || "").trim().toUpperCase())") &&
+  content.includes('selectedCodes.has(String(entry.code || "").trim().toUpperCase())') &&
   content.includes("pumpProductJsonSnapshotQueue()") &&
   content.includes("else monitorConfigurationChanged = true"),
   "希望枠変更時は未選択候補のpost-detection GETをAbortし、通常queueを再順位付けする");
