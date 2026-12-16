@@ -27,5 +27,35 @@
       getFailureCount() { return failureCount; }
     });
   }
-  globalThis.MellojoyPollingStateUtils = Object.freeze({ createPollingState });
+  function createRecoveryTracker(options = {}) {
+    const sendMetric = typeof options.sendMetric === "function" ? options.sendMetric : () => {};
+    const now = typeof options.now === "function" ? options.now : () => Date.now();
+    const outages = new Map();
+    function onFailure(pageType, error, observedAt = now()) {
+      if (error?.retryableServerError !== true) return false;
+      const key = String(pageType || "unknown");
+      const current = outages.get(key) || { startedAt: Number(observedAt), failedAttempts: 0 };
+      current.failedAttempts += 1;
+      outages.set(key, current);
+      return true;
+    }
+    function onSuccess(pageType, status, recoveredAt = now()) {
+      const key = String(pageType || "unknown");
+      const outage = outages.get(key);
+      if (!outage) return false;
+      outages.delete(key);
+      const completedAt = Number(recoveredAt);
+      sendMetric({
+        source: "poll-recovery", pageType: key,
+        outageStartedAt: outage.startedAt, recoveredAt: completedAt,
+        recoveryDurationMs: Math.max(0, completedAt - outage.startedAt),
+        failedAttempts: outage.failedAttempts,
+        recoveredStatus: Number(status) || null
+      });
+      return true;
+    }
+    function clear(pageType) { return outages.delete(String(pageType || "unknown")); }
+    return Object.freeze({ onFailure, onSuccess, clear, getPendingCount: () => outages.size });
+  }
+  globalThis.MellojoyPollingStateUtils = Object.freeze({ createPollingState, createRecoveryTracker });
 })();
