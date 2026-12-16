@@ -1093,7 +1093,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
           (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) return;
-      if (sender.tab?.url && !/^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(sender.tab.url)) return;
+      const senderPageUrl = String(sender.url || sender.tab?.url || "");
+      const cartPageReadback = /^https:\/\/www\.mellojoyjapan\.com\/cart(?:[/?#]|$)/.test(senderPageUrl);
+      const sameTabReadback = message.readbackMode === "same-tab" &&
+        purchaseSession.cartReadbackMode === "same-tab" &&
+        /^https:\/\/www\.mellojoyjapan\.com\/(?:[?#]|$)/.test(senderPageUrl);
+      if (senderPageUrl && !cartPageReadback && !sameTabReadback) return;
       const fallbackCandidate = candidates.find(item => item.code === purchaseSession.code);
       const expectedCandidates = Array.isArray(purchaseSession.batchCandidates) && purchaseSession.batchCandidates.length
         ? purchaseSession.batchCandidates
@@ -1120,6 +1125,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         source: "cart-validation",
         status: Number(message.cartFetchStatus) || 0,
         fetchMs: Number(message.cartFetchMs) || 0,
+        cartReadbackMode: sameTabReadback ? "same-tab" : "cart-page",
+        cartReadbackStartDelayMs: Number.isFinite(Number(message.cartReadbackStartedAt)) && Number(message.cartReadbackStartedAt) > 0
+          ? checkoutTimingUtils.elapsedMs(purchaseSession.cartAddCompletedAt, Number(message.cartReadbackStartedAt)) : null,
         cartItemCount: Array.isArray(message.cartData?.items) ? message.cartData.items.length : 0,
         cartSku: result.sku || "",
         cartQuantity: result.quantity || 0,
@@ -1203,7 +1211,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!checkoutSessionSaved.ok) return;
       await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
       try {
-        await chrome.tabs.sendMessage(sender.tab.id, { type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt });
+        await chrome.tabs.sendMessage(sender.tab.id, {
+          type: "GO_TO_CHECKOUT", requestedAt: checkoutNavigationRequestedAt,
+          forceDirectNavigation: sameTabReadback
+        });
       } catch {
         try {
           const dispatchedAt = Date.now();
@@ -1231,7 +1242,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
     });
     // Shared serial queue preserves order and recovers after an individual task failure.
-    task.then(() => sendResponse({ ok: true })).catch(error => {
+    task.then(result => sendResponse(result || { ok: true })).catch(error => {
       console.error("Mellojoy cart verification error", error);
       sendResponse({ ok: false });
     });
@@ -1513,7 +1524,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PURCHASE_RESULT") {
     const task = purchaseQueue.enqueue(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
-      if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) return;
+      if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) {
+        return { ok: false, reason: "purchase-session-not-applicable" };
+      }
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       let cartAddCompletedAt = null;
       let purchasePhaseMetrics = null;
@@ -1617,7 +1630,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
         ...(message.status === "cart-added" ? {
           cartAddCompletedAt,
-          purchasePhaseMetrics
+          purchasePhaseMetrics,
+          ...(message.cartReadbackMode === "same-tab" ? { cartReadbackMode: "same-tab" } : {})
         } : {}),
         candidateResults,
         status: message.status, updatedAt: Date.now(), reason: message.reason || ""
@@ -1629,11 +1643,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         extraState: { status: message.status === "checkout-ready" ? "チェックアウトで確認待ち" :
           message.status === "cart-added" ? "カート全体を照合中" : "購入処理を要確認" }
       });
-      if (!saved.ok) return;
+      if (!saved.ok) return { ok: false, reason: "purchase-session-save-failed" };
       if (message.status === "stopped") {
         await markCartAddAttemptUncertainForSession(purchaseSession, message.reason || "購入処理が停止し、カート追加結果を確定できませんでした。");
       }
-      if (message.status === "cart-added") {
+      if (message.status === "cart-added" && message.cartReadbackMode !== "same-tab") {
         try { await chrome.tabs.update(sender.tab.id, { url: "https://www.mellojoyjapan.com/cart" }); }
         catch {
           await markCartAddAttemptUncertainForSession(purchaseSession, "カートページを開けず、POST結果をカート全体で確認できませんでした。");
@@ -1655,9 +1669,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         notifyDiscordEvent("購入失敗", "購入処理を安全停止", message.reason || "商品状態を確認できませんでした。",
           "purchase-stop|" + String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
       }
+      return {
+        ok: true,
+        cartReadbackAllowed: message.status === "cart-added" && message.cartReadbackMode === "same-tab"
+      };
     });
     // Shared serial queue preserves order and recovers after an individual task failure.
-    task.then(() => sendResponse({ ok: true })).catch(error => {
+    task.then(result => sendResponse(result || { ok: true })).catch(error => {
       console.error("Mellojoy purchase result error", error);
       sendResponse({ ok: false });
     });
