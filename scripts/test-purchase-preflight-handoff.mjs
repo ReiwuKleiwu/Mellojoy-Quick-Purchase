@@ -17,11 +17,11 @@ const targets = handoff.selectAvailablePriorityTargets([
   { code: "Z079-1", state: "sold-out", url: "https://www.mellojoyjapan.com/products/matcha" },
   { code: "Z099-1", state: "available", url: "https://www.mellojoyjapan.com/products/unselected" },
   { code: "Z079-1", state: "available", isProductPage: true, url: "https://www.mellojoyjapan.com/products/matcha" },
-  { code: "Z079-1", state: "available", url: "https://www.mellojoyjapan.com/products/matcha" }
+  { code: "Z079-1", state: "unknown", url: "https://www.mellojoyjapan.com/products/matcha" }
 ], slots, raw => new URL(raw).pathname.split("/").pop());
 
 assert.deepEqual(targets.map(item => item.handle), ["butter", "matcha"],
-  "only available selected priority targets are returned and duplicate Handles are deduped");
+  "available or unknown selected priority targets are returned and duplicate Handles are deduped");
 assert.equal(handoff.isPriorityItem({ code: "Z072" }, slots), true);
 assert.equal(handoff.isPriorityItem({ code: "Z099" }, slots), false);
 
