@@ -445,3 +445,10 @@ The report separates `networkWaitMs` from `extensionInternalMs`. It reports dete
 Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee.
 
 Safety regression cases stop before Cart Add for product identity mismatch, registered Variant ID mismatch, unavailable/unknown inventory and non-empty Cart baseline. Cart read-back with a wrong Variant ID, wrong quantity, wrong item count or extra row stops before Checkout. A successful multi-item case issues exactly one batch Cart Add POST and ends at Checkout document arrival; no order submission or payment stage exists.
+
+
+### P0-C benchmark interpretation
+
+The model includes the Background `PURCHASE_RESULT` acceptance / session-update handshake between Cart Add completion and the same-tab Cart read-back. Its aggregate duration is represented by `cartReadbackStartDelayMs`; it is not split into unmeasured sub-phases. The subsequent `CART_PAGE_LOADED` message delivery and serial Background purchase queue wait are modeled separately.
+
+The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..N]))`, because the empty-Cart baseline and up to three Product JSON requests start concurrently. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
