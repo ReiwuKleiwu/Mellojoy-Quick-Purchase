@@ -24,10 +24,10 @@
 |---|---|---|---|
 | P0-A | 同一タブCart read-back | 完了（PR #343 main反映・PR/main/Windows CI成功） | 実サイトでの短縮効果は許可監視窓で測定。Cart read-backと全安全照合は維持 |
 | P0-B | Cart read-back〜Checkout dispatch工程別計測 | 完了（PR #345 main反映・PR/main/Windows CI成功） | Background queue待ち・read-back・検証・Storage read/write・Checkout dispatchを同一sessionで記録し、mock E2E / CSVを検証 |
-| P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 実際のserial/parallel境界で計測し、Checkout arrivalとCheckout readyを分離 |
+| P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | 既存最適化済み・実利用効果測定待ち | PR #335 / #336 / #293等のETag・parse・dispatch効果を許可監視窓で確認 |
+| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | 次の優先 | 650ms detection aggregation中に、検知後Product JSONを安全に先行開始できるかmock検証。ETag / parse / dispatch効果は許可監視窓で確認 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
 | P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
