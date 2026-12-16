@@ -1411,7 +1411,7 @@
           if (Array.isArray(cachedItems)) {
             const observedAt = Date.now();
             recordPageComparison("homepage", cachedItems, observedAt);
-            dispatchDetections(cachedItems, { source: "poll-html", status: 304, notModified: true }, false);
+            dispatchDetections(cachedItems, { source: "poll-html", status: 304, notModified: true, observedAt }, false);
           }
           const cacheMetrics = pollingHttpCache.responseMetrics(response, conditionalRequest.validatorHeaderSent, 0);
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
