@@ -1092,7 +1092,7 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
    - Mock E2E単一fixture: detection→Checkout arrival 72ms、Cart read-back fetch 3ms、Background queue wait 0ms、Cart validation 0ms、Storage.set 3ms、Checkout dispatch 1ms。A035 404→HTML fallback fixtureは617ms。実サイトの性能値ではない。
 3. **[PR #347提出・CI確認中] P0-C: 1,000ms目標に対するテスト基準の整合**
    - `scripts/purchase-flow-benchmark-utils.mjs`を追加し、`scripts/test-fast-flow.mjs`と`scripts/benchmark-batch-flow.mjs`で共通利用。1 / 2 / 3商品×5種類の固定遅延fixtureを比較する。
-   - 現行の処理境界を反映: detection aggregation → 空Cart baselineとProduct JSON候補取得の並列preflight → 1回のbatch Cart Add POST → 同一タブcart.js read-back → Background message / queue → Storage read → 全Cart validation → Storage.set → Checkout dispatch → document arrival。
+   - 現行の処理境界を反映: detection aggregation → 空Cart baselineとProduct JSON候補取得の並列preflight → 1回のbatch Cart Add POST → PURCHASE_RESULT受理・session保存handshake（read-back開始までの集約時間）→ 同一タブcart.js read-back → CART_PAGE_LOADED message / Background queue → Storage read → 全Cart validation → Storage.set → Checkout dispatch → document arrival。
    - Product JSON取得数は商品数分、同一preflight内で並列。Cart baselineと同時に開始する。商品数に対して全段階を単純に3倍加算しない。
    - detection→Checkout document arrivalを1,000ms targetで集計し、network waitとextension internal workを分ける。Checkout arrival→Shopify queue / hydration / UI readyは別KPIとし、arrival targetへ加算しない。
    - p50 / p95 / max / sample countを1 / 2 / 3商品別に出力。serial-equivalent preflightとの差分は理論上の比較値としてのみ表示する。
