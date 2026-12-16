@@ -79,15 +79,12 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           Number.isFinite(failedAt) && failedAt >= detectedAt &&
           now >= failedAt && now - failedAt <= INVENTORY_FRESHNESS_WINDOW_MS &&
           earlyResult.error?.name !== "AbortError";
-        if (resultFresh) {
+        if (resultFresh || failureFresh) {
           if (productJsonWallStartedAt === null || requestStartedPerfAt < productJsonWallStartedAt) {
             productJsonWallStartedAt = requestStartedPerfAt;
           }
           productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedAtPerf);
-          productRequestDurations.set(handle, Number(earlyResult.durationMs) || 0);
           if (productJsonStartedAt === null) productJsonStartedAt = requestStartedWallAt;
-          productFetchedAtByHandle.set(handle, fetchedAt);
-          productFetchSourceByHandle.set(handle, "post-detection-prefetch");
           phaseMetrics.productJsonRetryCount += Number(earlyResult.retryCount) || 0;
           if (earlyEntry.wasPendingAtHandoff) phaseMetrics.productJsonInFlightHandoffCount += 1;
           else phaseMetrics.productJsonPrefetchHitCount += 1;
@@ -99,6 +96,11 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           phaseMetrics.productJsonPrefetchRemainingMs = Math.max(
             Number(phaseMetrics.productJsonPrefetchRemainingMs) || 0, remainingMs
           );
+        }
+        if (resultFresh) {
+          productRequestDurations.set(handle, Number(earlyResult.durationMs) || 0);
+          productFetchedAtByHandle.set(handle, fetchedAt);
+          productFetchSourceByHandle.set(handle, "post-detection-prefetch");
           try {
             const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(earlyResult.product, {
               handle,
