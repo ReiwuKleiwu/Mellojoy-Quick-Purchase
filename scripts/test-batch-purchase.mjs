@@ -432,7 +432,9 @@ assert.ok(preflightScript.includes("MellojoyProductJsonSnapshotUtils.buildSnapsh
   "購入判断に使った同一Product JSONを追加通信・保存待ちなしで監査Snapshotへ渡す");
 assert.ok(!preflightScript.includes("recentProductJsonByHandle.get(handle)") &&
   !preflightScript.includes("inFlightProductJsonByHandle?.get(handle)"), "購入判断で先読みcache・検知前in-flightを再利用しない");
-assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount"), "先読み再利用・handoff件数は購入判断では0として記録可能にする");
+assert.ok(contentScript.includes("productJsonPrefetchHitCount") && contentScript.includes("productJsonInFlightHandoffCount") &&
+  preflightScript.includes("postDetectionProductJsonByHandle?.get(handle)"),
+  "検知後に開始したProduct JSONだけをprefetch/handoff件数として記録する");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
 assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedId"), "購入処理は商品識別後にVariant単位の在庫ゲートを通す");
