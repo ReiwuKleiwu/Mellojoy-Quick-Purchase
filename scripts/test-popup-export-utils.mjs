@@ -72,6 +72,19 @@ assert.ok(!performanceRows[0].includes("requestUrl") && !performanceRows[0].incl
   !performanceRows[0].includes("responseBodyPreview") && !performanceRows[0].includes("errorMessage"),
   "CSVヘッダーに生URL・レスポンス本文・例外メッセージを含めない");
 assert.ok(performanceRows[0].includes("checkoutNavigationDispatchMs") && performanceRows[0].includes("checkoutRequestToArrivalMs") && performanceRows[0].includes("queueWaitMs") && performanceRows[0].includes("navigationTtfbMs"), "Checkout計測値をCSVへ出力する");
+for (const field of [
+  "phase", "backgroundMessageReceivedAt", "purchaseQueueEnteredAt", "purchaseQueueStartedAt",
+  "purchaseQueueWaitMs", "cartReadbackStartedAt", "cartReadbackFetchStartedAt",
+  "cartReadbackFetchCompletedAt", "cartReadbackCompletedAt", "backgroundMessageSentAt",
+  "backgroundMessageLatencyMs", "cartReadbackFetchMs", "cartReadbackStartDelayMs",
+  "cartValidationStartedAt", "cartValidationCompletedAt", "cartValidationMs",
+  "sessionStorageReadStartedAt", "sessionStorageReadCompletedAt", "sessionStorageReadMs",
+  "sessionStorageWriteStartedAt", "sessionStorageWriteCompletedAt", "sessionStorageWriteMs",
+  "checkoutNavigationDispatchStartedAt", "checkoutNavigationDispatchCompletedAt",
+  "checkoutNavigationDispatchMethod", "cartReadbackMode"
+]) {
+  assert.ok(performanceRows[0].includes(field), "P0-B工程計測 " + field + " をCSVへ出力する");
+}
 assert.ok(performanceRows[0].includes("purchaseSessionStartedAt") &&
   performanceRows[0].includes("candidateAggregationMs") &&
   performanceRows[0].includes("detectionToCheckoutMs") &&
