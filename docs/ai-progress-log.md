@@ -1981,3 +1981,28 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 ### 次の作業
 - P0-A / P0-B / P0-C完了。次はP1 preflight / read-back並列境界と不要通信の監査。特に650ms detection aggregation中にProduct JSONを開始できる余地を調べる。
 - ただし、在庫検知後の最新Product JSON、Variant ID、available=true、空Cart baseline、Cart全体read-back、uncertainty lock、POST再送禁止は維持する。実サイト通信はユーザー許可時間帯のみ。注文確定・決済は実行しない。
+
+
+## 2026-12-16 — P1 detection settle中のpost-detection Product JSON overlap（PR #349候補）
+
+### 実装
+- extension/detection-product-json-prefetch-utils.jsを追加。最大3つのpriority slotに完全一致し、公式商品URL・state=available・available=trueを満たす商品だけをprefetch対象に選ぶ。同一Handleは1 taskへdedupe。
+- Content ScriptはDOM / page-state / collection snapshotで検知した直後にGETを開始し、650ms detection settle中に通信を重ねる。unknown / sold-out / 未選択 / 公式外 / product page itemは対象外。
+- 初回の在庫検知時刻をitem.inventoryDetectedAtとして保持。後続scanでsettle snapshot timestampが更新されても在庫検知時刻は後ろへずらさず、Background candidateへ伝播する。
+- 最終merge後にBackgroundが同じ優先候補として採用した場合だけ、同一Handle・sessionId・sessionStartedAtへhandoff。monitorRequestGateのgeneration invalidationでは対象pending requestだけpreserve。通常monitor cache・検知前in-flightは購入判断へ流用しない。
+- Batch preflightは専用post-detection mapだけを再利用し、startedAt/fetchedAt >= inventoryDetectedAtを再確認。pending時はawaitしてから従来のidentity/Variant/available gateを実施。cache:no-store、official origin・Handle照合。
+- Product JSON失敗は既存preflightの診断・404/HTML fallback・恒久4xx停止ルールへ引き継ぐ。空Cart baselineは従来どおり同時開始し、失敗時はprefetchをabort。Snapshot保存はfire-and-forget、追加GETなし。
+- 取得成功時は商品コード・商品名・Handle・登録Variant ID・product/variant available=trueを既存resolverで検証する。Cart Add uncertainty lock、POST一回、Cart全体read-back、Checkout前一致検証、注文/決済非自動化は変更なし。
+- 追加metrics: detection→Product JSON start、Product JSON prefetch duration、prefetch hit / in-flight handoff count、merge dispatch前のoverlap時間。
+
+### Offline tests
+- scripts/test-detection-product-json-prefetch.mjs: priority-only / available=true / official URL / exact Handle / same-Handle dedupe / invalid timestamp / post-detection handoff eligibility。
+- scripts/test-detection.mjs: settle後も最初の在庫検知時刻をinventoryDetectedAtへ伝播。
+- scripts/test-batch-purchase.mjs: 検知前cache禁止、post-detection handoff、session identity guard、baseline GET維持。
+- scripts/validate.mjs: 新utilityのmanifest load orderとテスト実行を追加。
+- PR / main CIは未実行。実サイト通信・Cart・Checkout・注文・決済は行っていない。
+
+### 未確認・次の作業
+- まずPR #349のValidate / Chromium E2E / Package Extension / Windows Chrome for Testingを成功させ、失敗があれば修正する。
+- 実サイトの追加GET負荷と短縮効果は未測定。次回のユーザー許可監視窓で、post-detection prefetch request count / reuse count / fallback count / detection→JSON start / detection→Checkout arrivalを確認する。
+- 1秒目標の達成とは扱わない。Cart baseline / Cart Add / Cart read-back / 商品・Variant在庫照合は省略しない。
