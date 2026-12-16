@@ -33,7 +33,7 @@
     const detectedAt = Number(inventoryDetectedAt);
     return Boolean(entry && entry.handle === handle &&
       Number.isFinite(detectedAt) && detectedAt > 0 &&
-      Number(entry.detectedAt) > 0 && Number(entry.detectedAt) <= detectedAt &&
+      Number(entry.detectedAt) > 0 &&
       Number(entry.startedAt) >= detectedAt &&
       (entry.state === "pending" || entry.state === "completed" || entry.state === "failed"));
   }
