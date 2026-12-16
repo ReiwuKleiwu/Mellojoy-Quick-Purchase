@@ -36,6 +36,11 @@ const baselinePromise = (async () => {
   return baseline;
 })().catch(error => {
   preflightController.abort();
+  for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    const handle = parseOfficialProductHandle(candidate?.url, location.origin);
+    const entry = handle ? detectionProductJsonPrefetchByHandle?.get(handle) : null;
+    if (entry?.state === "pending") entry.request?.controller.abort();
+  }
   throw error;
 });
 
