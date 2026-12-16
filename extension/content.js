@@ -878,6 +878,7 @@
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
         assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
         purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
+        detectionProductJsonPrefetchByHandle,
         MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
         MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
         shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
@@ -1073,6 +1074,10 @@
         metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
       }).catch(() => {});
     } finally {
+      for (const candidate of Array.isArray(candidates) ? candidates : []) {
+        const handle = parseOfficialProductHandle(candidate?.url, "https://www.mellojoyjapan.com");
+        if (handle) detectionProductJsonPrefetchByHandle.delete(handle);
+      }
       if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
       preflightRootLink?.cleanup();
       purchaseRequest?.finish();
@@ -1113,9 +1118,19 @@
     }
     if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
       const candidates = Array.isArray(message.candidates) ? message.candidates : [];
-      // 在庫変化を検知した商品は、先読みcache / 進行中GETを再利用せず最新JSONを取得する。
-      // 先読み自体は通常監視中に継続し、購入開始時に旧世代通信を中断する。
-      invalidateMonitorRequests();
+      const preserveHandles = new Set();
+      for (const candidate of candidates) {
+        const handle = parseOfficialProductHandle(candidate?.url, "https://www.mellojoyjapan.com");
+        const detectedAt = Number(candidate?.inventoryDetectedAt) || Number(message.detectionTiming?.detectionObservedAt) || 0;
+        const entry = handle ? detectionProductJsonPrefetchByHandle.get(handle) : null;
+        if (globalThis.MellojoyDetectionProductJsonPrefetchUtils
+          .canReusePostDetectionPrefetch(entry, handle, detectedAt)) preserveHandles.add(handle);
+      }
+      // 在庫検知後に開始したGETだけを同一sessionへhandoffする。検知前の監視cache / GETは引き続き破棄。
+      invalidateMonitorRequests({
+        preserveInFlightProductJsonHandles: preserveHandles,
+        purchaseSession: { sessionId: message.sessionId, startedAt: message.sessionStartedAt }
+      });
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId);
     }
     if (message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode &&
