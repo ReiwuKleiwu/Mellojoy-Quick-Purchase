@@ -51,6 +51,14 @@
     return [...targets.values()];
   }
 
+  // A selected candidate can appear in repeated 1-second HTML/DOM observations.
+  // Keep one post-detection request per Handle until the purchase handoff decides
+  // whether it is fresh; stale entries must fall back to a new purchase preflight,
+  // not trigger another speculative GET on every repeated observation.
+  function shouldStartPostDetectionPreflight(existing) {
+    return !existing || existing.controller?.signal?.aborted === true;
+  }
+
   function canHandoff(entry, inventoryDetectedAt, now = Date.now(), freshnessWindowMs = 5000) {
     const detectedAt = Number(inventoryDetectedAt);
     const currentTime = Number(now);
@@ -86,6 +94,7 @@
   globalThis.MellojoyPurchasePreflightHandoffUtils = Object.freeze({
     isPriorityItem,
     selectPriorityDetectionTargets,
+    shouldStartPostDetectionPreflight,
     canHandoff,
     canUseCompletedResult
   });
