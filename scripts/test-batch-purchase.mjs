@@ -442,8 +442,8 @@ assert.ok(contentScript.includes("queuePostDetectionProductJson") &&
   preflightScript.includes("productJsonPrefetchBeforeDispatchMs"),
   "650ms settle中に検知後開始したJSONだけを同一Handle・sessionへhandoffし、dispatch前の重なりを計測する");
 assert.ok(contentScript.includes("currentObservation.state === \"available\"") &&
-  contentScript.includes("entry.handoffSessionId === active.sessionId") &&
-  contentScript.includes("entry.handoffSessionStartedAt === active.sessionStartedAt"),
+  contentScript.includes("active.sessionId === entry.handoffSessionId") &&
+  contentScript.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
   "在庫状態が変わった候補とsession不一致の先行GETを購入判断に流用しない");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "カート照合もロケール対応URLを使う");
 assert.ok(contentScript.includes('fetch(shopifyAjaxPath("cart/add.js")'), "カート追加APIを1回のfetchで呼ぶ");
