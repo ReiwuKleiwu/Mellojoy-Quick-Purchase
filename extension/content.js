@@ -1227,8 +1227,15 @@
         if (key === "purchaseSession") {
           purchaseSessionChanged = true;
           if (changes[key].newValue?.status === "checking-cart") preArmCheckoutButton();
-        } else if (key === "prioritySlots") pumpProductJsonSnapshotQueue();
-        else monitorConfigurationChanged = true;
+        } else if (key === "prioritySlots") {
+          const selectedCodes = new Set(globalThis.MellojoyDetectionProductJsonPrefetchUtils.selectedCodes(changes[key].newValue));
+          for (const [handle, entry] of detectionProductJsonPrefetchByHandle) {
+            if (selectedCodes.has(String(entry.code || "").trim().toUpperCase())) continue;
+            if (entry.state === "pending") entry.request?.controller.abort();
+            detectionProductJsonPrefetchByHandle.delete(handle);
+          }
+          pumpProductJsonSnapshotQueue();
+        } else monitorConfigurationChanged = true;
       }
     }
     // 購入中のセッション進行更新は監視世代の変更ではない。
