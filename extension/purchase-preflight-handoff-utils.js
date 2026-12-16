@@ -44,7 +44,7 @@
         code,
         url: String(item.url || ""),
         priorityRank: rankByCode.get(code),
-        observedAt: Number(item.detectedAt) || Number(observedAt) || 0
+        observedAt: Number(observedAt) || Number(item.detectedAt) || 0
       });
       if (targets.size >= limit) break;
     }
