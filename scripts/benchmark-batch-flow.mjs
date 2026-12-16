@@ -20,7 +20,7 @@ console.log("1,000ms target = detection → Checkout document arrival only");
 console.log("Checkout arrival → Shopify queue / hydration / UI ready is reported separately.");
 console.log("Profile sample count per product count: " + PURCHASE_FLOW_TIMING_PROFILES.length);
 console.log("Detection merge fixtures: immediate fresh source-pair=0ms; subsequent batch settle=650ms; initial source-pair fallback=1500ms.");
-console.log("商品数 | n | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
+console.log("商品数 | n | arrival p50/p95/max(ms) | network wait p50/p95/max(ms) | extension internal p50/p95/max(ms) | JSON overlap p50/p95/max(ms) | JSON remaining-after-merge p50/p95/max(ms) | arrival→ready p50/p95/max(ms) | target hits");
 for (const productCount of [1, 2, 3]) {
   const results = PURCHASE_FLOW_TIMING_PROFILES.map(profile =>
     simulateCurrentPurchaseFlow({ productCount, timings: profile.timings })
@@ -28,11 +28,14 @@ for (const productCount of [1, 2, 3]) {
   const arrivals = results.map(result => result.detectionToCheckoutArrivalMs);
   const network = results.map(result => result.networkWaitMs);
   const internal = results.map(result => result.extensionInternalMs);
+  const overlaps = results.map(result => result.productJsonPrefetchOverlapMs);
+  const remaining = results.map(result => result.productJsonPrefetchRemainingMs);
   const ready = results.map(result => result.checkoutArrivalToReadyMs);
   const hits = results.filter(result => result.withinArrivalTarget).length;
   console.log(
     productCount + " | " + results.length + " | " + format(arrivals) + " | " + format(network) + " | " +
-    format(internal) + " | " + format(ready) + " | " + hits + "/" + results.length
+    format(internal) + " | " + format(overlaps) + " | " + format(remaining) + " | " +
+    format(ready) + " | " + hits + "/" + results.length
   );
 
   const stageNames = results[0].stages.map(stage => stage.name);
@@ -44,10 +47,10 @@ for (const productCount of [1, 2, 3]) {
     console.log("  - " + stageName + ": " + format(values));
   }
   const preflightSavings = results.map(result => result.preflightParallelSavingsMs);
-  console.log("  - parallel preflight saving vs serial-equivalent: " + format(preflightSavings));
+  console.log("  - preflight saving vs serial baseline + JSON after merge: " + format(preflightSavings));
 }
 console.log("Target: " + CHECKOUT_ARRIVAL_TARGET_MS + "ms (challenge target, not guaranteed SLA).");
-console.log("No product-page navigation: Product JSON requests and empty-Cart baseline are modeled in parallel.");
+console.log("Post-detection Product JSON GETs start during detection merge; empty-Cart baseline starts after the merged decision and overlaps any remaining JSON wait.");
 console.log("One batched Cart Add POST; same-tab cart.js read-back and full Cart validation are mandatory.");
 console.log("No order submission or payment stage is modeled or executed.");
 console.log("All values are deterministic fixture assumptions, not live store/network measurements.");

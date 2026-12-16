@@ -433,8 +433,8 @@ The shared deterministic model is implemented in `scripts/purchase-flow-benchmar
 
 The model follows the current runtime boundaries rather than adding every request sequentially:
 
-1. Detection merge timing is profile-dependent: immediate flush (0ms) when the fresh homepage/collection source pair is already available; 650ms batch-settle for subsequent updates; or 1,500ms initial-merge fallback when a fresh source pair is not available.
-2. Cart-empty baseline GET and Product JSON GETs for unique Handles begin in parallel; Product JSON requests are parallel with each other. The phase duration is the maximum response duration, not their sum.
+1. Detection merge timing is profile-dependent: immediate flush (0ms) when the fresh homepage/collection source pair is already available; 650ms batch-settle for subsequent updates; or 1,500ms initial-merge fallback when a fresh source pair is not available. A new Product JSON GET for each selected unique Handle starts after the first raw priority-candidate detection and overlaps this merge window.
+2. After the merged decision arrives, the empty-Cart baseline GET starts. Any remaining Product JSON wait continues in parallel; post-merge preflight wait is `max(cartBaselineMs, max(0, maxProductJsonMs - detectionAggregationMs))`. Product JSON requests for unique Handles run in parallel with each other.
 3. Durable Cart Add uncertainty-lock handshake with Background / Storage; no POST is sent unless the lock is accepted.
 4. One batched Cart Add POST for all verified candidates.
 5. Background `PURCHASE_RESULT` acceptance / session-update handshake before read-back.
@@ -442,7 +442,7 @@ The model follows the current runtime boundaries rather than adding every reques
 7. `CART_PAGE_LOADED` Background message delivery, serial purchase queue wait, Storage read, full Cart validation, opt-in Storage.set duration.
 8. Checkout navigation dispatch and Checkout document arrival.
 
-The report separates `networkWaitMs` from `extensionInternalMs`. It reports detection→Checkout document arrival as the 1,000ms challenge target, and Checkout arrival→queue/hydration/UI ready as a separate KPI. Shopify queue time after document arrival must not be included in the arrival target.
+The report separates `networkWaitMs` from `extensionInternalMs`. Detection merge time is internal work; Product JSON time hidden by the merge is reported as `productJsonPrefetchOverlapMs`, and the remaining post-merge wait as `productJsonPrefetchRemainingMs`. It reports detection→Checkout document arrival as the 1,000ms challenge target, and Checkout arrival→queue/hydration/UI ready as a separate KPI. Shopify queue time after document arrival must not be included in the arrival target.
 
 Each 1 / 2 / 3 product case reports sample count, p50, p95 and max for arrival, network wait, internal work and arrival→ready. A serial-equivalent preflight value is shown only as a counterfactual comparison; the current path uses parallel preflight. The model is deterministic and offline; its fixture timings are assumptions, not measured live latency or a service-level guarantee. The 2026-12-16 follow-up corrects the first P0-C version, which had treated the 650ms batch-settle value as universal; that value applies only to subsequent detection updates, not a fresh source-pair immediate flush or the initial 1,500ms fallback.
 
@@ -454,3 +454,14 @@ Safety regression cases stop before Cart Add for product identity mismatch, regi
 The model includes the Background `PURCHASE_RESULT` acceptance / session-update handshake between Cart Add completion and the same-tab Cart read-back. Its aggregate duration is represented by `cartReadbackStartDelayMs`; it is not split into unmeasured sub-phases. The subsequent `CART_PAGE_LOADED` message delivery and serial Background purchase queue wait are modeled separately.
 
 The preflight duration is `max(cartBaselineMs, max(productJsonMs[0..uniqueHandles]))`, because the empty-Cart baseline and Product JSON requests for unique Handles start concurrently. Multiple selected variants sharing one Handle reuse one Product JSON request, matching the runtime Promise map. The one batched Cart Add POST, read-back fetch, Background handshake, queue wait, Storage read, full Cart validation, Storage.set, Checkout dispatch and document navigation are then modeled in their current order.
+
+## P1 — Post-detection Product JSON overlap
+
+- `productJsonPrefetchHitCount`: completed post-detection Product JSON GET reused after the merged decision.
+- `productJsonInFlightHandoffCount`: post-detection Product JSON GET still in flight at `START_BATCH_PURCHASE` and handed to the active purchase session.
+- `productJsonPrefetchOverlapMs`: maximum portion of the Product JSON GET overlapped with detection merge / Background decision.
+- `productJsonPrefetchRemainingMs`: maximum Product JSON wait remaining after the merged decision arrived.
+- First-seen monitor snapshots are a separate data path and are never used as the purchase stock gate. A selected priority candidate may start a new `cache: no-store` Product JSON GET only after raw DOM detection; the merged candidate's `firstDetectedAt` is the lower bound for request start and response time.
+- Only selected priority candidates are eligible, deduplicated by Handle and capped at three. A completed, in-flight or failed post-detection GET is handed off only if `requestStartedAt >= inventoryDetectedAt`, `fetchedAt` / `failedAt >= inventoryDetectedAt`, and the existing freshness window is satisfied. Pre-detection, stale, aborted or unrelated requests are not reused.
+- Empty-Cart baseline still starts after the merged decision and runs in parallel with any remaining Product JSON wait. The strict Product JSON availability / registered Variant ID / product identity gate, empty-Cart check, uncertainty lock, one Cart Add POST and full same-tab Cart read-back remain mandatory.
+- These overlap metrics are included in performance CSV export. They measure extension scheduling and request overlap, not Shopify TTFB or live-store latency.

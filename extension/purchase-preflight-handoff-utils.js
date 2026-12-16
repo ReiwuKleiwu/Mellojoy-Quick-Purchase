@@ -1,0 +1,92 @@
+(() => {
+  "use strict";
+
+  function selectedCodes(prioritySlots = []) {
+    const codes = new Set();
+    for (const slot of Array.isArray(prioritySlots) ? prioritySlots : []) {
+      const values = typeof slot === "string" ? [slot] : [slot?.variantCode, slot?.groupCode];
+      for (const value of values) {
+        const code = String(value || "").trim().toUpperCase();
+        if (code) codes.add(code);
+      }
+    }
+    return codes;
+  }
+
+  function isPriorityItem(item, prioritySlots = []) {
+    const code = String(item?.code || "").trim().toUpperCase();
+    return Boolean(code && selectedCodes(prioritySlots).has(code));
+  }
+
+  function selectPriorityDetectionTargets(items, prioritySlots, parseHandle, observedAt = Date.now(), maxTargets = 3) {
+    if (typeof parseHandle !== "function") return [];
+    const rankByCode = new Map();
+    for (const [index, slot] of (Array.isArray(prioritySlots) ? prioritySlots : []).entries()) {
+      const values = typeof slot === "string" ? [slot] : [slot?.variantCode, slot?.groupCode];
+      for (const value of values) {
+        const code = String(value || "").trim().toUpperCase();
+        if (code && (!rankByCode.has(code) || index + 1 < rankByCode.get(code))) rankByCode.set(code, index + 1);
+      }
+    }
+    const candidates = (Array.isArray(items) ? items : [])
+      .filter(item => item && item.isProductPage !== true && item.state !== "sold-out" &&
+        rankByCode.has(String(item.code || "").trim().toUpperCase()))
+      .sort((a, b) => rankByCode.get(String(a.code || "").trim().toUpperCase()) -
+        rankByCode.get(String(b.code || "").trim().toUpperCase()));
+    const targets = new Map();
+    const limit = Math.max(1, Math.min(3, Number(maxTargets) || 3));
+    for (const item of candidates) {
+      const code = String(item.code || "").trim().toUpperCase();
+      const handle = parseHandle(item.url);
+      if (!handle || targets.has(handle)) continue;
+      targets.set(handle, {
+        handle,
+        code,
+        url: String(item.url || ""),
+        priorityRank: rankByCode.get(code),
+        observedAt: Number(observedAt) || Number(item.detectedAt) || 0
+      });
+      if (targets.size >= limit) break;
+    }
+    return [...targets.values()];
+  }
+
+  function canHandoff(entry, inventoryDetectedAt, now = Date.now(), freshnessWindowMs = 5000) {
+    const detectedAt = Number(inventoryDetectedAt);
+    const currentTime = Number(now);
+    const maxAge = Number(freshnessWindowMs);
+    const requestStartedAt = Number(entry?.requestStartedAt);
+    if (!entry?.purchasePreflight || !Number.isFinite(detectedAt) || detectedAt <= 0 ||
+        !Number.isFinite(currentTime) || !Number.isFinite(maxAge) || maxAge < 0 ||
+        !Number.isFinite(requestStartedAt) || requestStartedAt < detectedAt ||
+        entry.controller?.signal?.aborted === true) return false;
+    if (entry.state === "pending") {
+      return currentTime >= requestStartedAt && currentTime - requestStartedAt <= maxAge;
+    }
+    if (entry.state === "completed") {
+      const fetchedAt = Number(entry.result?.fetchedAt);
+      return entry.result?.ok === true && Number.isFinite(fetchedAt) &&
+        fetchedAt >= detectedAt && currentTime >= fetchedAt && currentTime - fetchedAt <= maxAge;
+    }
+    if (entry.state === "failed") {
+      const failedAt = Number(entry.result?.failedAt);
+      return entry.result?.ok === false && Number.isFinite(failedAt) &&
+        failedAt >= detectedAt && currentTime >= failedAt && currentTime - failedAt <= maxAge &&
+        entry.result?.error?.name !== "AbortError";
+    }
+    return false;
+  }
+
+  function canUseCompletedResult(entry, inventoryDetectedAt, now = Date.now(), freshnessWindowMs = 5000) {
+    if (entry?.state !== "completed" || !canHandoff(entry, inventoryDetectedAt, now, freshnessWindowMs)) return false;
+    const fetchedAt = Number(entry.result?.fetchedAt);
+    return Number.isFinite(fetchedAt) && fetchedAt >= Number(inventoryDetectedAt);
+  }
+
+  globalThis.MellojoyPurchasePreflightHandoffUtils = Object.freeze({
+    isPriorityItem,
+    selectPriorityDetectionTargets,
+    canHandoff,
+    canUseCompletedResult
+  });
+})();

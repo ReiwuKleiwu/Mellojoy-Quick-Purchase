@@ -99,6 +99,14 @@ jobs:
         run: npm run test:popup-discovery-storage
       - name: Test P0-C 1/2/3-product current-flow model and safety gates
         run: npm run test:fast-flow
+      - name: Test post-detection Product JSON handoff guards
+        run: npm run test:preflight-handoff
+      - name: Test first-detection timestamp and Product JSON overlap
+        run: |
+          npm run test:cross-page-aggregation
+          npm run test:detection
+          npm run test:product-json-overlap
+          npm run test:product-json-prefetch-cache
       - name: Test production cart validation scenarios
         run: node scripts/test-cart-validation.mjs
       - name: Test purchase request cancellation utility

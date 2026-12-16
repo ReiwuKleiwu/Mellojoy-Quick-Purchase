@@ -2,8 +2,9 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics,
-    purchaseSessionId, purchaseSessionStartedAt, detectionProductJsonPrefetchByHandle, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
+    assertPurchaseGeneration, phaseMetrics, postDetectionProductJsonByHandle = new Map(),
+    INVENTORY_FRESHNESS_WINDOW_MS = 5000,
+    purchaseSessionId, purchaseSessionStartedAt, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
     buildVariantFailureDiagnostic, buildRejectedCandidateRecord, selectPriorityCandidates
@@ -36,11 +37,6 @@ const baselinePromise = (async () => {
   return baseline;
 })().catch(error => {
   preflightController.abort();
-  for (const candidate of Array.isArray(candidates) ? candidates : []) {
-    const handle = parseOfficialProductHandle(candidate?.url, location.origin);
-    const entry = handle ? detectionProductJsonPrefetchByHandle?.get(handle) : null;
-    if (entry?.state === "pending") entry.request?.controller.abort();
-  }
   throw error;
 });
 
@@ -59,68 +55,54 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
   assertPurchaseGeneration();
   if (!productRequests.has(handle)) {
     productRequests.set(handle, (async () => {
-      const requestStartedAt = performance.now();
-      const requestStartedWallAt = Date.now();
-      if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
-        throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
-      }
-      const prefetchEntry = detectionProductJsonPrefetchByHandle?.get(handle);
-      const canUsePrefetch = Boolean(globalThis.MellojoyDetectionProductJsonPrefetchUtils
-        ?.canReusePostDetectionPrefetch?.(prefetchEntry, handle, inventoryDetectedAt));
-      if (canUsePrefetch && prefetchEntry.state === "pending") phaseMetrics.productJsonInFlightHandoffCount += 1;
-      if (canUsePrefetch) phaseMetrics.productJsonPrefetchHitCount += 1;
-      if (productJsonWallStartedAt === null) {
-        productJsonWallStartedAt = canUsePrefetch ? prefetchEntry.startedPerfAt : requestStartedAt;
-      }
-      const linkedRequest = canUsePrefetch ? null : MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
-      const controller = linkedRequest?.controller || null;
-      const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js");
-      const requestUrl = new URL(requestPath, location.origin).href;
-      let response = null;
-      let prefetchDurationMs = null;
-      try {
-        let product, fetchedAt;
-        if (canUsePrefetch) {
-          if (productJsonStartedAt === null) productJsonStartedAt = Number(prefetchEntry.startedAt) || Date.now();
-          const prefetched = await prefetchEntry.promise;
-          response = prefetched.response;
-          phaseMetrics.productJsonRetryCount += Number(prefetched.retryCount) || 0;
-          product = prefetched.product;
-          fetchedAt = Number(prefetched.fetchedAt) || 0;
-          productJsonStartedAt = productJsonStartedAt === null ? Number(prefetched.startedAt) : productJsonStartedAt;
-          prefetchDurationMs = Number(prefetched.durationMs);
-          productRequestDurations.set(handle, prefetchDurationMs);
-          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, Number(prefetched.completedPerfAt) || requestStartedAt);
-        } else {
-          if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
-          assertPurchaseGeneration();
-          const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
-            method: "GET", credentials: "same-origin", cache: "no-store",
-            headers: { Accept: "application/json" }
-          }, {
-            signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
-            retryableStatuses: [404],
-            isCurrent: () => purchaseRequest?.isCurrent() === true &&
-              purchaseRequest.generation === purchaseGeneration
-          });
-          response = jsonFetch.response;
-          phaseMetrics.productJsonRetryCount += jsonFetch.retryCount;
-          assertPurchaseGeneration();
-          if (!response.ok || new URL(response.url).origin !== location.origin) {
-            const httpError = new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
-            httpError.httpStatus = response.status;
-            httpError.permanentHttpFailure = response.status === 404 ||
-              (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
-            throw httpError;
+      const earlyEntry = postDetectionProductJsonByHandle?.get(handle);
+      let earlyError = null;
+      if (earlyEntry?.purchasePreflight === true && earlyEntry.handoffRequested === true &&
+          earlyEntry.handoffSessionId === String(purchaseSessionId || "") &&
+          earlyEntry.handoffSessionStartedAt === Number(purchaseSessionStartedAt)) {
+        const earlyResult = earlyEntry.state === "pending"
+          ? await earlyEntry.promise : earlyEntry.result;
+        assertPurchaseGeneration();
+        const detectedAt = Number(inventoryDetectedAt);
+        const now = Date.now();
+        const requestStartedWallAt = Number(earlyResult?.requestStartedAt);
+        const fetchedAt = Number(earlyResult?.fetchedAt);
+        const failedAt = Number(earlyResult?.failedAt);
+        const requestStartedPerfAt = Number(earlyResult?.requestStartedPerfAt);
+        const completedAtPerf = Number(earlyResult?.completedAtPerf);
+        const resultFresh = earlyResult?.ok === true &&
+          Number.isFinite(requestStartedWallAt) && requestStartedWallAt >= detectedAt &&
+          Number.isFinite(fetchedAt) && fetchedAt >= detectedAt &&
+          now >= fetchedAt && now - fetchedAt <= INVENTORY_FRESHNESS_WINDOW_MS;
+        const failureFresh = earlyResult?.ok === false &&
+          Number.isFinite(requestStartedWallAt) && requestStartedWallAt >= detectedAt &&
+          Number.isFinite(failedAt) && failedAt >= detectedAt &&
+          now >= failedAt && now - failedAt <= INVENTORY_FRESHNESS_WINDOW_MS &&
+          earlyResult.error?.name !== "AbortError";
+        if (resultFresh || failureFresh) {
+          if (productJsonWallStartedAt === null || requestStartedPerfAt < productJsonWallStartedAt) {
+            productJsonWallStartedAt = requestStartedPerfAt;
           }
-          product = await response.json();
-          fetchedAt = Date.now();
+          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedAtPerf);
+          if (productJsonStartedAt === null) productJsonStartedAt = requestStartedWallAt;
+          phaseMetrics.productJsonRetryCount += Number(earlyResult.retryCount) || 0;
+          if (earlyEntry.wasPendingAtHandoff) phaseMetrics.productJsonInFlightHandoffCount += 1;
+          else phaseMetrics.productJsonPrefetchHitCount += 1;
+          const overlapMs = Math.max(0, Math.min(completedAtPerf, earlyEntry.handoffAtPerf) - requestStartedPerfAt);
+          const remainingMs = Math.max(0, completedAtPerf - earlyEntry.handoffAtPerf);
+          phaseMetrics.productJsonPrefetchOverlapMs = Math.max(
+            Number(phaseMetrics.productJsonPrefetchOverlapMs) || 0, overlapMs
+          );
+          phaseMetrics.productJsonPrefetchRemainingMs = Math.max(
+            Number(phaseMetrics.productJsonPrefetchRemainingMs) || 0, remainingMs
+          );
         }
-        if (!product || fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
-        // 先行prefetchは取得時にSnapshotを送信済み。通常preflight取得だけここで送る。
-        if (!canUsePrefetch) {
+        if (resultFresh) {
+          productRequestDurations.set(handle, Number(earlyResult.durationMs) || 0);
+          productFetchedAtByHandle.set(handle, fetchedAt);
+          productFetchSourceByHandle.set(handle, "post-detection-prefetch");
           try {
-            const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(earlyResult.product, {
               handle,
               sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
               fetchedAt
@@ -130,13 +112,73 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
             console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
               String(snapshotError?.message || snapshotError).slice(0, 120));
           }
+          return earlyResult.product;
+        }
+        if (failureFresh) {
+          earlyError = earlyResult.error;
+          phaseMetrics.productJsonPrefetchFallbackCount =
+            (Number(phaseMetrics.productJsonPrefetchFallbackCount) || 0) + 1;
+        }
+      }
+
+      const requestStartedAt = earlyError
+        ? Number(earlyEntry.requestStartedPerfAt) : performance.now();
+      const requestStartedWallAt = earlyError
+        ? Number(earlyEntry.requestStartedAt) : Date.now();
+      if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
+        throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
+      }
+      if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
+      const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
+      const controller = linkedRequest.controller;
+      const requestPath = shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js");
+      const requestUrl = new URL(requestPath, location.origin).href;
+      let response = null;
+      try {
+        if (earlyError?.name === "AbortError") throw earlyError;
+        if (earlyError) throw earlyError;
+        if (productJsonStartedAt === null) productJsonStartedAt = Date.now();
+        assertPurchaseGeneration();
+        const jsonFetch = await MellojoyPurchaseNetwork.fetchReadWithRetry(fetch, requestPath, {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: { Accept: "application/json" }
+        }, {
+          signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+          retryableStatuses: [404],
+          isCurrent: () => purchaseRequest?.isCurrent() === true &&
+            purchaseRequest.generation === purchaseGeneration
+        });
+        response = jsonFetch.response;
+        phaseMetrics.productJsonRetryCount += jsonFetch.retryCount;
+        assertPurchaseGeneration();
+        if (!response.ok || new URL(response.url).origin !== location.origin) {
+          const httpError = new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+          httpError.httpStatus = response.status;
+          httpError.permanentHttpFailure = response.status === 404 ||
+            (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
+          throw httpError;
+        }
+        const product = await response.json();
+        const fetchedAt = Date.now();
+        if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
+        // 購入判断に使った同じレスポンスを監査Snapshotへ渡す。追加GETや保存完了待ちは行わない。
+        try {
+          const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
+            handle,
+            sourceUrl: new URL("/products/" + encodeURIComponent(handle), location.origin).href,
+            fetchedAt
+          });
+          chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot }).catch(() => {});
+        } catch (snapshotError) {
+          console.warn("Mellojoy purchase Product JSON snapshot capture skipped",
+            String(snapshotError?.message || snapshotError).slice(0, 120));
         }
         productFetchedAtByHandle.set(handle, fetchedAt);
         productFetchSourceByHandle.set(handle, "product-json");
         return product;
       } catch (error) {
-        if (canUsePrefetch && error?.name === "AbortError" && !error?.timedOut) throw error;
         // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
+        if (error?.name === "AbortError" && !error?.timedOut) throw error;
         if (error?.name !== "AbortError" || error?.timedOut) {
           try {
             const metrics = await MellojoyProductJsonDiagnostics.createFailureMetric({
@@ -216,16 +258,10 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           htmlRequest.cleanup();
         }
       } finally {
-        linkedRequest?.cleanup();
-        if (canUsePrefetch) {
-          const completedPerfAt = Number(prefetchEntry.completedPerfAt) || performance.now();
-          productRequestDurations.set(handle, Number(prefetchEntry.durationMs) || Math.max(0, completedPerfAt - Number(prefetchEntry.startedPerfAt)));
-          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, completedPerfAt);
-        } else {
-          const requestFinishedAt = performance.now();
-          productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
-          productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
-        }
+        linkedRequest.cleanup();
+        const requestFinishedAt = performance.now();
+        productRequestDurations.set(handle, requestFinishedAt - requestStartedAt);
+        productJsonWallEndedAt = Math.max(productJsonWallEndedAt || 0, requestFinishedAt);
       }
     })());
   }
@@ -325,9 +361,7 @@ phaseMetrics.detectionToJsonStartMs = detectionObservedAt && productJsonStartedA
 phaseMetrics.pageStateToJsonStartMs = Number(detectionTiming.pageStateObservedAt) && productJsonStartedAt
   ? productJsonStartedAt - Number(detectionTiming.pageStateObservedAt) : null;
 phaseMetrics.mergeDispatchToJsonStartMs = detectionSentAt && productJsonStartedAt
-  ? Math.max(0, productJsonStartedAt - detectionSentAt) : null;
-phaseMetrics.productJsonPrefetchBeforeDispatchMs = detectionSentAt && productJsonStartedAt &&
-  productJsonStartedAt < detectionSentAt ? detectionSentAt - productJsonStartedAt : 0;
+  ? productJsonStartedAt - detectionSentAt : null;
 phaseMetrics.backgroundQueueMs = backgroundReceivedAt && Number(detectionTiming.backgroundHandlingStartedAt)
   ? Number(detectionTiming.backgroundHandlingStartedAt) - backgroundReceivedAt : null;
 phaseMetrics.backgroundHandlingMs = Number(detectionTiming.backgroundHandlingStartedAt) && backgroundMatchedAt

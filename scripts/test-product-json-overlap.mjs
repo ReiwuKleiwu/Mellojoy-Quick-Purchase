@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 // Production request-gate and retry utilities are used unchanged.
-// Reproduce a selected first-seen Product JSON GET being transferred to purchase preflight.
+// Verify the generic request-gate handoff primitive only; the actual purchase path below uses a separate post-detection request and never transfers this first-seen snapshot.
 const context = {
   AbortController, Promise, Error, TypeError, URL, setTimeout, clearTimeout,
   Math, Number, String, Object, Array, Set, Map, RegExp, JSON,
@@ -108,24 +108,24 @@ const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js",
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
 assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
-  content.slice(batchStart, checkoutStart).includes("preserveInFlightProductJsonHandles") &&
-  content.slice(batchStart, checkoutStart).includes("canReusePostDetectionPrefetch"),
-  "検知後に開始した対象GETだけを購入sessionへhandoffする");
-assert.ok(preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)") &&
-  preflight.includes("detectionProductJsonPrefetchByHandle?.get(handle)") &&
-  preflight.includes("canReusePostDetectionPrefetch") &&
+  content.slice(batchStart, checkoutStart).includes("preparePostDetectionProductJsonHandoff") &&
+  content.slice(batchStart, checkoutStart).includes("invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff })") &&
+  content.slice(batchStart, checkoutStart).includes("postDetectionHandoff"),
+  "purchase handoff may preserve only the dedicated post-detection request map");
+assert.ok(content.includes("startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics)") &&
+  content.includes("requestStartedAt: Date.now()") &&
+  content.includes("selectPriorityDetectionTargets"),
+  "fresh Product JSON starts after a raw selected-priority detection and before merged dispatch");
+assert.ok(preflight.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  preflight.includes("requestStartedWallAt >= detectedAt") &&
+  preflight.includes("fetchedAt >= detectedAt") &&
   !preflight.includes("inFlightProductJsonByHandle?.get(handle)") &&
   !preflight.includes("recentProductJsonByHandle.get(handle)"),
-  "購入前照合は通常監視cacheを使わず、検知後開始GETだけを再利用する");
-assert.ok(content.includes("queuePostDetectionProductJson") &&
-  content.includes("state === \"available\"") &&
-  content.includes("available === true") &&
-  content.includes("active.sessionId === entry.handoffSessionId") &&
-  content.includes("active.sessionStartedAt === entry.handoffSessionStartedAt"),
-  "明示的な在庫あり・session identity・handoff guardを維持する");
+  "purchase preflight reuses only a fresh post-detection request, never first-seen monitor cache");
 assert.ok(content.includes("inFlightProductJsonByHandle.set(task.handle, entry)") &&
-  content.includes("PRODUCT_JSON_SNAPSHOT"),
-  "通常監視中の非優先商品のSnapshot取得と保存は継続する");
-console.log("Post-detection Product JSON refresh: PASS");
-console.log("monitor prefetch continues; purchase invalidates old requests and performs a fresh GET per detected candidate.");
+  content.includes("PRODUCT_JSON_SNAPSHOT") &&
+  content.includes("invalidateMonitorRequests(options = {})"),
+  "ordinary first-seen monitoring snapshots remain separate and are invalidated on purchase start");
+console.log("Post-detection Product JSON overlap: PASS");
+console.log("only fresh selected-candidate GETs started after raw detection can be handed into batch preflight.");
 console.log("実ショップ・実カート・Checkout・注文・決済への通信なし。");

@@ -14,6 +14,7 @@ import {
 const preflightSource = fs.readFileSync(new URL("../extension/batch-purchase-preflight-utils.js", import.meta.url), "utf8");
 const contentSource = fs.readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
 const backgroundSource = fs.readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+const backgroundDecisionSource = fs.readFileSync(new URL("../extension/background-detection-decision-utils.js", import.meta.url), "utf8");
 const detectionDispatchSource = fs.readFileSync(new URL("../extension/detection-dispatch-utils.js", import.meta.url), "utf8");
 assert.ok(preflightSource.includes("const baselinePromise") &&
   preflightSource.includes("Promise.all([baselinePromise, Promise.allSettled(candidates.map"),
@@ -24,6 +25,11 @@ assert.ok(contentSource.includes("candidates.length > 3") &&
   contentSource.includes('shopifyAjaxPath("cart/add.js")') &&
   contentSource.includes("readBackCartInCurrentTab"),
   "the runtime must keep the 3-candidate cap, one batch Cart Add, and same-tab read-back");
+assert.ok(contentSource.includes("startPostDetectionProductJsonPreflight(items, observedAt, dispatchMetrics)") &&
+  contentSource.includes("preparePostDetectionProductJsonHandoff") &&
+  preflightSource.includes("postDetectionProductJsonByHandle?.get(handle)") &&
+  backgroundDecisionSource.includes("match.page.firstDetectedAt || match.page.detectedAt"),
+  "post-detection Product JSON must overlap merge without reusing first-seen cache");
 assert.ok(backgroundSource.includes("purchaseQueue.enqueue") &&
   backgroundSource.includes("validateCartSnapshot(message.cartData"),
   "Background queue and full Cart snapshot validation must remain in the purchase path");
@@ -38,8 +44,8 @@ assert.deepEqual(
 );
 
 const expectedStageOrder = [
-  "detection-aggregation",
-  "parallel-cart-baseline-and-product-json",
+  "detection-aggregation-with-post-detection-product-json-prefetch",
+  "post-merge-cart-baseline-and-remaining-product-json",
   "cart-add-uncertainty-lock-handshake",
   "single-batch-cart-add-post",
   "purchase-result-background-handshake-before-readback",
@@ -63,12 +69,19 @@ for (const productCount of [1, 2, 3]) {
     assert.equal(result.productJsonParallel, true, "Product JSONは候補Handleごとに並列取得する");
     assert.equal(result.detectionMergeMode, profile.timings.detectionMergeMode);
     assert.equal(result.stages[0].durationMs, profile.timings.detectionAggregationMs);
+    assert.equal(result.productJsonPrefetchOverlapMs,
+      Math.min(profile.timings.detectionAggregationMs, Math.max(...profile.timings.productJsonMs.slice(0, productCount))));
+    assert.equal(result.productJsonPrefetchRemainingMs,
+      Math.max(0, Math.max(...profile.timings.productJsonMs.slice(0, productCount)) - profile.timings.detectionAggregationMs));
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,
-      Math.max(profile.timings.cartBaselineMs, ...profile.timings.productJsonMs.slice(0, productCount)),
-      "空Cart baselineとProduct JSONの並列区間は最長の応答時間で決まる");
+      Math.max(profile.timings.cartBaselineMs,
+        Math.max(0, Math.max(...profile.timings.productJsonMs.slice(0, productCount)) - profile.timings.detectionAggregationMs)),
+      "空Cart baselineと検知集約後に残るProduct JSON時間の並列区間は最長の応答時間で決まる");
     assert.ok(result.preflightParallelSavingsMs >= 0);
+    assert.equal(result.networkWaitMs + result.extensionInternalMs, result.detectionToCheckoutArrivalMs,
+      "network wait and extension-internal phases must sum to Checkout document arrival");
     assert.ok(result.stages.find(stage => stage.name === "purchase-result-background-handshake-before-readback").durationMs >= 0);
     assert.equal(result.detectionToCheckoutArrivalMs, result.elapsedMs);
     assert.equal(result.withinArrivalTarget, result.elapsedMs <= CHECKOUT_ARRIVAL_TARGET_MS);
