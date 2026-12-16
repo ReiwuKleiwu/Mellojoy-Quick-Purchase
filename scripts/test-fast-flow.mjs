@@ -69,9 +69,9 @@ for (const productCount of [1, 2, 3]) {
     assert.equal(result.detectionMergeMode, profile.timings.detectionMergeMode);
     assert.equal(result.stages[0].durationMs, profile.timings.detectionAggregationMs);
     assert.equal(result.productJsonPrefetchOverlapMs,
-      Math.min(profile.timings.detectionAggregationMs, Math.max(...profile.timings.productJsonMs)));
+      Math.min(profile.timings.detectionAggregationMs, Math.max(...profile.timings.productJsonMs.slice(0, productCount))));
     assert.equal(result.productJsonPrefetchRemainingMs,
-      Math.max(0, Math.max(...profile.timings.productJsonMs) - profile.timings.detectionAggregationMs));
+      Math.max(0, Math.max(...profile.timings.productJsonMs.slice(0, productCount)) - profile.timings.detectionAggregationMs));
     assert.equal(result.cartAddPostCount, 1, "複数商品でもCart Add POSTは1回");
     assert.deepEqual(result.stages.map(stage => stage.name), expectedStageOrder);
     assert.equal(result.preflightParallelMs,
