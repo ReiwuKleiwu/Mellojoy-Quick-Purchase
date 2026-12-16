@@ -1908,3 +1908,28 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - CI失敗があればログを確認し修正、全required job成功後にPR差分を最終監査してmerge。
 - merge後にmain CI / Windows Chrome for Testing E2Eを確認。
 - P0-B完了後、P0-Cの1 / 2 / 3商品benchmarkへ進む。実サイト通信はユーザー許可時間帯のみ、注文確定・決済は行わない。
+
+
+## 2026-12-16 — P0-B完了・PR #345 main統合
+
+### Main反映
+- PR #345 `perf: instrument same-tab cart readback to checkout dispatch`をSquash Merge。main merge commit: `a00a9b275ce794b831d4b75059640c5216fc16d7`。
+- Content ScriptはCart Add POST実際の開始/完了時刻とmonotonic durationを保存し、同一タブCart read-backの開始・fetch開始/完了・JSON payload完了・message送信を記録。
+- BackgroundはCART_PAGE_LOADED受信、purchaseQueue enqueue/start/wait、session Storage read、Cart全体validation、Checkout-opening sessionのStorage.set開始/完了/所要時間、Checkout navigation dispatch start/completeを計測。
+- Cart Add POST時刻はPURCHASE_RESULT時にpurchaseSessionへ保存された`purchasePhaseMetrics`からread-back時のphase metricへ引き継ぐ。CART_PAGE_LOADED messageに存在しない値を参照しない。
+- Chrome Storage write durationはsession queue utilityのopt-in `measureStorageWrite:true`で実際の`storage.set()`だけを計測。通常updateには追加のDate.now()計測を行わない。
+- `cart-validation` metricはCart照合区間を、`purchase-flow` phase=`cart-readback-to-checkout-dispatch`はread-backからCheckout dispatchまでを記録。Checkout page arrivalは既存navigation traceで同一session相関する。
+- Performance CSVに必要な数値・固定enum列を追加。本文・個人情報・Checkout URL/token・フォーム値は追加していない。metric保存は非同期でCheckout dispatchをブロックしない。
+
+### CI・テスト
+- 初回CIでCSVヘッダー重複（既存`cartAddRequestMs`列の二重追加）を検出。既存列を再利用し、重複を修正。
+- Chromium E2EでCart Add時刻がread-back開始より前にあること、phase timestamp順序、非負duration、same-tab mode、Storage/queue/validation/dispatch timing、CSV header/valuesを検証。
+- その後、Cart Add timestampをread-back messageからではなく保存済みpurchaseSessionから読む必要があることをE2Eで検出し修正。
+- 最終PR Run #3604 / `49725004954`: Validate / Chromium E2E / Package Extension success。main Run #3606 / `49725239078`: 同3項目success。Windows Chrome for Testing Run #52 / `49725239052`: success。Official Product JSON auditは条件skip。
+- Mock E2E単一fixture: detection→Checkout arrival 72ms、Cart read-back fetch 3ms、Background queue wait 0ms、Cart validation 0ms、Storage.set 3ms、Checkout dispatch 1ms。A035 404→HTML fallback 617ms。外部通信を含まないfixture値であり、実サイト性能の根拠ではない。
+- 114-record offline Playwright checkout verification PASS。注文送信試行0、決済要求0。
+
+### 次の優先
+- P0-A same-tab Cart read-back、P0-B phase timingは完了。
+- 次はP0-C: `scripts/test-fast-flow.mjs`を1 / 2 / 3商品別、実際のserial/parallel境界に沿って更新する。Checkout arrivalとCheckout readyを別KPIとし、3,000ms targetを単純に1,000msへ書き換えない。
+- 実サイト通信はユーザー許可時間帯のみ。注文確定・決済は行わない。Catalog / Variant IDs / A041 / review-uploadは変更なし。
