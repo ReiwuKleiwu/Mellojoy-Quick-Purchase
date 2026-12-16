@@ -101,11 +101,12 @@ const handler = vm.runInContext(`
   }
 `, context, { timeout: 1000 });
 
-function dispatch(message) {
+function dispatch(message, senderUrl = "https://www.mellojoyjapan.com/products/mock-product") {
   return new Promise((resolve, reject) => {
     try {
       const keepChannelOpen = handler(message, {
-        tab: { id: 41, url: "https://www.mellojoyjapan.com/products/mock-product" }
+        url: senderUrl,
+        tab: { id: 41, url: senderUrl }
       }, resolve);
       assert.equal(keepChannelOpen, true, "Background keeps the async response channel open");
     } catch (error) {
@@ -162,7 +163,10 @@ assert.equal(cartNavigationDispatches, 1);
 // A fresh active session using the same-tab path must be acknowledged without
 // dispatching the intermediate /cart document navigation.
 state.purchaseSession = { ...state.purchaseSession, status: "adding-to-cart" };
-const sameTabResponse = await dispatch({ ...activeResult, cartReadbackMode: "same-tab" });
+const sameTabResponse = await dispatch(
+  { ...activeResult, cartReadbackMode: "same-tab" },
+  "https://www.mellojoyjapan.com/"
+);
 assert.equal(sameTabResponse.ok, true);
 assert.equal(sameTabResponse.cartReadbackAllowed, true,
   "Background must explicitly authorize read-back only after persisting checking-cart");
