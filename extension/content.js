@@ -223,7 +223,7 @@
           productJsonDetectionToStartMs: Math.max(0, entry.startedAt - entry.detectedAt),
           productJsonDetectionPrefetchMs: entry.completedPerfAt - entry.startedPerfAt,
           productJsonDetectionPrefetchPriorityRank: entry.priorityRank,
-          productJsonDetectionPrefetchCompletedBeforeDispatch: true
+          productJsonDetectionPrefetchCompletedAt: fetchedAt
         }}).catch(() => {});
         return { product, response, retryCount, startedAt: entry.startedAt, startedPerfAt: entry.startedPerfAt,
           fetchedAt, completedPerfAt: entry.completedPerfAt, durationMs: entry.completedPerfAt - entry.startedPerfAt };
@@ -510,7 +510,31 @@
   const { hasFreshDetectionSourcePair, mergeDetectionSnapshots } =
     globalThis.MellojoyDetectionAggregationUtils;
   const detectionDispatchController = globalThis.MellojoyDetectionDispatchUtils.createDetectionDispatchController({
-    sendMessage: message => chrome.runtime.sendMessage(message),
+    sendMessage: message => {
+      const pending = chrome.runtime.sendMessage(message);
+      if (message?.type === "PRODUCT_DETECTIONS" && Array.isArray(message.items)) {
+        pending.then(() => {
+          const dispatchedAt = Number(message.sentAt) || Date.now();
+          const seenHandles = new Set();
+          for (const item of message.items) {
+            const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
+            if (!handle || seenHandles.has(handle)) continue;
+            seenHandles.add(handle);
+            const entry = detectionProductJsonPrefetchByHandle.get(handle);
+            if (!entry || Number(item?.inventoryDetectedAt) !== Number(entry.detectedAt)) continue;
+            entry.dispatchSentAt = dispatchedAt;
+            chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+              source: "detection-product-json-prefetch-dispatch", productCode: entry.code,
+              productJsonPrefetchStateAtDispatch: entry.state,
+              productJsonPrefetchCompletedBeforeDispatch: entry.state === "completed" &&
+                Number(entry.completedAt) > 0 && Number(entry.completedAt) <= dispatchedAt,
+              productJsonPrefetchBeforeDispatchMs: Math.max(0, dispatchedAt - Number(entry.startedAt))
+            }}).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+      return pending;
+    },
     hasFreshDetectionSourcePair,
     mergeDetectionSnapshots,
     getLatestDomMutationMetrics: () => latestDomMutationMetrics
