@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   CHECKOUT_ARRIVAL_TARGET_MS,
   percentile,
@@ -9,6 +10,23 @@ import {
 // Deterministic offline fixtures only. The stage order mirrors the current
 // implementation: parallel preflight -> one batch POST -> same-tab read-back
 // -> Background queue/validation/storage -> Checkout dispatch -> document arrival.
+// Static guards keep the deterministic model aligned with the real execution boundaries.
+const preflightSource = fs.readFileSync(new URL("../extension/batch-purchase-preflight-utils.js", import.meta.url), "utf8");
+const contentSource = fs.readFileSync(new URL("../extension/content.js", import.meta.url), "utf8");
+const backgroundSource = fs.readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+assert.ok(preflightSource.includes("const baselinePromise") &&
+  preflightSource.includes("Promise.all([baselinePromise, Promise.allSettled(candidates.map"),
+  "Cart baseline and candidate Product JSON must remain parallel");
+assert.ok(preflightSource.includes("productRequests.has(handle)"),
+  "same Handle Product JSON requests must remain deduplicated");
+assert.ok(contentSource.includes("candidates.length > 3") &&
+  contentSource.includes('shopifyAjaxPath("cart/add.js")') &&
+  contentSource.includes("readBackCartInCurrentTab"),
+  "the runtime must keep the 3-candidate cap, one batch Cart Add, and same-tab read-back");
+assert.ok(backgroundSource.includes("purchaseQueue.enqueue") &&
+  backgroundSource.includes("validateCartSnapshot(message.cartData"),
+  "Background queue and full Cart snapshot validation must remain in the purchase path");
+
 const expectedStageOrder = [
   "detection-aggregation",
   "parallel-cart-baseline-and-product-json",
