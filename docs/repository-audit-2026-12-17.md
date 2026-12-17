@@ -208,3 +208,32 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 - review-uploadの既存35ファイル、商品カタログ、画像、Variant ID、ユーザーデータは変更しない。
 - 旧式の到達不能な単品DOM購入経路のみ削除。現行のbatch preflight / Cart / Checkout経路と監視時間窓は変更しない。unused activeTab permissionを削除し、Manifest / package versionを0.1.17へ更新。
 - CodeQL / Dependabot / npm auditの自動化、Validate token権限最小化、旧単品DOM購入経路の撤去、activeTab権限削減、README / handoff / roadmap整合性更新を実施。PR #362とmain CIで検証済み。
+
+
+## 2026-12-17 16:00 JST — post-merge repository audit closeout
+
+### Verified current state
+- Current main: `7f1dd7194e02bcfdd99cd703b503f56a2aa7e7b4`; extension / package version: `0.1.18`.
+- PR #370 is merged. Push validation runs for this exact SHA: Validate #49995475036 success, CodeQL #49995164104 success, Windows Chrome for Testing #49995164115 success, and Validate/package workflow #49995475036 success. The Official Product JSON audit is conditional and was not run; do not describe it as passed.
+- Main branch metadata explicitly reports `protected=false`, `protection.enabled=false`, and required checks enforcement off. The connected GitHub integration cannot read or update the admin-only branch-protection endpoint (403). Owner must configure PR-required protection and required checks in repository Settings.
+- Recursive main tree contains 299 entries. The repository is Public.
+
+### Priority order and disposition
+1. **P0 — Public user-data exposure:** 35 tracked `review-upload/` files (52,570,311 bytes). The 2026-12-10 full backup contains two Checkout URL values. Their validity was not tested. Treat them as exposed; do not reproduce them. No file deletion, repository visibility change, or Git-history rewrite was performed because those actions can remove user backups, change public access, and invalidate existing clones. Owner decision is required. If those URLs represent live checkout sessions, invalidate them through the originating service.
+2. **P1 — Branch protection:** not configured (`protected=false`). This cannot be changed through the current connection. Owner action: require pull requests, at least one approval if practical, and required Validate, Chromium E2E, Windows Chrome E2E, and CodeQL checks; require branches to be up to date where feasible.
+3. **P1 — Stale PR #357:** Z085 data is explicitly unverified and purchase-disabled; the branch is stale/dirty and its version bump to 0.1.17 conflicts with current 0.1.18. Do not merge as-is. Preserve its unverified mapping; rebuild from current main only after official evidence is supplied. Keep all Z085 entries OFF and Variant IDs unset until verified.
+4. **P2 — PR #257:** stale Draft UI work changes files not present in current main (including `extension/discovery-utils.js`). Historical synthetic benchmark is not proof of runtime benefit. Do not merge without porting only needed changes onto current main and rerunning current UI / callback / Chromium / Windows tests. No merge performed.
+5. **P2 — PR #259:** old three-run virtual simulation and report are tied to the 2026-12-09–11 dataset; its added test script is not in current main and overlaps newer 114-record virtual Checkout verification. Keep as historical evidence, not a current acceptance gate. Do not merge as-is.
+6. **P2 — duplicate export:** two 2026-12-10 performance CSVs have identical Git blob SHA. Preserve both until the owner confirms which backup/export may be removed; document as duplicate, not a runtime defect.
+
+### Security / integrity conclusions
+- PR #370 hardening is present on main: privileged Background messages require the exact Popup sender; product URLs and image URLs are normalized/allowlisted before persistence and rendering; Actions use pinned SHAs, disabled checkout credential persistence, least-privilege permissions, and timeouts.
+- Current CI passes on main. This is static/mock/offline evidence only; no real-store request, Product JSON request, Cart/Checkout request, order, or payment was performed.
+- Existing strict product identity, exact Variant ID, fresh inventory, empty-cart baseline, single Cart Add attempt, uncertainty lock, and full cart read-back gates remain required.
+- No claim is made that the 1,000ms detection-to-Checkout goal is achieved. Real-store prefetch reuse, 404 recovery, and p50/p95 remain unmeasured.
+
+### Next executable work
+- Continue code-only review of the stale PR #257 diff and current popup discovery flow; port only demonstrably useful, non-regressive changes into a fresh PR if justified.
+- Reassess #259 against the current 114-record test suite; close or archive as superseded only after confirming no unique regression coverage is lost.
+- Rebuild #357 from current main only after Z085 source/Variant mapping is verifiable; do not infer the child Variant from the unresolved shared URL parameter.
+- Keep the P0 data cleanup and branch protection as explicit owner actions; do not silently delete backups or alter repository visibility.
