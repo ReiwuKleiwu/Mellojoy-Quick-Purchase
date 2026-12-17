@@ -8,7 +8,7 @@ const helperEnd = background.indexOf("\n}", helperStart) + 2;
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "Popup sender authorization helper exists");
 const helperSource = background.slice(helperStart, helperEnd);
 const context = {
-  chrome: { runtime: { getURL: () => "chrome-extension://test-extension/" } }
+  chrome: { runtime: { getURL: path => "chrome-extension://test-extension/" + path } }
 };
 vm.runInNewContext(helperSource + "\nglobalThis.__check = isExtensionUiSender;", context);
 const isExtensionUiSender = context.__check;
