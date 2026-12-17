@@ -2074,3 +2074,11 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 4. Abort reason / handoff / fallback / retry count / unresolved candidateをログへ追加。
 5. mock tests → Validate → Chromium E2E → Windows Chrome for Testing → Package Extension。
 6. CI成功後も実サイト効果はユーザーが明示許可した監視窓で別途測定。
+
+
+### 2026-12-17 — P0-D実装PR #359開始
+- PR #359: https://github.com/v3n1l/Mellojoy-Quick-Purchase/pull/359。Backgroundの`adding-to-cart`保存後〜Content Scriptの`START_BATCH_PURCHASE`受信までの遷移を対象に、保存済みsession metadata・tab・priority candidate code・official Handleが一致する場合のみprefetch requestを継続する。
+- Content Scriptのpost-handoff guardはactiveBatchPurchaseのsessionId / startedAt、monitor owner、enabled、not detection-only、公式homepageを引き続き要求する。
+- 回帰テストにmatching / mismatching session metadataを追加し、Validateにhandoff unit testとoverlap integration guard testを追加。
+- 初回CIでテストfixtureのregex escape不備、次runでdetection-only source assertionの更新漏れを発見。いずれもテスト側を修正し、最新headで再検証中。Package Extensionはsuccess。Validate / Chromium E2Eは最新runでin progress。
+- P0-DはCI成功・差分レビュー・必要なWindows E2E確認まで完了扱いにしない。P0-E / P0-Fは未実装。
