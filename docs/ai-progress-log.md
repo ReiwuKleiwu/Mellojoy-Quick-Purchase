@@ -2158,3 +2158,6 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - P2: Playwright 1.66.0とCI cache keyを同期。README / handoff / roadmap / test-plan / SECURITY.md / audit inventoryを更新。version 0.1.18へ同期。
 - データ保全: 2つの性能CSVは同一blob SHAだが削除していない。Catalog / images / Variant IDs / backupsは変更していない。
 - CIは修正ブランチ最終headで実行待ち。Official Product JSON auditはskipであり、成功扱いにしない。実サイト監視・Product JSON・Cart / Checkout・注文・決済は実施していない。
+
+- PR #370を最新main基準で作成。最終headでValidate / Chromium E2E / Package Extension / Windows Chrome E2E / CodeQLを実行する構成へ更新。Windows E2Eはpull_request triggerを追加した。
+- PR初回pushでworkflow YAMLの重複permissions keyによりjobが生成されない失敗を確認。重複keyを除去し、最新headのPR CI Run #4181以降で再検証中。初回失敗を成功扱いにしない。
