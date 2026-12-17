@@ -26,7 +26,8 @@
   function normalizeProductUrl(value) {
     try {
       const url = new URL(String(value || ""));
-      if (url.hostname !== "www.mellojoyjapan.com" && url.hostname !== "mellojoyjapan.com") return "";
+      if (url.protocol !== "https:" || url.port || url.username || url.password ||
+          (url.hostname !== "www.mellojoyjapan.com" && url.hostname !== "mellojoyjapan.com")) return "";
       const match = url.pathname.match(/^\/products\/([^/]+)\/?$/i);
       return match ? "https://www.mellojoyjapan.com/products/" + match[1].toLocaleLowerCase("en") : "";
     } catch { return ""; }
