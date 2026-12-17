@@ -19,6 +19,7 @@
 - [性能計測ガイド](performance-measurement.md)
 - [AUD-005責務マップ](aud005-responsibility-map.md)
 - [AI共同作業プロトコル](ai-collaboration-protocol.md)
+- [Mellojoy Japan公式サイト構造・技術調査](mellojoy-japan-site-architecture.md)
 
 ## 監査・実行記録
 
