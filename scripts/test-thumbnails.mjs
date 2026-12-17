@@ -37,6 +37,8 @@ const product = { code: "A089-1", name: "チョコレコード", imageUrl: autoU
 assert.equal(utils.isOfficialImageUrl(autoUrl), true, "Shopify公式CDNの画像URLを許可する");
 assert.equal(utils.isOfficialImageUrl("https://example.com/image.jpg"), false, "外部ドメイン画像を拒否する");
 assert.equal(utils.isOfficialImageUrl("http://cdn.shopify.com/image.jpg"), false, "HTTP画像を拒否する");
+assert.equal(utils.isOfficialImageUrl("https://cdn.shopify.com:8443/image.jpg"), false, "非標準ポートを拒否する");
+assert.equal(utils.isOfficialImageUrl("https://user:pass@cdn.shopify.com/image.jpg"), false, "userinfo付き画像URLを拒否する");
 
 const manuallyAssigned = utils.applyManual(product, { url: manualUrl });
 assert.equal(manuallyAssigned.imageUrl, manualUrl, "手動割り当て画像を表示対象にする");
