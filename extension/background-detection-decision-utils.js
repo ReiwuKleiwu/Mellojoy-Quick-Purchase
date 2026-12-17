@@ -10,7 +10,8 @@
   function decideDetectionAction({
     items = [], candidates = [], prioritySlots = [], variantMappings = {},
     purchaseSession = { status: "idle" }, detectionOnlyMode = false,
-    senderTabId = null, now = () => Date.now()
+    senderTabId = null, now = () => Date.now(), allowPreflightRetry = false,
+    excludeCandidateCodes = []
   } = {}) {
     const parentOf = item => item?.parentCode || "";
     const matchesCandidate = (page, candidate) => {
@@ -31,11 +32,19 @@
         purchaseSession.tabId === senderTabId) {
       return { kind: "legacy-stop" };
     }
-    if (purchaseSession.status !== "idle") return { kind: "none" };
+    const retryableStoppedSession = allowPreflightRetry === true &&
+      purchaseSession.status === "stopped" && purchaseSession.mode === "batch" &&
+      purchaseSession.preflightRetryEligible === true && purchaseSession.cartAddAttempted !== true &&
+      Number(purchaseSession.tabId) === Number(senderTabId) &&
+      Number(purchaseSession.preflightRetryCount || 0) < 2;
+    if (purchaseSession.status !== "idle" && !retryableStoppedSession) return { kind: "none" };
+    const excludedCodes = new Set((Array.isArray(excludeCandidateCodes) ? excludeCandidateCodes : [])
+      .map(code => String(code || "").trim().toUpperCase()).filter(Boolean));
     const selectedCodes = prioritySlots
       .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
       .filter(Boolean);
     const priorityCandidates = selectedCodes
+      .filter(code => !excludedCodes.has(String(code).trim().toUpperCase()))
       .map(code => candidates.find(item => item.code === code))
       .filter(item => item && item.status !== "コード不一致" &&
         !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
