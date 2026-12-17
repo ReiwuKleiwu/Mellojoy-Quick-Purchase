@@ -1,5 +1,5 @@
 (() => {
-async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyThumbnailUtils, refreshPopup, now = () => Date.now(), setTimeout = globalThis.setTimeout }) {
+async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyThumbnailUtils, MellojoyDiscoveryUtils, refreshPopup, now = () => Date.now(), setTimeout = globalThis.setTimeout }) {
   const button = $("#fetchThumbnails");
   const status = $("#thumbnailStatus");
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
@@ -40,8 +40,13 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       let pageProducts = 0;
 
       for (const link of links) {
-        const href = new URL(link.getAttribute("href"), "https://www.mellojoyjapan.com").href;
-        if (seen.has(href)) continue;
+        let href = "";
+        try {
+          href = MellojoyDiscoveryUtils.normalizeProductUrl(
+            new URL(link.getAttribute("href"), "https://www.mellojoyjapan.com").href
+          );
+        } catch { continue; }
+        if (!href || seen.has(href)) continue;
         seen.add(href);
 
         // Keep the nearest single-image card for the library. Auto-assignment
@@ -127,7 +132,9 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
 
       try {
         const productUrl = new URL(productUrlValue);
-        if (productUrl.hostname !== "www.mellojoyjapan.com" || !productUrl.pathname.startsWith("/products/")) continue;
+        if (productUrl.protocol !== "https:" || productUrl.port || productUrl.username || productUrl.password ||
+            productUrl.hostname !== "www.mellojoyjapan.com" ||
+            !MellojoyDiscoveryUtils.normalizeProductUrl(productUrl.href)) continue;
         productUrl.search = "";
         productUrl.hash = "";
         productPagesChecked++;
