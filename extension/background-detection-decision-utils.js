@@ -47,8 +47,8 @@
       return seen.length >= 5 && wantedNames.some(wanted =>
         seen.includes(wanted) || wanted.includes(seen));
     };
-    // 旧バージョンのopening-productセッションは、厳格なProduct JSON /
-    // Variant ID preflightを通らない旧DOM購入経路へ引き継がず、安全停止する。
+    // opening-product sessions from older versions are never handed to the old DOM purchase path,
+    // which skips the strict product data / Variant ID preflight; they are stopped safely.
     if (purchaseSession.status === "opening-product" &&
         purchaseSession.tabId === senderTabId) {
       return { kind: "legacy-stop" };
@@ -128,9 +128,9 @@
         }))
       };
     }
-    // DOM上の在庫表示はテーマ差・描画タイミングでunknownになり得る。
-    // 明示的な売り切れだけを除外し、unknownは購入直前の最新Product JSON preflightへ渡す。
-    // Product JSON / 選択Variantのavailable=true確認が通らない限り、Cart Addには進まない。
+    // The page's stock label can read unknown depending on theme and render timing.
+    // Only an explicit sold-out is excluded; unknown goes on to the fresh product data preflight before buying.
+    // Nothing is added to the cart unless the product data confirms the selected variant is available=true.
     const preflightMatches = uniqueMatches.filter(match => match.page.state !== "sold-out");
     if (!preflightMatches.length) return {
       kind: "none", candidateMatchingMs,

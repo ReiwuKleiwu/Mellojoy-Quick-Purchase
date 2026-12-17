@@ -21,10 +21,10 @@ assert.equal(assigned.variants[0].id, 50159556395248);
 const sanitized = api.sanitizeSnapshot(parsed);
 assert.equal(sanitized.sourceType, "product-page-html");
 assert.equal(sanitized.identityEvidence.variantsWithId, 1);
-assert.throws(() => api.sanitizeSnapshot({ ...parsed, sourceUrl: "https://evil.example/products/mellojoy-a040" }), /Handle・URL/);
+assert.throws(() => api.sanitizeSnapshot({ ...parsed, sourceUrl: "https://evil.example/products/mellojoy-a040" }), /handle and URL do not match/);
 assert.equal(api.parseProductPageHtml("<html><head><title>Product title</title></head></html>", url).variants.length, 0, "商品名だけのHTMLではVariant IDを捏造しない");
-assert.throws(() => api.parseProductPageHtml(html, "https://evil.example/products/mellojoy-a040"), /日本公式/);
-assert.throws(() => api.parseProductPageHtml("x".repeat(5*1024*1024+1), url), /サイズ上限/);
+assert.throws(() => api.parseProductPageHtml(html, "https://evil.example/products/mellojoy-a040"), /official Mellojoy Japan/);
+assert.throws(() => api.parseProductPageHtml("x".repeat(5*1024*1024+1), url), /too large/);
 const comparison = api.compareProductSources([
  { handle:"mellojoy-a040", versions:[{handle:"mellojoy-a040",productId:12345,title:"A040",variants:[{id:50159556395248}]}] },
  { handle:"bulk-only", versions:[{handle:"bulk-only",productId:2,title:"Bulk",variants:[]}] }
@@ -34,12 +34,12 @@ const comparison = api.compareProductSources([
 ]);
 assert.equal(comparison.summary.both, 1);
 assert.equal(comparison.summary.bulkOnly, 1);
-assert.equal(comparison.results.find(item => item.handle === "bulk-only").status, "HTML未取得（JSONのみ記録）");
+assert.equal(comparison.results.find(item => item.handle === "bulk-only").status, "product data only");
 assert.equal(comparison.summary.htmlOnly, 1);
 assert.equal(comparison.summary.conflicts, 0);
 const conflict = api.compareProductSources(
  [{handle:"same",versions:[{handle:"same",productId:1,title:"Old",variants:[{id:10}]}]}],
  [{handle:"same",productId:2,title:"New",variants:[{id:11}]}]
 );
-assert.equal(conflict.results[0].status, "内容不一致");
+assert.equal(conflict.results[0].status, "mismatch");
 console.log("Product page HTML parser and source comparison tests passed: 19 assertions.");

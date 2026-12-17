@@ -9,10 +9,10 @@
     shopifyAjaxPath, resolvePurchasableProductVariantWithLearnedId,
     buildVariantFailureDiagnostic, buildRejectedCandidateRecord, selectPriorityCandidates
   }) {
-// 購入前の読み取り通信をまとめて管理する。カート事前確認に失敗したら
-// 並行中の商品JSON取得も中断し、不要な通信を残さない。
-// 読み取り専用のカート事前確認を開始し、商品JSON照合と並行させる。
-// 両方の完了前にカート追加POSTへ進まない。
+// Manages all read requests before a purchase. If the cart pre-check fails,
+// the parallel product data requests are aborted too, leaving no stray requests.
+// Starts the read-only cart pre-check in parallel with product data matching.
+// The cart add POST never starts before both have finished.
 const baselinePromise = (async () => {
   const baselineStartedAt = performance.now();
   const baselineTimeout = setTimeout(() => preflightController.abort(), 5000);
@@ -23,7 +23,7 @@ const baselinePromise = (async () => {
       headers: { Accept: "application/json" }, signal: preflightController.signal
     });
     if (!response.ok || new URL(response.url).origin !== location.origin) {
-      throw new Error("購入前のカート状態を確認できません");
+      throw new Error("Cannot check the cart before buying");
     }
     baseline = await response.json();
   } finally {
@@ -31,7 +31,7 @@ const baselinePromise = (async () => {
     phaseMetrics.cartBaselineMs = performance.now() - baselineStartedAt;
   }
   if (!baseline || Number(baseline.item_count) !== 0 || !Array.isArray(baseline.items) || baseline.items.length !== 0) {
-    throw new Error("既存カートに商品があります。誤購入防止のため一括購入を停止しました。カートを確認してください");
+    throw new Error("The cart already contains products. The batch purchase stopped to avoid a wrong purchase. Check the cart");
   }
 
   return baseline;
@@ -126,7 +126,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
       const requestStartedWallAt = earlyError
         ? Number(earlyEntry.requestStartedAt) : Date.now();
       if (!Number.isFinite(Number(inventoryDetectedAt)) || Number(inventoryDetectedAt) <= 0 || requestStartedWallAt < Number(inventoryDetectedAt)) {
-        throw new Error("在庫検知時刻を確認できないため最新取得を開始できません");
+        throw new Error("Cannot start a fresh fetch: the time of the in-stock detection is unknown");
       }
       if (productJsonWallStartedAt === null) productJsonWallStartedAt = requestStartedAt;
       const linkedRequest = MellojoyPurchaseNetwork.linkAbortController(preflightController.signal);
@@ -152,7 +152,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         phaseMetrics.productJsonRetryCount += jsonFetch.retryCount;
         assertPurchaseGeneration();
         if (!response.ok || new URL(response.url).origin !== location.origin) {
-          const httpError = new Error("商品情報APIの取得に失敗しました（HTTP " + response.status + "）");
+          const httpError = new Error("Fetching the product data failed (HTTP " + response.status + ")");
           httpError.httpStatus = response.status;
           httpError.permanentHttpFailure = response.status === 404 ||
             (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
@@ -160,8 +160,8 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         }
         const product = await response.json();
         const fetchedAt = Date.now();
-        if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のProduct JSON取得を確認できません");
-        // 購入判断に使った同じレスポンスを監査Snapshotへ渡す。追加GETや保存完了待ちは行わない。
+        if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("Cannot confirm product data fetched after the in-stock detection");
+        // Pass the same response used for the decision to the audit snapshot; no extra GET and no waiting for the save.
         try {
           const snapshot = MellojoyProductJsonSnapshotUtils.buildSnapshot(product, {
             handle,
@@ -177,7 +177,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
         productFetchSourceByHandle.set(handle, "product-json");
         return product;
       } catch (error) {
-        // .js失敗は診断に残すが、通常の商品ページHTMLを代替取得する。
+        // A failed .js request is kept for diagnostics; the normal product page is read instead.
         if (error?.name === "AbortError" && !error?.timedOut) throw error;
         if (error?.name !== "AbortError" || error?.timedOut) {
           try {
@@ -190,7 +190,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
             console.warn("Mellojoy Product JSON diagnostic failed", diagnosticError);
           }
         }
-        // 404だけは同じ商品ページHTMLを代替確認できる。認証拒否・レート制限・その他4xxは追加通信せず停止する。
+        // Only a 404 falls back to the product page. Auth errors, rate limits and other 4xx stop without further requests.
         if (error?.permanentHttpFailure && error.httpStatus !== 404) throw error;
         if (preflightController.signal.aborted) throw error;
         const htmlStartedAt = performance.now();
@@ -214,28 +214,28 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           const finalUrl = new URL(htmlResponse.url || htmlUrl);
           const finalHandle = parseOfficialProductHandle(finalUrl.href, location.origin);
           if (!htmlResponse.ok || finalUrl.origin !== location.origin || finalHandle !== handle) {
-            throw new Error("通常商品ページの取得元・Handleを確認できません（HTTP " + htmlResponse.status + "）");
+            throw new Error("Cannot verify the product page origin or handle (HTTP " + htmlResponse.status + ")");
           }
           const html = await htmlResponse.text();
           const product = MellojoyProductPageHtmlUtils.parseProductPageHtml(html, finalUrl.href, Date.now());
           const fetchedAt = Date.now();
-          if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("在庫検知後のHTML取得を確認できません");
+          if (fetchedAt < Number(inventoryDetectedAt)) throw new Error("Cannot confirm a product page fetched after the in-stock detection");
           productFetchedAtByHandle.set(handle, fetchedAt);
           productFetchSourceByHandle.set(handle, "product-html");
-          // Variant IDが欠落していてもページ情報自体は比較用に保存する。
-          // IDが確認できない場合は保存後に購入照合を停止し、推測で補完しない。
+          // The page data is saved for comparison even without a Variant ID,
+          // but without a confirmed ID the purchase check stops after saving; nothing is guessed.
           chrome.runtime.sendMessage({ type: "PRODUCT_PAGE_HTML_SNAPSHOT", snapshot: product }).catch(() => {});
           const storedProductJson = await chrome.storage.local.get("productJsonSnapshots");
           const sourceComparison = MellojoyProductPageHtmlUtils.compareProductSources(
             storedProductJson.productJsonSnapshots || [], [product]
           );
           const sourceResult = sourceComparison.results.find(item => item.handle === handle);
-          if (sourceResult?.status === "内容不一致") {
-            throw new Error("通常商品ページHTMLと一括Product JSONの内容が一致しません");
+          if (sourceResult?.status === "mismatch") {
+            throw new Error("The product page and the collected product data do not match");
           }
           if (!Array.isArray(product.variants) || !product.variants.length ||
               !product.variants.some(variant => Number.isSafeInteger(Number(variant.id)) && Number(variant.id) > 0)) {
-            throw new Error("HTMLからVariant IDを含む商品情報を確認できません");
+            throw new Error("No product data with a Variant ID found in the page");
           }
           chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
             source: "product-page-html-fetch", productCode, productHandle: handle, status: htmlResponse.status,
@@ -253,8 +253,8 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
               error: String(htmlError?.message || htmlError).slice(0, 200), fallbackFor: "product-json-js"
             }}).catch(() => {});
           }
-          const finalError = new Error("商品情報API取得失敗（" + String(error?.message || error) +
-            "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
+          const finalError = new Error("Product data failed (" + String(error?.message || error) +
+            ") / page fallback failed (" + String(htmlError?.message || htmlError) + ")");
           finalError.httpStatus = Number(htmlResponse?.status) || Number(error?.httpStatus) || null;
           const htmlStatus = Number(htmlResponse?.status) || 0;
           const transientHtmlStatus = [404, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 529]
@@ -281,17 +281,17 @@ let variantValidationTotalMs = 0;
 const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates.map(async candidate => {
   const code = String(candidate?.code || "").trim().toUpperCase();
   if (!/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code) || candidate.status === "コード不一致") {
-    throw new Error(code + ": 商品コードが不正です");
+    throw new Error(code + ": invalid product code");
   }
   const handle = parseOfficialProductHandle(candidate.url, location.origin);
-  if (!handle) throw new Error(code + ": 公式商品ページURLを確認できません");
+  if (!handle) throw new Error(code + ": cannot verify the official product URL");
   const urlVariantId = parseOfficialVariantId(candidate.url, location.origin);
   const configuredVariantId = Number(candidate.variantId) || null;
-  if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) throw new Error(code + ": URLのvariant IDが登録IDと一致しません");
+  if (urlVariantId && configuredVariantId && urlVariantId !== configuredVariantId) throw new Error(code + ": the URL's Variant ID does not match the registered ID");
   const hardExpectedVariantId = configuredVariantId || urlVariantId;
   const learnedVariantId = Number(candidate.learnedVariantId) || null;
   const inventoryDetectedAt = Number(candidate.inventoryDetectedAt) || Number(detectionTiming.detectionObservedAt) || 0;
-  if (!inventoryDetectedAt) throw new Error(code + ": 在庫検知時刻がありません");
+  if (!inventoryDetectedAt) throw new Error(code + ": no in-stock detection time");
   let product;
   try { product = await loadProductJson(handle, code, inventoryDetectedAt); }
   catch (error) {
@@ -311,8 +311,8 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
     candidate, product, hardExpectedVariantId, learnedVariantId, handle, inventoryCheckedAt, inventoryDetectedAt
   );
   if (resolution.status !== "matched") {
-    const stateLabel = resolution.status === "ambiguous" ? "照合が曖昧" : "照合失敗";
-    const error = new Error(code + ": " + stateLabel + "（" + resolution.reason + "）");
+    const stateLabel = resolution.status === "ambiguous" ? "ambiguous match" : "no match";
+    const error = new Error(code + ": " + stateLabel + " (" + resolution.reason + ")");
     error.variantDiagnostic = buildVariantFailureDiagnostic(candidate, product, resolution, hardExpectedVariantId);
     error.purchaseGate = {
       reasonCode: resolution.reasonCode,
@@ -326,7 +326,7 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
   const variant = resolution.variant;
   const variantId = resolution.variantId;
   if (product?.available !== true) {
-    const error = new Error(code + ": 商品全体の在庫状態がavailable=trueではありません");
+    const error = new Error(code + ": the product as a whole is not available=true");
     error.variantDiagnostic = buildVariantFailureDiagnostic(candidate, product, resolution, hardExpectedVariantId);
     error.purchaseGate = {
       reasonCode: product?.available === false ? "product-availability-conflict" : "product-availability-unknown",
@@ -362,7 +362,7 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
     inventoryDetectedAt,
     inventoryCheckedAt: resolution.inventoryCheckedAt,
     inventorySource,
-    // 商品コードは登録カタログの識別子。実SKU・optionは必須条件にせず、取得できた値を診断ログに残す。
+    // The product code is the catalog identifier. Real SKU and options are not required; whatever was read is logged for diagnostics.
     sku: code,
     variantTitle: String(variant.title || "")
   };
@@ -394,20 +394,20 @@ const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => 
   candidate: candidates[index], result
 })));
 if (purchaseDecision.status === "hold") {
-  const error = new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
+  const error = new Error("Batch add stopped because stock or product data of a priority product could not be confirmed: " +
     String(purchaseDecision.blockedCandidate?.code || "") + " " + purchaseDecision.reason);
   error.preflightRejectedCandidates = rejectedCandidates;
   throw error;
 }
 const verifiedCandidates = purchaseDecision.selected;
 if (!verifiedCandidates.length) {
-  const error = new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
+  const error = new Error(purchaseDecision.reason || "No variant was confirmed in stock.");
   error.preflightRejectedCandidates = rejectedCandidates;
   throw error;
 }
 const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
 if (uniqueIds.size !== verifiedCandidates.length) {
-  throw new Error("複数の商品が同じバリエーションIDに一致したため停止しました");
+  throw new Error("Stopped: several products matched the same Variant ID");
 }
 
 

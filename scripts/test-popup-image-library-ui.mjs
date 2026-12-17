@@ -50,7 +50,7 @@ ui.renderImageLibrary({
   isOfficialImageUrl: url => url.startsWith("https://cdn.example/"),
   onAssign: async (image, code) => assignments.push([image.url, code])
 });
-assert.equal(document.elements["#imageLibraryCount"].textContent, "3件");
+assert.equal(String(document.elements["#imageLibraryCount"].textContent), "3");
 const cards = document.elements["#imageLibraryList"].children;
 assert.equal(cards.length, 3);
 assert.equal(cards[0].children[0].src, images[0].url);
@@ -72,7 +72,7 @@ ui.renderImageLibrary({
   isOfficialImageUrl: () => true,
   onAssign: async () => {}
 });
-assert.equal(document.elements["#imageLibraryCount"].textContent, "0件");
+assert.equal(String(document.elements["#imageLibraryCount"].textContent), "0");
 assert.equal(document.elements["#imageLibraryList"].children.length, 1);
-assert.match(document.elements["#imageLibraryList"].children[0].textContent, /まだ画像がありません/);
+assert.match(document.elements["#imageLibraryList"].children[0].textContent, /No images yet/);
 console.log("Popup image library UI test: PASS");

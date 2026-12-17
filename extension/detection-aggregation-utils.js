@@ -33,7 +33,7 @@
           previous.firstDetectedAt = firstDetectedAt;
           previous.item = { ...previous.item, firstDetectedAt };
           if (snapshot.observedAt === previous.observedAt && previous.item.state !== item.state) {
-            // 同時刻にページ間で在庫表示が食い違う場合はunknownに倒し、Product JSONで再確認する。
+            // If pages disagree on stock at the same moment, fall back to unknown and let the product data decide.
             previous.item = { ...previous.item, state: "unknown", available: false };
           }
         }

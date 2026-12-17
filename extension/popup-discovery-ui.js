@@ -51,69 +51,69 @@
       wrap.append(label);
       return wrap;
     };
-    const kindField = section("登録方法");
+    const kindField = section("Registration type");
     const kind = document.createElement("select");
     kind.className = "discovery-kind";
-    kind.innerHTML = '<option value="single">単品登録</option><option value="series">シリーズ元登録</option><option value="variant">シリーズ子登録</option>';
+    kind.innerHTML = '<option value="single">Single product</option><option value="series">Parent series</option><option value="variant">Child of series</option>';
     kindField.append(kind);
 
-    const codeField = section("商品コード");
+    const codeField = section("Product code");
     const codeInput = document.createElement("input");
     codeInput.className = "discovery-code";
     codeInput.value = item.code || "";
-    codeInput.placeholder = "例：Z089 / Z089-1";
+    codeInput.placeholder = "e.g. Z089 / Z089-1";
     codeInput.autocomplete = "off";
     codeField.append(codeInput);
 
-    const nameField = section("商品名");
+    const nameField = section("Product name");
     const nameInput = document.createElement("input");
     nameInput.className = "discovery-name";
     nameInput.value = item.name || "";
-    nameInput.placeholder = "商品名";
+    nameInput.placeholder = "Product name";
     nameField.append(nameInput);
 
-    const matchField = section("既存カタログとの照合候補");
+    const matchField = section("Match candidates in existing catalog");
     const matchList = document.createElement("div");
     matchList.className = "discovery-picker";
     matchList.hidden = true;
     const selectedMatch = document.createElement("p");
     selectedMatch.className = "discovery-selected";
-    selectedMatch.textContent = "コードまたは商品名を入力すると、既存商品を候補表示します。";
+    selectedMatch.textContent = "Enter a code or product name to show matching existing products.";
     matchField.append(selectedMatch, matchList);
 
-    const targetField = section("統合先（既存商品）");
+    const targetField = section("Merge target (existing product)");
     const targetPicker = document.createElement("div");
     targetPicker.className = "discovery-picker";
     const targetSummary = document.createElement("button");
     targetSummary.type = "button";
     targetSummary.className = "discovery-picker-trigger";
-    targetSummary.textContent = "既存商品を選択";
+    targetSummary.textContent = "Select existing product";
     const targetOptions = document.createElement("div");
     targetOptions.className = "discovery-picker-options";
     targetOptions.hidden = true;
     targetPicker.append(targetSummary, targetOptions);
     targetField.append(targetPicker);
 
-    const parentField = section("シリーズ元");
+    const parentField = section("Parent series");
     const parentPicker = document.createElement("div");
     parentPicker.className = "discovery-picker";
     const parentSummary = document.createElement("button");
     parentSummary.type = "button";
     parentSummary.className = "discovery-picker-trigger";
-    parentSummary.textContent = "シリーズ元を選択";
+    parentSummary.textContent = "Select parent series";
     const parentOptions = document.createElement("div");
     parentOptions.className = "discovery-picker-options";
     parentOptions.hidden = true;
     parentPicker.append(parentSummary, parentOptions);
     parentField.append(parentPicker);
 
-    const parentNameField = section("シリーズ名");
+    const parentNameField = section("Series name");
     const parentNameInput = document.createElement("input");
     parentNameInput.className = "discovery-parent-name";
-    parentNameInput.placeholder = "シリーズ名";
+    parentNameInput.placeholder = "Series name";
     parentNameField.append(parentNameInput);
 
-    const branchField = section("商品CDの枝番");
+    const branchField = section("Product code branch number");
     const branchRow = document.createElement("div");
     branchRow.className = "discovery-branch-row";
     const branchSelect = document.createElement("select");
@@ -123,17 +123,17 @@
     manualBranch.className = "discovery-branch-manual";
     manualBranch.type = "number";
     manualBranch.min = "0"; manualBranch.max = "99"; manualBranch.step = "1";
-    manualBranch.placeholder = "枝番（例：0）";
+    manualBranch.placeholder = "Branch number (e.g. 0)";
     branchRow.append(branchSelect, manualBranch);
     branchField.append(branchRow);
 
-    const textureField = section("種類・手触り");
+    const textureField = section("Type / texture");
     const textureSelect = document.createElement("select");
     textureSelect.className = "discovery-texture-select";
-    textureSelect.innerHTML = '<option value="">種類を選択（任意）</option>' + textureChoices.map(value => '<option value="' + value + '">' + value + '</option>').join("");
+    textureSelect.innerHTML = '<option value="">Select type (optional)</option>' + textureChoices.map(value => '<option value="' + value + '">' + value + '</option>').join("");
     const textureManual = document.createElement("input");
     textureManual.className = "discovery-texture-manual";
-    textureManual.placeholder = "一覧にない種類は入力";
+    textureManual.placeholder = "Enter a type not in the list";
     textureField.append(textureSelect, textureManual);
 
     const applyImageLabel = document.createElement("label");
@@ -142,7 +142,7 @@
     applyImage.type = "checkbox";
     applyImage.checked = Boolean(item.imageUrl && thumbnailUtils.isOfficialImageUrl(item.imageUrl));
     applyImage.disabled = !item.imageUrl || !thumbnailUtils.isOfficialImageUrl(item.imageUrl);
-    applyImageLabel.append(applyImage, document.createTextNode("検出画像も割り当てる"));
+    applyImageLabel.append(applyImage, document.createTextNode("Also assign the detected image"));
 
     const candidatesByCode = new Map(candidates.map(candidate => [candidate.code, candidate]));
     const seriesEntries = preparationUtils.buildSeriesEntries(candidates, series || []);
@@ -169,21 +169,21 @@
       selectedTarget = code;
       linkButton.disabled = !code;
       const candidate = candidatesByCode.get(code);
-      targetSummary.textContent = candidate ? code + " · " + candidate.name : "既存商品を選択";
+      targetSummary.textContent = candidate ? code + " · " + candidate.name : "Select existing product";
       targetOptions.hidden = true;
     };
     const setParent = code => {
       selectedParent = code;
       const entry = seriesEntries.get(code);
-      parentSummary.textContent = entry ? code + " · " + entry.name : "シリーズ元を選択";
+      parentSummary.textContent = entry ? code + " · " + entry.name : "Select parent series";
       parentOptions.hidden = true;
       const branchOptions = preparationUtils.buildBranchOptions(code, candidates, codeInput.value);
       branchSelect.replaceChildren();
-      const blankOption = document.createElement("option"); blankOption.value = ""; blankOption.textContent = "枝番を選択"; branchSelect.append(blankOption);
+      const blankOption = document.createElement("option"); blankOption.value = ""; blankOption.textContent = "Select branch number"; branchSelect.append(blankOption);
       for (const number of branchOptions.options) {
         const option = document.createElement("option");
         option.value = String(number);
-        option.textContent = String(number).padStart(2,"0") + (branchOptions.usedNumbers.includes(number) ? "（入力中）" : "（未使用）");
+        option.textContent = String(number).padStart(2,"0") + (branchOptions.usedNumbers.includes(number) ? " (in use)" : " (unused)");
         branchSelect.append(option);
       }
       branchSelect.value = branchOptions.selectedValue;
@@ -192,13 +192,13 @@
     };
     const existingChoices = candidates.map(candidate => makeChoice(
       { code: candidate.code, name: candidate.name }, candidate.imageUrl,
-      (candidate.parentCode ? "親：" + candidate.parentCode + " ／ " : "") + (candidate.texture || "種類未登録"),
+      (candidate.parentCode ? "Parent: " + candidate.parentCode + " / " : "") + (candidate.texture || "Type not registered"),
       () => { setTarget(candidate.code); setParent(candidate.parentCode || candidate.code); }
     ));
     for (const choice of existingChoices) targetOptions.append(choice);
     targetSummary.addEventListener("click", () => { targetOptions.hidden = !targetOptions.hidden; });
     for (const entry of [...seriesEntries.values()].sort((a,b) => a.code.localeCompare(b.code,"en",{numeric:true}))) {
-      parentOptions.append(makeChoice(entry, seriesImage(entry.code), "親シリーズ", () => setParent(entry.code)));
+      parentOptions.append(makeChoice(entry, seriesImage(entry.code), "Parent series", () => setParent(entry.code)));
     }
     parentSummary.addEventListener("click", () => { parentOptions.hidden = !parentOptions.hidden; });
 
@@ -207,15 +207,15 @@
       const matches = preparationUtils.findCandidateMatches(query, candidates, discoveryUtils);
       matchList.replaceChildren();
       for (const candidate of matches) {
-        matchList.append(makeChoice({code:candidate.code,name:candidate.name}, candidate.imageUrl, candidate.texture || "種類未登録", () => {
+        matchList.append(makeChoice({code:candidate.code,name:candidate.name}, candidate.imageUrl, candidate.texture || "Type not registered", () => {
           setTarget(candidate.code);
-          selectedMatch.textContent = "統合候補：" + candidate.code + " · " + candidate.name;
+          selectedMatch.textContent = "Merge candidate: " + candidate.code + " · " + candidate.name;
           matchList.hidden = true;
         }));
       }
       matchList.hidden = !matches.length;
-      if (!matches.length) selectedMatch.textContent = query ? "一致する既存商品はありません。新規登録できます。" : "コードまたは商品名を入力すると、既存商品を候補表示します。";
-      else if (matches.length > 1) selectedMatch.textContent = "複数の既存商品が一致しています。必ず対象を選択してから統合してください。";
+      if (!matches.length) selectedMatch.textContent = query ? "No matching existing products. You can register it as new." : "Enter a code or product name to show matching existing products.";
+      else if (matches.length > 1) selectedMatch.textContent = "Multiple existing products match. Select the target before merging.";
     };
     codeInput.addEventListener("input", () => {
       if (kind.value === "variant" && codeInput.value.includes("-") && !selectedParent) {
@@ -245,46 +245,46 @@
         if (seriesEntries.has(inferred)) setParent(inferred);
       }
       if (isVariant && !branchSelect.options.length) {
-        const blank = document.createElement("option"); blank.value = ""; blank.textContent = "枝番を選択"; branchSelect.append(blank);
+        const blank = document.createElement("option"); blank.value = ""; blank.textContent = "Select branch number"; branchSelect.append(blank);
         for (let number = 0; number <= 99; number++) {
           const option = document.createElement("option"); option.value = String(number); option.textContent = String(number).padStart(2,"0"); branchSelect.append(option);
         }
       }
-      if (isSeries) codeInput.placeholder = "シリーズ元の商品CD（例：Z000）";
-      else if (isVariant) codeInput.placeholder = "親CDから自動生成（例：Z000-0）";
-      else codeInput.placeholder = "単品コード（例：Z089）";
+      if (isSeries) codeInput.placeholder = "Parent series product code (e.g. Z000)";
+      else if (isVariant) codeInput.placeholder = "Auto-generated from parent code (e.g. Z000-0)";
+      else codeInput.placeholder = "Single product code (e.g. Z089)";
     };
     kind.addEventListener("change", syncFields);
     syncFields();
 
     const linkButton = document.createElement("button");
-    linkButton.type = "button"; linkButton.textContent = "選択した既存商品に統合";
+    linkButton.type = "button"; linkButton.textContent = "Merge into selected existing product";
     linkButton.className = "discovery-primary";
     linkButton.disabled = true;
     const updateLinkState = () => { linkButton.disabled = !selectedTarget; };
     targetSummary.addEventListener("click", updateLinkState);
     // Keep the selected target explicit; typing a possible duplicate never auto-merges it.
     const hold = document.createElement("button");
-    hold.type = "button"; hold.textContent = "保留";
+    hold.type = "button"; hold.textContent = "Hold";
     hold.addEventListener("click", async () => onHold(item));
     const ignore = document.createElement("button");
-    ignore.type = "button"; ignore.textContent = "対象外";
+    ignore.type = "button"; ignore.textContent = "Exclude";
     ignore.addEventListener("click", async () => {
-      if (dialogs.confirm("この検出商品を対象外にしますか？")) await onIgnore(item);
+      if (dialogs.confirm("Exclude this detected product?")) await onIgnore(item);
     });
     const deleteDiscovery = document.createElement("button");
-    deleteDiscovery.type = "button"; deleteDiscovery.textContent = "履歴から削除";
+    deleteDiscovery.type = "button"; deleteDiscovery.textContent = "Delete from history";
     deleteDiscovery.addEventListener("click", async () => {
-      if (!dialogs.confirm("この検出履歴を削除しますか？同じ商品が再検出されても自動で一覧に戻しません。")) return;
+      if (!dialogs.confirm("Delete this detection history? Even if the same product is detected again, it will not be put back on the list automatically.")) return;
       await onDelete(item);
     });
     linkButton.addEventListener("click", async () => {
-      if (!selectedTarget) { dialogs.alert("統合先の商品を選択してください。"); return; }
+      if (!selectedTarget) { dialogs.alert("Select the product to merge into."); return; }
       await onLink({ item, selectedTarget, applyImage: applyImage.checked });
     });
 
     const register = document.createElement("button");
-    register.type = "button"; register.textContent = "新規登録";
+    register.type = "button"; register.textContent = "Register as new";
     register.className = "discovery-primary";
     register.addEventListener("click", async () => {
       await onRegister({ item, code: codeInput.value.trim().toUpperCase(), name: nameInput.value.trim(), parentName: parentNameInput.value.trim(), kind: kind.value, selectedParent });
@@ -304,13 +304,13 @@
       }
       return section;
     };
-    const productInfoGroup = group("検出された商品情報", "コード・商品名を確認してください。必要なら修正できます。");
+    const productInfoGroup = group("Detected product information", "Check the code and product name. You can correct them if needed.");
     productInfoGroup.append(codeField, nameField);
-    const matchGroup = group("① 既存商品に統合", "同じ商品が登録済みなら、こちらから選択します。");
+    const matchGroup = group("① Merge into existing product", "If the same product is already registered, select it here.");
     matchGroup.append(matchField, targetField, linkButton);
-    const registerGroup = group("② 新しい商品として登録", "既存商品にない場合だけ、新規登録します。");
+    const registerGroup = group("② Register as a new product", "Register as new only if it is not an existing product.");
     registerGroup.append(kindField, parentField, parentNameField, branchField, applyImageLabel, register);
-    const actionGroup = group("その他");
+    const actionGroup = group("Other");
     actionGroup.classList.add("discovery-secondary-actions");
     actionGroup.append(hold, ignore, deleteDiscovery);
     controls.append(productInfoGroup, matchGroup, registerGroup, actionGroup);

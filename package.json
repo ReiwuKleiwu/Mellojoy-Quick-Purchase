@@ -55,7 +55,13 @@
     "test:product-json-collection": "node scripts/test-product-json-collection.mjs",
     "test:order-outcome": "node scripts/test-order-outcome-utils.mjs",
     "test:daily-metric-reset": "node scripts/test-daily-metric-reset.mjs",
-    "test:background-ui-message-auth": "node scripts/test-background-ui-message-authorization.mjs"
+    "test:background-ui-message-auth": "node scripts/test-background-ui-message-authorization.mjs",
+    "test:monitor-watchdog": "node scripts/test-monitor-watchdog.mjs",
+    "test:page-status-indicator": "node scripts/test-page-status-indicator.mjs",
+    "test:mj-card-collector": "node scripts/test-mj-card-collector.mjs",
+    "test:monitor-start-e2e": "node scripts/test-monitor-start-e2e.mjs",
+    "test:board": "node scripts/test-board-and-run-history.mjs",
+    "test:control-room-e2e": "node scripts/test-control-room-settings-e2e.mjs"
   },
   "devDependencies": {
     "playwright": "1.66.0"

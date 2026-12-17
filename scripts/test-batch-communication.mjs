@@ -330,7 +330,7 @@ assert.equal(manualCancel.maxActiveProducts, 2, "2商品の通信処理が並行
 assert.equal(manualCancel.productsResolved, 2, "キャンセル後も開始済みのProduct JSON応答を遅れて完了させる");
 assert.equal(manualCancel.postCount, 0, "遅延したProduct JSON完了後も新しいカート追加POSTを発生させない");
 assert.equal(manualCancel.result.status, "stopped", "手動キャンセル後の購入結果を停止として報告する");
-assert.match(manualCancel.result.reason, /手動キャンセル/, "通信・事前確認失敗と区別できる手動キャンセル理由を報告する");
+assert.match(manualCancel.result.reason, /Manual cancel/, "通信・事前確認失敗と区別できる手動キャンセル理由を報告する");
 assert.equal(manualCancel.navigationCalls.length, 0, "キャンセル後にカート遷移しない");
 
 const success = await runScenario("success");
@@ -381,7 +381,7 @@ assert.equal(variantMismatch.result.status, "stopped", "Variant ID不一致が�
 assert.equal(variantMismatch.postCount, 0, "Variant ID不一致時は他候補を含めて追加POSTしない");
 assert.equal(variantMismatch.result.candidateResults.every(item => item.status === "stopped"), true,
   "一括停止時はすべての商品を停止状態にする");
-assert.match(variantMismatch.result.reason, /登録情報または公式URLのvariant IDが商品JSONにありません/, "Variant ID不一致を停止理由に含める");
+assert.match(variantMismatch.result.reason, /registered or URL Variant ID is not in the product data/, "Variant ID不一致を停止理由に含める");
 
 // A041: learned Variant ID is stale while Product JSON has one available Variant and an exact SKU.
 // The mismatch must stop the real batch path before any cart-add POST.
@@ -397,7 +397,7 @@ assert.equal(a041LearnedMismatch.calls.some(call => call.url.endsWith("/cart/add
 const a041StoppedCandidate = a041LearnedMismatch.result.candidateResults.find(item => item.code === "A041");
 assert.equal(a041StoppedCandidate?.status, "stopped", "A041の商品別結果も停止として記録する");
 assert.match(a041StoppedCandidate?.reason || a041LearnedMismatch.result.reason,
-  /登録情報または公式URLのvariant IDが商品JSONにありません/,
+  /registered or URL Variant ID is not in the product data/,
   "A041の停止理由に学習済みVariant ID不一致を含める");
 
 const nonHomepage = await runScenario("non-homepage source", { pathname: "/products/sakura-a" });
@@ -436,7 +436,7 @@ const baselineFailure = await runScenario("cart baseline failure cancels product
   baselineFailure: true, waitProductForAbort: true
 });
 assert.equal(baselineFailure.result.status, "stopped", "カート事前確認失敗時は購入前に停止する");
-assert.doesNotMatch(baselineFailure.result.reason, /手動キャンセル/, "事前確認失敗を手動キャンセルとして記録しない");
+assert.doesNotMatch(baselineFailure.result.reason, /Manual cancel/, "事前確認失敗を手動キャンセルとして記録しない");
 assert.equal(baselineFailure.postCount, 0, "カート事前確認失敗時は追加POSTしない");
 assert.equal(baselineFailure.productAbortCount, 2, "カート事前確認失敗時は並行中の商品JSON取得をすべて中断する");
 assert.ok(baselineFailure.result.candidateResults.every(item => item.status === "stopped"),
@@ -456,7 +456,7 @@ assert.equal(oneUnavailable.result.candidateResults.find(item => item.code === "
 assert.equal(oneUnavailable.result.candidateResults.find(item => item.code === "Z071-6").status, "cart-added",
   "別の在庫あり商品は個別にカート追加処理済みと表示する");
 assert.equal(oneUnavailable.result.metrics.skippedCandidates.length, 1, "売り切れ候補の除外理由を記録する");
-assert.match(oneUnavailable.result.metrics.skippedCandidates[0].reason, /在庫切れ/);
+assert.match(oneUnavailable.result.metrics.skippedCandidates[0].reason, /sold out/i);
 assert.ok(oneUnavailable.result.metrics.variantRejectedCandidates?.length || oneUnavailable.result.metrics.skippedCandidates.length,
   "売り切れ候補の診断を残す");
 
@@ -483,7 +483,7 @@ assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code 
   "独立してverifiedな後続候補は処理を継続する");
 assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1,
   "取得不能候補の除外理由を記録する");
-assert.match(htmlFallbackFailure.result.metrics.skippedCandidates[0].reason, /HTML代替取得失敗|商品情報API取得失敗/);
+assert.match(htmlFallbackFailure.result.metrics.skippedCandidates[0].reason, /Product data failed|page fallback failed/);
 
 const allDataUnavailable = await runScenario("all selected product data unavailable", {
   productFailureFor: "ALL", htmlFailureFor: "ALL"
@@ -518,7 +518,7 @@ const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON confl
 });
 assert.equal(htmlFallbackConflict.result.status, "stopped", "HTMLと一括JSONのVariant IDが競合したら一括処理全体を停止する");
 assert.equal(htmlFallbackConflict.postCount, 0, "Variant ID競合時は他候補もカート追加しない");
-assert.match(htmlFallbackConflict.result.reason, /HTMLと一括Product JSONの内容が一致しません/);
+assert.match(htmlFallbackConflict.result.reason, /product page and the collected product data do not match/);
 
 const partialAdd = await runScenario("partial add response", { postFailure: "partial" });
 assert.equal(partialAdd.postCount, 1, "部分追加応答後にPOSTを再送しない");

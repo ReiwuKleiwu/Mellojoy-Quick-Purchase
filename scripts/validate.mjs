@@ -147,7 +147,7 @@ const popupDiscoveryUI = fs.readFileSync("extension/popup-discovery-ui.js", "utf
 const popupDiscoveryStorageUtils = fs.readFileSync("extension/popup-discovery-storage-utils.js", "utf8");
 const catalogMigration = fs.readFileSync("extension/catalog-migration-utils.js", "utf8");
 const catalogSync = fs.readFileSync("extension/catalog-sync-utils.js", "utf8");
-const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const popupHtml = (fs.readFileSync("extension/popup.html", "utf8") + fs.readFileSync("extension/control.html", "utf8"));
 const thumbnailUtils = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const thumbnailCollector = fs.readFileSync("extension/official-thumbnail-collector.js", "utf8");
 const discoveryUtils = fs.readFileSync("extension/discovery-utils.js", "utf8");
@@ -215,7 +215,7 @@ assert.ok(background.includes('"product-page-html-utils.js"') &&
 assert.ok(preflightScript.includes("MellojoyProductPageHtmlUtils.parseProductPageHtml") &&
   preflightScript.includes('source: "product-page-html-fetch"') &&
   preflightScript.includes('Accept: "text/html"') &&
-  preflightScript.includes("通常商品ページHTMLと一括Product JSONの内容が一致しません"),
+  preflightScript.includes("The product page and the collected product data do not match"),
   ".js API失敗時に日本公式の商品ページHTMLを代替取得し、取得結果を計測すること");
 assert.ok(background.includes('message?.type === "PRODUCT_PAGE_HTML_SNAPSHOT"') &&
   background.includes("compareProductSources") && background.includes("productPageHtmlSnapshots"),
@@ -303,12 +303,12 @@ assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.i
 assert.ok(!popupDiscoveryUI.includes("chrome.storage") && !popupDiscoveryUI.includes("chrome.runtime"),
   "発見候補UI moduleがStorage / Runtimeへ直接アクセスしないこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
-assert.ok(popupDiscoveryUI.includes("① 既存商品に統合") && popupDiscoveryUI.includes("② 新しい商品として登録"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
+assert.ok(popupDiscoveryUI.includes("① Merge into existing product") && popupDiscoveryUI.includes("② Register as a new product"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
 assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.includes("codeConflicts") && discoveryUtils.includes("nameMatches"), "カタログ未登録候補のURL・コード・名称一致を分類できること");
-assert.ok(discoveryUtils.includes("URL完全一致だけを既存商品として除外する"), "名称一致だけで新商品候補を自動除外しないこと");
-assert.ok(popupScript.includes("日本公式の商品ページURLを確認できないため、新規登録を停止しました") && popupScript.includes("同じ商品コードが別商品または別URLで登録済みです"), "公式URL未確認とコード衝突で新規登録を停止すること");
-assert.ok(popupScript.includes("別商品として登録することを確認しますか？"), "同名・別URLの商品を新規登録する場合にユーザー確認を必須にすること");
+assert.ok(discoveryUtils.includes("Only an exact URL match counts as an existing product"), "名称一致だけで新商品候補を自動除外しないこと");
+assert.ok(popupScript.includes("The official Japanese product page URL could not be verified, so registration was stopped") && popupScript.includes("The same product code is already registered for a different product or URL"), "公式URL未確認とコード衝突で新規登録を停止すること");
+assert.ok(popupScript.includes("Confirm that you want to register it as a separate product?"), "同名・別URLの商品を新規登録する場合にユーザー確認を必須にすること");
 assert.ok(dailyMetricResetUtils.includes('timeZone: "Asia/Tokyo"') && dailyMetricResetUtils.includes("performanceMetricsDate") && dailyMetricResetUtils.includes("criticalPerformanceMetrics: []") && background.includes("ensurePerformanceMetricDay()") && popupScript.includes("MellojoyDailyMetricResetUtils.ensureCurrentDay"), "JST日付変更時に通常・重要ログをリセットし、初回移行時は既存ログを保持すること");
 assert.ok(performanceLogUtils.includes("NORMAL_LIMIT = 20000") && performanceLogUtils.includes("CRITICAL_LIMIT = 5000"), "通常20,000件・重要5,000件の別枠上限を持つこと");
 assert.ok(performanceLogUtils.includes('"product-page-html-fetch"'), "HTML代替取得の診断ログを重要ログとして保持すること");
@@ -404,7 +404,7 @@ for (const code of ["A032", "A042", "D002", "Z078-1"]) {
 }
 assert.ok(!catalog.find(item => item.code === "A041")?.imageUrl, "A041の画像は今回の回復で追加しないこと");
 assert.ok(catalog.every(item => item.enabledForPurchase === false), "商品情報回復で購入ONへ変更しないこと");
-assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU・variant title/optionsは取得状況を記録する"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
+assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") && cartValidationUtils.includes("SKU, variant title and options are recorded"), "カート照合はvariant IDを必須としSKU・オプションは必須条件にしないこと");
 assert.ok(productIdentityUtils.includes('matchMode = "variant-id"') && productIdentityUtils.includes("skuMatchesCode") && productIdentityUtils.includes("optionValues"), "商品JSON照合はvariant IDを優先しSKU・optionを観測ログへ残すこと");
 assert.ok(productIdentityUtils.includes("candidate.parentName") && backgroundDetectionDecisionUtils.includes("inferredParentCode"), "登録済み親商品名を子コードから補完し、商品JSONタイトル照合に含めること");
 assert.ok(preflightScript.includes("variantMatchObservations: resolution.observations || null"), "SKU・optionの取得状況を購入ログへ残すこと");
@@ -637,11 +637,11 @@ assert.deepEqual(
 );
 assert.ok(popupScript.includes("candidates: syncedCandidates"), "起動時のカタログ同期で希望枠に基づく購入ON/OFFを反映すること");
 assert.ok(popupScript.includes("syncPurchaseFlags(latest.candidates || candidates, next)"), "希望枠変更時に購入ON/OFFを同時更新すること");
-assert.ok(popupScript.includes("購入OFF（希望未登録）"), "商品一覧に希望登録に基づく購入状態を表示すること");
+assert.ok(popupScript.includes("Purchase OFF (not registered)"), "商品一覧に希望登録に基づく購入状態を表示すること");
 
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
-assert.ok(productIdentityUtils.includes("公式タイトル内の商品コードが登録商品コードと一致しません") && productIdentityUtils.includes("商品コードを確認できません"), "購入用Product JSON identity gateで登録商品コードを厳密照合すること");
+assert.ok(productIdentityUtils.includes("The product code in the official title does not match the registered code") && productIdentityUtils.includes("The registered code cannot be found"), "購入用Product JSON identity gateで登録商品コードを厳密照合すること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("skuMatches") && productIdentityUtils.includes("titleProductCodeMatches"), "購入用Product JSONで商品コード・SKU・Variant子コードを厳密照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
@@ -657,7 +657,7 @@ assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
-assert.ok(popupScript.includes("HTMLを毎秒確認") && popupScript.includes("商品一覧HTMLも約1秒間隔で取得し、トップページの検知・購入判定に使います"), "ポップアップの監視・検知説明が実装と一致すること");
+assert.ok(popupHtml.includes("11:55 to 12:10 JST") && fs.readFileSync("extension/board-state-utils.js", "utf8").includes("Monitoring starts 11:55 JST"), "ポップアップの監視・検知説明が実装と一致すること");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(monitorControlUtils.includes("function isMonitorablePage(pathname, sessionStatus)") &&
   contentScript.includes("MellojoyMonitorControlUtils.isMonitorablePage"),
@@ -692,8 +692,8 @@ assert.ok(contentScript.includes("cartAddRequestStartedAt") &&
   "P0-B must persist same-tab read-back, Background queue, validation, Storage, and Checkout dispatch timings");
 assert.ok(preflightScript.includes('fetch(shopifyAjaxPath("cart.js")'), "公式ShopifyカートJSONを取得すること");
 assert.ok(contentScript.includes("cartFetchStatus"), "カートAPIのHTTP状態を計測すること");
-assert.ok(cartValidationUtils.includes("カート内に希望variant IDと一致しない商品"), "variant ID不一致時にチェックアウトへ進まないこと");
-assert.ok(cartValidationUtils.includes("カート内の数量が希望数量（各1個）と一致しません"), "各商品の数量不一致時にチェックアウトへ進まないこと");
+assert.ok(cartValidationUtils.includes("The cart contains a product with an unexpected Variant ID"), "variant ID不一致時にチェックアウトへ進まないこと");
+assert.ok(cartValidationUtils.includes("Cart quantities do not match (1 of each expected)"), "各商品の数量不一致時にチェックアウトへ進まないこと");
 assert.ok(cartValidationUtils.includes("cart.items.length !== expected.length"), "不足・余分な商品行があるカートを停止すること");
 assert.ok(popupExportUtils.includes('"cartVerified"'), "CSVにカート照合結果を出力すること");
 
@@ -773,7 +773,7 @@ assert.ok(popupStateUtils.includes('const parentCode = candidate.parentCode || "
   popupScript.includes("buildEntries: buildProductSeriesEntries"),
   "シリーズ一覧でも枝番だけで親シリーズを推定しないこと");
 assert.ok(popupPrioritySlotsUI.includes("priority-variant"), "希望枠UI module内でバリエーションを選択できること");
-assert.ok(popupScript.includes("同じSKUコードの商品は複数の希望枠に指定できません。"), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
+assert.ok(popupScript.includes("Products with the same SKU code cannot be set in multiple priority slots."), "希望枠の重複判定をシリーズではなく個別SKU単位にすること");
 assert.ok(!popupScript.includes("同じシリーズを複数の希望枠に指定できません。"), "同一シリーズの別バリエーション選択を禁止しないこと");
 assert.ok(popupPrioritySlotsUI.includes("priority-search") && popupPrioritySlotsUI.includes("priority-group"), "優先枠UI moduleにシリーズ検索とクリック式ドロップダウンがあること");
 assert.ok(backgroundDetectionDecisionUtils.includes("priorityCandidates"), "選択した希望バリエーションだけを購入候補にすること");
@@ -842,7 +842,7 @@ assert.equal(stalePurchasable.reasonCode, "variant-id-mismatch", "購入ゲー�
 assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate, dynamicProduct, 600000000099, 600000000099, "mellojoy-souffle").status, "failed", "登録済みIDの不一致も引き続き停止すること");
 
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
-assert.ok(contentScript.includes("重複投入防止のため再送しません"), "一括追加の応答不明時に再送しないこと");
+assert.ok(contentScript.includes("Not resent to avoid duplicates"), "一括追加の応答不明時に再送しないこと");
 
 assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
@@ -867,8 +867,8 @@ assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mel
 assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
 assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");
 assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が変わったら起動確定を失効させること");
-assert.ok(popupHtml.includes("本日のBot作動を確定して監視予約"), "本日のBot起動確定ボタンを表示すること");
-assert.ok(popupScript.includes("商品設定が変更されたため起動未確定"), "商品設定変更時に起動確定を解除すること");
+assert.ok(popupHtml.includes('id="toggleMonitor"') && fs.readFileSync("extension/board-state-utils.js", "utf8").includes('actionLabel: "Arm today"'), "本日のBot起動確定ボタンを表示すること");
+assert.ok(popupScript.includes("Start unconfirmed because product settings changed"), "商品設定変更時に起動確定を解除すること");
 
 assert.ok(detectionDispatchUtils.includes("lastItemSignatures"), "商品ごとに前回の検知情報を保持すること");
 assert.ok(detectionDispatchUtils.includes("changedCount: changed.length"), "変化した商品だけをバックグラウンドへ送ること");
@@ -911,8 +911,8 @@ assert.ok(contentScript.includes('source: "ajax-product-json"'), "Ajax JSON方�
 assert.ok(contentScript.includes('"/products/" + productHandle + ".js"'), "検証済みの商品ハンドルからAjax Product API URLを構築すること");
 assert.ok(contentScript.includes("let ajaxProbeDone = false"), "Ajax API診断を1ページにつき1回に制限すること");
 assert.ok(contentScript.includes("variantCount:"), "Ajax APIの商品バリエーション数を計測すること");
-assert.ok(background.includes('"バリエーション " + Number(metrics.variantCount'), "Ajax APIの応答項目をログ表示すること");
-assert.ok(background.includes('"取得 " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
+assert.ok(background.includes('"variants " + Number(metrics.variantCount'), "Ajax APIの応答項目をログ表示すること");
+assert.ok(background.includes('"fetch " + Number(metrics.fetchMs'), "ネットワーク取得時間をログ表示すること");
 assert.ok(background.includes('message?.type === "PERFORMANCE_METRICS"'), "処理時間を通信ログへ保存すること");
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
@@ -928,7 +928,7 @@ assert.ok(popupScript.includes('chrome.storage.local.get(["enabled", "dailyConfi
 assert.ok(popupStateUtils.includes("function canResetPurchase(status)") &&
   popupScript.includes("canResetPurchase, sessionLabel"), "購入セッションの解除可否と表示名を共通ユーティリティで判定すること");
 assert.ok(popupScript.includes('$("#fetchThumbnails").disabled = confirmedToday'), "監視中は画像収集ボタンを無効にすること");
-assert.ok(thumbnailCollector.includes("監視中は通信負荷を抑えるため、公式画像の取得を停止しています。"), "画像収集関数側でも監視中の通信を拒否すること");
+assert.ok(thumbnailCollector.includes("Image fetching is paused while today's run is armed."), "画像収集関数側でも監視中の通信を拒否すること");
 assert.ok(popupScript.includes('if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock)'), "解除ボタンのクリック時にも進行中状態を再確認すること");
 
 assert.ok(contentScript.includes("MellojoyDomMutationObserver.observe") &&
@@ -1127,7 +1127,7 @@ assert.ok(!thumbnailCollector.includes("isWithinOfficialWindow"), "手動の公�
 assert.ok(thumbnailCollector.includes("if (item.imageUrl || current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;"), "既存画像のある商品ページを再取得しないこと");
 assert.ok(thumbnailCollector.includes("const codeAlreadyHasImage = Boolean(catalogItem?.imageUrl || currentCandidate?.imageUrl ||") && thumbnailCollector.includes("if (assignedImageUrls.has(imageUrl) || codeAlreadyHasImage) continue;"), "既存画像のある商品コードは一覧画像の再取得・上書きをスキップすること");
 assert.ok(thumbnailCollector.includes("if (!imageUrl || item.imageUrl || item.manualImageUrl || item.autoImageUrl) return item;"), "既存の自動画像・手動画像を再取得結果で上書きしないこと");
-assert.ok(thumbnailCollector.includes("登録URL確認 "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
+assert.ok(thumbnailCollector.includes("; registered URLs checked "), "画像取得結果に登録済み商品ページの確認件数を表示すること");
 
 assert.ok(checkoutProgressScript.includes('type: "CHECKOUT_PROGRESS"') &&
   checkoutProgressScript.includes("detectCheckoutQueueIndicator") &&
@@ -1178,8 +1178,8 @@ assert.ok(background.includes("for (const item of items) {") && background.inclu
 assert.ok(background.includes("if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;"), "コード未確認のキーワード候補は一致キーワードと日本公式商品URLを必須にすること");
 assert.ok(popupHtml.includes('id="discoveryKeywords"') && popupHtml.includes('id="saveDiscoveryKeywords"'), "自由な新商品検知キーワードを設定・保存できること");
 assert.ok(background.includes("catalogMatchCode: registered.has(item.code) ? item.code : \"\""), "既存カタログとのSKU一致を記録すること");
-assert.ok(popupDiscoveryUI.includes("選択した既存商品に統合"), "検出商品を選択した既存商品へ統合できること");
-assert.ok(popupDiscoveryUI.includes('register.textContent = "新規登録"'), "未登録商品をカタログへ追加できること");
+assert.ok(popupDiscoveryUI.includes("Merge into selected existing product"), "検出商品を選択した既存商品へ統合できること");
+assert.ok(popupDiscoveryUI.includes('register.textContent = "Register as new"'), "未登録商品をカタログへ追加できること");
 assert.ok(popupScript.includes("MellojoyThumbnailUtils.applyManual"), "検出画像を既存商品へ手動割り当てできること");
 assert.ok(popupScript.includes("discoveredProducts: (latest.discoveredProducts || []).filter"), "既存商品への統合後に検出候補一覧から除外すること");
 assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
@@ -1187,7 +1187,7 @@ assert.ok(popupScript.includes("markDiscoveryRegistered(item)") &&
   "新規登録結果を最新Storageへ記録し、再検出を抑止すること");
 assert.ok(popupScript.includes('onHold: item => updateDiscoveryResolution(item, "hold")'), "検出商品を保留できること");
 assert.ok(popupScript.includes('onIgnore: item => updateDiscoveryResolution(item, "ignored")'), "検出商品を対象外にできること");
-assert.ok(popupScript.includes("同じ商品コードが別商品または別URLで登録済みです") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
+assert.ok(popupScript.includes("The same product code is already registered for a different product or URL") && popupScript.includes("current.some(candidate => candidate.code === code)"), "既存SKUの二重登録・別URLとのコード衝突を防ぐこと");
 assert.ok(popupScript.includes("MellojoyPopupDiscoveryUtils.buildNewCandidate") && popupDiscoveryUtils.includes("enabledForPurchase: false"), "新規登録商品を自動購入対象にしないこと");
 
 assert.ok(popupScript.includes('const CODE_PATTERN = /^(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?$/i;'), "A/B/D/Z系の枝番付き個別商品コードを受け付けること");
@@ -1198,9 +1198,9 @@ assert.ok(popupScript.includes('function renderProductSeries'), "親シリーズ
 assert.ok(popupStateUtils.includes("function buildProductGroups(candidates, productSeries = [])"), "優先順位検索に親シリーズ一覧を含めること");
 assert.ok(popupPrioritySlotsUI.includes("buildProductGroups(candidateList, productSeries)"), "登録済み親シリーズを優先枠UIの検索候補へ統合すること");
 assert.ok(popupScript.includes("state.productSeries || []"), "ローカル親シリーズ一覧を検索UIへ渡すこと");
-assert.ok(popupScript.includes('商品名を変更'), "登録済み商品の名前を変更できること");
-assert.ok(popupScript.includes('商品カタログから削除'), "登録済み商品を確認付きで削除できること");
-assert.ok(popupDiscoveryUI.includes('履歴から削除'), "新商品検出履歴を削除できること");
+assert.ok(popupScript.includes('Change product name'), "登録済み商品の名前を変更できること");
+assert.ok(popupScript.includes('Delete from product catalog'), "登録済み商品を確認付きで削除できること");
+assert.ok(popupDiscoveryUI.includes('Delete from history'), "新商品検出履歴を削除できること");
 assert.ok(popupScript.includes('refreshPopup();') && !popupScript.includes('load();'), "画面更新処理を明示的なrefreshPopupに統一すること");
 assert.ok(background.includes('deletedDiscoveryKeys.has(discoveryKey)'), "削除した検出履歴を再検出時に復活させないこと");
 

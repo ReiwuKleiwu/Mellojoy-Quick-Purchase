@@ -5,18 +5,18 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now()));
   if (enabled && dailyConfirmedDate === today) {
-    status.textContent = "監視中は通信負荷を抑えるため、公式画像の取得を停止しています。";
+    status.textContent = "Image fetching is paused while today's run is armed.";
     return;
   }
   button.disabled = true;
-  button.textContent = "公式画像を取得中…";
-  status.textContent = "日本公式ショップの商品一覧を確認しています。画像はライブラリに保存し、SKUが一意に確認できたものだけ自動登録します。";
+  button.textContent = "Fetching official images…";
+  status.textContent = "Reading the shop's product list. Images go to the library; only images with a unique SKU are assigned automatically.";
   try {
     const [{ candidates = [], imageLibrary = [] }, catalogResponse] = await Promise.all([
       chrome.storage.local.get(["candidates", "imageLibrary"]),
       fetch(chrome.runtime.getURL("catalog.json"))
     ]);
-    if (!catalogResponse.ok) throw new Error("商品台帳を読み込めませんでした。");
+    if (!catalogResponse.ok) throw new Error("Could not read the catalog.");
     const seed = await catalogResponse.json();
     const seedCodes = new Set(seed.map(item => String(item.code).toUpperCase()));
     const seedByCode = new Map(seed.map(item => [String(item.code || "").toUpperCase(), item]));
@@ -33,7 +33,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
 
     for (let page = 1; page <= 10; page++) {
       const response = await fetch("https://www.mellojoyjapan.com/collections/all?page=" + page, { credentials: "omit" });
-      if (!response.ok) throw new Error("公式商品一覧を読み込めませんでした（HTTP " + response.status + "）。");
+      if (!response.ok) throw new Error("Could not read the shop's product list (HTTP " + response.status + ").");
       const source = await response.text();
       const doc = new DOMParser().parseFromString(source, "text/html");
       const links = [...doc.querySelectorAll('a[href*="/products/"]')];
@@ -90,7 +90,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
         collectionCollected++;
         const sourceCode = !ambiguous && codes.length === 1 ? codes[0] : "";
         if (ambiguous || codes.length !== 1) ambiguousCards++;
-        const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "商品名未確認";
+        const title = (link.textContent || "").trim() || (image.getAttribute("alt") || "").trim() || "(no name)";
         const currentCandidate = sourceCode
           ? candidates.find(candidate => String(candidate.code || "").toUpperCase() === sourceCode)
           : null;
@@ -127,7 +127,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       const productUrlValue = String(item.productUrl || "").trim();
       if (!code || !productUrlValue) continue;
       const current = candidates.find(candidate => String(candidate.code || "").toUpperCase() === code);
-      // 既存の公式・自動・手動画像は再取得しない。画像未登録のコードだけ公式商品ページを確認する。
+      // Existing official, automatic and manual images are not fetched again; only codes without an image are checked.
       if (item.imageUrl || current?.imageUrl || current?.manualImageUrl || current?.autoImageUrl) continue;
 
       try {
@@ -183,16 +183,16 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       imageLibrary: nextLibrary,
       thumbnailLastFetchedAt: now()
     });
-    status.textContent = "公式画像を" + collected + "件取得（商品一覧 " + collectionCollected +
-      "件・登録URL " + productPageImages + "件／登録URL確認 " + productPagesChecked + "件）。未割当画像 " +
-      nextLibrary.length + "件をライブラリに保存。SKU完全一致で" + updated +
-      "件を新規割当しました。既存画像は再取得・上書きせず、手動割当も保護しています。" +
-      (ambiguousCards ? " SKU不明・複数SKUの画像 " + ambiguousCards + "件はライブラリ内で手動選択できます。" : "");
-    button.textContent = "未取得の公式画像を取得";
+    status.textContent = "Fetched " + collected + " official images (product list " + collectionCollected +
+      ", registered URLs " + productPageImages + "; registered URLs checked " + productPagesChecked + "). Unassigned images: " +
+      nextLibrary.length + " saved to the library. Exact SKU match assigned " + updated +
+      " new images. Existing and manually assigned images were kept." +
+      (ambiguousCards ? " Images with unknown or multiple SKUs: " + ambiguousCards + " — assign them by hand in the library." : "");
+    button.textContent = "Fetch missing images";
     await refreshPopup();
   } catch (error) {
-    status.textContent = "画像取得に失敗しました：" + (error?.message || "不明なエラー");
-    button.textContent = "公式画像を再取得";
+    status.textContent = "Image fetch failed: " + (error?.message || "unknown error");
+    button.textContent = "Fetch images again";
   } finally {
     button.disabled = false;
   }

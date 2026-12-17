@@ -60,7 +60,7 @@ function findAll(root, predicate) {
 }
 const source = fs.readFileSync("extension/popup-priority-slots-ui.js", "utf8");
 const popupSource = fs.readFileSync("extension/popup.js", "utf8");
-const htmlSource = fs.readFileSync("extension/popup.html", "utf8");
+const htmlSource = (fs.readFileSync("extension/popup.html", "utf8") + fs.readFileSync("extension/control.html", "utf8"));
 assert.ok(!/chrome\.(storage|runtime)/.test(source), "priority slot UI must not access Chrome Storage or Runtime");
 assert.ok(popupSource.includes("MellojoyPopupPrioritySlotsUI.renderPrioritySlots") &&
   popupSource.includes("onGroupChange: async") && popupSource.includes("onVariantChange: async"),

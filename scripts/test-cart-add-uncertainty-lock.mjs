@@ -33,8 +33,8 @@ assert.ok(responseFetchIndex >= 0 && responseOriginIndex > responseFetchIndex &&
   "response URL/origin validation must precede JSON acceptance, and failures must enter the uncertain-lock path");
 assert.ok(contentSource.includes("response.redirected") &&
   contentSource.includes('!== "https://www.mellojoyjapan.com"') &&
-  contentSource.includes("カート追加応答JSONを解析できませんでした") &&
-  contentSource.includes("カート追加応答の形式が不正です"),
+  contentSource.includes("Could not read the cart add response") &&
+  contentSource.includes("Unexpected cart add response format"),
   "redirected, cross-origin, malformed JSON, and malformed payload responses must fail closed");
 const lockReplyIndex = contentSource.indexOf("if (!lockResult?.ok)");
 const postGenerationCheckIndex = contentSource.indexOf("assertPurchaseGeneration();", lockReplyIndex);

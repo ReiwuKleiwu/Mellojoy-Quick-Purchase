@@ -7,7 +7,7 @@
     if (!entries.length) {
       const empty = document.createElement("p");
       empty.className = "hint";
-      empty.textContent = "親シリーズはまだ登録されていません。新商品取得時に「親シリーズとして登録」または派生商品登録から作成できます。";
+      empty.textContent = "No parent series registered yet. You can create one when a new product is fetched, via \"Register as parent series\" or child product registration.";
       host.append(empty);
       return;
     }
@@ -16,26 +16,26 @@
       row.className = "series-row";
       const label = document.createElement("span");
       const children = candidates.filter(item => item.parentCode === entry.code);
-      label.textContent = entry.code + " · " + entry.name + "（派生商品 " + children.length + "件）";
+      label.textContent = entry.code + " · " + entry.name + " (child products: " + children.length + ")";
       const rename = document.createElement("button");
       rename.type = "button";
-      rename.textContent = "名前変更";
+      rename.textContent = "Rename";
       rename.addEventListener("click", async () => {
-        const name = dialogs.prompt("親シリーズ名を入力してください", entry.name);
+        const name = dialogs.prompt("Enter the parent series name", entry.name);
         if (name === null) return;
         if (!name.trim()) {
-          dialogs.alert("シリーズ名を空欄にはできません。");
+          dialogs.alert("The series name cannot be empty.");
           return;
         }
         await onRename(entry, name.trim());
       });
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "削除";
+      remove.textContent = "Delete";
       remove.disabled = children.length > 0;
-      remove.title = children.length ? "派生商品があるシリーズは削除できません" : "親シリーズを削除";
+      remove.title = children.length ? "A series with child products cannot be deleted" : "Delete parent series";
       remove.addEventListener("click", async () => {
-        if (children.length || !dialogs.confirm(entry.code + " の親シリーズ情報を削除しますか？")) return;
+        if (children.length || !dialogs.confirm(entry.code + " - delete this parent series information?")) return;
         await onRemove(entry);
       });
       row.append(label, rename, remove);

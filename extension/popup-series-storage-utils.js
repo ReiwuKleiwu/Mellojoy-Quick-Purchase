@@ -7,7 +7,7 @@
   }
   function assertStorage(storage) {
     if (!storage || typeof storage.get !== "function" || typeof storage.set !== "function") {
-      throw new TypeError("シリーズ更新にはChrome Storage adapterが必要です");
+      throw new TypeError("Updating series needs a Chrome storage adapter");
     }
   }
   function renameSeries(args) {

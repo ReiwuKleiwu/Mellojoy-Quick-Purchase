@@ -16,7 +16,7 @@
           gate?.reasonCode === "product-availability-conflict"
         );
         if (soldOut) {
-          skippedSoldOut.push({ candidate, reason: String(error?.message || "在庫切れ") });
+          skippedSoldOut.push({ candidate, reason: String(error?.message || "sold out") });
           continue;
         }
         const unresolvedAvailability = fresh && (
@@ -24,15 +24,15 @@
           gate?.reasonCode === "product-availability-unknown"
         );
         if (error?.productDataUnavailable === true || unresolvedAvailability) {
-          skippedUnresolved.push({ candidate, reason: String(error?.message || "商品情報を取得できません") });
+          skippedUnresolved.push({ candidate, reason: String(error?.message || "The product data could not be fetched") });
           continue;
         }
         return { status: "hold", selected: [], skippedSoldOut, skippedUnresolved,
-          blockedCandidate: candidate, reason: String(error?.message || error || "商品情報を確認できません") };
+          blockedCandidate: candidate, reason: String(error?.message || error || "Cannot confirm the product data") };
       }
       if (result?.status !== "fulfilled" || !result.value) {
         return { status: "hold", selected: [], skippedSoldOut, skippedUnresolved,
-          blockedCandidate: candidate, reason: "商品情報を確認できません" };
+          blockedCandidate: candidate, reason: "Cannot confirm the product data" };
       }
       const value = result.value, checkedAt = Number(value.inventoryCheckedAt);
       const detectedAt = Number(value.inventoryDetectedAt);
@@ -41,27 +41,27 @@
       if (!fresh) {
         return { status: "hold", selected: [], skippedSoldOut, skippedUnresolved,
           blockedCandidate: candidate || value.candidate,
-          reason: "在庫検知後に取得した最新の商品情報を確認できません" };
+          reason: "Cannot confirm product data fetched after the in-stock detection" };
       }
       if (value.productAvailability === false || value.variantAvailability === false) {
-        skippedSoldOut.push({ candidate: candidate || value.candidate, reason: "商品または選択Variantが在庫なしです" });
+        skippedSoldOut.push({ candidate: candidate || value.candidate, reason: "The product or the selected variant is sold out" });
         continue;
       }
       if (value.productAvailability !== true || value.variantAvailability !== true) {
-        skippedUnresolved.push({ candidate: candidate || value.candidate, reason: "商品または選択Variantの在庫状態が不明です" });
+        skippedUnresolved.push({ candidate: candidate || value.candidate, reason: "The stock of the product or the selected variant is unknown" });
         continue;
       }
       if (value.inventoryVerified !== true) {
         return { status: "hold", selected: [], skippedSoldOut, skippedUnresolved,
-          blockedCandidate: candidate || value.candidate, reason: "最新在庫の検証状態を確認できません" };
+          blockedCandidate: candidate || value.candidate, reason: "Cannot confirm that the latest stock was verified" };
       }
       selected.push(value);
     }
     return { status: selected.length ? "ready" : "none", selected, skippedSoldOut, skippedUnresolved,
       blockedCandidate: null,
       reason: selected.length ? "" :
-        (skippedUnresolved.length ? "在庫ありと確認できる候補がありません（取得不能・在庫不明）" :
-          "一致した希望商品はすべて売り切れです") };
+        (skippedUnresolved.length ? "No candidate is confirmed in stock (data unavailable or stock unknown)" :
+          "All matched priority products are sold out") };
   }
   globalThis.MellojoyPurchaseDecisionUtils = Object.freeze({ selectPriorityCandidates });
 })();

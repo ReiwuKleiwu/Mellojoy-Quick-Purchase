@@ -38,7 +38,7 @@
     if (!lock || lock.attemptId !== String(attemptId || "")) return null;
     return {
       ...lock, status: "uncertain",
-      reason: String(reason || "カート追加POSTの結果を確定できませんでした。").slice(0, 240),
+      reason: String(reason || "The cart add result could not be confirmed.").slice(0, 240),
       updatedAt: Number(updatedAt) || Date.now()
     };
   }

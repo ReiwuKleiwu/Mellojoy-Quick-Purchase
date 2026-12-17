@@ -20,11 +20,11 @@
       const wrap = document.createElement("div");
       wrap.className = "priority-slot";
       const title = document.createElement("label");
-      title.textContent = "第" + (index + 1) + "希望";
+      title.textContent = "Choice " + (index + 1);
       const search = document.createElement("input");
       search.className = "priority-search";
       search.type = "search";
-      search.placeholder = "シリーズ名・コードで検索";
+      search.placeholder = "Search by series name or code";
       const suggestions = document.createElement("div");
       suggestions.className = "priority-suggestions";
       suggestions.hidden = true;
@@ -35,7 +35,7 @@
         groupSelect.replaceChildren();
         const blank = document.createElement("option");
         blank.value = "";
-        blank.textContent = "シリーズを選択";
+        blank.textContent = "Select series";
         groupSelect.append(blank);
         const query = filter.trim().toLocaleLowerCase("ja");
         for (const item of groups) {
@@ -56,7 +56,7 @@
         if (!matches.length) {
           const empty = document.createElement("div");
           empty.className = "priority-suggestion-empty";
-          empty.textContent = "一致する商品がありません";
+          empty.textContent = "No matching products";
           suggestions.append(empty);
         } else {
           for (const item of matches) {
@@ -97,19 +97,19 @@
         }
       });
       const variantLabel = document.createElement("label");
-      variantLabel.textContent = "バリエーション";
+      variantLabel.textContent = "Variation";
       const variant = document.createElement("select");
       variant.className = "priority-variant";
       const fillVariants = (chosen, selectedCode = "") => {
         variant.replaceChildren();
         const blank = document.createElement("option");
         blank.value = "";
-        blank.textContent = chosen?.variants.length > 1 ? "種類を選択してください" : "商品を選択";
+        blank.textContent = chosen?.variants.length > 1 ? "Select a type" : "Select product";
         variant.append(blank);
         for (const item of chosen?.variants || []) {
           const option = document.createElement("option");
           option.value = item.code;
-          option.textContent = item.code + " · " + (item.customName || item.name) + (item.texture ? "（" + item.texture + "）" : "");
+          option.textContent = item.code + " · " + (item.customName || item.name) + (item.texture ? " (" + item.texture + ")" : "");
           variant.append(option);
         }
         variant.value = selectedCode;
@@ -129,7 +129,7 @@
       image.src = safeImageUrl;
       image.hidden = !safeImageUrl;
       caption.textContent = selectedItem ? selectedItem.name + " · " + selectedItem.code :
-        (group ? "バリエーションを選択してください" : "未選択");
+        (group ? "Select a variation" : "Not selected");
       preview.append(image, caption);
       groupSelect.addEventListener("change", async () => {
         const chosen = groups.find(item => item.code === groupSelect.value);
@@ -139,7 +139,7 @@
           index, groupCode: chosen?.code || "", autoVariant, previousGroupCode: slot.groupCode || ""
         });
         if (result?.ok === false) {
-          groupSelect.setCustomValidity(result.message || "この商品は他の希望枠で選択済みです。");
+          groupSelect.setCustomValidity(result.message || "This product is already selected in another priority slot.");
           groupSelect.reportValidity();
           groupSelect.value = slot.groupCode || "";
           return;
@@ -152,7 +152,7 @@
           previousVariantCode: slot.variantCode || ""
         });
         if (result?.ok === false) {
-          variant.setCustomValidity(result.message || "同じSKUコードの商品は複数の希望枠に指定できません。");
+          variant.setCustomValidity(result.message || "Products with the same SKU code cannot be set in multiple priority slots.");
           variant.reportValidity();
           variant.value = slot.variantCode || "";
           return;

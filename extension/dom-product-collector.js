@@ -51,7 +51,9 @@
         return cached;
       }
       const productPaths = new Map(), variantIds = new Set();
-      for (const anchor of card.querySelectorAll('a[href*="/products/"], a[href*="variant="]')) {
+      const anchors = [...card.querySelectorAll('a[href*="/products/"], a[href*="variant="]')];
+      if (card.matches?.('a[href*="/products/"], a[href*="variant="]')) anchors.unshift(card);
+      for (const anchor of anchors) {
         try {
           const url = new URL(anchor.href || anchor.getAttribute("href") || "", pageUrl);
           if (url.origin !== expectedOrigin) continue;
@@ -72,6 +74,13 @@
       const isProductPath = /^\/products\/[^/]+\/?$/.test(target.pathname);
       if (!isProductPath && !(target.pathname === "/" && targetVariantId)) return null;
       const selector = '[data-product-card], product-card, .product-card, .card-wrapper, .product-grid__item, .grid__item, .card, li, article';
+      // The shop's current theme renders each product card as one link: <a class="mj-card">
+      // containing image, sold-out tag, title and price. That link is the card itself.
+      if (link.matches?.(".mj-card")) {
+        const { productPaths, variantIds } = inspectProductCardLinks(link, cardLinkCache, metricTarget);
+        if (isProductPath && productPaths.size === 1 && productPaths.has(target.pathname)) return link;
+        if (!isProductPath && variantIds.size === 1 && variantIds.has(targetVariantId)) return link;
+      }
       let current = link.parentElement;
       for (let depth = 0; current && depth < 7; depth += 1, current = current.parentElement) {
         if (!current.matches?.(selector)) continue;
@@ -118,14 +127,20 @@
         if (metrics) metrics.cardMetadataBuildCount += 1;
       }
       const { codes, stock, imageUrl, cardName } = cardData;
+      // The same product can appear in several places (menu, promo rows, product grid). Only the
+      // grid card may carry the stock marker, so a definite state is never replaced by "unknown".
+      const keepDefinite = key => found.get(key)?.state && found.get(key).state !== "unknown" && stock.state === "unknown";
       if (!codes.length) found.set("url:" + productUrl.pathname + "|variant:" + (detectedVariantId || ""), {
         code: "", name: cardName, productTitle: cardData.productTitle, url: productUrl.href,
         variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
       });
-      for (const code of codes) found.set(code, {
-        code, name: cardName, productTitle: cardData.productTitle, url: productUrl.href,
-        variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
-      });
+      for (const code of codes) {
+        if (keepDefinite(code)) continue;
+        found.set(code, {
+          code, name: cardName, productTitle: cardData.productTitle, url: productUrl.href,
+          variantId: detectedVariantId, imageUrl, ...stock, isProductPage: false
+        });
+      }
     }
     if (/\/products\//.test(page.pathname)) {
       const h1 = root.querySelector("h1");

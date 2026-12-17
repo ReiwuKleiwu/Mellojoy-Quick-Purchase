@@ -86,8 +86,8 @@ assert.equal(completedResponse.status, "completed");
 assert.equal(completed.state.purchaseSession.status, "completed");
 assert.equal(completed.state.purchaseSession.orderNumber, "ORDER-12345");
 assert.equal(completed.discordCalls.length, 1, "manual completion must dispatch one Discord notification");
-assert.equal(completed.discordCalls[0][0], "購入完了");
-assert.equal(completed.discordCalls[0][1], "注文完了を確認");
+assert.equal(completed.discordCalls[0][0], "order-completed");
+assert.equal(completed.discordCalls[0][1], "Order completed");
 assert.match(completed.discordCalls[0][3], /^purchase-completed\|/);
 
 // A duplicate click or delayed duplicate message must not re-record or notify.
@@ -116,8 +116,8 @@ assert.equal(failedResponse.status, "failed");
 assert.equal(failed.state.purchaseSession.status, "failed");
 assert.equal(failed.state.purchaseSession.failureReason, "決済画面でエラーを確認");
 assert.equal(failed.discordCalls.length, 1, "manual failure must dispatch one Discord notification");
-assert.equal(failed.discordCalls[0][0], "購入失敗");
-assert.equal(failed.discordCalls[0][1], "購入失敗を記録");
+assert.equal(failed.discordCalls[0][0], "purchase-failed");
+assert.equal(failed.discordCalls[0][1], "Purchase failure recorded");
 assert.equal(failed.discordCalls[0][2], "決済画面でエラーを確認");
 assert.match(failed.discordCalls[0][3], /^purchase-failed-manual\|/);
 

@@ -7,7 +7,7 @@
        !/\/orders\/[^/]+/.test(location.pathname))) return;
 
   function detectCheckoutQueueIndicator(value, pageTitle = "") {
-    // Shopify queueページでは本文より先にdocument.titleへ「キュー」が出る場合がある。
+    // On Shopify queue pages "キュー" (queue) can appear in document.title before the body.
     const bodyText = String(value || "").normalize("NFKC").toLocaleLowerCase("ja");
     const titleText = String(pageTitle || "").normalize("NFKC").toLocaleLowerCase("ja");
     const patterns = [
@@ -17,7 +17,7 @@
     const match = patterns.find(([, detected]) => detected);
     return match ? match[0] : "";
   }
-  // 順番待ち・アクセス確認の表示だけを分類し、Checkout本文や個人情報は保存しない。
+  // Only queue and access-check screens are classified; checkout content and personal data are never stored.
   function extractCheckoutQueueDiagnostics(value) {
     const raw = String(value || "").normalize("NFKC");
     const lower = raw.toLocaleLowerCase("ja");
@@ -182,8 +182,8 @@
   };
   const inspect = () => {
     if (!document.body) return;
-    // Checkout準備完了後は、注文結果ページへ遷移するまで本文全文の再走査を止める。
-    // MutationObserver自体は残し、同一document内の公式注文結果ルート遷移だけを拾う。
+    // Once checkout is ready, stop rescanning the whole page until the order result page appears.
+    // The MutationObserver stays, to catch the shop's own order-result route change in the same document.
     if (checkoutReadySent && !isOrderOutcomeRoute()) return;
     const inspectStartedAt = performance.now();
     checkoutObserverInspectCount += 1;

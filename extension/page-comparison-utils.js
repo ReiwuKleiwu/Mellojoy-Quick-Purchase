@@ -29,8 +29,8 @@
           firstSeenAt: observedAt, observedAt
         });
       } else if (isKnownStockState) {
-        // unknown は既知状態も、確認中の候補状態も上書きしない。
-        // 変化は同じ既知状態を2回観測した場合だけ記録し、一時的な表示揺れを除外する。
+        // unknown never overwrites a known state or a pending candidate state.
+        // A change is recorded only after the same known state was seen twice, to ignore flicker.
         if (previous.stockState === null) {
           previous.stockState = stockState;
           previous.pendingStockState = null;

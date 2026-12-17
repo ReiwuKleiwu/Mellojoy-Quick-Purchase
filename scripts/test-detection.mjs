@@ -123,6 +123,10 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(cartValidationUtilsSource, context, { filename: path });
       } else if (path === "discord-webhook-utils.js") {
         vm.runInNewContext(discordWebhookUtilsSource, context, { filename: path });
+      } else if (path === "run-history-utils.js") {
+        vm.runInNewContext(fs.readFileSync("extension/run-history-utils.js", "utf8"), context, { filename: path });
+      } else if (path === "monitor-watchdog-utils.js") {
+        vm.runInNewContext(fs.readFileSync("extension/monitor-watchdog-utils.js", "utf8"), context, { filename: path });
       } else if (path === "background-detection-decision-utils.js") {
         vm.runInNewContext(backgroundDetectionDecisionUtilsSource, context, { filename: path });
       } else if (path === "checkout-navigation-trace-utils.js") {
@@ -558,7 +562,7 @@ const legacyProductPage = await detect({
   items: [{ code: "Z078-3", name: "ふわふわ肉球ミルクパフ", url: "https://www.mellojoyjapan.com/products/variant-three", state: "available", isProductPage: true, variantName: "もちもちもち" }]
 });
 assert.equal(legacyProductPage.state.purchaseSession.status, "stopped", "旧バージョンから引き継いだ単品セッションは安全停止する");
-assert.match(legacyProductPage.state.purchaseSession.reason, /旧バージョン.*単品購入セッション/);
+assert.match(legacyProductPage.state.purchaseSession.reason, /older version/);
 assert.equal(legacyProductPage.tabMessages.length, 0, "旧DOM単品購入メッセージを送信しない");
 
 

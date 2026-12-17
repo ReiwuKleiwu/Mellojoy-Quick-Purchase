@@ -57,8 +57,13 @@ for (const dependency of requiredBeforeContent) {
 
 
 const popupHtml = fs.readFileSync(path.join(extensionDir, manifest.action.default_popup), "utf8");
-assert.ok(popupHtml.includes(">購入候補を照合</button>") && !popupHtml.includes("購入候補100件"),
+const controlHtml = fs.readFileSync(path.join(extensionDir, manifest.options_page), "utf8");
+assert.equal(manifest.options_page, "control.html", "The Control room is the extension's options page");
+assert.ok(controlHtml.includes(">Run check</button>") && !/\b\d{2,} (?:purchase )?candidates/i.test(controlHtml),
   "Product JSON audit button must not hardcode a stale catalog candidate count");
+const controlScripts = [...controlHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
+assert.deepEqual(controlScripts, [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]),
+  "Popup and Control room load the same scripts in the same order");
 const popupScripts = [...popupHtml.matchAll(/<script\s+src=["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(popupScripts.includes("popup-state-utils.js") && popupScripts.includes("popup-export-utils.js") &&
   popupScripts.includes("popup-communication-ui.js") && popupScripts.includes("popup-series-ui.js") && popupScripts.includes("popup-image-library-ui.js") &&

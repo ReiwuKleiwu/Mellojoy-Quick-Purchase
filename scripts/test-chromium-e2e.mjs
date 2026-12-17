@@ -127,8 +127,12 @@ try {
 
   const popup = diagnosticPopup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.locator("#exportFullBackup").waitFor({ state: "visible", timeout: 10000 });
-  await popup.locator("#importFullBackup").waitFor({ state: "attached" });
+  // Backup and restore live in the Control room (options page), not in the popup.
+  const controlRoom = await context.newPage();
+  await controlRoom.goto(`chrome-extension://${extensionId}/control.html#data`);
+  await controlRoom.locator("#exportFullBackup").waitFor({ state: "visible", timeout: 10000 });
+  await controlRoom.locator("#importFullBackup").waitFor({ state: "attached" });
+  await controlRoom.close();
   await popup.locator("#toggleMonitor").waitFor({ state: "visible" });
 
   const initialState = await popup.evaluate(() =>
@@ -490,7 +494,7 @@ try {
     sessionStorageWriteMs: phase.sessionStorageWriteMs,
     checkoutNavigationDispatchMs: phase.checkoutNavigationDispatchMs
   }, null, 2));
-  await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("順番待ち"));
+  await popup.waitForFunction(() => document.querySelector("#checkoutTiming")?.textContent.includes("Queue"));
   checkoutQueueScenario = "normal";
   assert.equal(productJsonRequestCount, 1, "The candidate must be identified from its official Product JSON");
   assert.equal(cartPostCount, 1, "The verified candidate must be added with exactly one cart POST");
@@ -629,7 +633,7 @@ try {
   const queueErrorState = await runA035Scenario("valid");
   assert.equal(queueErrorState.status, "stopped", "An explicit queue error must stop checkout safely");
   assert.equal(queueErrorState.checkoutErrorCode, "explicit-error-ja", "The queue error code must be recorded");
-  assert.match(queueErrorState.reason, /順番待ち画面/);
+  assert.match(queueErrorState.reason, /queue page/);
   assert.equal(new URL(page.url()).pathname, "/checkout", "A queue error must not trigger a new navigation");
   assert.equal(cartPostCount, postsBeforeQueueError + 1, "A queue error must not repeat the cart-add request");
   checkoutQueueScenario = "normal";

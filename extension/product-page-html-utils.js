@@ -78,9 +78,9 @@
   }
   function parseProductPageHtml(html, sourceUrl, fetchedAt = Date.now()) {
     const handle = getOfficialHandle(sourceUrl);
-    if (!handle) throw new Error("日本公式の商品ページURLではありません");
+    if (!handle) throw new Error("Not an official Mellojoy Japan product URL");
     const source = String(html || "");
-    if (!source || source.length > 5 * 1024 * 1024) throw new Error("商品ページHTMLが空、またはサイズ上限を超えています");
+    if (!source || source.length > 5 * 1024 * 1024) throw new Error("The product page is empty or too large");
     const candidates = [], scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
     for (const match of scripts) {
       const type = attr(match[1], "type").toLowerCase(), body = match[2].trim();
@@ -105,7 +105,7 @@
     candidates.sort((a, b) => (b.variants.length - a.variants.length) || (Number(Boolean(b.id)) - Number(Boolean(a.id))));
     const best = candidates[0] || { id: null, handle, title: fallbackTitle, variants: [], available: null, price: null, images: [], options: [] };
     const title = best.title || fallbackTitle;
-    if (!title) throw new Error("HTML内に商品名を確認できませんでした");
+    if (!title) throw new Error("No product name found in the page");
     const variants = best.variants.slice(0, 50);
     return { productId: best.id, handle, title, price: best.price, available: best.available, variants, images: best.images, options: best.options,
       sourceUrl: "https://www.mellojoyjapan.com/products/" + encodeURIComponent(handle), sourceType: "product-page-html", parserVersion: 1, fetchedAt,
@@ -113,12 +113,12 @@
         variantsWithId: variants.filter(v => v.id).length, productIdAvailable: Boolean(best.id) } };
   }
   function sanitizeSnapshot(input) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("HTML商品スナップショットが不正です");
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid product page snapshot");
     const sourceUrl = String(input.sourceUrl || "");
     const handle = getOfficialHandle(sourceUrl);
-    if (!handle || handle !== String(input.handle || "")) throw new Error("HTML商品スナップショットのHandle・URLが一致しません");
+    if (!handle || handle !== String(input.handle || "")) throw new Error("The page snapshot's handle and URL do not match");
     const title = clean(input.title, 240);
-    if (!title) throw new Error("HTML商品スナップショットの商品名がありません");
+    if (!title) throw new Error("The page snapshot has no product name");
     const variants = (Array.isArray(input.variants) ? input.variants : []).slice(0, 50).map(item => ({
       id: positiveId(item?.id), title: clean(item?.title, 120),
       options: (Array.isArray(item?.options) ? item.options : []).slice(0, 6).map(value => clean(value, 80)),
@@ -152,19 +152,19 @@
     const bulkMap = byHandle(bulk), htmlMap = byHandle(html), handles = [...new Set([...bulkMap.keys(), ...htmlMap.keys()])].sort();
     const results = handles.map(handle => {
       const a = bulkMap.get(handle), b = htmlMap.get(handle);
-      if (!a) return { handle, status: "HTMLのみ", bulkTitle: "", htmlTitle: b.title || "", productIdMatch: null, variantIdOverlap: [] };
-      if (!b) return { handle, status: "HTML未取得（JSONのみ記録）", bulkTitle: a.title || "", htmlTitle: "", productIdMatch: null, variantIdOverlap: [] };
+      if (!a) return { handle, status: "page only", bulkTitle: "", htmlTitle: b.title || "", productIdMatch: null, variantIdOverlap: [] };
+      if (!b) return { handle, status: "product data only", bulkTitle: a.title || "", htmlTitle: "", productIdMatch: null, variantIdOverlap: [] };
       const bulkIds = new Set((a.variants || []).map(v => Number(v.id)).filter(Boolean));
       const htmlIds = (b.variants || []).map(v => v.id).filter(id => id && bulkIds.has(Number(id)));
       const titleMatch = clean(a.title).normalize("NFKC") === clean(b.title).normalize("NFKC");
       const productIdMatch = a.productId && b.productId ? Number(a.productId) === Number(b.productId) : null;
       const status = productIdMatch === false || !titleMatch || (bulkIds.size && (b.variants || []).some(v => v.id) && htmlIds.length === 0)
-        ? "内容不一致" : "両方に存在";
+        ? "mismatch" : "both";
       return { handle, status, bulkTitle: a.title || "", htmlTitle: b.title || "", productIdMatch, titleMatch, variantIdOverlap: [...new Set(htmlIds)] };
     });
     return { generatedAt: Date.now(), summary: { bulkCount: bulk.length, htmlCount: html.length,
-      both: results.filter(item => item.status === "両方に存在").length, bulkOnly: results.filter(item => item.status === "HTML未取得（JSONのみ記録）").length,
-      htmlOnly: results.filter(item => item.status === "HTMLのみ").length, conflicts: results.filter(item => item.status === "内容不一致").length }, results };
+      both: results.filter(item => item.status === "both").length, bulkOnly: results.filter(item => item.status === "product data only").length,
+      htmlOnly: results.filter(item => item.status === "page only").length, conflicts: results.filter(item => item.status === "mismatch").length }, results };
   }
   globalThis.MellojoyProductPageHtmlUtils = Object.freeze({ getOfficialHandle, parseProductPageHtml, sanitizeSnapshot, compareProductSources });
 })();

@@ -175,7 +175,7 @@ vm.runInNewContext(
   communicationWriterContext
 );
 await communicationWriterContext.addCommunicationLog({
-  direction: "収集",
+  direction: "Collect",
   message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
   sessionId: "private-session"
 });
@@ -219,7 +219,7 @@ const backupEnvelope = backupApi.createBackupEnvelope({
   performanceMetrics: backupNormal,
   criticalPerformanceMetrics: backupCritical,
   communicationLogs: [{
-    direction: "収集",
+    direction: "Collect",
     message: "Webhook https://discord.com/api/webhooks/123456789012345678/private-webhook Cookie: private-cookie person@example.invalid",
     authorization: "private-auth",
     sessionId: "private-session"

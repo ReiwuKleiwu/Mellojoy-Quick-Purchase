@@ -55,7 +55,7 @@
   let pendingMutationTargetCount = 0;
   let pendingMutationAddedNodeCount = 0;
   let latestDomMutationMetrics = null;
-  // 初回読み込み後はstorage変更イベントで更新し、スキャン時の待ち時間をなくす。
+  // After the first read, storage change events keep this current, so scans never wait.
   const {
     buildBatchCartPayload,
     INVENTORY_FRESHNESS_WINDOW_MS,
@@ -67,7 +67,7 @@
     resolvePurchasableProductVariantWithLearnedId
   } = globalThis.MellojoyProductIdentityUtils;
   const { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;
-  // 通常監視中の先読みは継続するが、購入判断では必ず検知後の再取得を行う。
+  // Prefetching continues during normal monitoring, but a purchase decision always uses data fetched after the detection.
   const recentProductJsonByHandle = new Map();
   const inFlightProductJsonByHandle = new Map();
   // This map contains only fresh Product JSON requests started after a raw
@@ -253,11 +253,11 @@
           productJsonFetchMs = performance.now() - requestStartedPerfAt;
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
             throw MellojoyPurchaseNetwork.abortError
-              ? MellojoyPurchaseNetwork.abortError("Product JSON先読みの所有権が失われました")
-              : Object.assign(new Error("Product JSON先読みの所有権が失われました"), { name: "AbortError" });
+              ? MellojoyPurchaseNetwork.abortError("Ownership of the prefetched product data was lost")
+              : Object.assign(new Error("Ownership of the prefetched product data was lost"), { name: "AbortError" });
           }
           if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-            const httpError = new Error("Product JSON取得失敗（HTTP " + response.status + "）");
+            const httpError = new Error("Product data request failed (HTTP " + response.status + ")");
             httpError.httpStatus = response.status;
             throw httpError;
           }
@@ -265,7 +265,7 @@
           const product = await response.json();
           productJsonBodyReadParseMs = performance.now() - bodyReadParseStartedAt;
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
-            throw Object.assign(new Error("Product JSON先読みの所有権が失われました"), { name: "AbortError" });
+            throw Object.assign(new Error("Ownership of the prefetched product data was lost"), { name: "AbortError" });
           }
           const firstImageAuditStartedAt = performance.now();
           imageAudit = MellojoyProductJsonSnapshotUtils.inspectImageFields(product);
@@ -282,9 +282,9 @@
           const snapshotSaveStartedAt = performance.now();
           const saved = await chrome.runtime.sendMessage({ type: "PRODUCT_JSON_SNAPSHOT", snapshot });
           productJsonSnapshotSaveRoundTripMs = performance.now() - snapshotSaveStartedAt;
-          if (!saved?.ok) throw new Error("Product JSON保存を確認できませんでした");
+          if (!saved?.ok) throw new Error("Could not confirm that the product data was saved");
           if (!isProductJsonSnapshotRequestCurrent(entry)) {
-            throw Object.assign(new Error("Product JSON先読みの所有権が失われました"), { name: "AbortError" });
+            throw Object.assign(new Error("Ownership of the prefetched product data was lost"), { name: "AbortError" });
           }
           const completedAt = Date.now();
           const durationMs = performance.now() - requestStartedPerfAt;
@@ -371,7 +371,7 @@
           documentStartedAt: Math.round(performance.timeOrigin), ...event }
       }).catch(() => {});
     }
-    // 失敗した商品のみ、30秒の間隔を空けて再取得する。
+    // Only failed products are fetched again, 30 seconds apart.
     for (const item of globalThis.MellojoyProductJsonPrefetchCacheUtils
       .prioritizeSnapshotTasks(items, prioritySlots)) {
       const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
@@ -498,7 +498,7 @@
           });
           const response = fetched.response;
           if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-            const error = new Error("検知後Product JSON取得失敗（HTTP " + response.status + "）");
+            const error = new Error("Product data after detection failed (HTTP " + response.status + ")");
             error.httpStatus = response.status;
             error.permanentHttpFailure = response.status === 404 ||
               (response.status >= 400 && response.status < 500 && ![408, 425].includes(response.status));
@@ -507,7 +507,7 @@
           const product = await response.json();
           const fetchedAt = Date.now();
           if (fetchedAt < entry.detectedAt || !isPostDetectionPurchasePreflightCurrent(entry)) {
-            const error = new Error("検知後Product JSONの時刻または所有権を確認できません");
+            const error = new Error("Cannot confirm the time or ownership of the product data fetched after detection");
             error.name = "AbortError";
             throw error;
           }
@@ -626,6 +626,14 @@
     performanceRef: performance,
     now: () => Date.now()
   });
+  const STORAGE_KEYS_WITHOUT_RESCAN = new Set([
+    "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes",
+    "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "lastDetections",
+    "discoveredProducts", "detectionTestRuns", "productJsonSnapshots", "productPageHtmlSnapshots",
+    "productPageHtmlComparison", "status", "runHistory", "uiTheme"
+  ]);
+  let lastDomContentSignature = null;
+  let lastDomContentChangedAt = 0;
   const scanScheduler = globalThis.MellojoyDomScanScheduler.createFrameScheduler({
     requestFrameFn: callback => requestAnimationFrame(callback),
     onFrame() {
@@ -654,9 +662,19 @@
       const observedAt = Date.now();
       if (scan.withinWindow && scan.pathname === "/") recordPageComparison("homepage", scan.items, observedAt);
       if (scan.domMutationMetrics) latestDomMutationMetrics = scan.domMutationMetrics;
+      // The open page is not refreshed by the shop when stock changes; only the 1 s HTML polls
+      // see restocks. A rescan whose products are unchanged therefore carries no new
+      // information and must not look newer than a poll (it would mask the restock).
+      const domSignature = scan.items.map(item =>
+        globalThis.MellojoyDetectionDispatchUtils.getDetectionItemSignature(item)).sort().join("\n");
+      if (domSignature !== lastDomContentSignature) {
+        lastDomContentSignature = domSignature;
+        lastDomContentChangedAt = Date.now();
+      } else if (!scan.force) return;
       dispatchDetections(scan.items, {
-        collectMs: scan.collectMs, ...scan.collectMetrics, source: "dom", observedAt,
-        ...(scan.domMutationMetrics || {})
+        collectMs: scan.collectMs, ...scan.collectMetrics, source: "dom",
+        ...(scan.domMutationMetrics || {}),
+        observedAt: lastDomContentChangedAt
       }, scan.force);
     }
   });
@@ -664,8 +682,8 @@
     if (force) forceNextDispatch = true;
     scanScheduler.schedule();
   }
-  // MAIN worldのページブリッジから届く情報は候補発見のヒントだけに使う。
-  // 在庫・variant IDを信頼せず、購入直前は必ず公開Product JSONで再照合する。
+  // Data from the MAIN-world page bridge is only a hint for finding candidates.
+  // Its stock and Variant IDs are not trusted; the public product data is always checked again before buying.
   function requestPageStateSnapshot() {
     if (!monitorControl.isOwner() || location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") return;
     window.postMessage({ source: "mellojoy-content-script", type: "request-page-state" }, location.origin);
@@ -732,7 +750,7 @@
       });
       cartFetchStatus = response.status;
       if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-        throw new Error("公式カート情報の取得に失敗しました（HTTP " + response.status + "）");
+        throw new Error("Reading the shop's cart failed (HTTP " + response.status + ")");
       }
       const cart = await response.json();
       cartData = {
@@ -770,7 +788,7 @@
       backgroundMessageSentAt,
       cartError
     });
-    if (!response?.ok) throw new Error("同一タブのカート照合要求をBackgroundが受理しませんでした");
+    if (!response?.ok) throw new Error("The background did not accept the same-tab cart check");
     return { cartFetchStatus, cartFetchMs: performance.now() - startedAt, cartError };
   }
   async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null, postDetectionProductJsonHandoff = new Map()) {
@@ -799,17 +817,17 @@
       productJsonPrefetchFallbackCount: 0
     };
     try {
-      if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");
+      if (monitorControl.getState().detectionOnlyMode) throw new Error("Purchases cannot start in detection-only mode");
       if (location.origin !== "https://www.mellojoyjapan.com" || location.pathname !== "/") {
-        throw new Error("一括購入は日本公式トップページからのみ開始できます");
+        throw new Error("Batch purchases only start from the shop's top page");
       }
       if (!Array.isArray(candidates) || !candidates.length || candidates.length > 3) {
-        throw new Error("一括購入の商品数が不正です");
+        throw new Error("Invalid number of products for the batch purchase");
       }
-      // 購入処理も監視世代に結び付け、所有権喪失・監視無効化後の再試行を中止する。
+      // Purchases are tied to the monitor generation too, so retries stop after ownership is lost or monitoring ends.
       purchaseGeneration = monitorRequestGate.getGeneration();
       purchaseRequest = monitorRequestGate.begin(purchaseGeneration);
-      if (!purchaseRequest) throw new Error("監視世代を確認できないため購入前通信を停止しました");
+      if (!purchaseRequest) throw new Error("Stopped requests before buying: the monitor generation could not be confirmed");
       preflightRootLink = MellojoyPurchaseNetwork.linkAbortController(purchaseRequest.controller.signal);
       preflightController = preflightRootLink.controller;
       activeBatchRegistration = {
@@ -826,14 +844,14 @@
       activeBatchPurchase = activeBatchRegistration;
       const assertPurchaseGeneration = () => {
         if (manualCancelRequested) {
-          const error = new Error("手動キャンセル：バッチ購入を中止しました");
+          const error = new Error("Manual cancel: the batch purchase was stopped");
           error.name = "AbortError";
           error.code = "manual-purchase-cancelled";
           throw error;
         }
         if (!purchaseRequest?.isCurrent() || purchaseRequest.generation !== purchaseGeneration ||
             preflightController?.signal.aborted) {
-          const error = new Error("監視世代が変更されたため商品情報の取得・再試行を中止しました");
+          const error = new Error("Product data requests stopped: the monitor generation changed");
           error.name = "AbortError";
           error.code = "monitor-generation-changed";
           throw error;
@@ -862,7 +880,7 @@
       // cart-add attempt, including after an ambiguous network response.
       assertPurchaseGeneration();
       if (!cartAddAttemptGuard.claim(activeSessionId, activeSessionStartedAt)) {
-        const error = new Error("この購入セッションではカート追加POSTを既に試行したため再送を停止しました");
+        const error = new Error("Not resent: this purchase already tried to add to the cart");
         error.name = "AbortError";
         error.code = "duplicate-cart-add-attempt";
         throw error;
@@ -882,7 +900,7 @@
         }))
       });
       if (!lockResult?.ok) {
-        const error = new Error(lockResult?.reason || "前回のカート追加結果が未確定のため、新しいPOSTを停止しました");
+        const error = new Error(lockResult?.reason || "No new cart add: the previous cart add result is unconfirmed");
         error.name = "AbortError";
         error.code = "cart-add-uncertainty-lock";
         throw error;
@@ -906,26 +924,26 @@
         try {
           responseUrl = new URL(response.url).href;
         } catch {
-          throw new Error("カート追加応答URLを検証できませんでした");
+          throw new Error("Could not verify the cart add response URL");
         }
         if (response.redirected || new URL(responseUrl).origin !== "https://www.mellojoyjapan.com") {
-          throw new Error("カート追加応答が公式ストアoriginと一致しないため停止しました");
+          throw new Error("Stopped: the cart add response did not come from the shop");
         }
         let result;
         try {
           result = await response.json();
         } catch {
-          throw new Error("カート追加応答JSONを解析できませんでした");
+          throw new Error("Could not read the cart add response");
         }
         if (!result || typeof result !== "object" || Array.isArray(result)) {
-          throw new Error("カート追加応答の形式が不正です");
+          throw new Error("Unexpected cart add response format");
         }
         if (!response.ok) {
           const serverReason = String(result.description || result.message || "").trim();
-          throw new Error(serverReason || ("カート追加応答が成功ではありません（HTTP " + response.status + "）"));
+          throw new Error(serverReason || ("The cart add was not successful (HTTP " + response.status + ")"));
         }
         if (!Array.isArray(result.items)) {
-          throw new Error("カート追加応答の形式が不正です");
+          throw new Error("Unexpected cart add response format");
         }
         addResponseItemCount = result.items.length;
       } catch (error) {
@@ -944,8 +962,8 @@
         phaseMetrics.cartAddRequestCompletedAt = Date.now();
       }
 
-      // POST応答が失われても再送しない。サーバー側で追加済みの可能性があるため、
-      // 必ずカート画面へ進み、実際の/cart.jsを照合してから判断する。
+      // A lost POST response is never resent, because the server may have added the products already;
+      // go to the cart and check the real /cart.js before deciding.
       const candidateResults = candidates.map(candidate => {
         const code = String(candidate.code || "").trim().toUpperCase();
         const verified = verifiedCandidates.find(item => String(item.sku || "").trim().toUpperCase() === code);
@@ -961,7 +979,7 @@
         return {
           code, name: candidate.name || code, variantName: candidate.variantName || "",
           status: "stopped", stage: "variant-check",
-          reason: rejected?.reason || "在庫・Variant照合を完了できませんでした",
+          reason: rejected?.reason || "Stock and variant checks could not be completed",
           reasonCode: rejected?.diagnostic?.reasonCode || ""
         };
       });
@@ -987,11 +1005,11 @@
         }
       });
       if (!purchaseResultResponse?.cartReadbackAllowed) {
-        throw new Error("カート照合の開始をBackgroundで確認できなかったため停止しました");
+        throw new Error("Stopped: the background could not confirm the start of the cart check");
       }
       await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId);
     } catch (error) {
-      // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
+      // A duplicate start of the same session never overwrites the first one; no POST resend, no failure notice.
       if (error?.code === "duplicate-cart-add-attempt") return;
       // Preflight attaches per-candidate failures when no candidate can proceed. Restore
       // them here so Background can independently validate retry eligibility.
@@ -1009,13 +1027,13 @@
         Array.isArray(candidates) && candidates.length > 0 &&
         rejectedCandidates.length === candidates.length &&
         rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
-      // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
+      // Only a failure before the POST aborts remaining reads; after the POST it goes on to cart verification without resending.
       if (!addAttempted && preflightController) preflightController.abort();
       const reason = manualCancelRequested
-        ? "手動キャンセル：バッチ購入を中止しました。既に送信開始したリクエストがある場合はカートを確認してください。"
+        ? "Manual cancel: the batch purchase was stopped. If requests were already sent, check the cart."
         : addAttempted
-          ? "一括追加の応答を確認できません。重複投入防止のため再送しません。カートを手動で確認してください。"
-          : (error?.message || "一括購入の安全確認で停止しました");
+          ? "The batch add response is unclear. Not resent to avoid duplicates. Check the cart yourself."
+          : (error?.message || "The batch purchase stopped at a safety check");
       const failureMetrics = {
         source: "purchase-flow",
         status: "stopped",
@@ -1158,6 +1176,46 @@
       });
     }
   });
+  // Read-only stock check for the Discord "In stock" alert: one same-origin GET of the public
+  // Product JSON per product, sequential with a short gap. Never runs during a purchase and
+  // never touches the cart; purchase decisions keep using their own verified path.
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type !== "VERIFY_STOCK") return false;
+    (async () => {
+      if (purchaseBusy || location.origin !== "https://www.mellojoyjapan.com") return { ok: false, reason: "busy" };
+      const results = [];
+      const urls = Array.isArray(message.urls) ? message.urls.slice(0, 10) : [];
+      for (const [index, url] of urls.entries()) {
+        if (purchaseBusy) { results.push({ url, ok: false, reason: "purchase started" }); continue; }
+        const handle = parseOfficialProductHandle(url, "https://www.mellojoyjapan.com");
+        if (!handle) { results.push({ url, ok: false, reason: "no product handle" }); continue; }
+        if (index > 0) await new Promise(resolve => setTimeout(resolve, 300));
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        try {
+          const response = await fetch(shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js"), {
+            method: "GET", credentials: "same-origin", cache: "no-store",
+            headers: { Accept: "application/json" }, signal: controller.signal
+          });
+          if (!response.ok) { results.push({ url, ok: false, reason: "HTTP " + response.status }); continue; }
+          const product = await response.json();
+          const variants = Array.isArray(product?.variants) ? product.variants : [];
+          const availableVariants = variants.filter(variant => variant?.available === true)
+            .map(variant => String(variant.title || variant.public_title || variant.id || "").slice(0, 60));
+          results.push({
+            url, ok: true, available: product?.available === true || availableVariants.length > 0,
+            availableVariants: availableVariants.slice(0, 8), variantCount: variants.length
+          });
+        } catch (error) {
+          results.push({ url, ok: false, reason: error?.name === "AbortError" ? "timeout" : "request failed" });
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+      return { ok: true, results };
+    })().then(sendResponse).catch(() => sendResponse({ ok: false, reason: "error" }));
+    return true;
+  });
   const mutationObserver = globalThis.MellojoyDomMutationObserver.observe({
     target: document.documentElement,
     locationRef: location,
@@ -1187,10 +1245,13 @@
         else monitorConfigurationChanged = true;
       }
     }
-    // 購入中のセッション進行更新は監視世代の変更ではない。
-    // 監視設定の変更・監視所有権喪失は引き続き読み取り通信を無効化する。
+    // Progress updates during a purchase are not a change of monitor generation.
+    // Changed monitor settings or lost ownership still invalidate read requests.
     if (monitorConfigurationChanged || (purchaseSessionChanged && !purchaseBusy)) invalidateMonitorRequests();
-    scheduleScan(true);
+    // Log, metric and detection-history writes happen several times per second while
+    // monitoring. They change nothing the detection depends on, so they must not trigger
+    // forced rescans of the (unchanging) open page. Any other change still rescans.
+    if (Object.keys(changes).some(key => !STORAGE_KEYS_WITHOUT_RESCAN.has(key))) scheduleScan(true);
   });
   if (/\/cart(?:\/|$)/.test(location.pathname) && location.origin === "https://www.mellojoyjapan.com") {
     (async () => {
@@ -1204,7 +1265,7 @@
           headers: { Accept: "application/json" }, signal: controller.signal
         });
         if (!response.ok || new URL(response.url).origin !== "https://www.mellojoyjapan.com") {
-          throw new Error("公式カート情報の取得に失敗しました");
+          throw new Error("Reading the shop's cart failed");
         }
         const cart = await response.json();
         const cartData = {
@@ -1273,7 +1334,7 @@
         });
         if (!isMonitorRequestCurrent(request)) return;
         if (!apiResponse.ok || new URL(apiResponse.url).origin !== "https://www.mellojoyjapan.com") {
-          throw new Error("Ajax Product APIの応答を確認できません");
+          throw new Error("The product data response could not be read");
         }
         const apiText = await apiResponse.text();
         if (!isMonitorRequestCurrent(request)) return;
@@ -1325,7 +1386,7 @@
       let responseUrlOrigin = "";
       let responseUrlPath = "";
       try {
-        // 現在表示中の公式ページだけを条件付き再検証。専用APIや別URLは使用しない。
+        // Re-validate only the shop page currently shown, conditionally; no special API or other URL.
         const pollUrl = location.href;
         const conditionalRequest = pollingHttpCache.buildRequest(pollUrl, "text/html");
         const response = await fetch(pollUrl, {
@@ -1365,10 +1426,11 @@
           }}).catch(() => {});
           pollingRecoveryTracker.onSuccess("homepage", response.status);
           pollState.onSuccess(requestStartedAtEpoch);
+          globalThis.MellojoyPageStatusIndicator?.markScan?.();
           return;
         }
         if (!response.ok) {
-          const httpError = new Error("公式ページの取得に失敗");
+          const httpError = new Error("Fetching the shop page failed");
           httpError.httpStatus = response.status;
           httpError.retryableServerError = response.status >= 500 && response.status <= 599;
           throw httpError;
@@ -1413,9 +1475,10 @@
         };
         dispatchDetections(items, metrics);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
-        // JSON診断はHTML監視を待たせず、商品一覧から既知の商品1件だけ別処理で確認する。
+        // JSON diagnostics never delay HTML monitoring; one known product from the list is checked separately.
         pollingRecoveryTracker.onSuccess("homepage", response.status);
         pollState.onSuccess(requestStartedAtEpoch);
+        globalThis.MellojoyPageStatusIndicator?.markScan?.();
       } catch (error) {
         if (request.isInvalidated()) return;
         pollingRecoveryTracker.onFailure("homepage", error, Date.now());
@@ -1512,7 +1575,7 @@
           return;
         }
         if (!response.ok) {
-          const httpError = new Error("公式商品一覧ページの取得に失敗しました");
+          const httpError = new Error("Fetching the shop's product list failed");
           httpError.httpStatus = response.status;
           httpError.retryableServerError = response.status >= 500 && response.status <= 599;
           throw httpError;
@@ -1620,7 +1683,7 @@
         }
       }).catch(() => {});
     }).catch(() => {});
-    // 所有タブだけが約1秒間隔で監視する。他タブは通信・検知を行わない。
+    // Only the owner tab polls, about once per second; other tabs neither request nor detect.
     monitorControl.startPolling(() => {
       monitorLoopDiagnostics.tick(monitorDiagnosticContext());
       pollOfficialPage();

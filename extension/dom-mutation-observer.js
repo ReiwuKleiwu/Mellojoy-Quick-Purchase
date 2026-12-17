@@ -33,7 +33,7 @@
   function observe({ target, onRelevantMutations, locationRef = globalThis.location,
     MutationObserverCtor = globalThis.MutationObserver }) {
     if (!target || typeof onRelevantMutations !== "function" || typeof MutationObserverCtor !== "function") {
-      throw new TypeError("MutationObserverのtarget・callback・constructorが必要です");
+      throw new TypeError("MutationObserver needs a target, callback and constructor");
     }
     const observer = new MutationObserverCtor(records => {
       if (!records.some(record => isRelevantMutation(record, locationRef))) return;

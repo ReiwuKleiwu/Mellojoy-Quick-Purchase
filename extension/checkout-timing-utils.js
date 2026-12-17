@@ -39,7 +39,7 @@
     if (milliseconds === null) return "";
     return milliseconds < 1000
       ? Math.round(milliseconds) + "ms"
-      : (milliseconds / 1000).toFixed(1) + "秒";
+      : (milliseconds / 1000).toFixed(1) + " s";
   }
   globalThis.MellojoyCheckoutTimingUtils = Object.freeze({
     toFiniteOrNull, toNonNegativeOrNull, elapsedMs, deriveCheckoutIntervals, formatDuration

@@ -84,7 +84,7 @@ assert.equal(utils.formatDuration(null), "");
 assert.equal(utils.formatDuration(undefined), "");
 assert.equal(utils.formatDuration(0), "0ms");
 assert.equal(utils.formatDuration(12.4), "12ms");
-assert.equal(utils.formatDuration(1250), "1.3秒");
+assert.equal(utils.formatDuration(1250), "1.3 s");
 
 
 const lifecycleSource = fs.readFileSync("extension/checkout-lifecycle-diagnostics-utils.js", "utf8");
@@ -128,7 +128,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(stored.performanceMetrics[0].metrics)
 
 const background = fs.readFileSync("extension/background.js", "utf8");
 const popup = fs.readFileSync("extension/popup.js", "utf8");
-const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const popupHtml = (fs.readFileSync("extension/popup.html", "utf8") + fs.readFileSync("extension/control.html", "utf8"));
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 assert.ok(background.includes('importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js")'));
 assert.ok(background.includes("checkoutTimingUtils.toNonNegativeOrNull(next.checkoutNavigationDispatchMs)"));

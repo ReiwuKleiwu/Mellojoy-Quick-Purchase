@@ -1,4 +1,4 @@
-// 親AbortSignalで複数の読み取りリクエストをまとめて中断し、個別タイムアウトは各子Controllerに限定する。
+// A parent AbortSignal aborts several read requests together; each timeout only affects its own child controller.
 (() => {
   function linkAbortController(parentSignal) {
     const controller = new AbortController();
@@ -15,7 +15,7 @@
     return error;
   }
   function timeoutError() {
-    const error = new Error("読み取り通信がタイムアウトしました");
+    const error = new Error("The request timed out");
     error.name = "TimeoutError";
     error.code = "read-request-timeout";
     error.timedOut = true;
@@ -34,7 +34,7 @@
       };
       const onAbort = () => {
         cleanup();
-        reject(abortError("監視世代または読み取り処理が中断されました",
+        reject(abortError("The monitor generation or request was interrupted",
           isCurrent() ? "request-aborted" : "monitor-generation-changed"));
       };
       if (signal?.aborted || !isCurrent()) return onAbort();
@@ -42,14 +42,14 @@
       if (signal?.aborted || !isCurrent()) return onAbort();
       timer = setTimeout(() => {
         cleanup();
-        if (!isCurrent()) reject(abortError("監視世代が変更されたため再試行を中止しました", "monitor-generation-changed"));
-        else if (signal?.aborted) reject(abortError("読み取り処理が中断されました"));
+        if (!isCurrent()) reject(abortError("Retry cancelled: the monitor generation changed", "monitor-generation-changed"));
+        else if (signal?.aborted) reject(abortError("The request was interrupted"));
         else resolve();
       }, delayMs);
     });
   }
   async function fetchReadWithRetry(fetchImpl, input, init = {}, options = {}) {
-    if (typeof fetchImpl !== "function") throw new TypeError("読み取り通信関数が不正です");
+    if (typeof fetchImpl !== "function") throw new TypeError("Invalid fetch function");
     const signal = options.signal || init.signal || null;
     const isCurrent = typeof options.isCurrent === "function" ? options.isCurrent : () => true;
     const maxAttempts = Math.min(4, Math.max(1, Math.floor(Number(options.maxAttempts) || 2)));
@@ -60,7 +60,7 @@
     let retryCount = 0;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       if (signal?.aborted || !isCurrent()) {
-        throw abortError("監視世代または読み取り処理が中断されました",
+        throw abortError("The monitor generation or request was interrupted",
           isCurrent() ? "request-aborted" : "monitor-generation-changed");
       }
       const controller = new AbortController();
@@ -72,13 +72,13 @@
       let shouldRetry = false;
       try {
         if (signal?.aborted || !isCurrent()) {
-          throw abortError("監視世代が変更されたため読み取り通信を中止しました",
+          throw abortError("Request cancelled: the monitor generation changed",
             isCurrent() ? "request-aborted" : "monitor-generation-changed");
         }
         const response = await fetchImpl(input, { ...init, signal: controller.signal });
         if (timedOut) throw timeoutError();
         if (signal?.aborted || !isCurrent()) {
-          throw abortError("監視世代が変更されたため応答を破棄しました",
+          throw abortError("Response discarded: the monitor generation changed",
             isCurrent() ? "request-aborted" : "monitor-generation-changed");
         }
         if ((isRetryableStatus(response?.status) || retryableStatuses.has(Number(response?.status))) && attempt < maxAttempts) {
@@ -89,7 +89,7 @@
         }
       } catch (error) {
         if (signal?.aborted || !isCurrent()) {
-          throw abortError("監視世代が変更されたため再試行を中止しました",
+          throw abortError("Retry cancelled: the monitor generation changed",
             isCurrent() ? "request-aborted" : "monitor-generation-changed");
         }
         const retryable = timedOut || error?.name === "TypeError";
@@ -108,7 +108,7 @@
         await waitForRetry(retryDelayMs, signal, isCurrent);
       }
     }
-    throw new Error("読み取り通信を完了できませんでした");
+    throw new Error("The request could not be completed");
   }
   globalThis.MellojoyPurchaseNetwork = Object.freeze({ linkAbortController, fetchReadWithRetry, isRetryableStatus });
 })();

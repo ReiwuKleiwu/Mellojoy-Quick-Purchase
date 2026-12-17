@@ -1,121 +1,94 @@
-# Codex・ChatGPT 共同作業プロトコル
+# AI collaboration and safety protocol
 
-最終更新: 2026-12-13  
-対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
+Last updated: 2026-12-17
 
-この文書は、CodexとChatGPTが同じリポジトリ状態を根拠に協働するための役割分担・確認手順・引き継ぎ形式を定義する。現在状態の正本は `docs/ai-handoff.md`、追記専用の履歴は `docs/ai-progress-log.md`、正式な優先順位・依存関係の正本は最新mainの `docs/improvement-roadmap.md` とする。PR本文は概要・PR状態・共有記録への案内に限定し、詳細な作業記録を重複させない。
+This document explains the rules in [`AGENTS.md`](../AGENTS.md) in more detail. `AGENTS.md` is the
+short, binding version; if the two ever disagree, `AGENTS.md` and the user's explicit instructions win.
 
-## 1. 役割と責任
+> **History.** Until 2026-12-17 the project used a two-agent process (Codex implemented, ChatGPT
+> audited and chose the next task, with mandatory updates to `docs/ai-handoff.md` and
+> `docs/ai-progress-log.md`). That process has been retired. The two files are kept as a historical
+> record and are no longer required reading or required updates.
 
-### Codex — リポジトリ上の作業担当
-- 指示された範囲の調査、設計、実装、テスト、差分確認を行う。
-- 作業前に本書、`AGENTS.md`、`docs/ai-handoff.md`、`docs/ai-progress-log.md`、関連するロードマップ・仕様・テストを読む。
-- 作業後に、実施内容・変更ファイル・検証結果・未解決事項・次の候補を共有ファイルへ記録する。
-- 次の作業候補は**提案**として記録する。ChatGPTまたはユーザーの確認なしに、提案を確定タスク・優先順位として扱わない。
-- 指示の範囲を超える変更、破壊的操作、優先順位変更が必要になった場合は、実行前に理由と影響を示して確認を求める。
+## 1. Roles
 
-### ChatGPT — 独立レビュー・優先順位判断・次の指示担当
-- Codexの報告だけを根拠にせず、共有ファイル、GitHub上の最新状態、実際の差分、影響を受ける関連ファイル、テスト・CIを確認する。
-- Codexの次タスク案をそのまま採用せず、ロードマップ、依存関係、安全性、未解決リスク、ユーザーの目的に照らして独立に評価する。
-- レビュー後、次に行うタスクとその理由を決め、ユーザーがCodexへ渡せる具体的な指示文を作成する。
-- ChatGPTがリポジトリを直接更新する場合も、専用ブランチ・PRを使用し、同じPR内で共有ファイルを更新する。更新できない場合は、その事実と提案する記録内容を明示する。
+- **User:** decides priorities, approves merges, data deletion, safety-relevant behaviour changes
+  and anything involving real money.
+- **AI agent:** investigates, designs, implements and tests the requested work, reports honestly,
+  and asks before destructive, irreversible or outward-facing actions.
 
-### ユーザー — 最終意思決定者
-- 優先順位の変更、仕様・安全境界の変更、データの削除・上書き、PRのマージなど、承認が必要な判断を行う。
-- CodexとChatGPTの提案が異なる場合は、根拠と選択肢を提示し、ユーザーの判断を優先する。
-- 明示的な許可がない限り、どちらのエージェントもマージや破壊的操作を行わない。
+## 2. Working on the code
 
-## 2. 標準的な作業サイクル
+1. Understand the task; ask only when a decision genuinely belongs to the user.
+2. Read the relevant code, specification and tests before changing anything.
+3. Make the change on the current feature branch. Related tasks may share one large branch.
+4. Run the tests that cover the change (see §5) and add tests for new behaviour.
+5. Report using the categories in §4.
 
-1. **ユーザー → Codex:** ユーザーがタスクを渡す。
-2. **Codex — 着手前:** 共有ファイルと最新GitHub状態を確認し、対象範囲・依存関係・安全上の注意を把握する。不明点や重大な前提差があれば、実装前に確認する。
-3. **Codex — 作業:** 専用ブランチで調査・実装・テストを行う。無関係な変更を混ぜない。
-4. **Codex — 記録:** `docs/ai-handoff.md` の現在状態を更新し、`docs/ai-progress-log.md` に追記する。必要に応じてロードマップは、根拠と変更理由を明記したうえで提案する。ユーザー承認が必要な優先順位変更は勝手に確定しない。
-5. **Codex → ユーザー:** 対象ブランチ、commit SHA、PR URLと状態、変更ファイル、テスト結果、CI各jobの状態、影響範囲、未解決事項、ユーザー判断事項、ロードマップと依存関係に基づく次の候補を報告する。成功・失敗・スキップ・未実行を区別し、Codex自身の自己評価とChatGPTの独立監査を別欄にする。ChatGPTの監査結果はChatGPTが実施するまで未実施と明記する。
-6. **ユーザー → ChatGPT:** ユーザーがレビューを依頼する。
-7. **ChatGPT — 独立監査:** 共有ファイルを読み直し、GitHubの最新状態と差分を取得して、変更ファイルおよび影響を受ける関連ファイル・仕様・テストを確認する。必要な場合はCIログや履歴も確認する。
-8. **ChatGPT — 判断:** 問題点、改善点、残るリスクを整理し、ロードマップに沿って次タスクを選ぶ。Codexの提案を採用・保留・却下する場合は理由を示す。
-9. **ChatGPT → ユーザー:** 次の作業理由と、Codexにそのまま渡せる具体的な指示文を提示する。
-10. **次サイクル:** ユーザーが次の具体的なタスクをCodexへ渡す。Codexは新しい作業として着手前確認から繰り返す。提案や監査指摘だけを承認とみなして実装を始めない。
+Commits, pushes and pull requests happen only when the user asks for them.
 
-ChatGPTの監査指摘を受けた修正では、その指摘と直接関係する最小範囲だけを変更する。追加の問題が見つかった場合は別候補として記録し、今回の修正に混ぜない。作業終了前にhandoff・progress log・PR本文の状態情報が一致するか確認する。
+## 3. Extension safety boundaries
 
-## 3. ChatGPTの監査範囲
+### Product identity and cart
+- Product code, product name, handle and Variant ID must match the shop's public product data
+  (`/products/<handle>.js`, with the product page HTML only as a fallback). Similarity alone never
+  counts as a match. Ambiguity or contradiction stops the purchase for that product.
+- A Variant counts as purchasable only when its own `available` is `true` and the stock check is
+  fresh.
+- After adding to the cart, the cart is read back. Checkout or payment continues only when every
+  product, Variant ID and quantity matches the expected selection.
 
-毎回リポジトリ全体を無差別に読み直すのではなく、変更の影響範囲を基準に監査する。
+### Payment automation
+Automating order placement and payment is allowed as a feature. It must have:
+- its own switch, **off by default**, that the user enables deliberately;
+- a **spending cap** (per order and per day) that is checked before submitting;
+- a **dry-run mode** that runs the full flow up to the final submit without submitting;
+- a **record** of every submitted order (time, products, Variant IDs, quantities, total);
+- no submission when any earlier check (identity, stock, cart verification) failed.
 
-- **必須:** PRのタイトル・本文・状態・base/head SHA、全変更ファイル名、実際のdiff、コミット、CI/checkの最新状態。
-- **必須:** 変更されたコードの呼び出し元・呼び出し先、関連する状態管理・メッセージ/API境界、設定、型・schema、仕様、既存テストなど、挙動や互換性に影響するファイル。
-- **必須:** 既存データ、商品台帳、画像、バックアップ、ログ、生成物など、ユーザーデータ保護に関わる領域への影響有無。
-- **必要に応じて:** 依存するワークフロー、ビルド・配布手順、ブラウザ実機挙動、過去の関連PR・障害記録。
-- **対象外にできる範囲:** 変更との依存・影響関係がなく、今回の判断に寄与しないファイル。ただし対象外とした理由を必要に応じて説明する。
+### The shop's protections
+- Do not bypass CAPTCHAs, the shop's waiting queue, per-customer purchase limits or bot protection
+  (such as Cloudflare challenges). If one of these appears, the bot waits or stops and notifies the
+  user.
+- There is no fixed request-rate rule. Polling rates are chosen by measurement and documented.
+  When the shop answers HTTP 429, the bot backs off and honours `Retry-After`. Continuing to send
+  requests into a 429 risks a block during the release minute, which would also break purchases.
 
-Codexの要約や「テスト成功」という自己申告は監査の代替にならない。差分・テスト結果・CI状態を可能な範囲で独立確認する。
+Measured on 2026-12-17 (read-only): from a real browser with the shop's cookies,
+`/products/<handle>.js` answered 30 requests at up to 2 requests/second with HTTP 200 (~90 ms).
+The same endpoint requested outside a browser (Node.js) was answered with HTTP 429 immediately,
+so Cloudflare blocks non-browser clients rather than limiting a request rate.
 
-## 4. 証拠と状態の表現
+## 4. Reporting and evidence
 
-次の区分を混同しない。
+Keep these categories apart:
 
-- **実施済み:** 作業・変更・コマンド実行などを実際に行った。
-- **検証済み:** テスト、CI、実機確認、または直接のソース確認で根拠が取れている。何で確認したかを併記する。
-- **未検証:** 実行していない、環境がない、独立確認できていない。
-- **失敗:** 実行した結果が失敗した。ログや失敗箇所を示す。
-- **ブロック:** 権限、環境、Runner、依存タスクなどにより進められない。
-- **推測 / 仮説:** 可能性の説明に限る。確認済み事実のように表現しない。
+| Category | Meaning |
+|---|---|
+| Done | The action was actually performed. |
+| Verified | Supported by a test, CI run, browser check or direct source inspection — say which. |
+| Not verified | Not run, no environment, or not independently confirmed. |
+| Failed | Ran and failed — include the error or failing assertion. |
+| Blocked | Could not proceed (permissions, environment, dependency). |
+| Hypothesis | A possible explanation only; never presented as fact. |
 
-報告には、取得できる範囲で以下を含める。
-- ブランチ名、commit SHA、PR番号とURL、base/head SHA
-- 変更ファイルと変更しなかった重要領域
-- 実行したテストコマンド、Node等のランタイム正確なバージョン、PASS/FAIL
-- GitHub Actionsのrun/job、成功・失敗・スキップ・未実行の区別
-- 実機確認の有無と対象環境
-- 未解決事項、リスク、次の候補とその根拠
+Include where available: branch, commit SHA, PR link, test commands, exact runtime versions
+(Node.js, Playwright, browser), CI run/job results. A skipped job is not a pass. A test that was not
+run is not a pass. If logs are unavailable, record the cause as unknown.
 
-スキップされたジョブは成功ではない。未実行のテストは成功ではない。ログが取得できない場合、原因を推測で確定せず「原因未確定」と記録する。
+## 5. Tests
 
-## 5. タスク選定とロードマップ管理
+- Purchase-flow tests use mocks and fixtures. They never send requests to the real shop's cart,
+  checkout, order or payment endpoints and never place a real order.
+- Browser tests run with Playwright's Chromium (`channel: "chromium"` supports MV3 extensions in
+  headless mode). Pages opened by the extension itself (`chrome.tabs.create`) are not intercepted
+  by Playwright routes, so tests should reload existing pages instead of relying on new tabs.
+- Read-only requests to the real shop are acceptable when the user asks for a measurement; keep
+  them few and stop at the first error.
 
-- 次タスクは、`docs/improvement-roadmap.md` の優先度、依存関係、ユーザーが明示した目的、安全性、未解決リスクを合わせて判断する。
-- Codexの「次の候補」は入力情報の一つであり、自動的な承認・着手許可ではない。
-- 優先順位を変更する場合は、旧順位、新順位、変更理由、影響する依存関係を示し、ユーザー承認が必要な変更は承認前に確定しない。
-- 先行タスクが未完了・未検証なら、その状態を明示し、後続タスクに進める条件を示す。
-- ChatGPTは次のCodex指示を、対象範囲、調査先、期待する成果物、テスト条件、安全境界、共有ファイル更新まで具体化する。
+## 6. Data protection
 
-## 6. ブランチ・PR・共有ファイル運用
-
-- すべての変更は適切な最新baseから作成した専用ブランチで行い、PRでレビューする。
-- 原則ドラフトPRとし、ユーザーの明示承認なしにマージしない。
-- 共有ファイルはPRに含め、CodexとChatGPTが同じ確定版を参照できるようにする。
-- このプロトコルを含むPRが未マージの場合、`main` にはまだ反映されていない。作業者はPRのheadブランチまたは合意された共有ブランチを明示的に参照し、未マージ文書をmainに存在するものとして扱わない。
-- 同じファイルを複数の作業者が更新する場合は、最新内容とblob SHAを再取得してから更新し、競合・上書きを避ける。
-- `docs/ai-progress-log.md` は追記専用。過去の記録を改変せず、新しい事実・訂正は新しいエントリーで説明する。
-
-## 7. 安全・データ保護の優先条件
-
-- 商品コード・商品名・Variant ID等に不一致や曖昧さがあれば停止する。類似度だけで一致扱いにしない。
-- 自動購入はCheckoutページへの遷移まで。注文確定・決済・実購入は自動化しない。
-- 購入フローのテストはモック・fixtureを使用し、実店舗のカート追加、Checkout、注文、決済エンドポイントへ送信しない。
-- 商品台帳、画像、ローカルデータ、`review-upload` 等の追跡バックアップを、明示的な許可なく削除・上書き・再生成しない。
-- force push、履歴書き換え、広範囲な置換、秘密情報の公開、権限・安全チェックの回避を行わない。
-- 変更前に現状を調べ、最小差分で行う。調査だけで目的を達成できる場合、不要な本番コード変更をしない。
-
-## 8. Codexからの作業完了報告フォーマット
-
-1. **状態:** 実施済み / 検証済み / 未検証 / 失敗 / ブロック
-2. **変更:** ファイルパス、変更概要、commit SHA、PRリンク・状態
-3. **非変更:** 触れていない重要領域（コード、購入ロジック、Storage、商品台帳、画像、ログ等）
-4. **テスト:** コマンド、ランタイムバージョン、結果、未実施項目
-5. **CI:** workflow run/job単位の結果。スキップ・未実行・Runner待ちを区別
-6. **監査・リスク:** 影響範囲、未解決事項、未確認事項
-7. **次の候補:** 提案として列挙し、優先順位の確定を求めない
-
-## 9. ChatGPTからユーザーへのレビュー・次タスク提示
-
-1. 共有ファイルと最新GitHub状態の確認結果
-2. PR差分と関連ファイルの監査結果
-3. 問題点・改善点・安全性・未検証事項
-4. ロードマップ上の位置づけと、次タスクを選ぶ理由
-5. Codexへ渡す具体的な指示文
-6. ユーザー承認・実機操作など、ユーザー自身が行う必要のある事項
-
-この手順により、Codexは作業と証拠の記録に集中し、ChatGPTは独立した監査と次タスクの選定を担い、最終判断はユーザーが行う。
+- Preserve the catalog (`extension/catalog.json`, `products/`), product images, local user data,
+  backups and `review-upload/` artifacts unless the task explicitly allows changing them.
+- Never commit secrets: Discord webhook URLs, cookies, exported backups with personal data.
+- No force-push, history rewrite, merge or branch deletion without explicit approval.

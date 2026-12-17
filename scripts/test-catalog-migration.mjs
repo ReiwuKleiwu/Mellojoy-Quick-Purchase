@@ -76,7 +76,7 @@ assert.equal(result.variantMappings["A089-2"], undefined, "旧A089-2の学習済
 assert.equal(result.variantMappings["Z089-2"].variantId, 50740929528048, "既存Z089の学習済み情報は保持すること");
 
 const uncertain = migrateLegacyZ089({
-  candidates: [{ code: "A089-1", name: "チョコレコード", texture: "不明" }],
+  candidates: [{ code: "A089-1", name: "チョコレコード", texture: "unknown" }],
   prioritySlots: [{ groupCode: "A089", variantCode: "A089-1" }]
 }, catalog);
 assert.equal(uncertain.candidates.some(item => item.code.startsWith("A089")), false,

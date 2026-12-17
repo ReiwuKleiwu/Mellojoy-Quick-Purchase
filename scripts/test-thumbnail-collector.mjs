@@ -9,7 +9,7 @@ vm.runInNewContext(source, context);
 const collector = context.MellojoyOfficialThumbnailCollector;
 
 function createHarness({ now, enabled = false, dailyConfirmedDate = null, candidates = [], imageLibrary = [], seed = [] }) {
-  const button = { disabled: false, textContent: "公式画像を再取得" };
+  const button = { disabled: false, textContent: "Fetch images again" };
   const status = { textContent: "" };
   const calls = [];
   const stored = { enabled, dailyConfirmedDate, candidates, imageLibrary };
@@ -86,7 +86,7 @@ const monitoring = createHarness({
 });
 await monitoring.run();
 assert.equal(monitoring.calls.length, 0, "監視確定中は公式画像通信を実行しない");
-assert.match(monitoring.status.textContent, /監視中は通信負荷を抑えるため/);
+assert.match(monitoring.status.textContent, /paused while today's run is armed/);
 assert.equal(monitoring.button.disabled, false);
 
 const candidate = { code: "Z999-1", name: "E2E Thumbnail", productUrl: "https://www.mellojoyjapan.com/products/test-product" };

@@ -16,7 +16,7 @@
     } catch { return ""; }
   };
   function sanitizeSnapshotRecord(input) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("商品JSONスナップショットの形式が不正です");
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid product data snapshot");
     const handle = clean(input.handle, 512), sourceUrl = officialUrl(input.sourceUrl), title = clean(input.title, 240), productId = integer(input.productId);
     let source, sourceHandle = "";
     try {
@@ -25,7 +25,7 @@
       sourceHandle = match ? decodeURIComponent(match[1]) : "";
     } catch {}
     if (!handle || !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(handle) || !sourceUrl ||
-        source?.origin !== "https://www.mellojoyjapan.com" || sourceHandle !== handle || !title || !productId) throw new Error("商品JSONの識別情報が不足しています");
+        source?.origin !== "https://www.mellojoyjapan.com" || sourceHandle !== handle || !title || !productId) throw new Error("The product data lacks identifying fields");
     const variants = (Array.isArray(input.variants) ? input.variants : []).slice(0, 50).map(v => ({
       id: integer(v?.id), title: clean(v?.title, 120),
       options: (Array.isArray(v?.options) ? v.options : []).slice(0, 6).map(x => clean(x, 80)),
@@ -40,13 +40,13 @@
       variants, images, featuredImage, options, createdAt: clean(input.createdAt, 48), publishedAt: clean(input.publishedAt, 48),
       sourceUrl, fetchedAt: integer(input.fetchedAt) || Date.now() };
     record.fingerprint = JSON.stringify({ productId, handle, title, price: record.price, available: record.available, variants, images, featuredImage, options });
-    if (new TextEncoder().encode(JSON.stringify(record)).byteLength > MAX_SNAPSHOT_BYTES) throw new Error("商品JSONスナップショットが保存上限を超えています");
+    if (new TextEncoder().encode(JSON.stringify(record)).byteLength > MAX_SNAPSHOT_BYTES) throw new Error("The product data snapshot exceeds the storage limit");
     return record;
   }
   function buildSnapshot(product, meta = {}) {
-    if (!product || typeof product !== "object" || Array.isArray(product)) throw new Error("Product JSONが不正です");
+    if (!product || typeof product !== "object" || Array.isArray(product)) throw new Error("Invalid product data");
     const handle = clean(meta.handle, 512);
-    if (!handle || String(product.handle || "") !== handle) throw new Error("Product JSONのハンドルが検知URLと一致しません");
+    if (!handle || String(product.handle || "") !== handle) throw new Error("The product data handle does not match the detected URL");
     return sanitizeSnapshotRecord({ productId: product.id, handle, title: product.title, price: product.price, available: product.available,
       variants: product.variants, images: product.images, featuredImage: product.featured_image, options: product.options,
       createdAt: product.created_at, publishedAt: product.published_at, sourceUrl: meta.sourceUrl, fetchedAt: meta.fetchedAt });

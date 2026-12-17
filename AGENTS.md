@@ -1,52 +1,57 @@
-# AI collaboration rules
+# Working rules for AI agents
 
-This repository uses shared handoff files so Codex and ChatGPT work from the same verified project state.
+These rules apply to any AI agent (Claude Code, Codex, ChatGPT, …) working in this repository.
+The user is the final decision maker; their explicit instructions take precedence over this file.
+Details and rationale: [`docs/ai-collaboration-protocol.md`](docs/ai-collaboration-protocol.md).
 
-## Required reading before work
-1. Read `docs/ai-collaboration-protocol.md` for the role split, review cycle, audit scope, and task-selection rules.
-2. Read `docs/ai-handoff.md` for the current state and next-task proposals. Only start a task explicitly assigned by the user after ChatGPT's independent review.
-3. Read the latest entries in `docs/ai-progress-log.md` for recent decisions and evidence.
-4. Read the relevant sections of `docs/improvement-roadmap.md`, specifications, and tests before changing implementation.
-5. Check the live GitHub state (main SHA, open PRs, checks) when the task depends on it. Handoff notes are not a substitute for checking current CI or source.
+## Language
+- Everything in the project is written in English: code comments, UI text, notifications
+  (Discord, browser), logs, documentation and test expectations.
+- Legacy Japanese text is translated when it is touched. Shop data (product names, page text
+  matched by detection rules such as `売り切れ`) stays as the shop publishes it.
 
-## Required updates after work
-Update `docs/ai-handoff.md` whenever the current task, blockers, verified state, or next step changes.
-Append one consolidated dated entry to `docs/ai-progress-log.md` when a task is completed or handed back. Group the task's investigations, tests, and PR actions in that entry; preserve all earlier entries.
-Follow the ownership, evidence, and task-selection rules in `docs/ai-collaboration-protocol.md`.
+## Before changing code
+- Read the relevant code, specification (`docs/specification.md`) and tests first.
+- Inspect a file's current content before modifying it and preserve unrelated changes,
+  including uncommitted work in progress.
+- Keep changes focused on the task. Larger refactors are fine when the user asks for them.
 
-Every report must distinguish:
-- **実施済み**: action actually completed.
-- **検証済み**: result supported by a test, CI run, or direct source inspection.
-- **未検証**: not tested or not independently confirmed.
-- **失敗 / ブロック**: failed, blocked, or unavailable.
-- **推測**: hypothesis only; never present as fact.
+## Branches, commits and pull requests
+- Work on the current feature branch. Several related tasks may share one large branch.
+- Never write directly to `main`.
+- Commit, push or open a pull request only when the user asks.
+- Never merge, force-push, rewrite history or delete branches without explicit approval.
 
-Record exact commit SHA, PR number/link, test command, runtime version, and CI run/job when available. A skipped job is not a pass. A test not executed is not a pass. If logs are unavailable, record the cause as unknown.
+## Extension behaviour: hard rules
+- **Strict identity matching.** Product code, name, handle and Variant ID must match the
+  shop's public product data. Never relax strict matching; stop on ambiguity or mismatch.
+- **Verified cart only.** Continue to checkout or payment only after the cart has been read
+  back and every product, Variant ID and quantity matches the expected selection.
+- **Payment automation is opt-in.** Automated order placement / payment may be implemented,
+  but only behind its own switch that is off by default, with a spending cap, a dry-run mode,
+  and a clear record of what was submitted.
+- **Respect the shop's protections.** Do not bypass CAPTCHAs, the waiting queue, per-customer
+  purchase limits or bot protection (e.g. Cloudflare challenges).
+- **Back off on rate limiting.** There is no fixed request-rate rule; choose polling rates by
+  measurement. When the shop answers HTTP 429, back off and honour `Retry-After`.
 
-## Safety and repository workflow
-- Work on a dedicated branch based on the latest appropriate base; do not write directly to `main`.
-- Open a PR for review. Keep it draft unless the user explicitly asks otherwise.
-- Never merge, force-push, rewrite history, or delete/overwrite user data without explicit approval.
-- Preserve catalog entries, product images, local data, and tracked review-upload artifacts unless the task explicitly authorizes a change.
-- Never relax strict product/Variant ID matching or continue after ambiguity/mismatch.
-- Purchase automation may proceed only as far as checkout-page navigation. Do not finalize orders, submit payment, or perform real purchases.
-- Use mocks/fixtures for purchase-flow tests. Do not send requests to the real shop cart, checkout, order, or payment endpoints during tests.
-- Keep changes small and scoped. Do not combine unrelated refactors.
-- Before modifying an existing file, inspect its current content and preserve unrelated changes.
+## Data protection
+- Preserve the catalog (`extension/catalog.json`, `products/`), product images, local user
+  data and `review-upload/` artifacts unless the task explicitly allows changing them.
+- Never commit secrets (Discord webhook URLs, cookies, backups with personal data).
 
-## Handoff ownership
-- Codex: update the handoff and append a progress entry before declaring a task complete or handing work back. Record next-task ideas as proposals, not approved work.
-- ChatGPT: independently inspect shared records, current GitHub state, changed files, and impacted related files before reviewing or selecting the next task. Do not adopt Codex's proposed next task without evaluating roadmap priority, dependencies, risks, and user goals.
-- ChatGPT: when repository write access is used, update the shared files in the same PR. If unable to update them, explicitly say so and provide the exact proposed update.
-- User decisions and approval gates take precedence over either agent's suggestions.
+## Tests
+- Purchase-flow tests use mocks and fixtures only. Tests must never send requests to the real
+  shop's cart, checkout, order or payment endpoints, and must never place a real order.
+- Read-only requests to the real shop (e.g. measuring a public endpoint) are acceptable when the
+  user asks for them; keep them few and stop at the first error.
 
-## Completion checklist
-Before handing back work, state:
-1. Work summary and impact scope, including important areas not changed.
-2. Branch, commit SHA, PR link, and current Draft/Open/Merged state.
-3. Changed files.
-4. Tests actually run, exact runtime version, and results; list unrun tests separately.
-5. CI status by job with run/job references; distinguish success, failure, skipped, and not run.
-6. Unresolved issues, unknowns, and user decisions needed.
-7. Next work candidates as proposals tied to roadmap priority and dependencies.
-8. Codex self-assessment separately from ChatGPT's independent audit (which remains pending until ChatGPT performs it).
+## Reporting
+State clearly, for every piece of work:
+- what was done, and which files changed;
+- what was verified, and how (test command, runtime version, CI run, browser check);
+- what was not tested or could not be verified;
+- what failed, with the error;
+- what is only a hypothesis.
+
+A skipped job is not a pass. A test that was not run is not a pass.

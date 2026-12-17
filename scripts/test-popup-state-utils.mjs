@@ -28,8 +28,8 @@ for (const status of ["idle", "opening-product", "adding-to-cart", "cart-added",
   "checkout-opening", "checkout-arrived", "queue-waiting", "unknown-future-state"]) {
   assert.equal(canResetPurchase(status), false, status + "ではセッション解除を禁止する");
 }
-assert.equal(sessionLabel({ status: "adding-to-cart", mode: "batch" }), "複数商品を一括投入・確認中");
-assert.equal(sessionLabel({ status: "checkout-ready" }), "Checkout画面で確認待ち");
+assert.equal(sessionLabel({ status: "adding-to-cart", mode: "batch" }), "Adding multiple products to cart / verifying");
+assert.equal(sessionLabel({ status: "checkout-ready" }), "Waiting for confirmation on Checkout");
 assert.equal(sessionLabel({ status: "future-status" }), "future-status");
 
 const searchText = productGroupSearchText({code:"A001",customName:"カスタム名",name:"公式商品名",
@@ -67,9 +67,9 @@ const slots=normalizePrioritySlots(["A001-2",{groupCode:"Z001",variantCode:"Z001
 assert.deepEqual(JSON.parse(JSON.stringify(slots)),[
  {groupCode:"A001",variantCode:"A001-2"},{groupCode:"Z001",variantCode:"Z001"},{groupCode:"",variantCode:""}
 ]);
-assert.equal(purchaseProgressState({candidateResults:[{code:"A001-1",status:"verified"}]},"a001-1",null).label,"在庫確認済み");
+assert.equal(purchaseProgressState({candidateResults:[{code:"A001-1",status:"verified"}]},"a001-1",null).label,"Stock confirmed");
 assert.equal(purchaseProgressState({candidateResults:[{code:"A001-1",status:"stopped",reason:"Variant不一致"}]},"A001-1",null).detail,"Variant不一致");
-assert.equal(purchaseProgressState({status:"checkout-opening",batchCandidates:[{code:"A001-1"}]},"A001-1",null).label,"Checkoutへ移動中");
-assert.equal(purchaseProgressState({},"A001-1",{candidates:[{code:"A001-1"}]}).label,"検知済み（テスト）");
-assert.equal(purchaseProgressState({},"A001-1",null).label,"未検出");
+assert.equal(purchaseProgressState({status:"checkout-opening",batchCandidates:[{code:"A001-1"}]},"A001-1",null).label,"Moving to Checkout");
+assert.equal(purchaseProgressState({},"A001-1",{candidates:[{code:"A001-1"}]}).label,"Detected (test)");
+assert.equal(purchaseProgressState({},"A001-1",null).label,"Not detected");
 process.stdout.write("Popup state utility tests passed.\n");

@@ -6,7 +6,7 @@ const traceSource = fs.readFileSync("extension/checkout-navigation-trace-utils.j
 const backupSource = fs.readFileSync("extension/backup-utils.js", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8").replace(/\r\n/g, "\n");
 const progress = fs.readFileSync("extension/checkout-progress.js", "utf8");
-const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const popupHtml = (fs.readFileSync("extension/popup.html", "utf8") + fs.readFileSync("extension/control.html", "utf8"));
 
 const route = "https://www.mellojoyjapan.com/checkouts/cn/secret-checkout-id?key=secret-query#secret-fragment";
 const legacyEntry = {

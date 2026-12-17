@@ -16,17 +16,17 @@ const available = view.buildDiscoveryCardViewModel({
 }, [], utils);
 assert.deepEqual(JSON.parse(JSON.stringify(available)), {
   linkText: "Z100 · 桜スフレ",
-  detailText: "在庫あり表示を検知 ／ 一致キーワード：新作・桜 ／ 登録前の照合候補",
-  evidenceText: "商品コード取得済み ／ 日本公式商品URL確認済み",
+  detailText: "In-stock display detected / matched keywords: 新作, 桜 / match candidates before registration",
+  evidenceText: "Product code obtained / Japanese official product URL verified",
   evidenceRisk: "new"
 });
 
 const soldOut = view.buildDiscoveryCardViewModel({
   name: "商品名未確定", state: "sold-out", url: "https://example.invalid/products/item"
 }, [], utils);
-assert.equal(soldOut.linkText, "SKU未確認 · 商品名未確定");
-assert.equal(soldOut.detailText, "売り切れ表示を検知 ／ 登録前の照合候補");
-assert.equal(soldOut.evidenceText, "商品コード未確認 ／ 公式商品URL未確認");
+assert.equal(soldOut.linkText, "SKU unverified · 商品名未確定");
+assert.equal(soldOut.detailText, "Sold-out display detected / match candidates before registration");
+assert.equal(soldOut.evidenceText, "Product code unverified / official product URL unverified");
 assert.equal(soldOut.evidenceRisk, "new");
 
 const candidates = [
@@ -38,13 +38,13 @@ const nameMatch = view.buildDiscoveryCardViewModel({
 }, candidates, utils);
 assert.equal(nameMatch.evidenceRisk, "possible-duplicate");
 assert.equal(nameMatch.evidenceText,
-  "名称一致の既存商品あり（A001 · ミニランド もちもちもち）。公式URLが異なるため、同一商品か確認してください。");
+  "Existing product with matching name (A001 · ミニランド もちもちもち). The official URL differs, so check whether it is the same product.");
 
 const codeConflict = view.buildDiscoveryCardViewModel({
   code: "Z002", name: "別商品", url: "https://www.mellojoyjapan.com/products/other"
 }, candidates, utils);
 assert.equal(codeConflict.evidenceRisk, "code-conflict");
 assert.equal(codeConflict.evidenceText,
-  "要確認：同じ商品コードが別URLで登録済み（Z002 · バタークリーム）。コードを確認するまで新規登録できません。");
+  "Needs review: the same product code is registered under a different URL (Z002 · バタークリーム). New registration is not possible until the code is checked.");
 
 console.log("Popup discovery view model tests passed.");

@@ -17,7 +17,7 @@ assert.ok(popupScript.includes("series: state.productSeries || []") &&
   popupDiscoveryUtils.includes("function buildSeriesEntries(candidates, productSeries = [])"), "復元後の商品登録UIは保存状態のproductSeriesを専用utilityへ渡すこと");
 const original = {
   enabled: true, dailyConfirmedDate: "2026-12-04", monitorOwnerTabId: 12,
-  purchaseSession: { status: "adding-to-cart" }, status: "監視中",
+  purchaseSession: { status: "adding-to-cart" }, status: "Monitoring",
   candidates: [{ code: "A035", name: "ミニランド", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }],
   discoveredProducts: [{ id: "d1", code: "Z099", url: "https://shop.example/products/z099" }],
   productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "old", fetchedAt: 1 }] }],
@@ -41,9 +41,9 @@ assert.equal(envelope.data.purchaseSession.status, "idle", "購入セッショ�
 assert.equal(envelope.data.candidates[0].imageUrl, original.candidates[0].imageUrl, "画像URLを保持する");
 assert.equal(envelope.data.imageLibrary.length, 0, "割り当て済み画像をバックアップの未割り当てライブラリから除外する");
 assert.equal(api.validateBackupEnvelope(JSON.parse(JSON.stringify(envelope))).candidates.length, 1);
-assert.throws(() => api.validateBackupEnvelope({}), /バックアップではありません/);
-assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /未対応/);
-assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /不正/);
+assert.throws(() => api.validateBackupEnvelope({}), /not a Quick Purchase backup/);
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, schemaVersion: 99 }), /Unsupported/);
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: [] }), /invalid/i);
 const current = { candidates: [{ code: "A035", name: "ローカル編集名", imageUrl: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { code: "A040", name: "現在PCだけの商品" }], imageLibrary: [{ id: "local-image", url: "https://cdn.shopify.com/s/files/1/0000/local.webp" }, { id: "unassigned-image", url: "https://cdn.shopify.com/s/files/1/0000/unassigned.webp" }], productJsonSnapshots: [{ handle: "mellojoy-z099", title: "Z099", productId: 99, versions: [{ fingerprint: "new", fetchedAt: 2 }] }], productPageHtmlSnapshots: [{ handle: "mellojoy-z099", title: "Z099", fetchedAt: 2, sourceType: "product-page-html" }], communicationLogs: [] };
 current.discordWebhookUrl = webhookSecret;
 current.discordNotificationPreferences = { errors: false };
@@ -83,5 +83,5 @@ assert.equal(proposal.catalog.find(x => x.code === "A035").name, "ミニラン�
 assert.equal(proposal.catalog.find(x => x.code === "Z099").parentCode, "Z090", "明示的な親コードだけ保持する");
 assert.deepEqual(Array.from(proposal.addedCodes), ["Z099"]);
 assert.ok(proposal.markdown.includes("| Z099 | 新商品 |"));
-assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: { huge: "x".repeat(8 * 1024 * 1024) } }), /大きすぎます/);
+assert.throws(() => api.validateBackupEnvelope({ ...envelope, data: { huge: "x".repeat(8 * 1024 * 1024) } }), /too large/);
 console.log("Backup and catalog export tests passed: 23 assertions.");

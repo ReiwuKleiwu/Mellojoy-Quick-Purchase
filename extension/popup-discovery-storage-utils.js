@@ -12,7 +12,7 @@
     return enqueueMutation(async () => {
       const { storage, item } = args || {};
       if (!storage || typeof storage.get !== "function" || typeof storage.set !== "function") {
-        throw new TypeError("発見候補の更新にはChrome Storage adapterが必要です");
+        throw new TypeError("Updating discoveries needs a Chrome storage adapter");
       }
       const key = discoveryKey(item);
       const latest = await storage.get(["discoveredProducts", "deletedDiscoveries"]);
@@ -28,7 +28,7 @@
     return enqueueMutation(async () => {
       const { storage, item, resolution, now = Date.now } = args || {};
       if (!storage || typeof storage.get !== "function" || typeof storage.set !== "function") {
-        throw new TypeError("発見候補の更新にはChrome Storage adapterが必要です");
+        throw new TypeError("Updating discoveries needs a Chrome storage adapter");
       }
       const latest = await storage.get("discoveredProducts");
       const discoveries = Array.isArray(latest.discoveredProducts) ? latest.discoveredProducts : [];

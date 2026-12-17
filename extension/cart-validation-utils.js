@@ -1,13 +1,13 @@
 (() => {
 function validateCartSnapshot(cart, candidates) {
-  if (!cart || !Array.isArray(cart.items)) return { ok: false, reason: "カート情報を取得できませんでした" };
+  if (!cart || !Array.isArray(cart.items)) return { ok: false, reason: "Could not read the cart" };
   const expected = (Array.isArray(candidates) ? candidates : [candidates]).filter(Boolean);
-  if (!expected.length) return { ok: false, reason: "検証対象の商品がありません" };
+  if (!expected.length) return { ok: false, reason: "Nothing to verify" };
   if (new Set(expected.map(item => String(item.code || "").trim().toUpperCase())).size !== expected.length) {
-    return { ok: false, reason: "検証対象の商品コードが重複しています" };
+    return { ok: false, reason: "Duplicate product codes to verify" };
   }
   if (Number(cart.item_count) !== expected.length || cart.items.length !== expected.length) {
-    return { ok: false, reason: "カート内の商品数が希望商品数と一致しません" };
+    return { ok: false, reason: "The number of cart items does not match the priority products" };
   }
   const normalize = value => String(value || "").normalize("NFKC")
     .replace(/^mellojoy\s*[-–—:：]\s*/i, "")
@@ -19,7 +19,7 @@ function validateCartSnapshot(cart, candidates) {
   for (const candidate of expected) {
     const id = Number(candidate.variantId);
     if (!Number.isSafeInteger(id) || id <= 0 || expectedByVariantId.has(id)) {
-      return { ok: false, reason: "検証対象のvariant IDが不足または重複しています" };
+      return { ok: false, reason: "Variant IDs to verify are missing or duplicated" };
     }
     expectedByVariantId.set(id, candidate);
   }
@@ -30,21 +30,21 @@ function validateCartSnapshot(cart, candidates) {
     const actualVariantId = Number(item?.variant_id) || null;
     const candidate = actualVariantId ? expectedByVariantId.get(actualVariantId) : null;
     if (!candidate) {
-      return { ok: false, reason: "カート内に希望variant IDと一致しない商品があります" };
+      return { ok: false, reason: "The cart contains a product with an unexpected Variant ID" };
     }
     const code = String(candidate.code || "").trim().toUpperCase();
-    if (seen.has(code)) return { ok: false, reason: "カート内に同一商品コードの商品行が重複しています" };
+    if (seen.has(code)) return { ok: false, reason: "The cart has duplicate lines for the same product code" };
     seen.add(code);
     const quantity = Number(item.quantity);
-    if (quantity !== 1) return { ok: false, reason: "カート内の数量が希望数量（各1個）と一致しません" };
+    if (quantity !== 1) return { ok: false, reason: "Cart quantities do not match (1 of each expected)" };
     const expectedNames = [candidate.name, candidate.parentName, candidate.officialTitle,
       ...(Array.isArray(candidate.productTitleAliases) ? candidate.productTitleAliases : [])]
       .map(normalize).filter(value => value.length >= 4);
     const actualName = normalize(item.product_title || item.title);
     if (!actualName || !expectedNames.some(expectedName => actualName.includes(expectedName))) {
-      return { ok: false, reason: "ショップ名・商品コード・注意書きを除いたカート商品名が希望商品と一致しません" };
+      return { ok: false, reason: "A cart product name does not match the priority product" };
     }
-    // SKU・variant title/optionsは取得状況を記録するが、購入可否の必須条件にはしない。
+    // SKU, variant title and options are recorded but are not required for a purchase.
     verified.push({
       code, sku: actualSku, skuMatched: actualSku === code, variantId: actualVariantId, quantity,
       title: String(item.product_title || item.title || ""),
@@ -53,7 +53,7 @@ function validateCartSnapshot(cart, candidates) {
     });
   }
   const missing = expected.filter(candidate => !seen.has(String(candidate.code || "").trim().toUpperCase()));
-  if (missing.length) return { ok: false, reason: "希望商品の一部がカートに追加されていません: " + missing.map(item => item.code).join(", ") };
+  if (missing.length) return { ok: false, reason: "Some priority products are missing from the cart: " + missing.map(item => item.code).join(", ") };
   return {
     ok: true, sku: verified.map(item => item.sku).filter(Boolean).join(", "),
     quantity: verified.reduce((sum, item) => sum + item.quantity, 0), items: verified

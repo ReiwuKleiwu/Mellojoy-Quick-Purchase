@@ -3,7 +3,7 @@
 
   const DEFAULT_ORIGIN = "https://www.mellojoyjapan.com";
 
-  // URL解析だけを担当する純粋utility。通信・DOM・購入状態には触れない。
+  // Pure URL parsing utility; no network, DOM or purchase state.
   function parseOfficialProductHandle(rawUrl, expectedOrigin = DEFAULT_ORIGIN) {
     let url;
     try { url = new URL(String(rawUrl || "")); } catch { return null; }

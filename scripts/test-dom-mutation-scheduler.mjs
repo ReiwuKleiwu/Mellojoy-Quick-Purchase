@@ -109,9 +109,9 @@ throwingScheduler.schedule();
 assert.throws(() => frames.shift()(), /expected test error/, "スキャン例外を呼び出し元へ伝播する");
 assert.equal(throwingScheduler.isQueued(), false, "例外発生時も予約状態を解除する");
 
-assert.throws(() => observerApi.observe({ target, onRelevantMutations: null }), /必要です/,
+assert.throws(() => observerApi.observe({ target, onRelevantMutations: null }), /needs|required/,
   "Observerの必須引数不足を拒否する");
-assert.throws(() => schedulerApi.createFrameScheduler({ onFrame: null }), /必要です/,
+assert.throws(() => schedulerApi.createFrameScheduler({ onFrame: null }), /needs|required/,
   "Schedulerの必須引数不足を拒否する");
 
 console.log("DOM MutationObserver・スキャン予約テスト: PASS");

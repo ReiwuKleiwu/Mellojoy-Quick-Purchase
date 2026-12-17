@@ -50,7 +50,7 @@ ui.renderProductSeries({
 });
 assert.equal(document.host.children.length, 2);
 const populated = document.host.children[0];
-assert.equal(populated.children[0].textContent, "A001 · Series A（派生商品 2件）");
+assert.equal(populated.children[0].textContent, "A001 · Series A (child products: 2)");
 assert.equal(populated.children[2].disabled, true, "親シリーズに派生商品がある場合は削除不可");
 await populated.children[1].click();
 assert.deepEqual(calls, [["rename", "A001", "Renamed"]]);

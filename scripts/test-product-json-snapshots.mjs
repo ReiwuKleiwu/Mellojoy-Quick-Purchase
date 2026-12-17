@@ -138,8 +138,8 @@ assert.equal(missingImageAudit.productJsonRawImagesFieldType, "undefined");
 assert.equal(missingImageAudit.productJsonRawImagesCount, null);
 assert.equal(missingImageAudit.productJsonRawFeaturedImageType, "undefined");
 assert.equal(missingImageAudit.productJsonNormalizedImagesCount, 0);
-assert.throws(() => api.buildSnapshot(product, { handle: "wrong-handle", sourceUrl: "https://www.mellojoyjapan.com/products/wrong-handle" }), /ハンドルが検知URLと一致/);
-assert.throws(() => api.buildSnapshot(product, { handle: product.handle, sourceUrl: "https://evil.example/products/x" }), /識別情報が不足/);
+assert.throws(() => api.buildSnapshot(product, { handle: "wrong-handle", sourceUrl: "https://www.mellojoyjapan.com/products/wrong-handle" }), /handle does not match the detected URL/);
+assert.throws(() => api.buildSnapshot(product, { handle: product.handle, sourceUrl: "https://evil.example/products/x" }), /lacks identifying fields/);
 const firstMerge = api.mergeSnapshotRecords([], first);
 assert.equal(firstMerge.productCount, 1);
 assert.equal(firstMerge.versionCount, 1);
@@ -161,7 +161,7 @@ const oversizedVariants = Array.from({ length: 50 }, (_, index) => ({
   id: index + 1, title: "variant".repeat(15), options: Array.from({ length: 6 }, () => "option".repeat(11)),
   sku: "S".repeat(64), available: true, price: 299900
 }));
-assert.throws(() => api.sanitizeSnapshotRecord({ ...first, variants: oversizedVariants }), /保存上限/);
+assert.throws(() => api.sanitizeSnapshotRecord({ ...first, variants: oversizedVariants }), /storage limit/);
 
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const backgroundSource = fs.readFileSync("extension/background.js", "utf8");

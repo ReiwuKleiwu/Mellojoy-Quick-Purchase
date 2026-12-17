@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const popupHtml = fs.readFileSync("extension/popup.html", "utf8");
+const popupHtml = (fs.readFileSync("extension/popup.html", "utf8") + fs.readFileSync("extension/control.html", "utf8"));
 const popup = fs.readFileSync("extension/popup.js", "utf8");
 const background = fs.readFileSync("extension/background.js", "utf8");
 const contentScript = fs.readFileSync("extension/content.js", "utf8");
@@ -11,7 +11,7 @@ const batchCommunicationTest = fs.readFileSync("scripts/test-batch-communication
 assert.match(popupHtml, /id="cancelPurchase"/, "Popupにバッチ購入キャンセル操作を置く");
 assert.match(popup, /\$\("#cancelPurchase"\)\.addEventListener\("click"/, "手動キャンセル操作をclick handlerへ接続する");
 assert.match(popup, /type:\s*"CANCEL_PURCHASE"/, "PopupからBackgroundへキャンセル要求を送る");
-assert.match(popup, /実行中のバッチ購入をキャンセル/, "キャンセル前にユーザーへ確認する");
+assert.match(popup, /Cancel the running batch purchase/, "キャンセル前にユーザーへ確認する");
 assert.match(background, /message\?\.type\s*===\s*"CANCEL_PURCHASE"/, "Backgroundでキャンセル要求を処理する");
 assert.match(background, /purchaseSessionStore\.update\(\(\) => cancelled/, "キャンセルした購入セッションをStorageへ保存する");
 assert.match(contentScript, /message\?\.type\s*===\s*"CANCEL_PURCHASE"/, "BackgroundからのキャンセルmessageをContent Scriptで処理する");
@@ -89,7 +89,7 @@ assert.equal(contentMessage.type, "CANCEL_PURCHASE");
 assert.equal(contentMessage.sessionId, activeSession.sessionId);
 assert.equal(contentMessage.sessionStartedAt, activeSession.startedAt);
 assert.equal(session.status, "stopped", "購入セッションを終了状態に保存する");
-assert.match(session.reason, /手動キャンセル/, "停止理由は手動キャンセルと明示する");
+assert.match(session.reason, /Manual cancel/, "停止理由は手動キャンセルと明示する");
 assert.ok(session.candidateResults.every(item => item.status === "stopped" && item.stage === "manual-cancel"),
   "実行中の商品ごとに手動キャンセル停止状態を保存する");
 

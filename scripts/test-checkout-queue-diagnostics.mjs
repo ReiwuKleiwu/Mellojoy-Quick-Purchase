@@ -10,7 +10,7 @@ function extractFunction(name, nextMarker) {
   return source.slice(start, end).trim();
 }
 const detectQueue = vm.runInNewContext(
-  "(" + extractFunction("detectCheckoutQueueIndicator", "\n  // 順番待ち・アクセス確認") + ")",
+  "(" + extractFunction("detectCheckoutQueueIndicator", "\n  // Only queue and access-check screens") + ")",
   { String }
 );
 const diagnosticsSource = extractFunction("extractCheckoutQueueDiagnostics", "\n  function detectCheckoutError");

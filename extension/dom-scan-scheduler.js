@@ -3,7 +3,7 @@
 
   function createFrameScheduler({ onFrame, requestFrameFn = globalThis.requestAnimationFrame }) {
     if (typeof onFrame !== "function" || typeof requestFrameFn !== "function") {
-      throw new TypeError("スキャン処理とrequestAnimationFrame関数が必要です");
+      throw new TypeError("A scan callback and requestAnimationFrame are required");
     }
     let queued = false;
 

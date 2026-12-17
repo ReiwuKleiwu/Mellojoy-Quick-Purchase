@@ -35,7 +35,7 @@
     return data;
   }
   function createBackupEnvelope(storage, exportedAt = new Date().toISOString()) {
-    if (!isObject(storage)) throw new Error("保存データを読み取れません。");
+    if (!isObject(storage)) throw new Error("Cannot read the saved data.");
     const data = clone(storage);
     delete data.discordWebhookUrl;
     data.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(data.checkoutProgressDiagnostics);
@@ -50,7 +50,7 @@
     data.dailyConfirmedDate = "";
     data.monitorOwnerTabId = null;
     data.purchaseSession = { status: "idle" };
-    data.status = "バックアップから復元済み（監視停止）";
+    data.status = "Restored from backup (monitoring stopped)";
     return {
       format: BACKUP_FORMAT,
       schemaVersion: BACKUP_VERSION,
@@ -60,10 +60,10 @@
     };
   }
   function validateBackupEnvelope(value) {
-    if (!isObject(value) || value.format !== BACKUP_FORMAT) throw new Error("Mellojoy拡張機能のバックアップではありません。");
-    if (value.schemaVersion !== BACKUP_VERSION) throw new Error("未対応のバックアップ形式です。対応形式: " + BACKUP_VERSION);
-    if (!isObject(value.data)) throw new Error("バックアップ内の保存データが不正です。");
-    if (JSON.stringify(value).length > 8 * 1024 * 1024) throw new Error("バックアップが大きすぎます（8MB超）。");
+    if (!isObject(value) || value.format !== BACKUP_FORMAT) throw new Error("This is not a Quick Purchase backup.");
+    if (value.schemaVersion !== BACKUP_VERSION) throw new Error("Unsupported backup format. Supported: " + BACKUP_VERSION);
+    if (!isObject(value.data)) throw new Error("The backup's data is invalid.");
+    if (JSON.stringify(value).length > 8 * 1024 * 1024) throw new Error("The backup is too large (over 8 MB).");
     const data = clone(value.data);
     delete data.discordWebhookUrl;
     data.checkoutProgressDiagnostics = sanitizeCheckoutProgressDiagnostics(data.checkoutProgressDiagnostics);
@@ -117,7 +117,7 @@
     return limit ? values.slice(-limit) : values;
   }
   function mergeBackupData(current, incoming) {
-    if (!isObject(current) || !isObject(incoming)) throw new Error("復元データの形式が不正です。");
+    if (!isObject(current) || !isObject(incoming)) throw new Error("The restore data has an invalid format.");
     const merged = { ...clone(incoming), ...clone(current) };
     if (current.discordWebhookUrl === undefined) delete merged.discordWebhookUrl;
     else merged.discordWebhookUrl = current.discordWebhookUrl;
@@ -136,7 +136,7 @@
     merged.dailyConfirmedDate = "";
     merged.monitorOwnerTabId = null;
     merged.purchaseSession = { status: "idle" };
-    merged.status = "バックアップから復元済み（監視停止）";
+    merged.status = "Restored from backup (monitoring stopped)";
     const thumbnailUtils = globalThis.MellojoyThumbnailUtils;
     if (thumbnailUtils) merged.imageLibrary = thumbnailUtils.pruneAssignedImages(merged.imageLibrary, merged.candidates);
     const logUtils = globalThis.MellojoyPerformanceLogUtils;
@@ -168,7 +168,7 @@
     };
   }
   function buildCatalogProposal(canonicalCatalog, candidates) {
-    if (!Array.isArray(canonicalCatalog) || !Array.isArray(candidates)) throw new Error("商品台帳の形式が不正です。");
+    if (!Array.isArray(canonicalCatalog) || !Array.isArray(candidates)) throw new Error("The catalog has an invalid format.");
     const byCode = new Map(canonicalCatalog.map(item => [String(item.code).toUpperCase(), clone(item)]));
     const added = [];
     for (const candidate of candidates) {
@@ -189,13 +189,13 @@
     }
     const catalog = [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
     const markdown = [
-      "# 商品カタログ（Git反映候補）",
+      "# Product catalog (Git update proposal)",
       "",
-      "| 商品コード | 商品名 | 手触り | 確認ステータス | 親コード |",
+      "| Code | Name | Texture | Status | Parent |",
       "|---|---|---|---|---|",
-      ...catalog.map(item => "| " + [item.code, item.name, item.texture || "未分類", item.status || "未確認", item.parentCode || "—"].map(v => String(v).replace(/\|/g, "／").replace(/\n/g, " ")).join(" | ") + " |"),
+      ...catalog.map(item => "| " + [item.code, item.name, item.texture || "未分類", item.status || "未確認", item.parentCode || "—"].map(v => String(v).replace(/\|/g, "/").replace(/\n/g, " ")).join(" | ") + " |"),
       "",
-      "このファイルはChrome内データから生成したGit反映候補です。既存の正式カタログと差分確認してから反映してください。"
+      "Generated from the extension's local data. Compare it with the official catalog before committing."
     ].join("\n");
     return { catalog, addedCodes: added, markdown };
   }

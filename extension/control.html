@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quick Purchase · Control room</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="control.css">
+</head>
+<body data-page="control">
+  <header class="topbar">
+    <div class="brand">
+      <strong>Quick Purchase</strong>
+      <span class="muted">Unofficial helper for the Mellojoy Japan shop</span>
+    </div>
+    <fieldset class="theme-switch">
+      <legend>Theme</legend>
+      <label><input type="radio" name="uiTheme" value="system"> System</label>
+      <label><input type="radio" name="uiTheme" value="light"> Light</label>
+      <label><input type="radio" name="uiTheme" value="dark"> Dark</label>
+    </fieldset>
+  </header>
+
+  <div class="layout">
+    <nav class="nav" aria-label="Control room">
+      <a href="#runs">Runs</a>
+      <a href="#products">Products</a>
+      <a href="#notifications">Notifications</a>
+      <a href="#data">Data</a>
+      <a href="#advanced">Advanced</a>
+    </nav>
+
+    <main class="content">
+      <!-- Runs: one row per day, with the full event log of the selected run. -->
+      <section data-section="runs" aria-labelledby="runsHeading">
+        <div class="page-head">
+          <h1 id="runsHeading">Runs</h1>
+          <span id="runCount" class="count">0 runs</span>
+        </div>
+        <div class="runs-grid">
+          <div class="panel">
+            <table class="board-table">
+              <thead><tr><th scope="col">Date (JST)</th><th scope="col">Result</th><th scope="col">Summary</th><th scope="col">Duration</th></tr></thead>
+              <tbody id="runList"></tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <div class="section-head">
+              <h2 id="runDetailTitle">Run log</h2>
+              <span class="count">Times in JST</span>
+              <button id="exportRun" type="button" class="small-button" disabled>Export run JSON</button>
+            </div>
+            <ol id="runEvents" class="event-log"></ol>
+          </div>
+        </div>
+
+        <details class="panel diagnostics">
+          <summary><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 10.5 8 5.5 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg><h2>Diagnostics</h2><span class="muted">Raw communication log and performance measurements</span></summary>
+          <div class="section-head">
+            <div id="performanceMetricCount" class="communication-summary">Saved measurement data: 0</div>
+            <div class="button-row">
+              <button id="exportMetricsJson" type="button" class="small-button">Export JSON</button>
+              <button id="exportMetricsCsv" type="button" class="small-button">Export CSV</button>
+            </div>
+          </div>
+          <p class="hint">Up to 20,000 regular records and 5,000 important records (API failures, variant and cart matching) are kept; the oldest are removed first. Clearing the log below does not delete measurements.</p>
+          <div class="section-head">
+            <div id="communicationSummary" class="communication-summary">Waiting for communication</div>
+            <button id="clearLogs" type="button" class="small-button">Clear log</button>
+          </div>
+          <div id="communicationLog" class="communication-log" aria-live="polite"><p>Send and receive logs appear here once monitoring starts.</p></div>
+        </details>
+      </section>
+
+      <!-- Products: priority slots, catalog, images, series and newly discovered products. -->
+      <section data-section="products" aria-labelledby="productsHeading" hidden>
+        <div class="page-head"><h1 id="productsHeading">Products</h1></div>
+
+        <div class="panel">
+          <div class="section-head"><h2>Priority slots</h2><span class="count">1st – 3rd choice</span></div>
+          <p class="hint">Pick a series and the variant to buy for each slot. Slots are kept for the following days. Changing a slot disarms today's run, so arm it again in the popup afterwards.</p>
+          <div id="prioritySlots" class="priority-slots"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-head"><h2>Catalog</h2><span id="candidateCount" class="count">0</span></div>
+          <div class="button-row">
+            <button id="fetchThumbnails" type="button" class="small-button thumbnail-fetch">Fetch missing images</button>
+            <span id="thumbnailStatus" class="hint">Fetches official product images. Paused while today's run is armed.</span>
+          </div>
+          <div class="series-management"><h3>Series</h3><div id="seriesList" class="series-list"></div></div>
+          <div id="candidateList" class="candidate-list"></div>
+          <p class="hint">Products that are not yet verified can still be used in a slot. At purchase time the shop's product data is checked, and only products that match exactly go to the cart.</p>
+        </div>
+
+        <div class="panel">
+          <div class="section-head"><h2>Image library</h2><span id="imageLibraryCount" class="count">0</span></div>
+          <p class="hint">Images that could not be matched to a product. Assign them to a product by hand.</p>
+          <div id="imageLibraryList" class="image-library-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-head"><h2>Newly discovered</h2><span id="discoveryCount" class="count">0</span></div>
+          <div class="discovery-keyword-settings">
+            <label for="discoveryKeywords">Keywords for new products (one per line)</label>
+            <textarea id="discoveryKeywords" rows="3" placeholder="e.g. Choco Record / Cherry blossom / New soufflé"></textarea>
+            <div class="discovery-keyword-actions">
+              <button id="saveDiscoveryKeywords" type="button" class="small-button">Save keywords</button>
+              <span id="discoveryKeywordStatus" class="hint">No keywords set</span>
+            </div>
+            <p class="hint">A product whose name contains a keyword (two or more characters) is listed here. A keyword match alone never buys or adds to the cart.</p>
+          </div>
+          <div id="discoveredList" class="candidate-list"></div>
+          <p class="hint">Only exact official-URL matches are treated as existing products. Name or code collisions stay listed with a warning, and you always decide whether to merge or register a product.</p>
+        </div>
+      </section>
+
+      <!-- Notifications: Discord. -->
+      <section data-section="notifications" aria-labelledby="notificationsHeading" hidden>
+        <div class="page-head"><h1 id="notificationsHeading">Notifications</h1></div>
+        <div class="panel discord-settings">
+          <h2>Discord</h2>
+          <label for="discordWebhookUrl">Webhook URL</label>
+          <input id="discordWebhookUrl" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/...">
+          <div class="button-row">
+            <button id="saveDiscordWebhook" type="button" class="small-button">Save URL</button>
+            <button id="testDiscordWebhook" type="button" class="small-button">Send test message</button>
+          </div>
+          <p id="discordWebhookStatus" class="hint" aria-live="polite">Not set. Nothing is sent to Discord until a URL is saved.</p>
+          <p class="hint">The URL stays in this browser and is not included in backups or logs. Anyone who knows it can post to your channel, so do not share it.</p>
+        </div>
+        <div class="panel discord-notification-preferences">
+          <h2>Events to send</h2>
+          <label><input id="discordNotifyStockAvailable" type="checkbox"> Any product in stock (all products, verified)</label>
+          <label><input id="discordNotifyProductDetection" type="checkbox"> New product or priority product detected</label>
+          <label><input id="discordNotifyInventoryConfirmed" type="checkbox"> In-stock variant confirmed</label>
+          <label><input id="discordNotifyCartAdded" type="checkbox"> Added to cart</label>
+          <label><input id="discordNotifyCartVerified" type="checkbox"> Cart verified</label>
+          <label><input id="discordNotifyCheckout" type="checkbox"> Checkout reached</label>
+          <label><input id="discordNotifyQueue" type="checkbox"> Queue started / passed</label>
+          <label><input id="discordNotifyErrors" type="checkbox"> Errors, safety stops and monitoring alerts</label>
+          <label><input id="discordNotifyPurchaseCompleted" type="checkbox"> Order completed</label>
+          <label><input id="discordNotifyPurchaseFailed" type="checkbox"> Purchase failed</label>
+          <p class="hint">All events are on by default. Repeats of the same event are suppressed.</p>
+        </div>
+      </section>
+
+      <!-- Data: backup, catalog export, collected product data. -->
+      <section data-section="data" aria-labelledby="dataHeading" hidden>
+        <div class="page-head"><h1 id="dataHeading">Data</h1></div>
+        <div class="panel">
+          <h2>Backup and restore</h2>
+          <p class="hint">Saves products, discovered products, images, priority slots, learned IDs and logs as one JSON file. Restoring merges with the data here and always leaves monitoring and purchasing stopped.</p>
+          <div class="button-row">
+            <button id="exportFullBackup" type="button" class="small-button">Back up all data</button>
+            <label class="small-button button backup-file-label" for="importFullBackup">Restore backup</label>
+            <input id="importFullBackup" type="file" accept="application/json,.json" hidden>
+          </div>
+          <p id="backupStatus" class="hint">Backups are created on this PC and never uploaded anywhere.</p>
+        </div>
+        <div class="panel">
+          <h2>Catalog export for Git</h2>
+          <p class="hint">Keeps the existing catalog and adds newly registered products, sorted by code. Review the files before committing them.</p>
+          <div class="button-row">
+            <button id="exportCatalogJson" type="button" class="small-button">Export catalog JSON</button>
+            <button id="exportCatalogMarkdown" type="button" class="small-button">Export catalog Markdown</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>Collected product data</h2><span id="productJsonSnapshotCount" class="count">0</span></div>
+          <p class="hint">Product data (variants, SKUs, prices, images) seen while products were on sale is kept on this PC, also after a product page is removed. It is never used to decide a purchase; the shop's live data is always checked again.</p>
+          <div class="button-row">
+            <button id="exportProductJsonSnapshots" type="button" class="small-button">Export collected data</button>
+          </div>
+          <p id="productJsonSnapshotStatus" class="hint">Nothing exported yet.</p>
+          <h3>Full collection at 11:55 JST</h3>
+          <div class="button-row">
+            <button id="scheduleProductJsonCollection" type="button" class="small-button">Schedule today's collection</button>
+            <button id="cancelProductJsonCollection" type="button" class="small-button">Cancel schedule</button>
+          </div>
+          <p id="productJsonCollectionStatus" class="hint">Reads the shop's public product list once, independent of monitoring and purchasing.</p>
+          <h3>Check the catalog against collected data</h3>
+          <div class="button-row">
+            <button id="runProductJsonAudit" type="button" class="small-button">Run check</button>
+            <button id="exportProductJsonAudit" type="button" class="small-button" disabled>Export results (JSON/CSV)</button>
+          </div>
+          <p id="productJsonAuditSummary" class="hint">Shows how many catalog products can proceed, need review or would stop.</p>
+          <h3>Product page fallback</h3>
+          <p class="hint">Only when a product's JSON request fails is its normal product page read instead. A Variant ID missing from the page is never guessed; the purchase stops.</p>
+          <div class="button-row">
+            <button id="exportProductPageHtmlComparison" type="button" class="small-button" disabled>Export fallback comparison</button>
+          </div>
+          <p id="productPageHtmlCollectionStatus" class="hint">No fallback data yet.</p>
+        </div>
+      </section>
+
+      <!-- Advanced: detection-only test mode. -->
+      <section data-section="advanced" aria-labelledby="advancedHeading" hidden>
+        <div class="page-head"><h1 id="advancedHeading">Advanced</h1></div>
+        <div class="panel detection-test">
+          <h2>Detection-only test mode</h2>
+          <p class="hint">Records which products the monitor would act on, from the top page and the product list, without checking product data, adding to the cart or opening checkout. Only switchable while monitoring is stopped and no purchase is running.</p>
+          <div class="button-row">
+            <button id="toggleDetectionTest" type="button" class="small-button">Detection-only mode: OFF</button>
+          </div>
+          <p id="detectionTestSummary" class="hint">No test results yet.</p>
+        </div>
+        <p class="hint footnote">Today's run must be armed every day; it never carries over to the next day. Orders and payment follow the shop's normal checkout.</p>
+      </section>
+    </main>
+  </div>
+  <script src="thumbnail-utils.js"></script>
+  <script src="official-thumbnail-collector.js"></script>
+  <script src="discovery-utils.js"></script>
+  <script src="popup-discovery-view-utils.js"></script>
+  <script src="popup-discovery-utils.js"></script>
+  <script src="popup-discovery-ui.js"></script>
+  <script src="performance-log-utils.js"></script>
+  <script src="daily-metric-reset-utils.js"></script>
+  <script src="checkout-timing-utils.js"></script>
+  <script src="product-json-snapshot-utils.js"></script>
+  <script src="checkout-navigation-trace-utils.js"></script>
+  <script src="backup-utils.js"></script>
+  <script src="discord-webhook-utils.js"></script>
+  <script src="catalog-sync-utils.js"></script>
+  <script src="catalog-migration-utils.js"></script>
+  <script src="product-json-collection-utils.js"></script>
+  <script src="popup-state-utils.js"></script>
+  <script src="popup-export-utils.js"></script>
+  <script src="popup-communication-ui.js"></script>
+  <script src="popup-series-ui.js"></script>
+  <script src="popup-series-storage-utils.js"></script>
+  <script src="popup-image-library-storage-utils.js"></script>
+  <script src="popup-image-library-ui.js"></script>
+  <script src="popup-priority-slots-ui.js"></script>
+  <script src="popup-discovery-storage-utils.js"></script>
+  <script src="run-history-utils.js"></script>
+  <script src="board-state-utils.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -3,7 +3,10 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const popupSource = fs.readFileSync("extension/popup.js", "utf8");
-assert.ok(popupSource.includes("const safeProgressImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : \"\";"),
+// The departure-board rows render no thumbnail; if a progress image is ever rendered again it must
+// be limited to official image URLs.
+assert.ok(!/purchase-progress-thumb|purchase-progress-item[^\n]*img/.test(popupSource.slice(popupSource.indexOf("function renderPurchaseProgress"), popupSource.indexOf("// Short status words"))) ||
+  popupSource.includes("const safeProgressImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : \"\";"),
   "purchase progress thumbnails must validate official image URLs");
 assert.ok(popupSource.includes("const safeCandidateImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : \"\";"),
   "catalog thumbnails must validate official image URLs");

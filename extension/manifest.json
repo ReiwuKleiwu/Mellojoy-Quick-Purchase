@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mellojoy Quick Purchase",
   "version": "0.1.18",
-  "description": "Mellojoy日本公式ショップの商品出現・在庫確認を補助します。",
+  "description": "Assists with product appearance and stock checks on the official Mellojoy Japan shop.",
   "permissions": [
     "storage",
     "alarms",
@@ -17,6 +17,7 @@
   "background": {
     "service_worker": "background.js"
   },
+  "options_page": "control.html",
   "action": {
     "default_title": "Mellojoy Quick Purchase",
     "default_popup": "popup.html"
@@ -76,6 +77,7 @@
         "cart-add-attempt-guard-utils.js",
         "cart-add-uncertainty-utils.js",
         "polling-http-cache-utils.js",
+        "page-status-indicator.js",
         "content.js"
       ],
       "run_at": "document_idle"

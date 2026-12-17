@@ -477,11 +477,11 @@ assert.ok(preflightScript.includes("resolvePurchasableProductVariantWithLearnedI
 assert.ok(identityUtilsSource.includes("inventoryVerified !== true") && identityUtilsSource.includes("item?.available !== true"), "Cart payload builderも在庫確認済みVariant以外を拒否する");
 assert.ok(identityUtilsSource.includes("productTitleAliases"), "親商品名を商品JSONタイトルの照合aliasとして渡す");
 assert.ok(identityUtilsSource.includes('matchMode = "variant-id"') && identityUtilsSource.includes("skuMatchesCode") && identityUtilsSource.includes("optionValues"), "variant IDを優先しSKU・optionを観測ログに残す");
-assert.ok(cartValidationSource.includes("expectedByVariantId.get(actualVariantId)") && cartValidationSource.includes("SKU・variant title/optionsは取得状況を記録する"), "カートはvariant ID・商品名・数量で検証する");
+assert.ok(cartValidationSource.includes("expectedByVariantId.get(actualVariantId)") && cartValidationSource.includes("SKU, variant title and options are recorded"), "カートはvariant ID・商品名・数量で検証する");
 assert.ok(preflightScript.includes("buildVariantFailureDiagnostic") && preflightScript.includes("variantDiagnostic"), "照合失敗時にProduct JSONの限定診断を記録する");
 assert.ok(contentScript.includes("variantRejectedCandidates: rejectedCandidates"), "照合失敗診断を重要な購入フローログへ保存する");
 assert.ok(preflightScript.includes("buildRejectedCandidateRecord(candidates[index], result)"), "候補ごとの商品タイトル・SKU・variant ID・optionを失敗ログに保持する");
-assert.ok(contentScript.includes("重複投入防止のため再送しません"), "応答不明時に自動再送しない");
+assert.ok(contentScript.includes("Not resent to avoid duplicates"), "応答不明時に自動再送しない");
 assert.ok(backgroundDetectionDecisionUtilsSource.includes("const uniqueMatches = [...new Map(matches.map(match => [match.candidate.code, match])).values()]"), "検知候補をSKU単位で重複排除する");
 
 console.log("一括購入テスト: PASS");

@@ -9,7 +9,7 @@
     return enqueueMutation(async () => {
       const { storage, image, code, thumbnailUtils, onMissingTarget, refreshPopup } = args || {};
       if (!storage || typeof storage.get !== "function" || typeof storage.set !== "function") {
-        throw new TypeError("画像割当にはChrome Storage adapterが必要です");
+        throw new TypeError("Assigning images needs a Chrome storage adapter");
       }
       if (!image?.url || typeof thumbnailUtils?.isOfficialImageUrl !== "function" ||
           !thumbnailUtils.isOfficialImageUrl(image.url)) {

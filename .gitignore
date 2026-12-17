@@ -7,3 +7,7 @@
 /.npm/
 /.playwright-browsers/
 /.tmp-e2e/
+
+# Impeccable: downloaded third-party reference images and local hook cache.
+/.impeccable/reference/
+/.impeccable/hook.cache.json

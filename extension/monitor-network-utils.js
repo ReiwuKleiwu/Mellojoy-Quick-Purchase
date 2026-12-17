@@ -1,4 +1,4 @@
-// 監視通信だけを対象にしたAbort・世代管理。購入前照合/カートPOSTでは使用しない。
+// Abort and generation handling for monitor requests only; not used for pre-purchase checks or the cart POST.
 (() => {
   function createRequestGate() {
     let generation = 0;
@@ -43,23 +43,23 @@
   function pollingResponsePolicy(status, responseUrl, expectedOrigin = "https://www.mellojoyjapan.com") {
     let responseOrigin = "";
     try { responseOrigin = new URL(responseUrl).origin; } catch {}
-    if (!responseOrigin || responseOrigin !== expectedOrigin) return { stop: true, reason: "公式サイト外への転送または不正な応答URLを検知" };
+    if (!responseOrigin || responseOrigin !== expectedOrigin) return { stop: true, reason: "Redirect away from the shop or an unexpected response URL" };
     const code = Number(status) || 0;
     if ([401, 403, 404, 429, 430].includes(code) || (code >= 400 && code < 500 && ![408, 425].includes(code))) {
-      return { stop: true, reason: "HTTP " + code + " のため監視を停止" };
+      return { stop: true, reason: "HTTP " + code + ": monitoring stopped" };
     }
     return { stop: false };
   }
   function pollingFailureDecision(error, failureCount) {
-    if (error?.stopPolling) return { stop: true, delayMs: null, reason: String(error.message || "公式サイトの応答条件により停止") };
+    if (error?.stopPolling) return { stop: true, delayMs: null, reason: String(error.message || "Stopped because of the shop's responses") };
     const delays = [1000, 2000, 4000, 8000, 15000, 30000];
     const delayMs = delays[Math.min(Math.max(failureCount - 1, 0), delays.length - 1)];
-    // 公式サーバーの一時的な5xxは負荷・障害からの回復を待つ。30秒を上限に低頻度で再試行し、
-    // 成功時はPollingState.onSuccessが連続失敗数をリセットする。4xx等の既存停止条件は維持。
+    // A temporary 5xx from the shop waits for recovery: retries slow down up to 30 seconds,
+    // and PollingState.onSuccess resets the failure count. Existing stop rules (4xx etc.) stay.
     if (error?.retryableServerError === true) {
-      return { stop: false, delayMs, reason: "HTTP 5xx の一時障害として段階的に再試行" };
+      return { stop: false, delayMs, reason: "Temporary HTTP 5xx error; retrying with increasing delays" };
     }
-    if (failureCount >= 3) return { stop: true, delayMs: null, reason: "通信エラーが3回連続したため監視を停止" };
+    if (failureCount >= 3) return { stop: true, delayMs: null, reason: "Monitoring stopped after 3 connection errors in a row" };
     return { stop: false, delayMs, reason: "" };
   }
   globalThis.MellojoyMonitorNetwork = Object.freeze({ createRequestGate, pollingResponsePolicy, pollingFailureDecision });
