@@ -2085,3 +2085,13 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 
 
 - P0-D PR #359 validation update: latest PR runs #3905 / #3906 completed with Validate / Chromium E2E / Package Extension all success. Official Product JSON audit skipped by workflow condition. Windows Chrome for Testing not yet run; PR remains open and unmerged. This validates the mock/offline code path only, not real-site prefetch reuse.
+
+
+### 2026-12-17 — P0-E / P0-F実装進捗
+
+- P0-E PR #360: Product JSONのbounded 404 retryを最大4回・350ms間隔へ拡張（汎用utilityの既定値は2回維持）。JSON / HTML fallbackが一時的に取得不能な候補はunresolvedとして個別除外し、独立したverified候補は継続。AbortError / owner loss / identity mismatch / stale inventoryは全体停止。
+- P0-E Run #3929: Validate success / Chromium E2E success / Package Extension success。Official Product JSON auditはskip（ユーザー許可の実サイトアクセスを行っていない）。main未反映。
+- P0-F PR #361: preflight失敗時にContent Scriptがretry-safe failure kindsを送信し、Backgroundが全候補分のfailure classification・Cart Add未実行・uncertainty lock不在を再検証してからretry flagを保存する。
+- P0-Fは同じowner tab・同じ有効監視窓・最大2回、累積attempted codesを保持して既試行候補を除外。Cart Add開始後・結果不明・manual cancel・AbortError・identity mismatch・stale inventory・lockありでは再評価禁止。
+- PR #361のValidate / Chromium E2Eは最新Run #3943で進行中。Package Extension success。成功確認前の完了扱い・mergeはしない。
+- PR #359 / #360 / #361はstacked PRで未merge。Windows Chrome for Testingは未実施。実サイト効果も未測定。
