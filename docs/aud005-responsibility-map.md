@@ -1,4 +1,4 @@
-# AUD-005 責務境界マップ（2026-12-11）
+# AUD-005 責務境界マップ（2026-12-17）
 
 ## 目的と読み方
 
@@ -8,11 +8,11 @@
 
 | ファイル | Git tree bytes | 主な責務 | 実行コンテキスト |
 |---|---:|---|---|
-| `extension/background.js` | 104,360 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
-| `extension/content.js` | 63,830 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
-| `extension/dom-product-collector.js` | 8,836 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
+| `extension/background.js` | 139,015 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
+| `extension/content.js` | 87,631 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/dom-product-collector.js` | 9,715 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
 | `extension/popup.js` | 58,650 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
-| `scripts/validate.mjs` | 115,671 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
+| `scripts/validate.mjs` | 135,249 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
 
 ## 境界一覧
 
