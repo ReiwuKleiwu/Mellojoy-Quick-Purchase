@@ -1,4 +1,115 @@
-# リポジトリ全体監査 — 2026-12-17
+# リポジトリ全体監査 — 2026-12-17（再監査・統合版）
+
+## 監査基準と対象
+
+- Repository: `v3n1l/Mellojoy-Quick-Purchase`（Public）
+- 再監査開始時main SHA: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`
+- 再監査開始時のGit tree: 296 entries、recursive tree `truncated=false`
+- main extension / package version: `0.1.17`
+- 今回の修正ブランチ: `audit/repo-wide-hardening-current-20261217`（version `0.1.18`）
+- 対象: repository tree全件の棚卸し、Manifest V3 / permissions、Background message boundary、Content / MAIN-world bridge、全Popup画像・リンクsink、商品URL・画像URLの正規化、Cart / Checkoutの安全ゲート、backup/export、全GitHub Actions workflow、npm lock / audit、README・handoff・roadmap・test-plan、open PR、tracked review-uploadのメタデータと限定パターンスキャン。
+- 実サイト監視、Product JSON取得、Cart / Checkout通信、注文確定、決済は実施していない。テストはmock / fixture / offlineのみ。
+
+## 優先順位付き監査結果
+
+### P0 — Public repository内のユーザー環境データ・Checkout URL露出
+
+<badge>Owner action required</badge>
+
+- `review-upload/` の35ファイル、合計52,570,311 bytes（約50.13 MiB）がPublic repositoryで追跡されている。
+- Full Backup 7件、Performance JSON 8件、Performance CSV 10件、Product JSON snapshot / catalog audit 9件、README 1件。
+- 12/10 Full Backup `mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` にCheckout URLが2件含まれる。実値は記載しない。
+- 限定パターンスキャンではWebhook URL / Bearer token / Email形式 / Cookie等は検出されなかったが、全秘密情報・Git履歴・外部cloneの完全走査ではない。
+- URLがまだ有効かは未確認。公開済みURLは露出済みとして扱い、必要なら発行元で無効化する。
+- 既存データの削除・追跡解除・Git履歴rewrite・Private化はユーザーの明示判断待ち。今回のコードPRでは変更しない。
+- 詳細: [review-uploadデータ棚卸し](review-upload-inventory-2026-12-17.md)。
+
+### P1 — Background特権メッセージの送信元認証
+
+- mainでは監視確定/解除、購入キャンセル、全Storage読取、Product JSON収集予約、手動購入結果記録等のUI専用メッセージの一部がPopup senderに限定されていなかった。
+- 修正ブランチでは共通sender guardを導入し、`chrome.runtime.getURL("popup.html")` と完全一致し、tab senderでない場合だけ許可する。未登録extension page、公式サイトcontent script、外部サイト、別extension、tab senderを拒否する。
+- `GET_STATE` が返す全StorageにはWebhook設定・候補・ログ・セッション等が含まれ得るため、Popup専用制限は重要。
+- 新規 `test-background-ui-message-authorization.mjs` とValidate workflowで回帰を検証する。
+
+### P1 — 商品URL・画像URLの信頼境界
+
+- mainのPopupでは、Discovery候補・候補一覧・優先枠・購入進捗・画像ライブラリの一部で、Storage / backup由来URLをそのまま `href` / `img.src` に渡す経路があった。
+- 商品URLをHTTPS・日本公式host・単一 `/products/<handle>` path・userinfoなし・非標準portなしに限定し、正規URLへ変換する。
+- 画像URLをHTTPS・userinfoなし・非標準portなし・日本公式hostまたはShopify CDNに限定し、Popupの全表示sinkで検証する。
+- Discovery候補の新規登録・既存候補への統合時にも商品URLを正規化し、不正URLなら保存・表示を拒否する。
+- Thumbnail collectorは公式商品URL以外をfetchしない。
+- `innerHTML` のruntime利用は固定されたselect option文字列のみ。ユーザー由来文字列をHTMLへ連結する経路は確認されなかった。runtimeの `eval` / `new Function` 実行も確認されなかった。
+
+### P1 — GitHub Actions credential / workflow hardening
+
+- すべてのworkflowで `permissions: contents: read`（CodeQLは必要な `security-events: write` を追加）を維持。
+- checkout actionの `persist-credentials: false` を全workflowへ適用。
+- Validate / Chromium / Package jobにtimeoutを設定。
+- Actionsをfull commit SHAへpinし、Dependabotで更新追跡する。
+- Playwright 1.66.0へ更新後も残っていたChromium cache key 1.57.0を1.66.0へ同期。
+
+### P1 — main branch protection
+
+- GitHub branch metadataでは `main protected=false`。Required status checks / required PR reviewが設定済みとは確認できない。
+- 現在の接続ではbranch protectionを更新する操作が利用できないため、OwnerがGitHub SettingsでmainのPR必須化・Validate / Chromium E2E / Windows E2E / CodeQLのrequired checksを設定する必要がある。
+
+### P2 — ドキュメント・テスト整合性
+
+- mainのREADME / handoff / roadmap / audit reportに旧main SHAや古い状態が残っていた。最新main・0.1.18修正ブランチ・CI状態へ同期する。
+- test-planのcatalog件数を114 records（103 purchasable leaf + 11 parent）へ更新し、旧113-record資料は履歴として保持する。
+- packageの `test:full-catalog-checkout-113` は114 test scriptへの互換alias。現行workflowは114を実行するため、直ちに削除しない。
+
+### P2 — データ重複・サイズ
+
+- `mellojoy-performance-2026-12-10T03-25-28-136Z.csv` と `mellojoy-performance-2026-12-10T03-25-30-950Z.csv` はGit blob SHAが同一。
+- 元データ保全のため削除しない。ユーザー確認後に整理する。
+- 追跡済みreview-uploadは `.gitignore` 追加だけではuntrackされない。
+
+### P2 — 未統合PR
+
+| PR | 現在状態 | 監査判断 |
+|---|---|---|
+| #367 | Open、mergeable_state=dirty、mainから6 commits behind | 古いbranchは直接mergeしない。今回の修正ブランチへ安全な差分を移植し、最新mainで再CI |
+| #357 | Open、mergeable=false、Z085 childrenのVariant ID未確定 | そのままmerge禁止。公式根拠が揃うまで購入OFF・Variant未登録を維持 |
+| #257 | Draft / Open / stale base | 現行Popupとの差分・競合・CIを再監査するまで保留 |
+| #259 | Draft / Open / old baseline | 現行114-record fixtureでの有効性を再検証するまで保留 |
+
+## セキュリティ境界・購入安全性の確認
+
+- `externally_connectable` / `chrome.runtime.onMessageExternal` はManifest / runtimeに存在しない。
+- host_permissionsは日本公式ショップとDiscord webhookに限定。
+- MAIN-world bridgeのwindow messageはページ側から偽装可能だが、候補検知ヒントとして扱う。購入開始前に公式Product JSON、商品identity、exact Variant ID、available=true、空Cart baseline、Cart全体read-backで再検証する。
+- 旧式単品DOM購入経路はmainで撤去済み。現行は一括購入経路のみ。
+- P0-D / P0-E / P0-Fはmain反映済み。
+- Cart Addは一回だけ。結果不明時に再POSTしない。注文確定・決済は自動化しない。
+
+## CI・検証状況
+
+### 再監査開始時main（0.1.17）
+
+- Validate / Chromium E2E / Package Extension: Run ID `49987922201` success。
+- Windows Chrome for Testing: Run ID `49987922174` success。
+- CodeQL: Run ID `49987922156` success。
+- Validate内 `npm audit --audit-level=high` success。
+- Official Product JSON auditはskip。skipは成功扱いにしない。
+
+### 修正ブランチ（0.1.18）
+
+- 現在の修正ブランチCIは、sender authorization、URL/image allowlist、Actions SHA pinning、docs/version同期を含む最終headで再実行する。
+- Windows E2Eはworkflow_dispatchで修正ブランチheadに対して別途確認する。
+- CIが完了するまでは実装完了・merge済みと扱わない。
+
+## 今回の変更境界
+
+- `review-upload/` の35ファイル、商品カタログ、画像、Variant ID、ユーザーデータは変更しない。
+- 実サイト・Product JSON・Cart / Checkout・注文・決済にはアクセスしない。
+- 既存の厳格な商品identity / Variant / inventory / Cart安全ゲートを緩和しない。
+- 公開データの整理・履歴rewrite・Private化はOwner判断待ち。
+
+
+---
+
+## 旧監査スナップショット
 
 ## 監査基準
 
