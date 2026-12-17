@@ -718,6 +718,15 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         candidates: batchCandidates,
         sessionStartedAt: Number(session.startedAt) || null,
         sessionId: session.sessionId || null,
+        purchaseSession: {
+          sessionId: session.sessionId,
+          status: session.status,
+          mode: session.mode,
+          startedAt: session.startedAt,
+          tabId: session.tabId,
+          sourceUrl: session.sourceUrl,
+          batchCandidates: session.batchCandidates
+        },
         detectionTiming: {
           detectionObservedAt,
           candidateMatchedAt,
