@@ -11,7 +11,7 @@
 
 ## 優先度P0 — 公開リポジトリにユーザー環境データが追跡されている
 
-<badge>Owner action required</badge>
+**Owner action required**
 
 GitHub repository metadataは `visibility=public`。一方、`review-upload/README.md` は生ログ・全データバックアップをGitへcommit/pushしないよう明記し、`.gitignore` も `/review-upload/*` を除外している。しかし、既に追跡された35ファイルは現在もmainに存在する。
 
