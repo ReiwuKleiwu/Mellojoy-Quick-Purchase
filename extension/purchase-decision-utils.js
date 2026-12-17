@@ -13,8 +13,7 @@
           Number.isFinite(checkedAt) && checkedAt >= detectedAt && Number(now) >= checkedAt;
         const soldOut = fresh && (
           gate?.reasonCode === "variant-sold-out" ||
-          (gate?.productAvailability === false) ||
-          (gate?.variantAvailability === false)
+          gate?.reasonCode === "product-availability-conflict"
         );
         if (soldOut) {
           skippedSoldOut.push({ candidate, reason: String(error?.message || "在庫切れ") });
