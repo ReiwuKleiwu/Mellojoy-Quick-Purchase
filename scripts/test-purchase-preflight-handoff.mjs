@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../extension/purchase-preflight-handoff-utils.js", import.meta.url), "utf8");
-const context = { console, Date, Set, Map, Object, Number, String, Array, Boolean };
+const context = { console, Date, Set, Map, Object, Number, String, Array, Boolean, URL };
 vm.runInNewContext(source, context);
 const handoff = context.MellojoyPurchasePreflightHandoffUtils;
 
@@ -44,6 +44,69 @@ assert.equal(handoff.shouldStartPostDetectionPreflight({
 assert.equal(handoff.shouldStartPostDetectionPreflight({
   state: "pending", requestStartedAt: 1000, controller: { signal: { aborted: true } }
 }), true, "an aborted request may be restarted for a later detection");
+
+
+const parseOfficialHandle = raw => {
+  const url = new URL(String(raw));
+  if (url.origin !== "https://www.mellojoyjapan.com") return "";
+  const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
+  return match?.[1] || "";
+};
+const transitionSession = {
+  status: "adding-to-cart", mode: "batch", sessionId: "session-123", startedAt: 2000,
+  tabId: 7, sourceUrl: "https://www.mellojoyjapan.com/",
+  batchCandidates: [{ code: "A040", url: "https://www.mellojoyjapan.com/products/a040" }]
+};
+const transitionEntry = { productCode: "A040", handle: "a040" };
+assert.equal(handoff.matchesBatchPurchaseSession(transitionSession, transitionEntry, parseOfficialHandle), true,
+  "the matching batch session transition is allowed for the exact selected code and official Handle");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, status: "idle" }, transitionEntry, parseOfficialHandle), false,
+  "only the adding-to-cart transition can bridge the handoff");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, mode: "single" }, transitionEntry, parseOfficialHandle), false,
+  "single purchase sessions cannot authorize a batch prefetch");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, tabId: null }, transitionEntry, parseOfficialHandle), false,
+  "missing tab ownership cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, sourceUrl: "https://evil.example/" }, transitionEntry, parseOfficialHandle), false,
+  "non-official session origin cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({
+  ...transitionSession, batchCandidates: [{ code: "A040", url: "https://www.mellojoyjapan.com/products/other" }]
+}, transitionEntry, parseOfficialHandle), false,
+  "Handle mismatch cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({
+  ...transitionSession, batchCandidates: [{ code: "A041", url: "https://www.mellojoyjapan.com/products/a040" }]
+}, transitionEntry, parseOfficialHandle), false,
+  "product code mismatch cannot authorize the transition");
+
+
+const stoppedRetrySession = {
+  status: "stopped", mode: "batch", sessionId: "session-retry", startedAt: 3000,
+  tabId: 7, sourceUrl: "https://www.mellojoyjapan.com/",
+  preflightRetryEligible: true, cartAddAttempted: false, preflightRetryCount: 1,
+  preflightAttemptedCandidateCodes: ["A040", "A041"],
+  batchCandidates: [{ code: "A040", url: "https://www.mellojoyjapan.com/products/a040" }]
+};
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  stoppedRetrySession, { productCode: "Z095-1", handle: "z095-1" }), true,
+  "a new priority code may prefetch while a safe stopped session awaits re-evaluation");
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  stoppedRetrySession, { productCode: "A040", handle: "a040" }), false,
+  "previously attempted candidates cannot prefetch again");
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  { ...stoppedRetrySession, preflightRetryEligible: false },
+  { productCode: "Z095-1", handle: "z095-1" }), false,
+  "manual or non-retryable stops cannot prefetch");
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  { ...stoppedRetrySession, cartAddAttempted: true },
+  { productCode: "Z095-1", handle: "z095-1" }), false,
+  "any Cart Add attempt permanently disables late prefetch");
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  { ...stoppedRetrySession, preflightRetryCount: 2 },
+  { productCode: "Z095-1", handle: "z095-1" }), false,
+  "late prefetch obeys the bounded re-evaluation count");
+assert.equal(handoff.canPrefetchForRetryableStoppedSession(
+  { ...stoppedRetrySession, sourceUrl: "https://evil.example/" },
+  { productCode: "Z095-1", handle: "z095-1" }), false,
+  "non-official origin cannot authorize late prefetch");
 
 const pending = {
   purchasePreflight: true,

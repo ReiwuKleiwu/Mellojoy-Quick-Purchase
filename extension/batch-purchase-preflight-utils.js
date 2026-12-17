@@ -143,7 +143,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           method: "GET", credentials: "same-origin", cache: "no-store",
           headers: { Accept: "application/json" }
         }, {
-          signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+          signal: controller.signal, timeoutMs: 5000, maxAttempts: 4, retryDelayMs: 350,
           retryableStatuses: [404],
           isCurrent: () => purchaseRequest?.isCurrent() === true &&
             purchaseRequest.generation === purchaseGeneration
@@ -245,6 +245,7 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           }}).catch(() => {});
           return product;
         } catch (htmlError) {
+          if (htmlError?.name === "AbortError" && !htmlError?.timedOut) throw htmlError;
           if (htmlError?.name !== "AbortError" || htmlError?.timedOut) {
             chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
               source: "product-page-html-fetch", productCode, productHandle: handle,
@@ -252,8 +253,17 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
               error: String(htmlError?.message || htmlError).slice(0, 200), fallbackFor: "product-json-js"
             }}).catch(() => {});
           }
-          throw new Error("商品情報API取得失敗（" + String(error?.message || error) +
+          const finalError = new Error("商品情報API取得失敗（" + String(error?.message || error) +
             "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
+          finalError.httpStatus = Number(htmlResponse?.status) || Number(error?.httpStatus) || null;
+          const htmlStatus = Number(htmlResponse?.status) || 0;
+          const transientHtmlStatus = [404, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 529]
+            .includes(htmlStatus);
+          finalError.productDataUnavailable = transientHtmlStatus || (!htmlResponse && (
+            Number(error?.httpStatus) === 404 || htmlError?.name === "TypeError" || htmlError?.timedOut === true
+          ));
+          finalError.cause = htmlError;
+          throw finalError;
         } finally {
           htmlRequest.cleanup();
         }
@@ -284,7 +294,16 @@ const checks = await Promise.all([baselinePromise, Promise.allSettled(candidates
   if (!inventoryDetectedAt) throw new Error(code + ": 在庫検知時刻がありません");
   let product;
   try { product = await loadProductJson(handle, code, inventoryDetectedAt); }
-  catch (error) { throw new Error(code + ": " + String(error?.message || error)); }
+  catch (error) {
+    if (error?.name === "AbortError") throw error;
+    const candidateError = new Error(code + ": " + String(error?.message || error));
+    candidateError.productDataUnavailable = error?.productDataUnavailable === true;
+    candidateError.httpStatus = Number(error?.httpStatus) || null;
+    candidateError.purchaseGate = error?.purchaseGate || null;
+    candidateError.variantDiagnostic = error?.variantDiagnostic || null;
+    candidateError.cause = error;
+    throw candidateError;
+  }
   const validationStartedAt = performance.now();
   const inventoryCheckedAt = Number(productFetchedAtByHandle.get(handle)) || 0;
   const inventorySource = productFetchSourceByHandle.get(handle) || "unknown";
@@ -375,12 +394,16 @@ const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => 
   candidate: candidates[index], result
 })));
 if (purchaseDecision.status === "hold") {
-  throw new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
+  const error = new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
     String(purchaseDecision.blockedCandidate?.code || "") + " " + purchaseDecision.reason);
+  error.preflightRejectedCandidates = rejectedCandidates;
+  throw error;
 }
 const verifiedCandidates = purchaseDecision.selected;
 if (!verifiedCandidates.length) {
-  throw new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
+  const error = new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
+  error.preflightRejectedCandidates = rejectedCandidates;
+  throw error;
 }
 const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
 if (uniqueIds.size !== verifiedCandidates.length) {

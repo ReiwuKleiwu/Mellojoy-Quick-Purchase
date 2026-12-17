@@ -52,7 +52,7 @@
     if (typeof fetchImpl !== "function") throw new TypeError("読み取り通信関数が不正です");
     const signal = options.signal || init.signal || null;
     const isCurrent = typeof options.isCurrent === "function" ? options.isCurrent : () => true;
-    const maxAttempts = Math.min(2, Math.max(1, Math.floor(Number(options.maxAttempts) || 2)));
+    const maxAttempts = Math.min(4, Math.max(1, Math.floor(Number(options.maxAttempts) || 2)));
     const timeoutMs = Math.max(100, Number(options.timeoutMs) || 5000);
     const retryDelayMs = Math.max(0, Number(options.retryDelayMs) || 350);
     const retryableStatuses = new Set((Array.isArray(options.retryableStatuses) ? options.retryableStatuses : [])

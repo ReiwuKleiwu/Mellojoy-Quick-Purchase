@@ -90,6 +90,8 @@ assert.ok(
   detectionAggregationUtils.includes("firstDetectedAt"),
   "購入候補の最初のraw detection後に開始したProduct JSONだけをmerge後の購入preflightへhandoffすること");
 execFileSync(process.execPath, ["scripts/test-purchase-preflight-handoff.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-purchase-network.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-product-json-overlap.mjs"], { stdio: "inherit" });
 
 assert.ok(preflightScript.includes("^(?:A|B|D|Z)\\d{3}") &&
   !preflightScript.includes("A|D|Z") &&
@@ -1244,6 +1246,7 @@ assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
   background.includes("setMonitorOwner(null)") &&
   background.includes('enabled: false, dailyConfirmedDate: ""'),
   "公式注文完了・明示的決済拒否だけを自動判定し、Discord通知後に監視を終了すること");
+execFileSync(process.execPath, ["scripts/test-purchase-preflight-handoff.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });

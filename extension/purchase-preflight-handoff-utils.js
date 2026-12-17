@@ -59,6 +59,48 @@
     return !existing || existing.controller?.signal?.aborted === true;
   }
 
+
+  function matchesBatchPurchaseSession(session, entry, parseHandle, officialOrigin = "https://www.mellojoyjapan.com") {
+    if (!session || session.status !== "adding-to-cart" || session.mode !== "batch" ||
+        !String(session.sessionId || "") || !Number.isFinite(Number(session.startedAt)) ||
+        Number(session.startedAt) <= 0 || session.tabId === null || session.tabId === undefined ||
+        !Number.isInteger(Number(session.tabId)) ||
+        Number(session.tabId) < 0 || typeof parseHandle !== "function") return false;
+    try {
+      const source = new URL(String(session.sourceUrl || ""));
+      if (source.origin !== officialOrigin || source.pathname !== "/") return false;
+    } catch { return false; }
+    const code = String(entry?.productCode || "");
+    const handle = String(entry?.handle || "");
+    if (!code || !handle || !Array.isArray(session.batchCandidates)) return false;
+    return session.batchCandidates.some(candidate => {
+      if (String(candidate?.code || "") !== code) return false;
+      const url = candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl || "";
+      try { return parseHandle(url) === handle; } catch { return false; }
+    });
+  }
+
+
+  function canPrefetchForRetryableStoppedSession(session, entry, maxRetries = 2, officialOrigin = "https://www.mellojoyjapan.com") {
+    if (!session || session.status !== "stopped" || session.mode !== "batch" ||
+        session.preflightRetryEligible !== true || session.cartAddAttempted === true ||
+        !String(session.sessionId || "") || !Number.isFinite(Number(session.startedAt)) ||
+        Number(session.startedAt) <= 0 || session.tabId === null || session.tabId === undefined ||
+        !Number.isInteger(Number(session.tabId)) ||
+        Number(session.preflightRetryCount || 0) >= Math.max(0, Number(maxRetries) || 0)) return false;
+    try {
+      const source = new URL(String(session.sourceUrl || ""));
+      if (source.origin !== officialOrigin || source.pathname !== "/") return false;
+    } catch { return false; }
+    const code = String(entry?.productCode || "").trim().toUpperCase();
+    const handle = String(entry?.handle || "");
+    if (!code || !handle) return false;
+    const attempted = Array.isArray(session.preflightAttemptedCandidateCodes)
+      ? session.preflightAttemptedCandidateCodes
+      : (Array.isArray(session.batchCandidates) ? session.batchCandidates.map(item => item?.code) : []);
+    return !attempted.some(value => String(value || "").trim().toUpperCase() === code);
+  }
+
   function canHandoff(entry, inventoryDetectedAt, now = Date.now(), freshnessWindowMs = 5000) {
     const detectedAt = Number(inventoryDetectedAt);
     const currentTime = Number(now);
@@ -96,6 +138,8 @@
     selectPriorityDetectionTargets,
     shouldStartPostDetectionPreflight,
     canHandoff,
+    matchesBatchPurchaseSession,
+    canPrefetchForRetryableStoppedSession,
     canUseCompletedResult
   });
 })();

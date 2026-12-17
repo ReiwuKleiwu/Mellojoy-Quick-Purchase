@@ -7,10 +7,32 @@
       .replace(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
       .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
+  function canReevaluatePreflightSession(purchaseSession, senderTabId, cartAddAttemptLock = null, maxRetries = 2) {
+    return Boolean(purchaseSession && purchaseSession.status === "stopped" &&
+      purchaseSession.mode === "batch" && purchaseSession.preflightRetryEligible === true &&
+      purchaseSession.cartAddAttempted !== true && !cartAddAttemptLock &&
+      Number(purchaseSession.tabId) === Number(senderTabId) &&
+      Number(purchaseSession.preflightRetryCount || 0) < Math.max(0, Number(maxRetries) || 0));
+  }
+  function isPreflightRetryMessageEligible(purchaseSession, message, cartAddAttemptLock = null) {
+    if (!purchaseSession || !message || message.status !== "stopped" ||
+        message.preflightRetryEligible !== true || message.cartAddAttempted !== false ||
+        purchaseSession.mode !== "batch" || purchaseSession.status !== "adding-to-cart" ||
+        purchaseSession.cartAddAttempted === true || cartAddAttemptLock) return false;
+    const retryableKinds = new Set(["product-data-unavailable", "availability-unknown", "sold-out"]);
+    const expectedCodes = (Array.isArray(purchaseSession.batchCandidates) ? purchaseSession.batchCandidates : [])
+      .map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean);
+    const byCode = new Map((Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [])
+      .map(item => [String(item?.code || "").trim().toUpperCase(), String(item?.failureKind || "")])
+      .filter(([code]) => Boolean(code)));
+    return expectedCodes.length > 0 && byCode.size === expectedCodes.length &&
+      expectedCodes.every(code => retryableKinds.has(byCode.get(code)));
+  }
   function decideDetectionAction({
     items = [], candidates = [], prioritySlots = [], variantMappings = {},
     purchaseSession = { status: "idle" }, detectionOnlyMode = false,
-    senderTabId = null, now = () => Date.now()
+    senderTabId = null, now = () => Date.now(), allowPreflightRetry = false,
+    excludeCandidateCodes = []
   } = {}) {
     const parentOf = item => item?.parentCode || "";
     const matchesCandidate = (page, candidate) => {
@@ -31,11 +53,16 @@
         purchaseSession.tabId === senderTabId) {
       return { kind: "legacy-stop" };
     }
-    if (purchaseSession.status !== "idle") return { kind: "none" };
+    const retryableStoppedSession = allowPreflightRetry === true &&
+      canReevaluatePreflightSession(purchaseSession, senderTabId, null, 2);
+    if (purchaseSession.status !== "idle" && !retryableStoppedSession) return { kind: "none" };
+    const excludedCodes = new Set((Array.isArray(excludeCandidateCodes) ? excludeCandidateCodes : [])
+      .map(code => String(code || "").trim().toUpperCase()).filter(Boolean));
     const selectedCodes = prioritySlots
       .map(slot => typeof slot === "string" ? slot : slot?.variantCode)
       .filter(Boolean);
     const priorityCandidates = selectedCodes
+      .filter(code => !excludedCodes.has(String(code).trim().toUpperCase()))
       .map(code => candidates.find(item => item.code === code))
       .filter(item => item && item.status !== "コード不一致" &&
         !candidates.some(other => other.code !== item.code && parentOf(other) === item.code))
@@ -122,5 +149,7 @@
       }))
     };
   }
-  globalThis.MellojoyBackgroundDetectionDecisionUtils = Object.freeze({ decideDetectionAction });
+  globalThis.MellojoyBackgroundDetectionDecisionUtils = Object.freeze({
+    decideDetectionAction, canReevaluatePreflightSession, isPreflightRetryMessageEligible
+  });
 })();

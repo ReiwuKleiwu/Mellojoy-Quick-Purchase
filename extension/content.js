@@ -403,20 +403,34 @@
   });
   function isPostDetectionPurchasePreflightCurrent(entry) {
     if (!entry?.controller || entry.controller.signal.aborted) return false;
+    const state = monitorControl.getState();
+    const officialHomepage = location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
     if (entry.handoffRequested) {
       const active = activeBatchPurchase;
-      return purchaseBusy && Boolean(active) &&
+      return officialHomepage && monitorControl.isOwner() && state.enabled === true &&
+        !state.detectionOnlyMode && purchaseBusy && Boolean(active) &&
         active.sessionId === entry.handoffSessionId &&
-        active.sessionStartedAt === entry.handoffSessionStartedAt &&
-        !monitorControl.getState().detectionOnlyMode &&
-        location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
+        active.sessionStartedAt === entry.handoffSessionStartedAt;
     }
-    const state = monitorControl.getState();
+    if (!monitorControl.isOwner() || state.enabled !== true || state.detectionOnlyMode || !officialHomepage) return false;
     const session = state.purchaseSession || { status: "idle" };
-    return monitorControl.isOwner() && state.enabled === true && !state.detectionOnlyMode &&
-      session.status === "idle" && location.origin === "https://www.mellojoyjapan.com" &&
-      location.pathname === "/" &&
-      globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    if (!withinWindow) return false;
+    if (session.status === "idle") return true;
+    // Background persists the batch session as adding-to-cart before it sends
+    // START_BATCH_PURCHASE. Permit only the exact selected code + official Handle
+    // during this short transition; unrelated sessions/requests remain invalid.
+    if (globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+      session, entry,
+      rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+      "https://www.mellojoyjapan.com"
+    )) return true;
+    // After a retry-safe preflight stop, start prefetch only for a new priority
+    // code. Once Background creates the next batch session, the exact-session
+    // handoff guard above takes over.
+    return globalThis.MellojoyPurchasePreflightHandoffUtils.canPrefetchForRetryableStoppedSession(
+      session, entry, 2, "https://www.mellojoyjapan.com"
+    );
   }
 
   function abortPostDetectionPurchasePreflight(entry) {
@@ -479,7 +493,7 @@
             method: "GET", credentials: "same-origin", cache: "no-store",
             headers: { Accept: "application/json" }
           }, {
-            signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            signal: controller.signal, timeoutMs: 5000, maxAttempts: 4, retryDelayMs: 350,
             retryableStatuses: [404],
             isCurrent: () => isPostDetectionPurchasePreflightCurrent(entry)
           });
@@ -539,7 +553,7 @@
     }
   }
 
-  function preparePostDetectionProductJsonHandoff(candidates, sessionStartedAt, sessionId) {
+  function preparePostDetectionProductJsonHandoff(candidates, sessionStartedAt, sessionId, sessionSnapshot = null) {
     const detectedAtByHandle = new Map();
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
       const handle = parseOfficialProductHandle(candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl,
@@ -549,17 +563,33 @@
       detectedAtByHandle.set(handle, Math.max(detectedAtByHandle.get(handle) || 0, detectedAt));
     }
     const handoff = new Map();
+    const expectedSessionId = String(sessionId || "");
+    const expectedSessionStartedAt = Number(sessionStartedAt) || 0;
+    const stateSession = monitorControl.getState().purchaseSession || null;
+    const handoffSession = sessionSnapshot || stateSession;
+    const sessionSource = (() => {
+      try { return new URL(String(handoffSession?.sourceUrl || "")); } catch { return null; }
+    })();
+    const sessionMatches = Boolean(expectedSessionId && expectedSessionStartedAt > 0 &&
+      String(handoffSession?.sessionId || "") === expectedSessionId &&
+      Number(handoffSession?.startedAt) === expectedSessionStartedAt &&
+      handoffSession?.status === "adding-to-cart" && handoffSession?.mode === "batch" &&
+      handoffSession?.tabId !== null && handoffSession?.tabId !== undefined &&
+      Number.isInteger(Number(handoffSession?.tabId)) &&
+      sessionSource?.origin === "https://www.mellojoyjapan.com" && sessionSource?.pathname === "/");
     for (const [handle, entry] of postDetectionProductJsonByHandle) {
       const detectedAt = detectedAtByHandle.get(handle);
-      if (detectedAt && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
+      const candidateSessionMatches = sessionMatches &&
+        globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+          handoffSession, entry,
+          rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+          "https://www.mellojoyjapan.com"
+        );
+      if (detectedAt && candidateSessionMatches && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
         entry, detectedAt, Date.now(), INVENTORY_FRESHNESS_WINDOW_MS
       )) {
-        const handoffSessionId = String(sessionId || "");
-        const handoffSessionStartedAt = Number(sessionStartedAt) || 0;
-        if (!handoffSessionId || handoffSessionStartedAt <= 0) {
-          abortPostDetectionPurchasePreflight(entry);
-          continue;
-        }
+        const handoffSessionId = expectedSessionId;
+        const handoffSessionStartedAt = expectedSessionStartedAt;
         entry.handoffRequested = true;
         entry.handoffSessionId = handoffSessionId;
         entry.handoffSessionStartedAt = handoffSessionStartedAt;
@@ -1088,6 +1118,22 @@
     } catch (error) {
       // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
       if (error?.code === "duplicate-cart-add-attempt") return;
+      // Preflight attaches per-candidate failures when no candidate can proceed. Restore
+      // them here so Background can independently validate retry eligibility.
+      if (!rejectedCandidates.length && Array.isArray(error?.preflightRejectedCandidates)) {
+        rejectedCandidates = error.preflightRejectedCandidates;
+      }
+      // Retry is permitted only when every selected candidate failed in a retry-safe
+      // preflight category before any Cart Add attempt. Capture abort state before cleanup.
+      const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
+      const retryableFailureKinds = new Set([
+        "product-data-unavailable", "availability-unknown", "sold-out"
+      ]);
+      const preflightRetryEligible = !addAttempted && !manualCancelRequested &&
+        !preflightWasAlreadyAborted && error?.name !== "AbortError" &&
+        Array.isArray(candidates) && candidates.length > 0 &&
+        rejectedCandidates.length === candidates.length &&
+        rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
       if (!addAttempted && preflightController) preflightController.abort();
       const reason = manualCancelRequested
@@ -1132,7 +1178,11 @@
       });
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason, candidateResults,
-        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
+        cartAddAttempted: addAttempted,
+        preflightRetryEligible,
+        preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })),
+        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length,
+          preflightRetryEligible, preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })) }
       }).catch(() => {});
     } finally {
       if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
@@ -1177,7 +1227,8 @@
       invalidateMonitorRequests();
       startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
-    if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
+    if (message?.type === "START_BATCH_PURCHASE" && sender?.id === chrome.runtime.id &&
+        !monitorControl.getState().detectionOnlyMode) {
       const candidates = Array.isArray(message.candidates) ? message.candidates : [];
       if (purchaseBusy) {
         for (const entry of postDetectionProductJsonByHandle.values()) abortPostDetectionPurchasePreflight(entry);
@@ -1187,7 +1238,7 @@
       // Keep only requests that began after this candidate's first raw detection.
       // All first-seen monitor snapshots and unselected early requests are invalidated.
       const postDetectionHandoff = preparePostDetectionProductJsonHandoff(
-        candidates, message.sessionStartedAt, message.sessionId
+        candidates, message.sessionStartedAt, message.sessionId, message.purchaseSession
       );
       invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff });
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId,

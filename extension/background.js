@@ -561,9 +561,18 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
   const items = Array.isArray(message.items) ? message.items : [];
+  const preflightAttemptedCandidateCodes = Array.isArray(purchaseSession.preflightAttemptedCandidateCodes)
+    ? purchaseSession.preflightAttemptedCandidateCodes.map(code => String(code || "").trim().toUpperCase()).filter(Boolean)
+    : (Array.isArray(purchaseSession.batchCandidates)
+      ? purchaseSession.batchCandidates.map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean)
+      : []);
+  const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils
+    .canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2);
   const decision = globalThis.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
     items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
-    senderTabId: sender.tab.id
+    senderTabId: sender.tab.id,
+    allowPreflightRetry: canReevaluatePreflight,
+    excludeCandidateCodes: canReevaluatePreflight ? preflightAttemptedCandidateCodes : []
   });
 
   if (decision.kind === "none" && decision.reasonCode && decision.diagnostics) {
@@ -705,19 +714,51 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       detectionObservedAt,
       candidateMatchedAt,
       candidateMatchingMs,
-      extensionVersion: chrome.runtime?.getManifest?.()?.version || ""
+      extensionVersion: chrome.runtime?.getManifest?.()?.version || "",
+      cartAddAttempted: false,
+      preflightRetryCount: canReevaluatePreflight ? Number(purchaseSession.preflightRetryCount || 0) + 1 : 0,
+      preflightAttemptedCandidateCodes: [...new Set([
+        ...preflightAttemptedCandidateCodes,
+        ...batchCandidates.map(item => String(item.code || "").trim().toUpperCase()).filter(Boolean)
+      ])],
+      preflightRetrySourceSessionId: canReevaluatePreflight ? String(purchaseSession.sessionId || "") : ""
     };
     const sessionSaved = await purchaseSessionStore.update(() => session, {
-      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["idle"],
+      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession),
+      expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"],
       extraState: { status: "複数商品を一括確認中" }
     });
     if (!sessionSaved.ok) return;
+    if (canReevaluatePreflight) {
+      addCommunicationLog({
+        direction: "再評価",
+        message: "前回の購入前検査でCart Add未実行を確認。未試行の優先候補を再評価：" +
+          batchCandidates.map(item => item.code).join(" / ")
+      }).catch(() => {});
+      addPerformanceMetric({
+        source: "late-priority-candidate-re-evaluation",
+        previousSessionId: String(purchaseSession.sessionId || ""),
+        previousCandidateCodes: preflightAttemptedCandidateCodes,
+        candidateCodes: batchCandidates.map(item => item.code),
+        retryCount: session.preflightRetryCount,
+        observedAt: Date.now()
+      }).catch(() => {});
+    }
     try {
       await chrome.tabs.sendMessage(sender.tab.id, {
         type: "START_BATCH_PURCHASE",
         candidates: batchCandidates,
         sessionStartedAt: Number(session.startedAt) || null,
         sessionId: session.sessionId || null,
+        purchaseSession: {
+          sessionId: session.sessionId,
+          status: session.status,
+          mode: session.mode,
+          startedAt: session.startedAt,
+          tabId: session.tabId,
+          sourceUrl: session.sourceUrl,
+          batchCandidates: session.batchCandidates
+        },
         detectionTiming: {
           detectionObservedAt,
           candidateMatchedAt,
@@ -1705,10 +1746,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           item => !["stopped", "cart-verification-failed"].includes(item.status),
           { status: "stopped", stage: "purchase", reason: message.reason || "購入処理が停止しました" });
       }
+      let preflightRetryEligible = false;
+      if (message.status === "stopped" && message.preflightRetryEligible === true) {
+        const uncertaintyState = await chrome.storage.local.get(globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY);
+        preflightRetryEligible = globalThis.MellojoyBackgroundDetectionDecisionUtils
+          .isPreflightRetryMessageEligible(
+            purchaseSession, message,
+            uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY] || null
+          );
+      }
       const next = {
         ...purchaseSession,
         ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
+        preflightRetryEligible,
+        preflightFailureKinds: Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [],
+        cartAddAttempted: message.status === "cart-added" || message.status === "checkout-ready" ||
+          message.cartAddAttempted === true || purchaseSession.cartAddAttempted === true,
+        preflightRetryAt: preflightRetryEligible ? Date.now() : null,
         ...(message.status === "cart-added" ? {
           cartAddCompletedAt,
           purchasePhaseMetrics,
