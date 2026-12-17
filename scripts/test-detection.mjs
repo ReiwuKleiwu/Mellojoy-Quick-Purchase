@@ -9,6 +9,7 @@ const performanceLogUtilsSource = fs.readFileSync("extension/performance-log-uti
 const dailyMetricResetUtilsSource = fs.readFileSync("extension/daily-metric-reset-utils.js", "utf8");
 const productJsonSnapshotUtilsSource = fs.readFileSync("extension/product-json-snapshot-utils.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
+const thumbnailUtilsSource = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const productJsonCollectionUtilsSource = fs.readFileSync("extension/product-json-collection-utils.js", "utf8");
 const productJsonCollectionAlarmUtilsSource = fs.readFileSync("extension/product-json-collection-alarm-utils.js", "utf8");
 const productPageHtmlUtilsSource = fs.readFileSync("extension/product-page-html-utils.js", "utf8");
@@ -110,6 +111,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(productJsonSnapshotUtilsSource, context, { filename: path });
       } else if (path === "discovery-utils.js") {
         vm.runInNewContext(discoveryUtilsSource, context, { filename: path });
+      } else if (path === "thumbnail-utils.js") {
+        vm.runInNewContext(thumbnailUtilsSource, context, { filename: path });
       } else if (path === "product-json-collection-utils.js") {
         vm.runInNewContext(productJsonCollectionUtilsSource, context, { filename: path });
       } else if (path === "product-json-collection-alarm-utils.js") {
@@ -372,6 +375,27 @@ const keywordNonOfficial = await detect({
   }]
 });
 assert.equal(keywordNonOfficial.state.discoveredProducts.length, 0, "コード未確認のキーワード候補は日本公式の商品URLに限定する");
+
+const untrustedDetectionPayload = await detect({
+  candidates: [{ code: "A041", name: "オー！ドーナツ", variantId: 50556280537328 }],
+  prioritySlots: [
+    { groupCode: "A041", variantCode: "A041" },
+    { groupCode: "", variantCode: "" },
+    { groupCode: "", variantCode: "" }
+  ],
+  items: [{
+    code: "A041", name: "オー！ドーナツ",
+    url: "https://evil.example/products/a041",
+    imageUrl: "https://evil.example/track.png",
+    state: "unknown", isProductPage: false
+  }]
+});
+assert.equal(untrustedDetectionPayload.state.lastDetections.A041.url, "",
+  "検知URLは公式商品URL以外をStorageへ保存しない");
+assert.equal(untrustedDetectionPayload.state.discoveredProducts.length, 0,
+  "公式商品URLを確認できない検知結果はDiscovery履歴へ保存しない");
+assert.equal(untrustedDetectionPayload.state.candidates[0].imageUrl, undefined,
+  "外部画像URLは既存候補のimageUrlへ取り込まない");
 
 console.log("検知シナリオテストOK: 別SKU誤一致防止 / 親SKU / 完全一致 / 安全な部分一致 / 短すぎる断片の除外 / 自由キーワード / コードなし候補 / 購入処理非連動 / 優先順位 / DOM在庫unknown時のProduct JSON preflight移行");
 
