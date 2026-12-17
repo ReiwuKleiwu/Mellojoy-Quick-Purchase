@@ -234,10 +234,18 @@ function normalizeBatchText(value) {
     };
   }
   function buildRejectedCandidateRecord(candidate, result) {
+    const error = result?.reason;
+    const gate = error?.purchaseGate || null;
+    const reasonCode = String(error?.variantDiagnostic?.reasonCode || gate?.reasonCode || "");
+    const failureKind = error?.productDataUnavailable === true ? "product-data-unavailable" :
+      ["variant-sold-out", "product-availability-conflict"].includes(reasonCode) ? "sold-out" :
+      ["variant-availability-unknown", "product-availability-unknown"].includes(reasonCode) ? "availability-unknown" :
+      (error?.name === "AbortError" ? "aborted" : (reasonCode || "preflight-failure"));
     return {
       code: String(candidate?.code || "不明"),
-      reason: String(result?.reason?.message || result?.reason || "照合失敗"),
-      diagnostic: result?.reason?.variantDiagnostic || null
+      reason: String(error?.message || error || "照合失敗"),
+      diagnostic: error?.variantDiagnostic || null,
+      failureKind
     };
   }
   function resolveProductVariantWithLearnedId(candidate, product, hardExpectedVariantId, learnedVariantId, expectedHandle) {
