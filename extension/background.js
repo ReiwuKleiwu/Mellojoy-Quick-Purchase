@@ -1751,9 +1751,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           { status: "stopped", stage: "purchase", reason: message.reason || "購入処理が停止しました" });
       }
       let preflightRetryEligible = false;
+      const retryablePreflightFailureKinds = new Set([
+        "product-data-unavailable", "availability-unknown", "sold-out"
+      ]);
+      const failureKindByCode = new Map((Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [])
+        .map(item => [String(item?.code || "").trim().toUpperCase(), String(item?.failureKind || "")])
+        .filter(([code]) => Boolean(code)));
+      const expectedPreflightCodes = (Array.isArray(purchaseSession.batchCandidates) ? purchaseSession.batchCandidates : [])
+        .map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean);
+      const everyCandidateFailureRetryable = expectedPreflightCodes.length > 0 &&
+        failureKindByCode.size === expectedPreflightCodes.length &&
+        expectedPreflightCodes.every(code => retryablePreflightFailureKinds.has(failureKindByCode.get(code)));
       if (message.status === "stopped" && message.preflightRetryEligible === true &&
-          message.cartAddAttempted === false && purchaseSession.mode === "batch" &&
-          purchaseSession.status === "adding-to-cart" && purchaseSession.cartAddAttempted !== true) {
+          message.cartAddAttempted === false && everyCandidateFailureRetryable &&
+          purchaseSession.mode === "batch" && purchaseSession.status === "adding-to-cart" &&
+          purchaseSession.cartAddAttempted !== true) {
         const uncertaintyState = await chrome.storage.local.get(globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY);
         preflightRetryEligible = !uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY];
       }
@@ -1762,6 +1774,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
         preflightRetryEligible,
+        preflightFailureKinds: Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [],
         cartAddAttempted: message.status === "cart-added" || message.status === "checkout-ready" ||
           message.cartAddAttempted === true || purchaseSession.cartAddAttempted === true,
         preflightRetryAt: preflightRetryEligible ? Date.now() : null,
