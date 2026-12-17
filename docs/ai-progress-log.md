@@ -2127,3 +2127,12 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Audit branch audit/repository-wide-security-consistency-20261217にCodeQL workflow、weekly Dependabot、npm audit(high threshold)、Validate token permission最小化を追加。README / handoff / docs index / roadmapを最新mainと整合させ、監査レポートdocs/repository-audit-2026-12-17.mdを追加。
 - Main baseline CI Run #3978 / 49981912779: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #73 / 49981912832: success。Official Product JSON audit skipped。新しいCodeQL/npm auditは本PR CIで検証する。
 - 実サイト監視、Cart / Checkout、注文確定、決済は行っていない。1,000ms targetとprefetch/404回復の実サイト効果は未検証。
+
+
+### 2026-12-17 — P1旧式単品購入経路の撤去（PR #362）
+
+- `background-detection-decision-utils.js`は`legacy-start`を返さず、旧`opening-product` sessionは`legacy-stop`で停止することを確認。にもかかわらずBackgroundの`legacy-start`分岐、Content Scriptの`START_PURCHASE` handler / `startPurchase()` DOM click flowが残っていた。
+- 到達不能なBackground分岐とContent Scriptの単品DOM購入関数・message handlerを削除。現行の`START_BATCH_PURCHASE`経路だけを保持し、旧opening-product sessionの安全停止は維持。
+- 旧関数専用の`CART_SUCCESS` matcherを削除。ValidateのDOM scan source boundary、detection-only test、Product JSON prefetch test、AUD-005 message mapを更新。
+- main code searchでmanifest以外の利用が見つからなかった`activeTab` permissionを削除。manifest dependency testで再導入を防止。
+- Extension / package / lock versionを0.1.17へ同期。PR #362のValidate / Chromium E2E / Package Extension / CodeQLで回帰検証する。実サイト通信・Cart・Checkout・注文・決済は実施しない。
