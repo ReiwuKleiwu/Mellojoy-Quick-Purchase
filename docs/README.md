@@ -23,7 +23,9 @@
 
 ## 監査・実行記録
 
-- [最新リポジトリ総合監査（2026-12-13）](repository-audit-2026-12-13.md)
+- [最新リポジトリ総合監査（2026-12-17）](repository-audit-2026-12-17.md)
+- [review-uploadデータ棚卸し（2026-12-17）](review-upload-inventory-2026-12-17.md)
+- [過去のリポジトリ総合監査（2026-12-13）](repository-audit-2026-12-13.md)
 - [過去のリポジトリ監査（2026-12-09）](repository-audit-2026-12-09.md) — 当時点の履歴。現在状態の正本ではない。
 - [2026-12-17実機ログ分析](runtime-log-analysis-2026-12-17.md)
 - [2026-12-13実機ログ分析](runtime-log-analysis-2026-12-13.md)
