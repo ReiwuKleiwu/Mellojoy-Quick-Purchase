@@ -49,7 +49,7 @@ assert.equal(handoff.shouldStartPostDetectionPreflight({
 const parseOfficialHandle = raw => {
   const url = new URL(String(raw));
   if (url.origin !== "https://www.mellojoyjapan.com") return "";
-  const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+  const match = url.pathname.match(/^\/products\/([^/]+)\/?$/);
   return match?.[1] || "";
 };
 const transitionSession = {
