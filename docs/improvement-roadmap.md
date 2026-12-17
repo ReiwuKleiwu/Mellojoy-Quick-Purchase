@@ -33,7 +33,7 @@
 - CodeQL Run ID `49987922156`: success。
 - `npm audit --audit-level=high`: Validate内success。
 - Official Product JSON audit: skipped。skipは成功扱いではない。
-- PR #370 head `aac985a171a7a85d8b4feb2bca5d035cb5ef46c8`でValidate / Chromium / Package / Windows / CodeQLすべてsuccess。Official Product JSON auditはskip。Squash Merge可能。
+- PR #370 runtime code commit `aac985a171a7a85d8b4feb2bca5d035cb5ef46c8`、docs-only follow-up head `59c7a3dc1071c080deca56e953d3aa56560e0580`。最終docs headでValidate / Chromium / Package Run ID `49994375595`、Windows Run ID `49994375576`、CodeQL Run ID `49994375613`すべてsuccess。Official Product JSON auditはskip。Squash Merge可能。
 
 ## 統合ルール
 
