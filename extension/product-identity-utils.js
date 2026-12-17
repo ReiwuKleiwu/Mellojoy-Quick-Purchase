@@ -237,10 +237,20 @@ function normalizeBatchText(value) {
     const error = result?.reason;
     const gate = error?.purchaseGate || null;
     const reasonCode = String(error?.variantDiagnostic?.reasonCode || gate?.reasonCode || "");
-    const failureKind = error?.productDataUnavailable === true ? "product-data-unavailable" :
+    const detectedAt = Number(gate?.inventoryDetectedAt);
+    const checkedAt = Number(gate?.inventoryCheckedAt);
+    const freshAvailability = Number.isFinite(detectedAt) && detectedAt > 0 &&
+      Number.isFinite(checkedAt) && checkedAt >= detectedAt && Date.now() >= checkedAt;
+    const availabilityReason = [
+      "variant-sold-out", "product-availability-conflict",
+      "variant-availability-unknown", "product-availability-unknown"
+    ].includes(reasonCode);
+    const failureKind = error?.name === "AbortError" ? "aborted" :
+      error?.productDataUnavailable === true ? "product-data-unavailable" :
+      (availabilityReason && !freshAvailability) ? "inventory-snapshot-stale" :
       ["variant-sold-out", "product-availability-conflict"].includes(reasonCode) ? "sold-out" :
       ["variant-availability-unknown", "product-availability-unknown"].includes(reasonCode) ? "availability-unknown" :
-      (error?.name === "AbortError" ? "aborted" : (reasonCode || "preflight-failure"));
+      (reasonCode || "preflight-failure");
     return {
       code: String(candidate?.code || "不明"),
       reason: String(error?.message || error || "照合失敗"),
