@@ -1238,3 +1238,28 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 実サイトの速度短縮・HTTP負荷は未測定。次回はユーザーが許可した監視窓でのみ、Product JSON GET数・p50/p95・検知→JSON開始・検知→Checkout arrivalを比較する。
 - PR Run #3803 / `49733429367`: Validate / Chromium E2E / Package Extensionすべてsuccess。Official Product JSON auditは条件skip。実サイトへのアクセス・Cart / Checkout / 注文 / 決済は未実施。
 - main Run #3811 / `49734216890`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。Windows Chrome for Testing Run #58 / `49734216924` success。main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.15`（artifact ID `16968513948`）。
+
+
+---
+
+# 2026-12-17 repository-wide audit — latest priority reconciliation
+
+The current, verified state is main `7f1dd7194e02bcfdd99cd703b503f56a2aa7e7b4`, extension/package `0.1.18`. PR #370 is merged. Validate, Chromium E2E, Windows Chrome E2E, and CodeQL pass on the current main. The conditional official Product JSON audit was skipped and is not a pass.
+
+## Global priority (highest first)
+
+| Priority | Work | Current disposition | Completion condition |
+|---|---|---|---|
+| P0 | Public `review-upload/` exposure: 35 tracked files / 52,570,311 bytes; two Checkout URL values in 12/10 full backup | Owner decision required; no destructive change made | Owner chooses Private conversion or approved file removal/history remediation; exposed live URLs invalidated if applicable |
+| P1 | main branch protection | Unconfigured: `protected=false`, required checks enforcement off; integration cannot administer this endpoint | Owner enables PR-required protection and required checks in GitHub Settings |
+| P1 | Z085 catalog PR #357 | Stale/dirty; unverified parent/child mapping; all purchase flags OFF | Rebuild from current main only after official evidence; exact child Variant mapping verified; current CI green |
+| P2 | PR #257 discovery-risk UI | Stale Draft; not mergeable; introduces files absent from main; synthetic benchmark only | Rebase/port useful code, compare behavior with current UI, validate callback boundaries and current E2E |
+| P2 | PR #259 three-run virtual simulation | Stale Draft; overlaps newer 114-record virtual Checkout suite | Confirm unique coverage, migrate if still useful, otherwise mark superseded without merging old baseline |
+| P2 | Duplicate 12/10 performance CSV | Exact Git blob duplicate; preserved | Owner confirms retention/deletion; no runtime impact |
+| P3 | Real-store performance evidence | Not collected by design | Explicitly authorized monitoring window; measure prefetch reuse, 404 recovery, detection→Checkout p50/p95; no order/payment automation |
+
+## Rules
+- Never merge a stale branch solely because its historical CI passed.
+- Do not infer Z085 child Variant IDs from an unresolved URL query value.
+- Do not delete backups or rewrite history without explicit owner decision and a recoverable copy.
+- Do not equate skipped official audit jobs or virtual-inventory tests with live-store verification.
