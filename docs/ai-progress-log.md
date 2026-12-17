@@ -2121,7 +2121,7 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Public repository内のreview-uploadに35ファイル・52,570,311 bytes（約50.13 MiB）が追跡されていることを確認。7件の全データバックアップ、性能JSON/CSV、Product JSON snapshotsを含み、backupには候補・優先枠・purchaseSession・通信/性能ログ等が存在する。gitignoreは既に新規ファイルを除外しているが、追跡済みファイルには遡及適用されない。
 - 現在mainの35ファイルを対象にした限定パターンスキャンではWebhook URL / email / Bearer token / Cookie / Checkout tokenは0件。Git履歴全体・fork・取得済みcloneの完全走査ではない。データ保全ルールに従い既存ファイル削除・追跡解除・履歴改変は行わず、visibility/cleanupはユーザー判断待ち。
 - runtime内のinnerHTMLは固定option/固定texture choices、eval/new Functionはruntimeに見つからず（new Functionはtest harnessのみ）。page bridge messageは偽装可能だが検知ヒントに限定され、購入可否は検知後Product JSONと厳格identity/Variant/在庫/Cart read-backで再検証。Webhook validation / backup除外 / log redactionを確認。
-- activeTab permissionはmain code search上manifest以外に利用箇所なし。削除候補としてroadmapへ記録。npm依存はPlaywright 1.57.0 / playwright-core 1.57.0のみ（runtime dependenciesなし）。2026-12-17時点latest 1.66.0より遅れているが、既知の直接脆弱性が確認されたわけではない。Dependabot PRで専用回帰検証する。
+- activeTab permissionはmain code search上manifest以外に利用箇所なし。削除候補としてroadmapへ記録し、後続のPR #362で削除済み。npm依存はPlaywright 1.57.0 / playwright-core 1.57.0のみ（runtime dependenciesなし）。2026-12-17時点latest 1.66.0より遅れているが、既知の直接脆弱性が確認されたわけではない。Dependabot PRで専用回帰検証する。
 - Branch metadata: main protected=false。branch-protection endpointは接続権限不足で詳細を取得できず。PR review / required checks設定はowner-side action。
 - Open PR: #357 dirty、#257 Draft/dirty、#259 Draft/clean（旧main基準テストの再検証前）。今回いずれも自動mergeしない。
 - Audit branch audit/repository-wide-security-consistency-20261217にCodeQL workflow、weekly Dependabot、npm audit(high threshold)、Validate token permission最小化を追加。README / handoff / docs index / roadmapを最新mainと整合させ、監査レポートdocs/repository-audit-2026-12-17.mdを追加。
@@ -2135,7 +2135,7 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 到達不能なBackground分岐とContent Scriptの単品DOM購入関数・message handlerを削除。現行の`START_BATCH_PURCHASE`経路だけを保持し、旧opening-product sessionの安全停止は維持。
 - 旧関数専用の`CART_SUCCESS` matcherを削除。ValidateのDOM scan source boundary、detection-only test、Product JSON prefetch test、AUD-005 message mapを更新。
 - main code searchでmanifest以外の利用が見つからなかった`activeTab` permissionを削除。manifest dependency testで再導入を防止。
-- Extension / package / lock versionを0.1.17へ同期。PR #362のValidate / Chromium E2E / Package Extension / CodeQLで回帰検証する。実サイト通信・Cart・Checkout・注文・決済は実施しない。
+- Extension / package / lock versionを0.1.17へ同期。PR #362のValidate / Chromium E2E / Package Extension / CodeQL、およびmain反映後のWindows Chrome E2Eで回帰検証済み。実サイト通信・Cart・Checkout・注文・決済は実施しない。
 
 
 ### 2026-12-17 — PR #362 main統合・最終検証
