@@ -219,9 +219,9 @@ jobs:
           path: |
             ~/.npm
             ~/.cache/ms-playwright
-          key: ${{ runner.os }}-node24-playwright-1.57.0-chromium-v1
+          key: ${{ runner.os }}-node24-playwright-1.66.0-chromium-v1
           restore-keys: |
-            ${{ runner.os }}-node24-playwright-1.57.0-chromium-
+            ${{ runner.os }}-node24-playwright-1.66.0-chromium-
       - name: Install locked development dependencies
         run: npm ci
       - name: Install Chromium for extension E2E
