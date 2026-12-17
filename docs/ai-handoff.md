@@ -5,9 +5,9 @@
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #355 / #356 post-detection Product JSON handoff・重複GET抑止 main反映・CI成功）
+## 最新状態（2026-12-17 Z085仮登録・拡張機能0.1.17）
 
-- main SHA: `0515a1844c43370aa2715fb4df25b73d81aeb7e1`（handoff更新前）。拡張機能 / package versionは `0.1.16`。
+- 作業ブランチ `catalog/add-z085-plinkuri-wan` でZ085カタログ更新中。拡張機能 / package versionは `0.1.17`（PR CI・main merge確認前）。
 - PR #355 Squash Merge: `f9930405980734d988c0212340665ea843b3d8e9`。selected priority候補のraw detection後に専用 `cache: no-store` Product JSON GETを開始し、最大3 unique Handlesで同一Handleをdedupe。検知後に開始・完了したfresh requestだけをpurchase sessionへhandoff。
 - PR #356 Squash Merge: `7dfdf661fdf853222e9aba7bc36f69b75355b432`。同一Handleの1秒poll繰り返し観測でpending / completed / failed speculative GETを再起動しない。stale requestはhandoffで拒否し、通常purchase preflightが新しいGETを行う。aborted entryのみ再試行可能。
 - Product JSONのfirst-seen monitor snapshotや検知前in-flight requestは購入根拠にしない。requestStartedAt / fetchedAt / failedAt、既存freshness window、official origin、Handle、商品identity、exact Variant ID、available=trueを維持。
@@ -539,3 +539,13 @@
 
 
 - PR #333 final validation: Run #3419 / #49215199324, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate success, Chromium E2E success, Package Extension success; Official Product JSON audit skipped. First Validate failure was fixed by preserving server-provided HTTP 422 description/message. Draft PR remains unmerged; Windows E2E is scheduled by main push after approved merge.
+
+
+## 2026-12-17 — Z085 プリンクリームわん仮登録
+
+- `extension/catalog.json` に親Z085、子Z085-1（ミルクソルト）、Z085-2（キャラメルオリジナル）を追加。総数114→117。
+- 商品名・親子関係・手触り「もちもちもち」はユーザー提供情報として登録。status=`未確認`、enabledForPurchase=`false`。
+- 共有URLの `variant=51398893568240` は、子バリエーションとの対応を確認できないためVariant IDとしてカタログに割り当てていない。シリーズ補足メモに未照合の観測値として記録。
+- `docs/product-catalog.md` と `products/series/z085-pudding-cream-wan.md`、各子商品メモを更新。
+- 拡張機能バージョンを0.1.17へ更新。公式Product JSON照合・在庫確認・購入監視ONは未実施。
+- 実サイトへのアクセス、Cart Add、Checkout、注文確定、決済は行っていない。
