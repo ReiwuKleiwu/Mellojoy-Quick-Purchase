@@ -6,6 +6,7 @@ class Element {
   constructor(tagName) {
     this.tagName = tagName; this.children = []; this.listeners = []; this._textContent = "";
     this._innerHTML = ""; this.className = ""; this.dataset = {}; this.disabled = false;
+    this.attributes = {}; this.href = ""; this.tabIndex = 0; this.src = "";
     this.hidden = false; this.value = ""; this.checked = false;
     this.classList = { add: value => { this.className = (this.className + " " + value).trim(); } };
   }
@@ -15,6 +16,8 @@ class Element {
   get innerHTML() { return this._innerHTML; }
   get options() { return this.children; }
   append(...items) { this.children.push(...items); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  removeAttribute(name) { delete this.attributes[name]; if (name === "href") this.href = ""; }
   replaceChildren(...items) { this.children = [...items]; }
   addEventListener(type, callback) { this.listeners[type] = callback; }
   async click() { if (!this.disabled) await this.listeners.click?.(); }
@@ -67,6 +70,8 @@ ui.renderDiscoveredProducts({
 });
 assert.equal(document.host.children.length, 1);
 assert.equal(document.host.children[0].className, "candidate discovery-card");
+const discoveryLink = findAll(document.host, node => node.tagName === "a")[0];
+assert.equal(discoveryLink.href, item.url, "official product links are normalized and clickable");
 assert.ok(findButton(document.host, "新規登録"));
 assert.ok(findButton(document.host, "保留"));
 assert.ok(findButton(document.host, "対象外"));
@@ -94,4 +99,23 @@ assert.deepEqual(calls.at(-1), ["link", "X001", "A001", true]);
 ui.renderDiscoveredProducts({ document, host: document.host, discoveries: [], candidates, series: [], preparationUtils: {}, discoveryUtils: {}, viewUtils: {}, thumbnailUtils: {}, dialogs,
   onHold: async () => {}, onIgnore: async () => {}, onDelete: async () => {}, onLink: async () => {}, onRegister: async () => {} });
 assert.equal(document.host.children.length, 0, "empty discoveries clear the host");
+const unsafeDocument = new DocumentFixture();
+const unsafeItem = { ...item, url: "https://evil.example/products/phishing", imageUrl: "https://evil.example/track.png" };
+ui.renderDiscoveredProducts({
+  document: unsafeDocument, host: unsafeDocument.host, discoveries: [unsafeItem], candidates, series: [],
+  preparationUtils: {
+    buildSeriesEntries: () => new Map(), resolveSeriesImage: () => "", buildBranchOptions: () => ({ options: [], usedNumbers: [], selectedValue: "" }),
+    findCandidateMatches: () => []
+  },
+  discoveryUtils: { normalizeProductUrl: value => value.startsWith("https://www.mellojoyjapan.com/") ? value : "" },
+  viewUtils: { buildDiscoveryCardViewModel: () => ({ linkText: "unsafe", detailText: "", evidenceText: "", evidenceRisk: "new" }) },
+  thumbnailUtils: { isOfficialImageUrl: url => url.startsWith("https://cdn.shopify.com/") },
+  dialogs, onHold: async () => {}, onIgnore: async () => {}, onDelete: async () => {}, onLink: async () => {}, onRegister: async () => {}
+});
+const unsafeLink = findAll(unsafeDocument.host, node => node.tagName === "a")[0];
+const unsafeThumb = findAll(unsafeDocument.host, node => node.tagName === "img")[0];
+assert.equal(unsafeLink.href, "", "external product links are not rendered as clickable links");
+assert.equal(unsafeLink.attributes["aria-disabled"], "true");
+assert.equal(unsafeThumb.src, "", "external image URLs are not loaded");
+assert.equal(unsafeThumb.hidden, true);
 console.log("Popup discovery UI callback-boundary tests passed.");
