@@ -24,8 +24,12 @@ assert.ok(/message\?\.type === "START_BATCH_PURCHASE" && sender\?\.id === chrome
   "検知のみモード中は同一拡張Backgroundからの一括購入開始メッセージも受け付けない");
 assert.ok(contentSource.includes('message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode'),
   "検知のみモード中はチェックアウト遷移メッセージを受け付けない");
+assert.ok(contentSource.includes("rejectedCandidates.length === candidates.length") &&
+  contentSource.includes("preflightRetryEligible") &&
+  contentSource.includes("cartAddAttempted: addAttempted"),
+  "後続候補の再評価は全候補が安全なpreflight失敗かつCart Add未実行の場合だけ許可する");
 
-function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
+function harness(detectionOnlyMode, purchaseSession = { status: "idle" }, extraState = {}) {
   const state = {
     enabled: true,
     detectionOnlyMode,
@@ -41,7 +45,9 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }) {
     lastDetections: {},
     discoveredProducts: [],
     deletedDiscoveries: [],
-    purchaseSession
+    purchaseSession,
+    cartAddAttemptLock: null,
+    ...extraState
   };
   const sent = [], logs = [], metrics = [];
   const context = {
@@ -106,6 +112,63 @@ await live.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } 
 assert.equal(live.sent.length, 1, "通常モードの購入開始メッセージ経路は維持される");
 assert.equal(live.sent[0].message.type, "START_BATCH_PURCHASE", "通常モードでは従来の一括購入処理へ渡す");
 
-console.log("検知のみモード統合テスト: PASS");
+
+const retryableStoppedSession = {
+  status: "stopped", mode: "batch", sessionId: "previous-session", startedAt: 1000,
+  tabId: 7, sourceUrl: "https://www.mellojoyjapan.com/",
+  preflightRetryEligible: true, cartAddAttempted: false, preflightRetryCount: 0,
+  batchCandidates: [{ code: "A018" }, { code: "A021" }],
+  preflightAttemptedCandidateCodes: ["A018", "A021"]
+};
+const lateCandidate = harness(false, retryableStoppedSession);
+await lateCandidate.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(lateCandidate.sent.length, 1, "Cart Add未実行のpreflight失敗後は未試行の優先候補を再評価する");
+assert.equal(lateCandidate.sent[0].message.type, "START_BATCH_PURCHASE");
+assert.deepEqual(Array.from(lateCandidate.sent[0].message.candidates, item => item.code), ["A029"],
+  "前回試行済みA018/A021は除外し、後から検知したA029だけを再評価する");
+assert.equal(lateCandidate.state.purchaseSession.status, "adding-to-cart");
+assert.equal(lateCandidate.state.purchaseSession.preflightRetryCount, 1);
+assert.deepEqual(Array.from(lateCandidate.state.purchaseSession.preflightAttemptedCandidateCodes), ["A018", "A021", "A029"]);
+assert.equal(lateCandidate.state.purchaseSession.preflightRetrySourceSessionId, "previous-session");
+assert.equal(lateCandidate.metrics.some(item => item.source === "late-priority-candidate-re-evaluation"), true,
+  "後続候補再評価を性能ログへ記録する");
+
+const retryBlockedByLock = harness(false, retryableStoppedSession, {
+  cartAddAttemptLock: { attemptId: "uncertain-attempt", sessionId: "previous-session" }
+});
+await retryBlockedByLock.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryBlockedByLock.sent.length, 0, "Cart Add uncertainty lockがある場合は再評価しない");
+
+const retryBlockedByManualCancel = harness(false, {
+  ...retryableStoppedSession, preflightRetryEligible: false
+});
+await retryBlockedByManualCancel.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryBlockedByManualCancel.sent.length, 0, "手動キャンセル等の非retryable停止から再開しない");
+
+const retryBlockedAfterPost = harness(false, {
+  ...retryableStoppedSession, cartAddAttempted: true
+});
+await retryBlockedAfterPost.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryBlockedAfterPost.sent.length, 0, "Cart Add開始後は後続候補を追加しない");
+
+const retryBlockedOnOtherTab = harness(false, retryableStoppedSession);
+await retryBlockedOnOtherTab.run(message, { tab: { id: 8, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryBlockedOnOtherTab.sent.length, 0, "別タブからは再評価しない");
+
+const retryBlockedAtLimit = harness(false, {
+  ...retryableStoppedSession, preflightRetryCount: 2
+});
+await retryBlockedAtLimit.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryBlockedAtLimit.sent.length, 0, "再評価は最大2回に制限する");
+
+const retryNoNewCandidates = harness(false, {
+  ...retryableStoppedSession,
+  preflightAttemptedCandidateCodes: ["A018", "A021", "A029"],
+  batchCandidates: [{ code: "A018" }, { code: "A021" }, { code: "A029" }]
+});
+await retryNoNewCandidates.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
+assert.equal(retryNoNewCandidates.sent.length, 0, "既に全優先候補を試行済みなら再評価しない");
+
+console.log("検知のみモード・後続候補再評価統合テスト: PASS");
 console.log("確認: 複数ページ候補保存・sourcePages記録・購入セッション未開始・background/content両側の購入開始/チェックアウト遮断・通常モード維持");
 console.log("オフライン実行: 実ショップ、商品JSON、カート、注文、決済には接続していません。");
