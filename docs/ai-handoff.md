@@ -11,7 +11,7 @@
 - 最新main extension versionは0.1.16。PR #355/#356のpost-detection prefetch / repeated-detection guardはmain反映済みだが、12/17実機ログでhit 0 / handoff 0 / overlap 0ms / fallback count 0を確認。修正未着手。
 - 監視HTMLはHomepage 224 / Collection 216件が全HTTP 200、HTTP 5xxは0。HTML pollは継続した。ETag送信/304は0で、decoded response bytesは約225MiB。これはP0-D〜F完了後のP1計測課題。
 - 監視loopには11:56:05頃のhidden tab約5.97秒gap、12:00:42頃のvisibility change、12:00:47頃のowner releaseを記録。直接原因と断定せず、再現テストと実機での追加確認対象。
-- P0-D実装PR #359: `fix/dec17-post-detection-handoff-20261217`。保存済みbatch session metadataをBackgroundから渡し、同一session / tab / selected code / official Handleに一致するtransitionだけを許可する。CIは再実行中、main未反映。
+- P0-D実装PR #359: `fix/dec17-post-detection-handoff-20261217`。保存済みbatch session metadataをBackgroundから渡し、同一session / tab / selected code / official Handleに一致するtransitionだけを許可する。PR #359のRun #3905 / #3906でValidate / Chromium E2E / Package Extension success。Windows Chrome for Testing未実施、main未反映。
 - 次の実装順: (1) P0-DのValidate / Chromium E2E / Windows E2E成功を確認 (2) bounded 404 retry / candidate-level failure isolation (3) pre-POST後続候補re-evaluation (4) observability correction。
 - 実サイトへの追加アクセス・監視、Cart / Checkout操作はユーザーの明示許可まで行わない。注文確定・決済は実行しない。
 
