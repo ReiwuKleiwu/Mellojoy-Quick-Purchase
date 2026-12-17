@@ -6,7 +6,7 @@ const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const packageLock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 assert.equal(packageManifest.type, "module", "Node.jsのテストスクリプトはES Modulesとして実行すること");
 assert.equal(packageManifest.engines?.node, ">=24 <25", "Node.js 24を開発・CIの基準にすること");
-assert.equal(packageManifest.devDependencies?.playwright, "1.57.0", "Playwrightのバージョンを固定すること");
+assert.match(packageManifest.devDependencies?.playwright || "", /^\d+\.\d+\.\d+$/, "Playwrightのバージョンをexact pinすること");
 assert.equal(packageLock.lockfileVersion, 3, "npm lockfile v3を使用すること");
 assert.equal(packageLock.packages?.["node_modules/playwright"]?.version, packageManifest.devDependencies.playwright,
   "package-lockのPlaywright版がpackage.jsonと一致すること");
