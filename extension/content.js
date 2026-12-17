@@ -1112,6 +1112,17 @@
     } catch (error) {
       // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
       if (error?.code === "duplicate-cart-add-attempt") return;
+      // Retry is permitted only when every selected candidate failed in a retry-safe
+      // preflight category before any Cart Add attempt. Capture abort state before cleanup.
+      const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
+      const retryableFailureKinds = new Set([
+        "product-data-unavailable", "availability-unknown", "sold-out"
+      ]);
+      const preflightRetryEligible = !addAttempted && !manualCancelRequested &&
+        !preflightWasAlreadyAborted && error?.name !== "AbortError" &&
+        Array.isArray(candidates) && candidates.length > 0 &&
+        rejectedCandidates.length === candidates.length &&
+        rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
       if (!addAttempted && preflightController) preflightController.abort();
       const reason = manualCancelRequested
@@ -1156,7 +1167,11 @@
       });
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason, candidateResults,
-        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
+        cartAddAttempted: addAttempted,
+        preflightRetryEligible,
+        preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })),
+        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length,
+          preflightRetryEligible, preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })) }
       }).catch(() => {});
     } finally {
       if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
