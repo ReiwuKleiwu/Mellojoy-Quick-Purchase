@@ -2033,3 +2033,12 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #355 / #356ともにmock / offline / virtual inventoryのみ。実サイトアクセス、Cart Add、注文確定、決済は実施していない。実サイトでのGET負荷・検知→Checkout短縮効果は次回ユーザー許可監視窓で測定する。
 - main post-merge Run #49740723531（Validate）およびWindows Chrome for Testing Run #49740723307の完了結果・0.1.16 artifactは追記確認する。
 - Final documentation-sync main Run #49740828488: Validate / Chromium E2E / Package Extension all success。Windows Chrome for Testing Run #49740828496もsuccess。Artifact `Mellojoy-Quick-Purchase-0.1.16` ID `16972032628`、192,094 bytes、expired=false。114-record virtual Checkout artifact ID `16971398245`。
+
+
+## 2026-12-17 — Z085 プリンクリームわん仮登録（PR準備）
+
+- `extension/catalog.json` にZ085親シリーズとZ085-1「ミルクソルト」、Z085-2「キャラメルオリジナル」を追加。総数114→117。
+- 公式未照合のためstatusは`未確認`、`enabledForPurchase`は全件`false`。子Variant IDは未登録。
+- ユーザー提供URLの `variant=51398893568240` は子への対応未確認としてシリーズメモにのみ記録し、誤った子への割当を回避。
+- 商品一覧同期、シリーズ・子商品補足メモ、manifest/package/lock version 0.1.17を更新。
+- PR CIでValidate / Chromium E2E / Package Extensionを確認し、成功後にmainへ統合する。実サイト・Cart・Checkout・注文・決済にはアクセスしない。
