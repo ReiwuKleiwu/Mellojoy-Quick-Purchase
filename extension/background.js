@@ -10,8 +10,8 @@ const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
 
 function isExtensionUiSender(sender) {
-  const extensionPrefix = chrome.runtime.getURL("");
-  return !sender?.tab && typeof sender?.url === "string" && sender.url.startsWith(extensionPrefix);
+  return !sender?.tab && typeof sender?.url === "string" &&
+    sender.url === chrome.runtime.getURL("popup.html");
 }
 // すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
 const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
