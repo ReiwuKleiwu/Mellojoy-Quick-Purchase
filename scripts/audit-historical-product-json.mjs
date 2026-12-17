@@ -4,6 +4,7 @@ import path from "node:path";
 import vm from "node:vm";
 
 const root = process.cwd();
+const privateInputDir = path.resolve(process.env.PRIVATE_REVIEW_UPLOAD_DIR || "review-upload");
 const outputDir = path.resolve(process.env.HISTORICAL_PRODUCT_AUDIT_DIR || "artifacts/historical-product-json-audit");
 const snapshotPaths = [
   "review-upload/mellojoy-product-json-snapshots-2026-12-09.json",
@@ -17,7 +18,11 @@ const backupPaths = [
   "review-upload/mellojoy-full-backup-2026-12-13T03-58-33-747Z.json"
 ];
 const inputPaths = [...snapshotPaths, ...backupPaths];
-const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+const readJson = file => JSON.parse(fs.readFileSync(path.join(privateInputDir, path.basename(file)), "utf8"));
+const missingInputs = inputPaths.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file))));
+if (missingInputs.length) {
+  throw new Error("Private historical exports are not present. Set PRIVATE_REVIEW_UPLOAD_DIR to an owner-controlled private directory containing the required exports; raw exports are intentionally not committed to this repository. Missing: " + missingInputs.map(path.basename).join(", "));
+}
 const catalog = readJson("extension/catalog.json");
 const snapshotSources = snapshotPaths.map(readJson);
 const backups = backupPaths.map(readJson);
