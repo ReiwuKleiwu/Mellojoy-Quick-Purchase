@@ -7,6 +7,27 @@
       .replace(/(?:A|B|D|Z)\d{3}(?:-\d{1,2})?/gi, " ")
       .toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
+  function canReevaluatePreflightSession(purchaseSession, senderTabId, cartAddAttemptLock = null, maxRetries = 2) {
+    return Boolean(purchaseSession && purchaseSession.status === "stopped" &&
+      purchaseSession.mode === "batch" && purchaseSession.preflightRetryEligible === true &&
+      purchaseSession.cartAddAttempted !== true && !cartAddAttemptLock &&
+      Number(purchaseSession.tabId) === Number(senderTabId) &&
+      Number(purchaseSession.preflightRetryCount || 0) < Math.max(0, Number(maxRetries) || 0));
+  }
+  function isPreflightRetryMessageEligible(purchaseSession, message, cartAddAttemptLock = null) {
+    if (!purchaseSession || !message || message.status !== "stopped" ||
+        message.preflightRetryEligible !== true || message.cartAddAttempted !== false ||
+        purchaseSession.mode !== "batch" || purchaseSession.status !== "adding-to-cart" ||
+        purchaseSession.cartAddAttempted === true || cartAddAttemptLock) return false;
+    const retryableKinds = new Set(["product-data-unavailable", "availability-unknown", "sold-out"]);
+    const expectedCodes = (Array.isArray(purchaseSession.batchCandidates) ? purchaseSession.batchCandidates : [])
+      .map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean);
+    const byCode = new Map((Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [])
+      .map(item => [String(item?.code || "").trim().toUpperCase(), String(item?.failureKind || "")])
+      .filter(([code]) => Boolean(code)));
+    return expectedCodes.length > 0 && byCode.size === expectedCodes.length &&
+      expectedCodes.every(code => retryableKinds.has(byCode.get(code)));
+  }
   function decideDetectionAction({
     items = [], candidates = [], prioritySlots = [], variantMappings = {},
     purchaseSession = { status: "idle" }, detectionOnlyMode = false,
@@ -33,10 +54,7 @@
       return { kind: "legacy-stop" };
     }
     const retryableStoppedSession = allowPreflightRetry === true &&
-      purchaseSession.status === "stopped" && purchaseSession.mode === "batch" &&
-      purchaseSession.preflightRetryEligible === true && purchaseSession.cartAddAttempted !== true &&
-      Number(purchaseSession.tabId) === Number(senderTabId) &&
-      Number(purchaseSession.preflightRetryCount || 0) < 2;
+      canReevaluatePreflightSession(purchaseSession, senderTabId, null, 2);
     if (purchaseSession.status !== "idle" && !retryableStoppedSession) return { kind: "none" };
     const excludedCodes = new Set((Array.isArray(excludeCandidateCodes) ? excludeCandidateCodes : [])
       .map(code => String(code || "").trim().toUpperCase()).filter(Boolean));
@@ -131,5 +149,7 @@
       }))
     };
   }
-  globalThis.MellojoyBackgroundDetectionDecisionUtils = Object.freeze({ decideDetectionAction });
+  globalThis.MellojoyBackgroundDetectionDecisionUtils = Object.freeze({
+    decideDetectionAction, canReevaluatePreflightSession, isPreflightRetryMessageEligible
+  });
 })();
