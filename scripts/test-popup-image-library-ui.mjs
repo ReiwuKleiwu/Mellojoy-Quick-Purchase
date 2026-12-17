@@ -57,6 +57,8 @@ assert.equal(cards[0].children[0].src, images[0].url);
 assert.equal(cards[0].children[1].children[0].textContent, "画像A");
 assert.equal(cards[0].children[2].children[1].selected, true);
 assert.equal(cards[2].children[3].disabled, true, "非公式画像は割当不可");
+assert.equal(cards[2].children[0].src, "", "非公式画像のプレビューは読み込まない");
+assert.equal(cards[2].children[0].hidden, true, "非公式画像のプレビューを非表示にする");
 await cards[0].children[3].click();
 assert.equal(alerts.length, 1, "割当先未選択時は警告する");
 cards[0].children[2].value = "A001-1";
