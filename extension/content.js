@@ -414,16 +414,22 @@
     }
     if (!monitorControl.isOwner() || state.enabled !== true || state.detectionOnlyMode || !officialHomepage) return false;
     const session = state.purchaseSession || { status: "idle" };
-    if (session.status === "idle") {
-      return globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
-    }
+    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    if (!withinWindow) return false;
+    if (session.status === "idle") return true;
     // Background persists the batch session as adding-to-cart before it sends
     // START_BATCH_PURCHASE. Permit only the exact selected code + official Handle
     // during this short transition; unrelated sessions/requests remain invalid.
-    return globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+    if (globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
       session, entry,
       rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
       "https://www.mellojoyjapan.com"
+    )) return true;
+    // After a retry-safe preflight stop, start prefetch only for a new priority
+    // code. Once Background creates the next batch session, the exact-session
+    // handoff guard above takes over.
+    return globalThis.MellojoyPurchasePreflightHandoffUtils.canPrefetchForRetryableStoppedSession(
+      session, entry, 2, "https://www.mellojoyjapan.com"
     );
   }
 
