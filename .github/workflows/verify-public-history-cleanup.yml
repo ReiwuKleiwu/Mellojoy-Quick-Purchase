@@ -1,0 +1,41 @@
+name: Verify public Git history after diagnostic cleanup
+
+on:
+  push:
+    branches:
+      - security/history-purge-verify-trigger
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-public-history-cleanup
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/security/history-purge-verify-trigger'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Clone all advertised repository refs
+        run: |
+          set -euo pipefail
+          git clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/verify.git"
+          cd "${RUNNER_TEMP}/verify.git"
+
+          # GitHub maintains internal refs/pull/* for PRs. Verify the public branch and tag namespaces
+          # separately; internal PR refs are outside owner-pushable branch/tag refs and are tracked
+          # for GitHub Support cleanup.
+          unexpected="$(git log --branches --tags --name-only --format= -- review-upload/ | grep -v '^review-upload/README\.md$' || true)"
+          if [ -n "$unexpected" ]; then
+            printf '%s\n' "$unexpected"
+            echo "Raw review-upload paths remain in advertised branch or tag history."
+            exit 1
+          fi
+
+          branch_count="$(git for-each-ref --format='%(refname)' refs/heads | wc -l)"
+          tag_count="$(git for-each-ref --format='%(refname)' refs/tags | wc -l)"
+          commit_count="$(git rev-list --branches --tags | sort -u | wc -l)"
+          echo "PASS: branch/tag history has no raw review-upload paths."
+          echo "Branches: $branch_count; tags: $tag_count; reachable commits: $commit_count."
