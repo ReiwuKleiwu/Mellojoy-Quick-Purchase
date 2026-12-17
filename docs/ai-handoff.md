@@ -1,12 +1,17 @@
-# Current handoff — 2026-12-17 final integration
+# Current handoff — 2026-12-17 repository-wide audit
 
-- Final main SHA: `a76485f0f02ba1d9d294984f09b09929705531a9` plus documentation status update commit `90464957f5c84039f9cad28ff5fe8c98c8dde875`.
-- PR #358, #359, #360, #361 are all merged. Runtime integration order: #361 → #360 → #359; docs PR #358 merged separately.
-- Final runtime main Run #3975 / `49981535960`: Validate, Chromium E2E, Package Extension all success. Windows Chrome for Testing Run #70 / `49981536068`: success.
-- Official Product JSON audit skipped by workflow condition; no live-store monitoring, Cart / Checkout request, order confirmation, or payment was performed.
-- Extension version remains `0.1.16`. Latest ZIP artifact: `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083033634`, workflow run #3975.
-- P0-D session-transition handoff, P0-E bounded 404 retry / candidate-level isolation, P0-F late registered-priority candidate re-evaluation are now in main. Strict product identity, exact Variant ID, latest availability, empty-cart baseline, single Cart Add, uncertainty lock, full Cart read-back and no order/payment automation remain intact.
-- Real-site impact and detection→Checkout arrival latency remain unmeasured. The 1,000ms target is not confirmed. Next real-site measurement requires explicit user-authorized monitoring window.
+- Audit baseline main SHA: `6c59e73cc935fc36eb2c705c196fe541b496e7c4`; baseline extension version `0.1.16`.
+- Baseline main CI Run #3978 / `49981912779`: Validate / Chromium E2E / Package Extension success. Windows Chrome for Testing Run #73 / `49981912832`: success.
+- Audit branch: `audit/security-and-repository-integrity-20261217`; extension/package/manifest version bumped to `0.1.17`.
+- Implemented on the audit branch: Popup-only sender checks for privileged Background messages; strict official Product URL / image URL validation throughout discovery, candidate and image-library UI; unused `activeTab` permission removed; duplicate Discovery count assignment removed; Actions token set to read-only and checkout credentials disabled; weekly Dependabot; SECURITY.md; tests and audit documents added.
+- Audit branch CI must pass Validate / Chromium E2E / Package Extension / Windows Chrome for Testing before merge. The latest run should always be re-fetched; earlier run failures were caused by test fixtures still simulating daily controls as non-Popup senders, and the fixtures were updated.
+- Public data finding: `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` contains two Checkout URL values. No raw values are reproduced. No backup or Git history was modified; history scrub / repo privacy change requires user approval.
+- `review-upload/` currently contains 35 tracked files / 50.13 MiB; two performance CSVs have identical blob SHA. Existing raw files were preserved.
+- Open PR review: #257 stale/conflicting discovery UI proposal; #259 historical three-run simulation requiring current-baseline review; #357 provisional Z085 catalog data not merged pending source/Variant verification.
+- P0-D / P0-E / P0-F are already merged to main. Their real-site effect, prefetch reuse and detection→Checkout latency remain unmeasured. 1,000ms target is not claimed.
+- No live Mellojoy monitoring, Product JSON audit, Cart / Checkout request, order confirmation, or payment was performed during this audit.
+
+The sections below preserve earlier handoff snapshots. Their historical PR/CI states are not current; this top block and the current roadmap take precedence.
 
 ---
 
