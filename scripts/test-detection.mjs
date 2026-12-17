@@ -672,7 +672,7 @@ const confirmToday = await detect({
   items: []
 });
 const confirmResult = await new Promise(resolve => {
-  confirmToday.listeners.message({ type: "CONFIRM_DAILY_RUN" }, {}, resolve);
+  confirmToday.listeners.message({ type: "CONFIRM_DAILY_RUN" }, { url: "chrome-extension://test/popup.html" }, resolve);
 });
 assert.equal(confirmResult.ok, true, "本日の起動確定を受け付ける");
 assert.equal(confirmToday.state.dailyConfirmedDate, "2026-12-02", "確定した日付を保存する");
@@ -684,7 +684,7 @@ const cancelToday = await detect({
   items: []
 });
 await new Promise(resolve => {
-  cancelToday.listeners.message({ type: "CANCEL_DAILY_RUN" }, {}, resolve);
+  cancelToday.listeners.message({ type: "CANCEL_DAILY_RUN" }, { url: "chrome-extension://test/popup.html" }, resolve);
 });
 assert.equal(cancelToday.state.enabled, false, "キャンセルすると監視を無効化する");
 assert.equal(cancelToday.state.dailyConfirmedDate, "", "キャンセル時に日次確定を消去する");
@@ -696,7 +696,7 @@ const tooLateConfirmation = await detect({
   items: []
 });
 const tooLateResult = await new Promise(resolve => {
-  tooLateConfirmation.listeners.message({ type: "CONFIRM_DAILY_RUN" }, {}, resolve);
+  tooLateConfirmation.listeners.message({ type: "CONFIRM_DAILY_RUN" }, { url: "chrome-extension://test/popup.html" }, resolve);
 });
 assert.equal(tooLateResult.ok, false, "12:10:00以降の確定を拒否する");
 assert.equal(tooLateConfirmation.state.enabled, false, "時間外の確定ではBotを有効にしない");
