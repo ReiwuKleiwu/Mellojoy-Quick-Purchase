@@ -1,6 +1,6 @@
 # Mellojoy Quick Purchase — 統合改善ロードマップ
 
-更新日: 2026-12-16  
+更新日: 2026-12-17  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
 ## 1. 目的と完了条件
@@ -27,12 +27,59 @@
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・PR / main / Windows CI成功／実サイト効果測定待ち | 許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
+| P0-D | 検知後Product JSON handoffのセッション遷移競合 | 12/17実機ログで再利用0・AbortErrorを確認／修正未着手 | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
+| P0-E | 公開直後404の限定再取得・候補単位の失敗分離 | 12/17実機ログで初回JSON/HTML 404後に約39秒後のJSON取得成功を確認／修正未着手 | bounded retry/backoffと候補単位のunresolved分類。404を不存在と断定せず、他の独立した確認済み候補を止めない |
+| P0-F | 後続priority候補の再評価 | 12/17実機ログでZ095-1の後続検知後に購入再評価なし／修正未着手 | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
+| P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・CI成功。ただし12/17実機ログでprefetch reuse 0、fallback計測0 | P0-D〜F修正後、許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
 | P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
 
-**進行ルール:** P0-A → P0-B → P0-Cの順で進める。P0-A / P0-Bはmain反映済み。P0-Cでは1 / 2 / 3商品の実処理境界をモデル化し、1,000msは合否保証ではなく挑戦目標として集計する。実サイト通信はユーザーが許可した時間帯のみ、注文確定・決済は実行しない。
+**進行ルール:** P0-A / P0-B / P0-Cは完了済み。2026-12-17の実機ログで新たに判明したP0-D → P0-E → P0-Fを最優先で実装・検証する。商品identity / Variant / latest available / 空Cart / Cart read-back等の安全条件は緩和せず、待ち時間・handoff・再取得・候補再評価だけを改善する。実サイト通信はユーザーが許可した時間帯のみ、注文確定・決済は実行しない。
+
+### P0-D〜P0-F — 2026-12-17実機ログで判明した発売直後の停止要因（最優先）
+
+**監査資料:** [`docs/runtime-log-analysis-2026-12-17.md`](runtime-log-analysis-2026-12-17.md)。対象は12/17のperformance JSON / CSV / Full Backup。実サイトへの追加アクセスは行わず、保存済みログとmainコードを照合した。
+
+**確認された事実:**
+- A040 / A041は12:00:04頃に検知。post-detection Product JSON prefetchは12:00:04.438頃にAbortError。購入用JSON取得は404、商品ページHTML代替も404となり、12:00:06.472頃に停止。
+- Z095-1は12:00:08.100頃に後続検知されたが、先行バッチ停止後に購入再評価された記録はない。
+- Full BackupにはA040 / A041 / Z095-1のProduct JSON snapshotが12:00:44台に保存され、3商品の選択Variantはavailable=true、保存済みVariant IDとも一致。
+- 先行取得hit 0、in-flight handoff 0、overlap 0ms、fallback count 0。よって今回の高速化は実利用上成立していない。
+- Homepage 224 / Collection 216のHTML pollは全件HTTP 200、HTTP 5xxは0。JSON/HTMLの404が直接停止原因であり、監視全体のHTTP 500停止ではない。
+
+**P0-D: handoffのsession transition race**
+- main `background.js`は購入sessionを`adding-to-cart`としてStorageへ保存してから`START_BATCH_PURCHASE`をContent Scriptへ送る。
+- main `content.js`の先行GET有効性判定はhandoff前に`purchaseSession.status === "idle"`を要求する。Backgroundの保存が先に完了すると、handoff messageを受け取る前に進行中GETが無効化され、AbortErrorになり得る。
+- handoff後は`purchaseBusy` / `activeBatchPurchase` / sessionId / startedAtを要求するため、前後の状態遷移を安全に橋渡しする明示的なtransition authorizationが必要。
+- 修正は、同一公式origin・homepage・monitor owner・enabled・not detection-onlyに加え、保存済みbatch sessionの候補コード/Handle・sessionId・startedAt・tab ownershipが一致する場合だけtransition中GETを継続させる。無関係なsession、候補外Handle、検知前GET、古いgenerationは拒否する。
+- pending requestのresponse到着がBackground保存〜message配送の間に発生するケース、message受信前後、cancel/owner changeをmockで検証する。
+
+**P0-E: 404を短時間で失敗確定する問題**
+- 現状のpost-detection GETは404を最大2 attempts・350ms retry delayで処理し、その後HTML fallbackへ移る。今回のJSON/HTMLは初期時点で404だったが、後続snapshotは取得成功している。
+- 404は商品不存在と同義にせず、発売直後の公開反映遅延としてbounded retry/backoffで再確認する。再取得は選択済み最大3候補・公式Handleのみとし、監視負荷を制限する。
+- 再取得上限/時間窓を超えた候補は`unresolved`として当該候補だけを除外。別候補のidentity・最新在庫確認が独立して成功した場合は継続可能とする。HTML fallbackは診断・既存仕様に沿って使用し、404を成功扱いしない。
+- timeout / 429 / 5xx / abort / permanent 4xxを区別し、retryable statusだけ再試行。Cart Add POSTの再送とは完全に分離し、POSTは既存どおり1回のみ。
+
+**P0-F: 後続候補の再評価**
+- 後続検知候補をpriority order・max 3・明示登録済みslotに限って統合する。
+- 再評価はCart Add POST開始前、uncertainty lock claim前に限る。POST開始後・結果不明・lock保持中は新しい候補を投入せず、session再開・POST再送をしない。
+- 先行候補のpreflight失敗だけでバッチ全体を即時終了せず、候補単位で`verified / sold-out / unresolved / identity-mismatch`を分類。独立したverified候補のみを一括POST対象とする。曖昧な候補は決して代替選択しない。
+- 既存sessionの安全な更新または未POST終了後の新規評価について、session/tab/generation/owner lockと重複実行防止を設計・テストする。後続候補を待つために常時待機時間を増やさず、検知後GETはdetection settleと並列に開始する。
+
+**商品検査の厳格さについての決定:**
+- 厳格な商品名・商品コード・Handle・登録Variant ID・選択Variant `available === true`・空Cart baseline・Cart全体read-backは維持する。
+- これらの検査条件を緩める変更は行わない。今回の停止はidentity mismatchではなく、検査用JSONの取得前段階のAbortError / 404で発生した。
+- Product JSONが取得できない候補は検査を省略して通過させず、再取得・unresolved分類へ送る。
+
+**完了条件:**
+1. 先行GETがsession `idle → adding-to-cart`遷移の前後で中断せず、同一sessionへ安全にhandoffできる。
+2. hit / in-flight handoff / fallback / abort reason / JSON 404 retry回数を正しく計測し、fallback 0と誤記しない。
+3. 初回404→後続200、404継続、timeout、abort、429/5xxをfixtureで検証。
+4. A040/A041失敗後にZ095-1等の後続候補が検知されたケースで、POST前なら再評価される。
+5. 同一Handle dedupe、最大3候補、優先順位、最新JSON、厳格Variant ID、available=true、空Cart、Cart read-back、uncertainty lock、Cart Add一回を回帰テスト。
+6. Validate / Chromium E2E / Package Extension / Windows Chrome for Testing成功。実サイト効果は別途許可監視窓で測定。
+
 
 ### P1. 公式Product JSON不足情報のコード別補完
 
