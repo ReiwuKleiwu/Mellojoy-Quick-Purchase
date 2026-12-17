@@ -1254,3 +1254,21 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 | P2 | Duplicate export | Raw duplicate CSV is removed with the raw export set; no runtime impact. |
 
 The cleanup is documentation/data-only: no extension runtime code, catalog purchase eligibility, product identity, Variant ID, or real-store interaction changes.
+
+
+---
+
+## 2026-12-17 — final public diagnostic data cleanup status
+
+| Priority | Item | Verified status | Remaining action |
+|---|---|---|---|
+| P0 | Raw diagnostic exports in public tree | PR #372 merged; 34 raw files removed; only safe README remains | None for current tree |
+| P0 | Raw diagnostic exports in reachable branch/tag history | History purge completed; verification #50002219353 passed across 393 branches / 0 tags / 4,293 commits | None for advertised branch/tag refs |
+| P0 | GitHub internal PR refs / cached views | Historical paths still observed by broad mirror scan through internal PR refs | Owner to contact GitHub Support for cached views and internal PR refs cleanup |
+| P0 | Potentially live exposed Checkout URL | Validity/revocation not checked | Invalidate at source if still live; do not reproduce values |
+| P1 | main branch protection | Still disabled | Owner configures PR-required protection and required checks |
+| P1 | Z085 catalog proposal (#357) | Draft; unverified child Variant mapping; purchase disabled | Obtain authoritative official evidence before re-review |
+| P2 | Stale PR #257 / #259 / #371 | Closed; no stale code merged | Port unique useful work only through fresh current-main PRs |
+| P3 | Live-store performance validation | Not performed | Explicitly authorized monitoring window only; no order/payment automation |
+
+The successful history rewrite changes commit hashes on all advertised branches. Do not merge old local clones or push pre-rewrite history back. GitHub Support is needed for internal PR refs/cached views; forks, clones, caches, and previously downloaded artifacts may retain copies.
