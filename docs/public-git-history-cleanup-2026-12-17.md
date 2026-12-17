@@ -33,3 +33,17 @@ The workflow does not access the Mellojoy store, Product JSON, Cart, Checkout, o
 - Re-fetch all open PRs and rerun CI on their rewritten heads.
 - Request GitHub Support cleanup for cached views/internal PR refs where needed.
 - Remove the one-time trigger branch and workflow in a follow-up maintenance PR once the purge is verified.
+
+
+## Final execution record — 2026-12-17
+
+- PR #372 removed 34 raw diagnostic exports from the current public tree; only `review-upload/README.md` remains.
+- PR #373 fixed the post-filter remote URL handling. PR #374 fixed the mirror-clone push scope by removing internal `refs/replace/*` and explicitly pushing only `refs/heads/*` plus tags.
+- History rewrite workflow run #50001596203 successfully force-updated all advertised branch and tag refs after removing the complete `review-upload/` path from all reachable commits.
+- The first broad verification used `git log --all` and reported paths from GitHub-internal pull-request refs. This did not mean branch/tag rewrite failed. The corrected read-only verification run #50002219353 used `git log --branches --tags` and passed.
+- Verified result: 393 branches, 0 tags, 4,293 reachable commits; no raw `review-upload/` paths remain in advertised branch/tag history. Current main tree retains only `review-upload/README.md`.
+- GitHub-internal `refs/pull/*` may still retain historical objects and cached PR diffs. These refs are not owner-pushable. Contact GitHub Support and request cached-view / pull-request-reference cleanup for the repository.
+- Forks, clones, caches, and downloaded artifacts may retain copies. Existing clones must not push old history back; collaborators should freshly clone or carefully reset to rewritten refs.
+- No raw export was copied to an external private store. Any still-needed original must be retained by the owner in a private location outside this public repository.
+- Exposed Checkout URL validity/revocation was not verified. If any URL is still live, invalidate it at its originating service. No live store request was made.
+- One-time purge and verification workflows are being removed from main after successful verification; their trigger branches are being made inert.
