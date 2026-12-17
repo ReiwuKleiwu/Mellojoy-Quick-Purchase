@@ -13,7 +13,7 @@
 | テスト範囲・実機受け入れ | [テスト計画](test-plan.md) |
 | canonical商品台帳 | [商品カタログ](product-catalog.md) |
 
-## 実装・運用ガイド
+## Security\n\n- [Security Policy](../SECURITY.md)\n\n## 実装・運用ガイド
 
 - [同一セッション Checkout到達KPI](same-session-checkout-kpi.md)
 - [性能計測ガイド](performance-measurement.md)
