@@ -28,10 +28,12 @@ assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMo
   "検知のみモードでは診断用Product JSON取得も抑止する");
 assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])'),
   "content scriptが検知のみモード設定を読み込む");
-assert.ok(contentSource.includes('if (monitorControl.getState().detectionOnlyMode) throw new Error("検知のみモードでは購入処理を開始できません");'),
-  "単品・一括購入関数の内部でも検知のみモードを遮断する");
-assert.ok(contentSource.includes('message?.type === "START_PURCHASE" && !monitorControl.getState().detectionOnlyMode'),
-  "検知のみモード中は単品購入開始メッセージを受け付けない");
+assert.ok(!contentSource.includes('message?.type === "START_PURCHASE"') &&
+  !contentSource.includes("async function startPurchase(") &&
+  !source.includes('decision.kind === "legacy-start"'),
+  "旧式の単品DOM購入開始経路はBackground / Content Scriptの両方から削除する");
+assert.ok(detectionDecisionSource.includes('return { kind: "legacy-stop" }'),
+  "旧バージョンのopening-product sessionは安全停止する");
 assert.ok(/message\?\.type === "START_BATCH_PURCHASE" && sender\?\.id === chrome\.runtime\.id &&\s*!monitorControl\.getState\(\)\.detectionOnlyMode/.test(contentSource),
   "検知のみモード中は同一拡張Backgroundからの一括購入開始メッセージも受け付けない");
 assert.ok(contentSource.includes('message?.type === "GO_TO_CHECKOUT" && !monitorControl.getState().detectionOnlyMode'),
