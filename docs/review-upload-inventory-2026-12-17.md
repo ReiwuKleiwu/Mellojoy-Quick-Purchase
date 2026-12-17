@@ -28,3 +28,12 @@ The prior scan did not detect Discord Webhook URLs, Bearer token patterns, or em
 4. Exclude Checkout/Cart URLs, cookies, authorization headers, tokens, account/customer identifiers, session identifiers, and unrelated browser state.
 5. Prefer synthetic fixtures for automated tests; tests must not depend on private raw exports being present in the repository.
 6. Set `PRIVATE_REVIEW_UPLOAD_DIR` when running historical analysis scripts against an owner-controlled private copy.
+
+
+## Final Git history verification — 2026-12-17
+
+- Current public tree: only `review-upload/README.md`.
+- Raw-export deletion PR #372 merged; Git history purge completed through the dedicated workflow.
+- Read-only branch/tag verification run #50002219353 passed: 393 branches, 0 tags, 4,293 reachable commits; no raw `review-upload/` paths were found in advertised branch/tag history.
+- The earlier broad `--all` check found historical paths in GitHub-internal PR refs. Those refs are outside owner-pushable branch/tag namespaces and require GitHub Support cleanup; do not claim complete internal-cache purge.
+- Existing forks, clones, caches, and downloaded artifacts are outside the scope of repository ref rewriting.

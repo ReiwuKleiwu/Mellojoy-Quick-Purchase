@@ -2186,3 +2186,16 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - No raw export was copied to an external/private destination; user must retain originals only in a private owner-controlled store if needed.
 - Historical Git blobs are still reachable from prior commits until a separate history rewrite is completed; current-tree removal is not represented as full historical purge.
 - No runtime code or live-store interaction. PR validation pending.
+
+
+## 2026-12-17 — public history rewrite and verification closeout
+
+- PR #372 merged: 34 raw files removed from current `review-upload/`; safe README retained.
+- PR #373 merged: history workflow reuses existing origin remote after filter-repo.
+- PR #374 merged: mirror-only internal `refs/replace/*` are removed locally and only branch/tag refs are pushed.
+- History rewrite workflow run #50001596203 successfully updated advertised branch/tag refs and restored the safe README on main.
+- Broad `git log --all` verification saw GitHub-internal pull-request refs. A separate read-only check scoped to `--branches --tags` passed in run #50002219353: 393 branches, 0 tags, 4,293 reachable commits, no raw `review-upload/` paths.
+- PR #375 merged: added the branch/tag-only verification workflow.
+- GitHub internal PR refs/cached views remain a GitHub Support follow-up. Forks/clones/caches/downloaded artifacts are outside the ref rewrite.
+- Old PR cleanup: #371, #257, #259 closed; #357 moved to Draft pending authoritative official Variant evidence. No stale runtime changes merged.
+- No live Mellojoy/Product JSON/Cart/Checkout/order/payment requests.

@@ -581,3 +581,15 @@
 
 
 - PR #333 final validation: Run #3419 / #49215199324, head `1a4c318d923b76339e894d0f026c6c71a406c70d`: Validate success, Chromium E2E success, Package Extension success; Official Product JSON audit skipped. First Validate failure was fixed by preserving server-provided HTTP 422 description/message. Draft PR remains unmerged; Windows E2E is scheduled by main push after approved merge.
+
+
+## 2026-12-17 — privacy/history cleanup closeout
+
+- Current main after history rewrite and verification: `22852004c2faa135bac7402723da2691ac85af71` (before this docs-only closeout PR).
+- Current `review-upload/` tree contains only `README.md`.
+- 34 raw exports were removed by PR #372. History rewrite run #50001596203 updated all advertised branches and tags. Verification run #50002219353 passed: 393 branches, 0 tags, 4,293 reachable commits, no raw `review-upload/` paths in branch/tag history.
+- GitHub internal PR refs may still retain old objects; contact GitHub Support for cached-view / internal PR-ref cleanup. Forks, clones, caches, and downloaded artifacts may also retain copies.
+- No raw export was copied to a private external destination. If originals are still needed, owner must retain them in a private location outside the public repository.
+- PR #371/#257/#259 closed; #357 remains Draft pending authoritative Z085 Variant mapping. PR #372/#373/#374/#375 merged.
+- main branch protection remains disabled and requires owner configuration in GitHub Settings.
+- No live Mellojoy site, Product JSON, Cart, Checkout, order, or payment requests.
