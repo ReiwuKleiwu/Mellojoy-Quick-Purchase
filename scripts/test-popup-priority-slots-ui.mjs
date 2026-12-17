@@ -101,6 +101,7 @@ const options = {
   buildProductGroups: () => groups,
   normalizePrioritySlots: value => value,
   productGroupSearchText: item => (item.code + " " + item.name).toLocaleLowerCase("ja"),
+  isOfficialImageUrl: url => String(url || "").startsWith("https://cdn.example/"),
   onGroupChange: async value => { groupCalls.push(value); return groupResult; },
   onVariantChange: async value => { groupCalls.push(value); return variantResult; }
 };
@@ -161,6 +162,16 @@ variantControl.value = "A001-2";
 await variantControl.listeners.change();
 assert.equal(variantControl.value, "A001-2", "accepted Variant selection remains selected");
 assert.equal(variantControl.validityMessage, "", "successful Variant selection clears validation");
+
+const unsafeImageDocument = new DocumentFixture();
+ui.renderPrioritySlots({
+  ...options, document: unsafeImageDocument, host: unsafeImageDocument.host,
+  candidates: [{ code: "A001-1", name: "Variant 1", imageUrl: "https://evil.example/track.png" }],
+  isOfficialImageUrl: () => false
+});
+const unsafePreview = findAll(unsafeImageDocument.host, node => node.tagName === "img")[0];
+assert.equal(unsafePreview.src, "", "untrusted candidate image is not loaded");
+assert.equal(unsafePreview.hidden, true, "untrusted candidate image preview stays hidden");
 
 assert.throws(() => ui.renderPrioritySlots({}), /dependencies are required/,
   "missing UI dependencies are rejected");
