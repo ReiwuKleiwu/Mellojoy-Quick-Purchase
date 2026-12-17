@@ -560,15 +560,15 @@
     const expectedSessionStartedAt = Number(sessionStartedAt) || 0;
     const stateSession = monitorControl.getState().purchaseSession || null;
     const handoffSession = sessionSnapshot || stateSession;
-    const sessionMatches = expectedSessionId && expectedSessionStartedAt > 0 &&
+    const sessionSource = (() => {
+      try { return new URL(String(handoffSession?.sourceUrl || "")); } catch { return null; }
+    })();
+    const sessionMatches = Boolean(expectedSessionId && expectedSessionStartedAt > 0 &&
       String(handoffSession?.sessionId || "") === expectedSessionId &&
       Number(handoffSession?.startedAt) === expectedSessionStartedAt &&
-      globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
-        handoffSession,
-        { productCode: "", handle: "" },
-        rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
-        "https://www.mellojoyjapan.com"
-      );
+      handoffSession?.status === "adding-to-cart" && handoffSession?.mode === "batch" &&
+      Number.isInteger(Number(handoffSession?.tabId)) &&
+      sessionSource?.origin === "https://www.mellojoyjapan.com" && sessionSource?.pathname === "/");
     for (const [handle, entry] of postDetectionProductJsonByHandle) {
       const detectedAt = detectedAtByHandle.get(handle);
       const candidateSessionMatches = sessionMatches &&
