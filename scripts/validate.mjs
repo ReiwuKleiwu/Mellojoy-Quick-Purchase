@@ -490,11 +490,13 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-pol
   contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
   "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
-assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("thumbnail-utils.js") &&
+  script.js.indexOf("thumbnail-utils.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
   script.js.indexOf("dom-product-collector-adapter.js") < script.js.indexOf("content.js")) &&
+  domProductCollectorAdapterScript.includes("MellojoyThumbnailUtils?.isOfficialImageUrl") &&
   domProductCollectorAdapterScript.includes("function createCollector") &&
   contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
-  "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
+  "共有画像URL validatorをcollector adapterの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-prefetch-cache-utils.js") < script.js.indexOf("content.js")) &&
