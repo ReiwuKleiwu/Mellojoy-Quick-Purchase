@@ -89,7 +89,8 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }, extraS
   vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
   vm.runInNewContext(detectionDecisionSource, context, { filename: "background-detection-decision-utils.js" });
   vm.runInNewContext(handlerSource, context);
-  return { state, sent, logs, metrics, run: context.handleDetections };
+  return { state, sent, logs, metrics, run: context.handleDetections,
+    decisionUtils: context.MellojoyBackgroundDetectionDecisionUtils };
 }
 
 const items = [
@@ -178,6 +179,45 @@ const retryNoNewCandidates = harness(false, {
 });
 await retryNoNewCandidates.run(message, { tab: { id: 7, url: "https://www.mellojoyjapan.com/" } });
 assert.equal(retryNoNewCandidates.sent.length, 0, "既に全優先候補を試行済みなら再評価しない");
+
+
+const eligibilityHarness = harness(false);
+const retryResultSession = {
+  status: "adding-to-cart", mode: "batch", sessionId: "session-x", startedAt: 1000,
+  tabId: 7, cartAddAttempted: false,
+  batchCandidates: [{ code: "A018" }, { code: "A021" }]
+};
+const retryResultMessage = {
+  status: "stopped", preflightRetryEligible: true, cartAddAttempted: false,
+  preflightFailureKinds: [
+    { code: "A018", failureKind: "product-data-unavailable" },
+    { code: "A021", failureKind: "availability-unknown" }
+  ]
+};
+assert.equal(eligibilityHarness.decisionUtils.isPreflightRetryMessageEligible(
+  retryResultSession, retryResultMessage, null), true,
+  "全候補の取得不能・在庫不明だけならCart Add前の再評価を許可する");
+assert.equal(eligibilityHarness.decisionUtils.isPreflightRetryMessageEligible(
+  retryResultSession, { ...retryResultMessage, preflightFailureKinds: [
+    { code: "A018", failureKind: "product-data-unavailable" },
+    { code: "A021", failureKind: "variant-id-mismatch" }
+  ] }, null), false,
+  "Variant ID不一致が混ざる場合は再評価を許可しない");
+assert.equal(eligibilityHarness.decisionUtils.isPreflightRetryMessageEligible(
+  retryResultSession, retryResultMessage, { attemptId: "uncertain" }), false,
+  "uncertainty lockが存在する場合は再評価を許可しない");
+assert.equal(eligibilityHarness.decisionUtils.isPreflightRetryMessageEligible(
+  retryResultSession, { ...retryResultMessage, cartAddAttempted: true }, null), false,
+  "Cart Add開始済みなら再評価を許可しない");
+assert.equal(eligibilityHarness.decisionUtils.isPreflightRetryMessageEligible(
+  retryResultSession, { ...retryResultMessage, preflightFailureKinds: [{ code: "A018", failureKind: "sold-out" }] }, null), false,
+  "全候補分のfailure classificationが揃わなければ再評価を許可しない");
+assert.equal(eligibilityHarness.decisionUtils.canReevaluatePreflightSession(
+  retryableStoppedSession, 7, null, 2), true);
+assert.equal(eligibilityHarness.decisionUtils.canReevaluatePreflightSession(
+  retryableStoppedSession, 8, null, 2), false);
+assert.equal(eligibilityHarness.decisionUtils.canReevaluatePreflightSession(
+  retryableStoppedSession, 7, { attemptId: "uncertain" }, 2), false);
 
 console.log("検知のみモード・後続候補再評価統合テスト: PASS");
 console.log("確認: 複数ページ候補保存・sourcePages記録・購入セッション未開始・background/content両側の購入開始/チェックアウト遮断・通常モード維持");
