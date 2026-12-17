@@ -25,6 +25,7 @@
 
 - [最新リポジトリ総合監査（2026-12-13）](repository-audit-2026-12-13.md)
 - [過去のリポジトリ監査（2026-12-09）](repository-audit-2026-12-09.md) — 当時点の履歴。現在状態の正本ではない。
+- [2026-12-17実機ログ分析](runtime-log-analysis-2026-12-17.md)
 - [2026-12-13実機ログ分析](runtime-log-analysis-2026-12-13.md)
 - [過去Product JSON統合監査](historical-product-json-integration-audit-2026-12-13.md)
 - [Product JSONカバレッジ監査（2026-12-13）](product-json-coverage-audit-2026-12-13.md)
