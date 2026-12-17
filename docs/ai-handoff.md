@@ -1,3 +1,15 @@
+# Current handoff — 2026-12-17 public data minimization
+
+- Owner explicitly authorized removal of unnecessary private information and raw diagnostic exports from the public repository.
+- Branch `security/remove-public-raw-review-data-20261217` removes 34 raw files from `review-upload/`: dated full backups, performance JSON/CSV, Product JSON snapshots, and catalog audit exports. It retains a policy README; curated findings remain in docs.
+- No private vault/archive destination was provided or written. Raw exports are removed rather than copied to another service; keep any needed originals only in an owner-controlled private location outside this public repository.
+- Current-tree removal is proposed in a PR and must pass CI before merge.
+- Important: Git history still contains previous versions until a separate history rewrite is completed. Existing clones, forks, caches, and downloaded artifacts may also retain copies. Any still-live exposed Checkout URL must be invalidated at its source.
+- Branch protection is still disabled and cannot be configured with the current GitHub integration permissions.
+- No runtime/catalog/Variant/purchase-setting changes and no live Mellojoy, Product JSON, Cart, Checkout, order, or payment requests were made.
+
+---
+
 # Current handoff — 2026-12-17 repository-wide re-audit
 
 - Re-audit baseline main SHA: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`; recursive tree 296 entries; extension/package version 0.1.17.
