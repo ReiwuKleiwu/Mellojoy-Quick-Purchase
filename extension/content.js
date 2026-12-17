@@ -567,6 +567,7 @@
       String(handoffSession?.sessionId || "") === expectedSessionId &&
       Number(handoffSession?.startedAt) === expectedSessionStartedAt &&
       handoffSession?.status === "adding-to-cart" && handoffSession?.mode === "batch" &&
+      handoffSession?.tabId !== null && handoffSession?.tabId !== undefined &&
       Number.isInteger(Number(handoffSession?.tabId)) &&
       sessionSource?.origin === "https://www.mellojoyjapan.com" && sessionSource?.pathname === "/");
     for (const [handle, entry] of postDetectionProductJsonByHandle) {
