@@ -35,12 +35,15 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 
 ## 現在の実装状況（2026-12-17時点）
 
-拡張機能の現在版は **v0.1.17**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート全体照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
+拡張機能の現在版は **v0.1.18**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート全体照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
 
 ### 直近の改善・検証
 
 - 旧式の単品DOM購入経路（START_PURCHASE / startPurchase）を削除し、購入開始は厳格な一括購入経路に統一。旧バージョンのopening-productセッションは安全停止する。
 - 未使用のactiveTab permissionを削除し、Manifestの権限を最小化。
+- Backgroundの監視・購入キャンセル・全Storage読取・Webhook設定等の特権メッセージをPopup送信元だけに限定。
+- 商品URLはHTTPSの日本公式商品ページだけ、画像URLはHTTPSの公式ショップ / Shopify CDNだけを表示対象とし、Discovery・優先枠・画像ライブラリの外部URLを遮断。
+- GitHub Actionsのcheckout credentials永続化を無効化し、Playwright cache keyを依存バージョン1.66.0へ同期。
 - CodeQL JavaScript/TypeScript、npm audit（high threshold）、週次DependabotをCIへ追加。Validate / Chromium E2E / Package Extension / Windows E2E / CodeQLはmain反映後も成功。
 - 2026-12-17の実機ログ監査で特定したP0-D（検知後Product JSON handoffのセッション遷移競合）、P0-E（公開直後404の限定再取得・候補別失敗分離）、P0-F（Cart Add前の後続優先候補再評価）はmainへ統合済み。
 - 商品コード・公式Handle・商品名・登録Variant ID・最新Product JSON・選択Variantのavailable=true、空Cart baseline、Cart Add一回、Cart全体read-backの安全条件は維持している。
@@ -116,7 +119,10 @@ EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実�
 - [同一セッションCheckout到達KPI](docs/same-session-checkout-kpi.md)
 - [ドキュメント案内](docs/README.md)
 - [Mellojoy Japan公式サイト構造・技術調査](docs/mellojoy-japan-site-architecture.md)
+- [Security Policy](SECURITY.md)
+- [リポジトリ全体監査](docs/repository-audit-2026-12-17.md)
+- [review-uploadデータ棚卸し](docs/review-upload-inventory-2026-12-17.md)
 
 ## リポジトリ総合監査
 
-2026-12-13時点のファイル構成・仕様・README・CSV出力・監視境界・CI・未マージPRを横断した監査結果は[リポジトリ総合監査](docs/repository-audit-2026-12-13.md)を参照してください。過去の監査記録は履歴として保持しています。実装変更は監査項目ごとに独立PRで進め、既存の商品データと購入時の安全条件を維持します。
+2026-12-17時点の全リポジトリ監査・セキュリティ境界・公開データ棚卸しは[リポジトリ総合監査](docs/repository-audit-2026-12-17.md)と[review-upload棚卸し](docs/review-upload-inventory-2026-12-17.md)を参照してください。セキュリティ報告とデータ取扱いは[SECURITY.md](SECURITY.md)に記載しています。過去の監査記録は履歴として保持します。
