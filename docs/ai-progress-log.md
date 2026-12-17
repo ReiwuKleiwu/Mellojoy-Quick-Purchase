@@ -2176,3 +2176,14 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #370はmergeable=true。Ownerデータ露出判断（review-uploadのCheckout URL・Private化/history scrub）とmain branch protection設定は別途未完了。
 
 - 最終docs-only commit `59c7a3dc1071c080deca56e953d3aa56560e0580`（runtime codeは変更なし）でもValidate / Chromium / Package Run ID `49994375595`、Windows Run ID `49994375576`、CodeQL Run ID `49994375613`がすべてsuccess。PR #370をSquash Merge可能と判定。
+
+
+## 2026-12-17 16:00 JST — repository-wide audit follow-up
+
+- Re-fetched current GitHub main, recursive tree, all PRs, and latest push workflow runs. Current main is `7f1dd7194e02bcfdd99cd703b503f56a2aa7e7b4`, extension/package 0.1.18, tree 299 entries.
+- PR #370 merged. Validate / Windows Chrome E2E / CodeQL succeeded on current main. Official Product JSON audit remains skipped by workflow condition.
+- Confirmed main branch protection is disabled (`protected=false`, required checks enforcement off). Branch-protection admin endpoint is not accessible through current integration; owner action recorded.
+- Reconfirmed Public `review-upload/` exposure: 35 tracked files / 52,570,311 bytes and two Checkout URL values in 12/10 backup. No values reproduced. No backup deletion, visibility change, or history rewrite performed pending owner decision.
+- Reassessed open PRs: #357 stale/dirty and unverified Z085; #257 stale Draft with files not present on main; #259 stale three-run simulation superseded in scope by newer 114-record virtual Checkout tests. None merged as-is.
+- Reconfirmed duplicate 12/10 performance CSV blob pair; preserved pending owner decision.
+- No live Mellojoy site, Product JSON, Cart, Checkout, order, or payment requests made.
