@@ -2161,3 +2161,6 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 
 - PR #370を最新main基準で作成。最終headでValidate / Chromium E2E / Package Extension / Windows Chrome E2E / CodeQLを実行する構成へ更新。Windows E2Eはpull_request triggerを追加した。
 - PR初回pushでworkflow YAMLの重複permissions keyによりjobが生成されない失敗を確認。重複keyを除去し、最新headのPR CI Run #4181以降で再検証中。初回失敗を成功扱いにしない。
+
+- 追加監査でBackgroundの検知受信処理が、page payload由来のURL / imageUrlをDiscovery・lastDetections・candidateへ保存する経路を確認。content scriptのDOM adapter検証だけに依存せず、Backgroundでも同じ共有thumbnail-utilsでURL / image URLを正規化・検証してからStorageへ渡すよう修正。Shopify関連ドメインの広いsuffix許可も `cdn.shopify.com` の完全一致へ狭めた。
+- `thumbnail-utils.js` をBackground importScriptsとContent Scriptへ追加し、DOM collector adapterとBackgroundの画像URL判定を共通化。Validateでload orderと外部URL保存拒否をテストする。
