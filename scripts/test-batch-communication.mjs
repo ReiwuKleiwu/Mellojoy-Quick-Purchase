@@ -469,10 +469,18 @@ assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 0, "
 const htmlFallbackFailure = await runScenario("HTML fallback unavailable", {
   productFailureFor: candidates[0].code, htmlFailureFor: candidates[0].code
 });
-assert.equal(htmlFallbackFailure.result.status, "stopped", "HTML代替取得にも失敗した場合は一括処理全体を停止する");
-assert.equal(htmlFallbackFailure.postCount, 0, "HTML代替取得失敗時は下位候補を含めてPOSTしない");
+assert.equal(htmlFallbackFailure.result.status, "cart-added", "HTML代替取得不能の商品だけを除外し、独立して確認できた候補は継続する");
+assert.equal(htmlFallbackFailure.postCount, 1, "HTML代替取得不能の商品を除外した残りのverified候補だけを1回POSTする");
 assert.equal(htmlFallbackFailure.htmlFallbackCount, 1);
-assert.match(htmlFallbackFailure.result.reason, /商品情報API取得失敗|HTML代替取得失敗/, "HTML代替取得失敗を停止理由に記録する");
+assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body),
+  { items: [{ id: 9000, quantity: 1 }] }, "HTML代替取得不能の商品を除外して他候補のみ投入する");
+assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === candidates[0].code).status, "stopped",
+  "取得不能候補は商品単位で停止表示する");
+assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === "Z071-6").status, "cart-added",
+  "独立してverifiedな後続候補は処理を継続する");
+assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1,
+  "取得不能候補の除外理由を記録する");
+assert.match(htmlFallbackFailure.result.metrics.skippedCandidates[0].reason, /HTML代替取得失敗|商品情報API取得失敗/);
 
 const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON conflict", {
   productFailureFor: candidates[0].code,
