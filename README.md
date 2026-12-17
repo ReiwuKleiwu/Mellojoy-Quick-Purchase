@@ -41,6 +41,7 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 
 - 旧式の単品DOM購入経路（START_PURCHASE / startPurchase）を削除し、購入開始は厳格な一括購入経路に統一。旧バージョンのopening-productセッションは安全停止する。
 - 未使用のactiveTab permissionを削除し、Manifestの権限を最小化。
+- CodeQL JavaScript/TypeScript、npm audit（high threshold）、週次DependabotをCIへ追加。Validate / Chromium E2E / Package Extension / Windows E2E / CodeQLはmain反映後も成功。
 - 2026-12-17の実機ログ監査で特定したP0-D（検知後Product JSON handoffのセッション遷移競合）、P0-E（公開直後404の限定再取得・候補別失敗分離）、P0-F（Cart Add前の後続優先候補再評価）はmainへ統合済み。
 - 商品コード・公式Handle・商品名・登録Variant ID・最新Product JSON・選択Variantのavailable=true、空Cart baseline、Cart Add一回、Cart全体read-backの安全条件は維持している。
 - main CIではValidate / Chromium E2E / Package ExtensionとWindows Chrome for Testing E2Eを確認済み。Official Product JSON auditは条件によりskipされており、実サイトでの効果確認とは別。
