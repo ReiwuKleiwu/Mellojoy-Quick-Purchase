@@ -33,7 +33,6 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 - HTML代替取得はProduct JSON取得失敗時だけ行う。HTMLからVariant IDを確認できない場合はカートへ進まない。
 - 商品識別に成功しても購入可否は別判定とする。在庫ありを検知した商品だけ、検知後に新規取得した公式Product JSONで選択Variantの`available === true`を確認し、商品名・Variant ID照合も成功した場合だけカートへ進む。先読みcacheや検知前のin-flight応答は購入判断に再利用しない。
 
-
 ## 現在の実装状況（2026-12-14時点）
 
 拡張機能の現在版は **v0.1.13**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
@@ -111,7 +110,7 @@ EdgeはChromium版を対象とする。CIのブラウザーE2EはChromiumで実�
 - [HTML / Ajax性能計測ガイド](docs/performance-measurement.md)
 - [同一セッションCheckout到達KPI](docs/same-session-checkout-kpi.md)
 - [ドキュメント案内](docs/README.md)
-
+- [Mellojoy Japan公式サイト構造・技術調査](docs/mellojoy-japan-site-architecture.md)
 
 ## リポジトリ総合監査
 
