@@ -3,6 +3,16 @@
 更新日: 2026-12-17  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
+
+## 2026-12-17 最終統合結果
+
+- PR #358（サイト構造・実機ログ監査・ロードマップ統合）Squash Merge: `934471491f2d57a0f46d826802735aeeef2b0aac`。
+- PR #361 → #360 → #359の順でstacked runtime PRを統合。PR #359 merge commit / final main SHA: `a76485f0f02ba1d9d294984f09b09929705531a9`。
+- Final main Run #3975 / `49981535960`: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #70 / `49981536068`: success。
+- Official Product JSON auditはworkflow conditionによりskip。実サイト監視・Cart / Checkout通信・注文・決済は行っていない。
+- Main extension version: `0.1.16`。ZIP artifact: `Mellojoy-Quick-Purchase-0.1.16`（artifact ID `17083033634`、Run #3975）。
+- PR #358〜#361はすべてmerged。実サイトでのprefetch reuse / retry recovery / Checkout到達短縮効果は、ユーザー許可の監視窓で別途測定する。1,000ms目標の達成とは扱わない。
+
 ## 1. 目的と完了条件
 
 商品検知から、商品・Variantの厳密な照合、在庫確認、カート全体検証、Checkout画面到達までを、安全性・速度・再現性を保って実行できるChrome拡張機能にする。注文確定・決済は自動化しない。
@@ -27,9 +37,9 @@
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P0-D | 検知後Product JSON handoffのセッション遷移競合 | PR #359実装済み・Validate / Chromium E2E / Package Extension success。Windows E2E未実施・main未反映 | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
-| P0-E | 公開直後404の限定再取得・候補単位の失敗分離 | PR #360実装済み。Run #3929 Validate / Chromium E2E / Package Extension success。main未反映 | bounded retry/backoffと候補単位のunresolved分類。404を不存在と断定せず、他の独立した確認済み候補を止めない |
-| P0-F | 後続priority候補の再評価 | PR #361実装済み。Run #3966 Validate / Chromium E2E / Package Extension success。Windows E2E未実施・main未反映 | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
+| P0-D | 検知後Product JSON handoffのセッション遷移競合 | main反映済み（PR #359統合）・Validate / Chromium E2E / Package Extension / Windows E2E success | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
+| P0-E | 公開直後404の限定再取得・候補単位の失敗分離 | main反映済み（PR #360統合）・Validate / Chromium E2E / Package Extension / Windows E2E success | bounded retry/backoffと候補単位のunresolved分類。404を不存在と断定せず、他の独立した確認済み候補を止めない |
+| P0-F | 後続priority候補の再評価 | main反映済み（PR #361統合）・Validate / Chromium E2E / Package Extension / Windows E2E success | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
 | P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・CI成功。ただし12/17実機ログでprefetch reuse 0、fallback計測0 | P0-D〜F修正後、許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
