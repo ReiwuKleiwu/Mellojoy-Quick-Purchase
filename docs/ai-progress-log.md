@@ -2164,3 +2164,13 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 
 - 追加監査でBackgroundの検知受信処理が、page payload由来のURL / imageUrlをDiscovery・lastDetections・candidateへ保存する経路を確認。content scriptのDOM adapter検証だけに依存せず、Backgroundでも同じ共有thumbnail-utilsでURL / image URLを正規化・検証してからStorageへ渡すよう修正。Shopify関連ドメインの広いsuffix許可も `cdn.shopify.com` の完全一致へ狭めた。
 - `thumbnail-utils.js` をBackground importScriptsとContent Scriptへ追加し、DOM collector adapterとBackgroundの画像URL判定を共通化。Validateでload orderと外部URL保存拒否をテストする。
+
+## 2026-12-17 — PR #370 最終検証結果
+
+- 最終head: `aac985a171a7a85d8b4feb2bca5d035cb5ef46c8`。
+- Validate / Chromium E2E / Package Extension: Run ID `49993753583` success。
+- Validate内の `npm audit --audit-level=high`、114-record virtual-inventory checkout、Background detection URL/image sanitization、Popup-only sender authorization、DOM collector shared thumbnail validator、全JavaScript syntax、Manifest/dependency validation success。
+- Windows Chrome for Testing: Run ID `49993753564` success。
+- CodeQL: Run ID `49993753613` success。
+- Official Product JSON auditはskip。実サイトアクセスなし。
+- PR #370はmergeable=true。Ownerデータ露出判断（review-uploadのCheckout URL・Private化/history scrub）とmain branch protection設定は別途未完了。

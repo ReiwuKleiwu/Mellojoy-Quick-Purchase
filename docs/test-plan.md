@@ -49,6 +49,9 @@ GitHub Actionsで次を実行する。
 
 - `scripts/test-background-ui-message-authorization.mjs` でPopup以外の送信元（公式サイトcontent script、外部サイト、別extension、他のextension page、tab sender）による特権Background messageを拒否する。
 - `scripts/test-discovery-utils.mjs` と `scripts/test-popup-discovery-utils.mjs` でHTTP、外部host、userinfo、port、不正pathの商品URLを拒否する。
+- `scripts/test-detection.mjs` でBackgroundが検知URL・画像URLをStorageへ保存する前に再検証し、外部URLをlastDetections / discoveredProducts / candidatesへ取り込まないことを確認する。
+- `scripts/test-detection-only-mode.mjs` でも共有thumbnail validatorを読み込み、通常検知・検知のみモード双方で同じ信頼境界を使うことを確認する。
+- `scripts/test-dom-product-collector-adapter.mjs` で共有画像URLvalidatorのロード順、HTTPS、userinfo、port、Shopify host完全一致を確認する。
 - `scripts/test-thumbnail-collector.mjs`、`scripts/test-thumbnails.mjs`、Popup画像UIテストで外部host・HTTP・不正画像URLを表示・取得しない。
 - `npm audit --audit-level=high` と CodeQL JavaScript/TypeScriptをCIで実行する。Official Product JSON auditのskipは成功扱いにしない。
 
