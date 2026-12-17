@@ -3,10 +3,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync("extension/official-thumbnail-collector.js", "utf8");
-const collector = vm.runInNewContext(
-  source + "\nglobalThis.MellojoyOfficialThumbnailCollector",
-  { URL, Intl, Date, Promise, Set, Map, Object, Number, String, Array, Error }
-);
+const context = { URL, Intl, Date, Promise, Set, Map, Object, Number, String, Array, Error };
+vm.runInNewContext(fs.readFileSync("extension/discovery-utils.js", "utf8"), context);
+vm.runInNewContext(source, context);
+const collector = context.MellojoyOfficialThumbnailCollector;
 
 function createHarness({ now, enabled = false, dailyConfirmedDate = null, candidates = [], imageLibrary = [], seed = [] }) {
   const button = { disabled: false, textContent: "公式画像を再取得" };
@@ -69,6 +69,7 @@ function createHarness({ now, enabled = false, dailyConfirmedDate = null, candid
         fetch,
         DOMParser: FakeDOMParser,
         MellojoyThumbnailUtils: thumbnailUtils,
+        MellojoyDiscoveryUtils: context.MellojoyDiscoveryUtils,
         refreshPopup: async () => { refreshCount += 1; },
         now: () => now,
         setTimeout: callback => callback()
