@@ -59,7 +59,7 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 ## P2 — 依存・権限・重複
 
 - `playwright` / `playwright-core` は1.57.0固定。2026-12-17時点のnpm latestは1.66.0。調査した脆弱性情報では1.57.0に直接既知の該当脆弱性は確認できず、Playwrightの過去の証明書検証問題は1.55.1で修正済み。ただし9 minor versions遅れているため、Dependabot PRで1.66.0へ更新し、Windows/Chromium E2Eを含む回帰確認を行う。
-- Manifestの `activeTab` permissionはmain code search上manifest以外で利用箇所が見つからなかった。権限削減候補だが、次のextension version bump時にテストと合わせて削除する。
+- Manifestの `activeTab` permissionはmain code search上manifest以外で利用箇所が見つからず、PR #362で削除済み。manifest dependency testで再導入を防ぐ。
 - Validate workflowのActionsはmajor tag参照。SHA pinningを別タスク化。
 - package.jsonの `test:full-catalog-checkout-113` と `test:full-catalog-checkout-114` は同一Playwright scriptを指す互換alias。直ちに削除せず、利用箇所を確認して整理する。
 
@@ -95,4 +95,4 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 
 - review-uploadの既存35ファイル、商品カタログ、画像、Variant ID、ユーザーデータは変更しない。
 - 旧式の到達不能な単品DOM購入経路のみ削除。現行のbatch preflight / Cart / Checkout経路と監視時間窓は変更しない。unused activeTab permissionを削除し、Manifest / package versionを0.1.17へ更新。
-- CI security scan / Dependabot / docs整合性のみを追加・更新し、結果はPR CIで確認する。
+- CodeQL / Dependabot / npm auditの自動化、Validate token権限最小化、旧単品DOM購入経路の撤去、activeTab権限削減、README / handoff / roadmap整合性更新を実施。PR #362とmain CIで検証済み。
