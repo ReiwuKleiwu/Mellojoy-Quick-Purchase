@@ -1244,6 +1244,7 @@ assert.ok(orderOutcomeUtils.includes("function detectOrderOutcome") &&
   background.includes("setMonitorOwner(null)") &&
   background.includes('enabled: false, dailyConfirmedDate: ""'),
   "公式注文完了・明示的決済拒否だけを自動判定し、Discord通知後に監視を終了すること");
+execFileSync(process.execPath, ["scripts/test-purchase-preflight-handoff.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-product-json-collection.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-order-outcome-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio: "inherit" });
