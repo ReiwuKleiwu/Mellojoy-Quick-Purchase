@@ -13,13 +13,23 @@
     thumb.className = "candidate-thumb";
     thumb.alt = "";
     thumb.loading = "lazy";
-    thumb.src = item.imageUrl || "";
-    thumb.hidden = !item.imageUrl;
+    const safeItemImageUrl = thumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    thumb.src = safeItemImageUrl;
+    thumb.hidden = !safeItemImageUrl;
     const body = document.createElement("div");
     body.className = "discovery-body";
     const link = document.createElement("a");
     link.className = "discovery-link";
-    link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    const safeProductUrl = discoveryUtils.normalizeProductUrl(item.url);
+    if (safeProductUrl) {
+      link.href = safeProductUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    } else {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.tabIndex = -1;
+    }
     const viewModel = viewUtils.buildDiscoveryCardViewModel(item, candidates, discoveryUtils);
     link.textContent = viewModel.linkText;
     const detail = document.createElement("small");
@@ -142,7 +152,8 @@
       button.type = "button";
       button.className = "discovery-choice";
       const image = document.createElement("img");
-      image.alt = ""; image.loading = "lazy"; image.src = imageUrl || ""; image.hidden = !imageUrl;
+      const safeImageUrl = thumbnailUtils.isOfficialImageUrl(imageUrl) ? imageUrl : "";
+      image.alt = ""; image.loading = "lazy"; image.src = safeImageUrl; image.hidden = !safeImageUrl;
       const copy = document.createElement("span");
       const strong = document.createElement("strong");
       strong.textContent = entry.code + " · " + entry.name;
