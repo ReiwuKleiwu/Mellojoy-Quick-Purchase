@@ -41,7 +41,7 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 
 ## P1 — ドキュメント整合性
 
-- READMEは0.1.13 / 2026-12-14のままなのに、Manifest・packageは0.1.16だった。READMEを0.1.16 / 2026-12-17へ更新。
+- 監査開始時、READMEは0.1.13 / 2026-12-14のままなのに、Manifest・packageは0.1.16だった。README / handoff / roadmapを更新し、PR #362統合後のversion 0.1.17とmain SHA・artifact情報へ同期。
 - handoffのmain SHA・ZIP artifact IDが実際のmainと不一致だった。main SHA、CI run、artifact ID・サイズ・digestを最新値へ修正。
 - roadmapの最終統合情報を現在main SHAへ同期し、本監査の優先順位を正本へ追加。
 - ai-progress-logは追記専用を維持し、監査記録を新規追記。
