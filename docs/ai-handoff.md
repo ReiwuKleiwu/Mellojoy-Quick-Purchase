@@ -593,3 +593,14 @@
 - PR #371/#257/#259 closed; #357 remains Draft pending authoritative Z085 Variant mapping. PR #372/#373/#374/#375 merged.
 - main branch protection remains disabled and requires owner configuration in GitHub Settings.
 - No live Mellojoy site, Product JSON, Cart, Checkout, order, or payment requests.
+
+
+## Final state after one-time workflow retirement — 2026-12-17
+
+- PR #376 merged; one-time purge/verification workflow files removed from main. Their trigger branches were made inert by deleting workflow and marker files.
+- Main: `39b685b9813eaf6acf104bbd42a5411f3d26391f` before this docs-only update. Current `review-upload/` contains only the safe README.
+- Main CI after #376: Validate / Chromium E2E / Package Extension, Windows Chrome E2E, and CodeQL all passed.
+- Branch/tag history verification remains: 393 branches, 0 tags, 4,293 reachable commits; no raw `review-upload/` paths. Additional temporary/maintenance branches were created after that verification; they were created from rewritten history and contain no raw exports.
+- GitHub internal PR refs/cached views remain a Support follow-up. Support may decline if the content is not considered sensitive or the risk can be mitigated by invalidating a URL. Do not send actual URL values in a ticket.
+- PR #357 refreshed to current main and remains Draft / not mergeable pending authoritative Z085 child Variant evidence.
+- Main branch protection remains disabled; owner action required.
