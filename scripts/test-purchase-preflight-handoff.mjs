@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../extension/purchase-preflight-handoff-utils.js", import.meta.url), "utf8");
-const context = { console, Date, Set, Map, Object, Number, String, Array, Boolean };
+const context = { console, Date, Set, Map, Object, Number, String, Array, Boolean, URL };
 vm.runInNewContext(source, context);
 const handoff = context.MellojoyPurchasePreflightHandoffUtils;
 
