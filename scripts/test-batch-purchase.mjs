@@ -44,6 +44,25 @@ const purchaseDecisionUtils = vm.runInNewContext(
 );
 const { selectPriorityCandidates } = purchaseDecisionUtils;
 const decisionNow = 1_800_000_000_000;
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("Product JSON and HTML fallback returned 404"), { productDataUnavailable: true })
+}).failureKind, "product-data-unavailable", "Product JSON / HTML transient fetch failure is classified for safe preflight re-evaluation");
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("availability unknown"), { purchaseGate: {
+    reasonCode: "variant-availability-unknown", inventoryDetectedAt: 1000, inventoryCheckedAt: 1001
+  } })
+}).failureKind, "availability-unknown", "unknown stock is classified without being treated as available");
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("Variant ID mismatch"), { variantDiagnostic: { reasonCode: "variant-id-mismatch" } })
+}).failureKind, "variant-id-mismatch", "identity / Variant mismatch is not classified as retry-safe");
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("owner lost"), { name: "AbortError" })
+}).failureKind, "aborted", "AbortError remains a global stop");
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("stale sold-out snapshot"), {
+    purchaseGate: { reasonCode: "variant-sold-out", inventoryDetectedAt: 2000, inventoryCheckedAt: 1000 }
+  })
+}).failureKind, "inventory-snapshot-stale", "stale stock evidence cannot authorize late-candidate re-evaluation");
 const availableValue = { candidate: { code: "A002" }, productAvailability: true, variantAvailability: true,
   inventoryVerified: true, inventoryDetectedAt: decisionNow - 200, inventoryCheckedAt: decisionNow - 100, available: true };
 const soldOutError = new Error("A001: 選択したVariantは在庫切れです");
