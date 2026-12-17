@@ -629,28 +629,6 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       addCommunicationLog({ direction: "停止", message: "旧式単品購入セッションを安全停止（新しい一括購入経路への移行が必要）" }).catch(() => {});
       await notify("旧単品購入セッションを停止しました", "安全確認を通らない旧式の購入操作は実行しません。画面とカートを確認し、新しい監視セッションから再開してください。");
     }
-  } else if (decision.kind === "legacy-start") {
-    const productPage = decision.productPage;
-    const readyCandidate = decision.readyCandidate;
-    const session = { ...purchaseSession, status: "adding-to-cart", url: productPage.url, updatedAt: Date.now() };
-    const sessionSaved = await purchaseSessionStore.update(() => session, {
-      expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedTabId: sender.tab.id,
-      expectedStatuses: ["opening-product"], extraState: { status: "購入処理中" }
-    });
-    if (!sessionSaved.ok) return;
-    try {
-      await chrome.tabs.sendMessage(sender.tab.id, {
-        type: "START_PURCHASE", candidate: readyCandidate, detected: productPage,
-        sessionStartedAt: Number(session.startedAt) || null,
-        sessionId: session.sessionId || null
-      });
-    } catch {
-      await purchaseSessionStore.update(current => ({ ...current, status: "error", reason: "商品ページとの通信に失敗" }), {
-        expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedTabId: sender.tab.id,
-        expectedStatuses: ["adding-to-cart"], extraState: { status: "要確認" }
-      });
-      await notify("購入処理を開始できません", "商品ページを開き直して監視状態を確認してください。");
-    }
   } else if (decision.kind === "detection-only") {
     const batchCandidates = decision.batchCandidates;
     const testRun = {
