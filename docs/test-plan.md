@@ -1,6 +1,6 @@
 # テスト計画
 
-最終更新: 2026-12-13
+最終更新: 2026-12-17
 
 ## 自動検証
 
@@ -9,12 +9,15 @@ GitHub Actionsで次を実行する。
 - Manifest V3・公式ショップ権限・商品台帳の整合性
 - 商品検知・サムネイル・高速フロー・単品カート検証
 - Service Worker停止・再起動・Storage復旧、購入セッションgeneration / 重複アクション防止
-- 113レコード（102 leaf + 11 parent）の仮想在庫Checkout検証
+- 114レコード（103 leaf + 11 parent）の仮想在庫Checkout検証
 - 同一セッション検知→Checkout到達KPI、queue / navigation timing、CSV出力・プライバシー
 - 一括購入payload生成と複数商品カート検証
 - 監視ページ・ページ比較・商品一覧からの候補検知連携・監視タイミング・購入セッション制御
 - background.js / content.js / popup.js の構文検査
 - 商品カタログMarkdownとJSONのSKU一覧・商品メモ参照整合性
+- Backgroundの状態変更・購入キャンセル・Webhook・手動結果記録・Product JSON収集を拡張機能UIの送信元に限定するテスト
+- 商品発見URL・商品画像URL・画像プレビューを日本公式URL / Shopify公式CDNに限定するテスト
+- GitHub Actionsのread-only token permissionsとcheckout credential非永続化の検査
 - 補足商品メモの商品コード・親コード・子コード参照と未登録親コード一覧の整合性
 
 ## 実装監査で確認する条件
