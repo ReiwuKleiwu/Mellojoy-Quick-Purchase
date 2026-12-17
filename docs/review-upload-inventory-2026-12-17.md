@@ -1,48 +1,30 @@
-# review-upload データ棚卸し — 2026-12-17
+# review-upload data minimization — 2026-12-17
 
-## 公開リポジトリで追跡中のデータ
+## Current public-tree state
 
-- Repository visibility: Public
-- Tracked files under `review-upload/`: 35
-- Total tracked size: 52,570,311 bytes（約50.13 MiB）
-- Breakdown:
-  - Full Backup JSON: 7
-  - Performance JSON: 8
-  - Performance CSV: 10
-  - Product JSON snapshots / catalog audit JSON・CSV: 9
-  - README: 1
+- `review-upload/` retains only this README and no raw diagnostic exports.
+- 34 raw files were removed in PR #372: seven dated full backups, eight performance JSON exports, ten performance CSV exports, two Product JSON catalog-audit exports, and seven Product JSON snapshot exports.
+- A duplicate pair of performance CSV exports was also removed as part of the raw-export removal.
+- The prior public inventory counted 35 tracked files / 52,570,311 bytes. That is the pre-cleanup historical inventory, not the current tree.
 
-これらは商品情報だけでなく、ユーザー環境の候補・優先枠・購入セッション・通信計測・診断情報を含み得る。今後の実利用ログやFull BackupをPublic repositoryへ追加しない。
+## Historical exposure finding
 
-## 限定パターンスキャン
+A limited scan of the pre-cleanup public files found two Checkout URL values in the 2026-12-10 full backup. The values are intentionally not reproduced. Their validity and revocation status were not verified. Treat them as exposed and invalidate them at the originating service if still live.
 
-2026-12-17時点で、現在追跡されている35ファイルの内容を対象に限定的なパターンスキャンを実施した。
+The prior scan did not detect Discord Webhook URLs, Bearer token patterns, or email-shaped strings in the scanned files. This was a limited pattern scan, not comprehensive secret detection and not a substitute for GitHub Secret Scanning.
 
-| 対象 | Checkout URL | Discord Webhook URL | Bearer token | Email形式 |
-|---|---:|---:|---:|---:|
-| Full Backup 7件 | 2件（12/10 backup） | 0 | 0 | 0 |
-| Performance JSON 8件 | 0 | 0 | 0 | 0 |
-| Performance CSV 10件 | 0 | 0 | 0 | 0 |
-| Product JSON / catalog audit 9件 | 0 | 0 | 0 | 0 |
+## Important limitations
 
-- 2件のCheckout URLは `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` に含まれる。実値は転載しない。
-- Cookie / Authorization系の代表的な文字列も限定スキャンでは検出されなかった。
-- URLの有効性・失効状態は未確認。公開済みURLは漏えいしたものとして扱い、必要に応じて発行元で無効化する。
-- このスキャンは限定的なパターン検査であり、全種類の秘密情報・個人情報・Git履歴を網羅するものではない。GitHub Secret Scanningの結果も未取得。
+- Removing files from the current tree does **not** remove their blobs from prior Git commits.
+- Forks, clones, caches, and previously downloaded artifacts may retain copies.
+- Full historical removal requires a coordinated Git history rewrite and force update. This can affect existing clones, branches, and pull requests and is tracked separately.
+- No raw export was copied to another storage service during this cleanup. If an original is still required, keep it only in an owner-controlled private location outside this public repository.
 
-## 重複ファイル
+## Future diagnostic data policy
 
-次の2ファイルはGit blob SHAが同一で、内容が完全一致する。
-
-- `mellojoy-performance-2026-12-10T03-25-28-136Z.csv`
-- `mellojoy-performance-2026-12-10T03-25-30-950Z.csv`
-
-同一データの別名保存と判断できるが、ユーザーの元データ保全を優先し、この監査では削除しない。
-
-## Git履歴と対応方針
-
-- `.gitignore` は `/review-upload/*` を除外し、READMEのみを例外にしている。ただし、既に追跡された35ファイルはignoreだけでは非公開にならない。
-- 現在のファイルを削除しても過去commitには残る。公開履歴から完全に除くにはGit履歴rewriteとforce pushが必要。
-- 履歴rewriteは既存clone・branch・PRへ影響する。RepositoryをPrivateへ変更することも公開範囲の変更である。
-- 既存backupの削除・追跡解除・履歴rewrite・visibility変更は、明示承認前には実施しない。
-- 今後はraw backup / performance exportをprivate storageまたはローカルに保存し、Public repositoryには匿名化済み集計と再現fixtureのみ追加する。
+1. Do not commit full backups, browser/session exports, raw Product JSON snapshots, or full performance logs to this public repository.
+2. Keep any necessary originals in private, access-controlled storage outside the repository.
+3. Commit only minimal redacted reproductions or aggregate metrics that are needed to maintain or test the extension.
+4. Exclude Checkout/Cart URLs, cookies, authorization headers, tokens, account/customer identifiers, session identifiers, and unrelated browser state.
+5. Prefer synthetic fixtures for automated tests; tests must not depend on private raw exports being present in the repository.
+6. Set `PRIVATE_REVIEW_UPLOAD_DIR` when running historical analysis scripts against an owner-controlled private copy.
