@@ -35,10 +35,12 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 
 ## 現在の実装状況（2026-12-17時点）
 
-拡張機能の現在版は **v0.1.16**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート全体照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
+拡張機能の現在版は **v0.1.17**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート全体照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
 
 ### 直近の改善・検証
 
+- 旧式の単品DOM購入経路（START_PURCHASE / startPurchase）を削除し、購入開始は厳格な一括購入経路に統一。旧バージョンのopening-productセッションは安全停止する。
+- 未使用のactiveTab permissionを削除し、Manifestの権限を最小化。
 - 2026-12-17の実機ログ監査で特定したP0-D（検知後Product JSON handoffのセッション遷移競合）、P0-E（公開直後404の限定再取得・候補別失敗分離）、P0-F（Cart Add前の後続優先候補再評価）はmainへ統合済み。
 - 商品コード・公式Handle・商品名・登録Variant ID・最新Product JSON・選択Variantのavailable=true、空Cart baseline、Cart Add一回、Cart全体read-backの安全条件は維持している。
 - main CIではValidate / Chromium E2E / Package ExtensionとWindows Chrome for Testing E2Eを確認済み。Official Product JSON auditは条件によりskipされており、実サイトでの効果確認とは別。
@@ -47,7 +49,7 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 
 ### 実PCで残る確認
 
-- Chromeでv0.1.16を読み込み、実機での拡張機能ロードと次回販売時の監視・ログ取得を確認する。
+- Chromeでv0.1.17を読み込み、実機での拡張機能ロードと次回販売時の監視・ログ取得を確認する。
 - 実サイトの監視はユーザーが明示的に許可した時間帯だけ実施する。商品数1・2・3件の同条件セッションを複数回採取し、中央値・p95・最大値を比較する。
 - Product JSON先行取得の再利用・404回復・追加GET数と、検知→Checkout画面到達を同一sessionで計測する。
 - Discord通知の実Webhook到達と、注文結果の手動記録はmock検証と分けて確認する。
