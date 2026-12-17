@@ -2176,3 +2176,13 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #370はmergeable=true。Ownerデータ露出判断（review-uploadのCheckout URL・Private化/history scrub）とmain branch protection設定は別途未完了。
 
 - 最終docs-only commit `59c7a3dc1071c080deca56e953d3aa56560e0580`（runtime codeは変更なし）でもValidate / Chromium / Package Run ID `49994375595`、Windows Run ID `49994375576`、CodeQL Run ID `49994375613`がすべてsuccess。PR #370をSquash Merge可能と判定。
+
+
+## 2026-12-17 — public raw diagnostic export cleanup
+
+- Owner authorized removing unnecessary private information and raw exports from the public repository.
+- Created branch `security/remove-public-raw-review-data-20261217`; 34 raw files in `review-upload/` are removed in the proposed tree. This includes all dated full backups, performance JSON/CSV (including the exact duplicate), Product JSON snapshots, and catalog audit exports.
+- Retained a rewritten `review-upload/README.md` with redaction and retention rules. Curated conclusions remain in audit/roadmap/progress docs.
+- No raw export was copied to an external/private destination; user must retain originals only in a private owner-controlled store if needed.
+- Historical Git blobs are still reachable from prior commits until a separate history rewrite is completed; current-tree removal is not represented as full historical purge.
+- No runtime code or live-store interaction. PR validation pending.
