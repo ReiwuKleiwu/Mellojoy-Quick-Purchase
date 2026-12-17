@@ -65,6 +65,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }, extraS
   const context = {
     URL,
     crypto: { randomUUID: () => "test-purchase-session-id" },
+    detectionDecisionAuditFingerprints: new Set(),
     chrome: {
       runtime: { getManifest: () => ({ version: "0.1.11" }) },
       storage: { local: {
