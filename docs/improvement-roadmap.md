@@ -1272,3 +1272,14 @@ The cleanup is documentation/data-only: no extension runtime code, catalog purch
 | P3 | Live-store performance validation | Not performed | Explicitly authorized monitoring window only; no order/payment automation |
 
 The successful history rewrite changes commit hashes on all advertised branches. Do not merge old local clones or push pre-rewrite history back. GitHub Support is needed for internal PR refs/cached views; forks, clones, caches, and previously downloaded artifacts may retain copies.
+
+
+## Final closeout update — 2026-12-17
+
+- P0 current-tree cleanup: complete (34 raw files removed; safe README only).
+- P0 advertised branch/tag history cleanup: complete and verified (393 branches / 0 tags / 4,293 reachable commits at verification time; no raw `review-upload/` paths).
+- P0 GitHub internal PR refs/cached views: external Support follow-up only, subject to GitHub's sensitive-data eligibility test; first invalidate any still-live exposed URL. Do not claim complete GitHub object-store purge until Support confirms.
+- One-time purge and verification workflows removed from main; trigger branches made inert.
+- Main closeout CI passed: Validate / Chromium E2E / Package Extension, Windows Chrome E2E, CodeQL.
+- Remaining owner actions: main branch protection; assess/revoke any still-live exposed Checkout URL; optionally submit GitHub Support request if the remaining PR refs meet GitHub's sensitive-data criteria.
+- PR #357 remains Draft and not mergeable until official Z085 child Variant evidence is available.
