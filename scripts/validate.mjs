@@ -965,9 +965,10 @@ assert.ok(background.includes('message?.type === "MONITOR_ACCESS_BLOCKED"'), "�
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
 
 assert.ok(domProductCollectorAdapterScript.includes("function officialImageUrl") &&
-  domProductCollectorAdapterScript.includes("url.protocol === \"https:\"") &&
+  domProductCollectorAdapterScript.includes("MellojoyThumbnailUtils?.isOfficialImageUrl?.(url.href)") &&
+  thumbnailUtils.includes("url.protocol === \"https:\"") &&
   contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
-  "公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
+  "共有thumbnail-utilsで公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
 assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
 assert.ok(thumbnailUtils.includes("(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");
