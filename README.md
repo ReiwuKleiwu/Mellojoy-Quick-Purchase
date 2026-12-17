@@ -33,23 +33,25 @@ Mellojoy日本公式ショップ向けの商品出現検知・購入手続き補
 - HTML代替取得はProduct JSON取得失敗時だけ行う。HTMLからVariant IDを確認できない場合はカートへ進まない。
 - 商品識別に成功しても購入可否は別判定とする。在庫ありを検知した商品だけ、検知後に新規取得した公式Product JSONで選択Variantの`available === true`を確認し、商品名・Variant ID照合も成功した場合だけカートへ進む。先読みcacheや検知前のin-flight応答は購入判断に再利用しない。
 
-## 現在の実装状況（2026-12-14時点）
+## 現在の実装状況（2026-12-17時点）
 
-拡張機能の現在版は **v0.1.13**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
+拡張機能の現在版は **v0.1.16**。Manifest V3、商品候補の検知・統合、公式Product JSON／HTMLによる厳格な商品・Variant照合、在庫確認、カート追加後の公式カート全体照合、Checkout画面への遷移、バックアップ・復元、商品画像管理、性能ログ出力を実装している。
 
-### 検証済みの範囲
+### 直近の改善・検証
 
-- 実利用ログ：A032は公式Product JSONのVariant ID一致、在庫あり、Cart API HTTP 200、カート読戻し一致、Checkout画面到達を確認。これはCheckout到達の実利用記録であり、注文完了を意味しない。
-- 実利用ログ：Z050-1は選択Variantが売り切れのため停止。別Variantへの自動代替は行わない。
-- 仮想カタログCheckout：102 leafを全件在庫ありのfixtureで検証し、100件がCheckout-ready、2件は厳格な商品識別条件で停止。注文送信・決済要求は0。実サイトの在庫・速度を証明するテストではない。
-- v0.1.11：同一セッションの商品検知からCheckout画面到達までの総時間と工程別時間を記録し、商品数1・2・3件別の集計に対応。Validate / Windows Chromium E2Eで検証済み。
+- 2026-12-17の実機ログ監査で特定したP0-D（検知後Product JSON handoffのセッション遷移競合）、P0-E（公開直後404の限定再取得・候補別失敗分離）、P0-F（Cart Add前の後続優先候補再評価）はmainへ統合済み。
+- 商品コード・公式Handle・商品名・登録Variant ID・最新Product JSON・選択Variantのavailable=true、空Cart baseline、Cart Add一回、Cart全体read-backの安全条件は維持している。
+- main CIではValidate / Chromium E2E / Package ExtensionとWindows Chrome for Testing E2Eを確認済み。Official Product JSON auditは条件によりskipされており、実サイトでの効果確認とは別。
+- 仮想カタログCheckout検証はmock / fixture上の結果であり、実店舗の在庫・購入成立・応答速度を示すものではない。
+- 実サイトでのpost-detection prefetch再利用率、404回復率、検知→Checkout到達p50/p95/maxは未測定。1,000ms目標の達成は確認されていない。
 
 ### 実PCで残る確認
 
-- 通常版Google Chromeでv0.1.13を読み込み、実機での拡張機能ロードと次回販売時の監視・ログ取得を確認する。
-- 商品数1・2・3件の同条件セッションを複数回採取し、中央値・最大値を比較する。実販売環境での速度改善はまだ証明されていない。
-- Discord通知の実Webhook到達と、実機での注文結果手動記録を確認する。
-- 公式Product JSONの全カタログ収集完了は未確認。未取得商品を未公開と断定せず、商品識別情報が不足・不一致・曖昧な場合は停止する。
+- Chromeでv0.1.16を読み込み、実機での拡張機能ロードと次回販売時の監視・ログ取得を確認する。
+- 実サイトの監視はユーザーが明示的に許可した時間帯だけ実施する。商品数1・2・3件の同条件セッションを複数回採取し、中央値・p95・最大値を比較する。
+- Product JSON先行取得の再利用・404回復・追加GET数と、検知→Checkout画面到達を同一sessionで計測する。
+- Discord通知の実Webhook到達と、注文結果の手動記録はmock検証と分けて確認する。
+- 注文確定・決済は自動化しない。最終的な注文内容確認と注文確定はユーザー本人が行う。
 
 ## バックアップ・新PCへの移行
 
