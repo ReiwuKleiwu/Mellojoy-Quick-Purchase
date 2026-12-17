@@ -147,7 +147,7 @@ async function runScenario(name, options = {}) {
         const candidate = scenarioCandidates.find(item => new URL(item.url).pathname === new URL(url, "https://www.mellojoyjapan.com").pathname);
         if (!candidate) throw new Error("unexpected HTML fallback URL: " + url);
         const htmlUrl = new URL(url, "https://www.mellojoyjapan.com").href;
-        if (options.htmlFailureFor === candidate.code) {
+        if (options.htmlFailureFor === candidate.code || options.htmlFailureFor === "ALL") {
           return { ok: false, status: 404, url: htmlUrl, text: async () => "not found" };
         }
         const index = scenarioCandidates.indexOf(candidate);
@@ -170,9 +170,12 @@ async function runScenario(name, options = {}) {
         const candidate = scenarioCandidates.find(item => url.includes(new URL(item.url).pathname.split('/').pop()));
         const index = scenarioCandidates.indexOf(candidate);
         if (!candidate) throw new Error("unexpected product URL: " + url);
-        if (options.productFailureFor === candidate.code) throw new Error("mock product API failure");
+        if (options.productFailureFor === candidate.code || options.productFailureFor === "ALL") {
+          return { ok: false, status: 404, url: new URL(url, "https://www.mellojoyjapan.com/").href,
+            body: { cancel: async () => {} }, json: async () => ({}) };
+        }
         const product = makeProduct(candidate, index);
-        if (options.variantMismatchFor === candidate.code) product.variants[0].id += 1;
+        if (options.variantMismatchFor === candidate.code || options.variantMismatchFor === "ALL") product.variants[0].id += 1;
         if (options.unavailableAll || options.unavailableFor === candidate.code) {
           product.variants[0].available = false;
         }
@@ -469,10 +472,42 @@ assert.equal(partialProductFailure.result.metrics.skippedCandidates.length, 0, "
 const htmlFallbackFailure = await runScenario("HTML fallback unavailable", {
   productFailureFor: candidates[0].code, htmlFailureFor: candidates[0].code
 });
-assert.equal(htmlFallbackFailure.result.status, "stopped", "HTML代替取得にも失敗した場合は一括処理全体を停止する");
-assert.equal(htmlFallbackFailure.postCount, 0, "HTML代替取得失敗時は下位候補を含めてPOSTしない");
+assert.equal(htmlFallbackFailure.result.status, "cart-added", "HTML代替取得不能の商品だけを除外し、独立して確認できた候補は継続する");
+assert.equal(htmlFallbackFailure.postCount, 1, "HTML代替取得不能の商品を除外した残りのverified候補だけを1回POSTする");
 assert.equal(htmlFallbackFailure.htmlFallbackCount, 1);
-assert.match(htmlFallbackFailure.result.reason, /商品情報API取得失敗|HTML代替取得失敗/, "HTML代替取得失敗を停止理由に記録する");
+assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body),
+  { items: [{ id: 49705257763056, quantity: 1 }] }, "HTML代替取得不能の商品を除外して他候補のみ投入する");
+assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === candidates[0].code).status, "stopped",
+  "取得不能候補は商品単位で停止表示する");
+assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === "A035").status, "cart-added",
+  "独立してverifiedな後続候補は処理を継続する");
+assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1,
+  "取得不能候補の除外理由を記録する");
+assert.match(htmlFallbackFailure.result.metrics.skippedCandidates[0].reason, /HTML代替取得失敗|商品情報API取得失敗/);
+
+const allDataUnavailable = await runScenario("all selected product data unavailable", {
+  productFailureFor: "ALL", htmlFailureFor: "ALL"
+});
+assert.equal(allDataUnavailable.result.status, "stopped", "全候補のProduct JSON / HTMLが取得不能ならCart Add前に停止する");
+assert.equal(allDataUnavailable.postCount, 0, "全候補が取得不能ならCart Add POSTは0回");
+const unavailableResultMessage = allDataUnavailable.messages.find(item =>
+  item.type === "PURCHASE_RESULT" && item.status === "stopped");
+assert.equal(unavailableResultMessage?.cartAddAttempted, false);
+assert.equal(unavailableResultMessage?.preflightRetryEligible, true,
+  "全候補がtransient data unavailableなら後続priority候補の再評価を許可する");
+assert.deepEqual(unavailableResultMessage?.preflightFailureKinds?.map(item => item.failureKind),
+  ["product-data-unavailable", "product-data-unavailable"]);
+
+const allIdentityMismatch = await runScenario("all selected candidate identity mismatches", {
+  variantMismatchFor: "ALL"
+});
+assert.equal(allIdentityMismatch.result.status, "stopped");
+assert.equal(allIdentityMismatch.postCount, 0);
+const identityResultMessage = allIdentityMismatch.messages.find(item =>
+  item.type === "PURCHASE_RESULT" && item.status === "stopped");
+assert.equal(identityResultMessage?.preflightRetryEligible, false,
+  "identity / Variant mismatch must never be downgraded to retry-safe candidate failure");
+assert.ok(identityResultMessage?.preflightFailureKinds?.every(item => item.failureKind === "variant-id-mismatch"));
 
 const htmlFallbackConflict = await runScenario("HTML and bulk Product JSON conflict", {
   productFailureFor: candidates[0].code,

@@ -414,16 +414,22 @@
     }
     if (!monitorControl.isOwner() || state.enabled !== true || state.detectionOnlyMode || !officialHomepage) return false;
     const session = state.purchaseSession || { status: "idle" };
-    if (session.status === "idle") {
-      return globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
-    }
+    const withinWindow = globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    if (!withinWindow) return false;
+    if (session.status === "idle") return true;
     // Background persists the batch session as adding-to-cart before it sends
     // START_BATCH_PURCHASE. Permit only the exact selected code + official Handle
     // during this short transition; unrelated sessions/requests remain invalid.
-    return globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+    if (globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
       session, entry,
       rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
       "https://www.mellojoyjapan.com"
+    )) return true;
+    // After a retry-safe preflight stop, start prefetch only for a new priority
+    // code. Once Background creates the next batch session, the exact-session
+    // handoff guard above takes over.
+    return globalThis.MellojoyPurchasePreflightHandoffUtils.canPrefetchForRetryableStoppedSession(
+      session, entry, 2, "https://www.mellojoyjapan.com"
     );
   }
 
@@ -487,7 +493,7 @@
             method: "GET", credentials: "same-origin", cache: "no-store",
             headers: { Accept: "application/json" }
           }, {
-            signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            signal: controller.signal, timeoutMs: 5000, maxAttempts: 4, retryDelayMs: 350,
             retryableStatuses: [404],
             isCurrent: () => isPostDetectionPurchasePreflightCurrent(entry)
           });
@@ -1112,6 +1118,22 @@
     } catch (error) {
       // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
       if (error?.code === "duplicate-cart-add-attempt") return;
+      // Preflight attaches per-candidate failures when no candidate can proceed. Restore
+      // them here so Background can independently validate retry eligibility.
+      if (!rejectedCandidates.length && Array.isArray(error?.preflightRejectedCandidates)) {
+        rejectedCandidates = error.preflightRejectedCandidates;
+      }
+      // Retry is permitted only when every selected candidate failed in a retry-safe
+      // preflight category before any Cart Add attempt. Capture abort state before cleanup.
+      const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
+      const retryableFailureKinds = new Set([
+        "product-data-unavailable", "availability-unknown", "sold-out"
+      ]);
+      const preflightRetryEligible = !addAttempted && !manualCancelRequested &&
+        !preflightWasAlreadyAborted && error?.name !== "AbortError" &&
+        Array.isArray(candidates) && candidates.length > 0 &&
+        rejectedCandidates.length === candidates.length &&
+        rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
       // POST開始前の失敗だけ残存する読み取り通信を中断する。POST開始後は再送せずカート照合へ進む。
       if (!addAttempted && preflightController) preflightController.abort();
       const reason = manualCancelRequested
@@ -1156,7 +1178,11 @@
       });
       chrome.runtime.sendMessage({
         type: "PURCHASE_RESULT", status: "stopped", sessionStartedAt: activeSessionStartedAt, sessionId: activeSessionId, reason, candidateResults,
-        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length }
+        cartAddAttempted: addAttempted,
+        preflightRetryEligible,
+        preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })),
+        metrics: { cartProcessMs: failureMetrics.cartProcessMs, ...phaseMetrics, batchCount: verifiedCandidates.length,
+          preflightRetryEligible, preflightFailureKinds: rejectedCandidates.map(item => ({ code: item.code, failureKind: item.failureKind || "preflight-failure" })) }
       }).catch(() => {});
     } finally {
       if (activeBatchPurchase === activeBatchRegistration) activeBatchPurchase = null;
