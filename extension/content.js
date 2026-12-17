@@ -403,20 +403,27 @@
   });
   function isPostDetectionPurchasePreflightCurrent(entry) {
     if (!entry?.controller || entry.controller.signal.aborted) return false;
+    const state = monitorControl.getState();
+    const officialHomepage = location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
     if (entry.handoffRequested) {
       const active = activeBatchPurchase;
-      return purchaseBusy && Boolean(active) &&
+      return officialHomepage && !state.detectionOnlyMode && purchaseBusy && Boolean(active) &&
         active.sessionId === entry.handoffSessionId &&
-        active.sessionStartedAt === entry.handoffSessionStartedAt &&
-        !monitorControl.getState().detectionOnlyMode &&
-        location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
+        active.sessionStartedAt === entry.handoffSessionStartedAt;
     }
-    const state = monitorControl.getState();
+    if (!monitorControl.isOwner() || state.enabled !== true || state.detectionOnlyMode || !officialHomepage) return false;
     const session = state.purchaseSession || { status: "idle" };
-    return monitorControl.isOwner() && state.enabled === true && !state.detectionOnlyMode &&
-      session.status === "idle" && location.origin === "https://www.mellojoyjapan.com" &&
-      location.pathname === "/" &&
-      globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    if (session.status === "idle") {
+      return globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock());
+    }
+    // Background persists the batch session as adding-to-cart before it sends
+    // START_BATCH_PURCHASE. Permit only the exact selected code + official Handle
+    // during this short transition; unrelated sessions/requests remain invalid.
+    return globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+      session, entry,
+      rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+      "https://www.mellojoyjapan.com"
+    );
   }
 
   function abortPostDetectionPurchasePreflight(entry) {
@@ -539,7 +546,7 @@
     }
   }
 
-  function preparePostDetectionProductJsonHandoff(candidates, sessionStartedAt, sessionId) {
+  function preparePostDetectionProductJsonHandoff(candidates, sessionStartedAt, sessionId, sessionSnapshot = null) {
     const detectedAtByHandle = new Map();
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
       const handle = parseOfficialProductHandle(candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl,
@@ -549,17 +556,32 @@
       detectedAtByHandle.set(handle, Math.max(detectedAtByHandle.get(handle) || 0, detectedAt));
     }
     const handoff = new Map();
+    const expectedSessionId = String(sessionId || "");
+    const expectedSessionStartedAt = Number(sessionStartedAt) || 0;
+    const stateSession = monitorControl.getState().purchaseSession || null;
+    const handoffSession = sessionSnapshot || stateSession;
+    const sessionMatches = expectedSessionId && expectedSessionStartedAt > 0 &&
+      String(handoffSession?.sessionId || "") === expectedSessionId &&
+      Number(handoffSession?.startedAt) === expectedSessionStartedAt &&
+      globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+        handoffSession,
+        { productCode: "", handle: "" },
+        rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+        "https://www.mellojoyjapan.com"
+      );
     for (const [handle, entry] of postDetectionProductJsonByHandle) {
       const detectedAt = detectedAtByHandle.get(handle);
-      if (detectedAt && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
+      const candidateSessionMatches = sessionMatches &&
+        globalThis.MellojoyPurchasePreflightHandoffUtils.matchesBatchPurchaseSession(
+          handoffSession, entry,
+          rawUrl => parseOfficialProductHandle(rawUrl, "https://www.mellojoyjapan.com"),
+          "https://www.mellojoyjapan.com"
+        );
+      if (detectedAt && candidateSessionMatches && globalThis.MellojoyPurchasePreflightHandoffUtils.canHandoff(
         entry, detectedAt, Date.now(), INVENTORY_FRESHNESS_WINDOW_MS
       )) {
-        const handoffSessionId = String(sessionId || "");
-        const handoffSessionStartedAt = Number(sessionStartedAt) || 0;
-        if (!handoffSessionId || handoffSessionStartedAt <= 0) {
-          abortPostDetectionPurchasePreflight(entry);
-          continue;
-        }
+        const handoffSessionId = expectedSessionId;
+        const handoffSessionStartedAt = expectedSessionStartedAt;
         entry.handoffRequested = true;
         entry.handoffSessionId = handoffSessionId;
         entry.handoffSessionStartedAt = handoffSessionStartedAt;
@@ -1177,7 +1199,8 @@
       invalidateMonitorRequests();
       startPurchase(message.candidate, message.detected, message.sessionStartedAt, message.sessionId);
     }
-    if (message?.type === "START_BATCH_PURCHASE" && !monitorControl.getState().detectionOnlyMode) {
+    if (message?.type === "START_BATCH_PURCHASE" && sender?.id === chrome.runtime.id &&
+        !monitorControl.getState().detectionOnlyMode) {
       const candidates = Array.isArray(message.candidates) ? message.candidates : [];
       if (purchaseBusy) {
         for (const entry of postDetectionProductJsonByHandle.values()) abortPostDetectionPurchasePreflight(entry);
@@ -1187,7 +1210,7 @@
       // Keep only requests that began after this candidate's first raw detection.
       // All first-seen monitor snapshots and unselected early requests are invalidated.
       const postDetectionHandoff = preparePostDetectionProductJsonHandoff(
-        candidates, message.sessionStartedAt, message.sessionId
+        candidates, message.sessionStartedAt, message.sessionId, message.purchaseSession
       );
       invalidateMonitorRequests({ preservePostDetectionProductJsonByHandle: postDetectionHandoff });
       startBatchPurchase(candidates, message.detectionTiming || {}, message.sessionStartedAt, message.sessionId,
