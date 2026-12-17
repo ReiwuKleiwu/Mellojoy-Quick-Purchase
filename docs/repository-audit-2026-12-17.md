@@ -65,6 +65,9 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 
 ## Runtime / security review
 
+- PR #362で旧式の単品DOM購入経路（Backgroundの到達不能legacy-start分岐、Content ScriptのSTART_PURCHASE handler / startPurchase関数）を削除。現行decision utilityはlegacy-startを返さず、旧opening-product sessionはlegacy-stopで安全停止するため、一括購入経路のみを保持する。
+- PR #362で利用箇所のないactiveTab permissionをManifestから削除し、manifest dependency testで再導入を防止。Extension versionは0.1.17へ更新。
+
 - runtime内に `eval` / `new Function` の実行は見つからず、`new Function` はtest harness内のみ。
 - `innerHTML` のruntime利用はPopupの固定option文字列・固定texture choiceから構築され、現時点でユーザー入力を直接HTMLへ連結していない。今回確認範囲でDOM XSSは確認されなかった。
 - MAIN-world page bridgeのwindow messageはページ側から偽装可能。ただし受信値は候補検知ヒントとして正規化され、購入判断は検知後の公式Product JSON、厳密な商品identity / Variant ID / available=true、Cart baseline / full read-backで再検証する。bridge payload単独でCart Addを認可しない。
