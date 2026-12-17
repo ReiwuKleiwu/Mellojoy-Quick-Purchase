@@ -476,7 +476,7 @@ assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.ends
   { items: [{ id: 49705257763056, quantity: 1 }] }, "HTML代替取得不能の商品を除外して他候補のみ投入する");
 assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === candidates[0].code).status, "stopped",
   "取得不能候補は商品単位で停止表示する");
-assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === "Z071-6").status, "cart-added",
+assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === "A035").status, "cart-added",
   "独立してverifiedな後続候補は処理を継続する");
 assert.equal(htmlFallbackFailure.result.metrics.skippedCandidates.length, 1,
   "取得不能候補の除外理由を記録する");
