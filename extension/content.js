@@ -487,7 +487,7 @@
             method: "GET", credentials: "same-origin", cache: "no-store",
             headers: { Accept: "application/json" }
           }, {
-            signal: controller.signal, timeoutMs: 5000, maxAttempts: 2, retryDelayMs: 350,
+            signal: controller.signal, timeoutMs: 5000, maxAttempts: 4, retryDelayMs: 350,
             retryableStatuses: [404],
             isCurrent: () => isPostDetectionPurchasePreflightCurrent(entry)
           });
