@@ -2113,3 +2113,17 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Official Product JSON audit skipped by workflow condition. All tests were mocked / virtual inventory. No live monitoring, Cart mutation, Checkout request, order confirmation, or payment performed.
 - Main extension version remains `0.1.16`. Latest package artifact `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083033634`, Run #3975.
 - Roadmap and AI handoff refreshed. Real-site effect, retry recovery on the live store, prefetch reuse, and detection→Checkout arrival p50/p95/max remain unmeasured pending user-authorized monitoring window. 1,000ms target is not claimed achieved.
+
+
+## 2026-12-17 — リポジトリ全体監査・セキュリティCI整備
+
+- 監査基準main: `6c59e73cc935fc36eb2c705c196fe541b496e7c4`。recursive tree 293 entries / truncated=false。Manifest、runtime主要経路、Popup / MAIN-world bridge、通信・backup・ログ境界、CI workflow、package-lock、仕様・handoff・roadmap、open PR、tracked review-uploadを横断確認。
+- Public repository内のreview-uploadに35ファイル・52,570,311 bytes（約50.13 MiB）が追跡されていることを確認。7件の全データバックアップ、性能JSON/CSV、Product JSON snapshotsを含み、backupには候補・優先枠・purchaseSession・通信/性能ログ等が存在する。gitignoreは既に新規ファイルを除外しているが、追跡済みファイルには遡及適用されない。
+- 現在mainの35ファイルを対象にした限定パターンスキャンではWebhook URL / email / Bearer token / Cookie / Checkout tokenは0件。Git履歴全体・fork・取得済みcloneの完全走査ではない。データ保全ルールに従い既存ファイル削除・追跡解除・履歴改変は行わず、visibility/cleanupはユーザー判断待ち。
+- runtime内のinnerHTMLは固定option/固定texture choices、eval/new Functionはruntimeに見つからず（new Functionはtest harnessのみ）。page bridge messageは偽装可能だが検知ヒントに限定され、購入可否は検知後Product JSONと厳格identity/Variant/在庫/Cart read-backで再検証。Webhook validation / backup除外 / log redactionを確認。
+- activeTab permissionはmain code search上manifest以外に利用箇所なし。削除候補としてroadmapへ記録。npm依存はPlaywright 1.57.0 / playwright-core 1.57.0のみ（runtime dependenciesなし）。2026-12-17時点latest 1.66.0より遅れているが、既知の直接脆弱性が確認されたわけではない。Dependabot PRで専用回帰検証する。
+- Branch metadata: main protected=false。branch-protection endpointは接続権限不足で詳細を取得できず。PR review / required checks設定はowner-side action。
+- Open PR: #357 dirty、#257 Draft/dirty、#259 Draft/clean（旧main基準テストの再検証前）。今回いずれも自動mergeしない。
+- Audit branch audit/repository-wide-security-consistency-20261217にCodeQL workflow、weekly Dependabot、npm audit(high threshold)、Validate token permission最小化を追加。README / handoff / docs index / roadmapを最新mainと整合させ、監査レポートdocs/repository-audit-2026-12-17.mdを追加。
+- Main baseline CI Run #3978 / 49981912779: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #73 / 49981912832: success。Official Product JSON audit skipped。新しいCodeQL/npm auditは本PR CIで検証する。
+- 実サイト監視、Cart / Checkout、注文確定、決済は行っていない。1,000ms targetとprefetch/404回復の実サイト効果は未検証。
