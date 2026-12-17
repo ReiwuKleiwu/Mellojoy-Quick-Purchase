@@ -44,6 +44,14 @@ board = describeBoard({ now: at("2026-12-17T03:00:30Z"), enabled: true, dailyCon
 assert.equal(board.word, "NEEDS YOU", "a stopped purchase that waits for the user is not shown as LIVE");
 assert.equal(board.tone, "stop");
 
+board = describeBoard({ now: at("2026-12-17T03:00:30Z"), enabled: true, dailyConfirmedDate: today, purchaseStatus: "stopped",
+  retryableStop: true, timeZone: tz });
+assert.equal(board.word, "WATCHING", "a stop before any cart add is retried by the bot, so it is not shown as needing the user");
+
+board = describeBoard({ now: at("2026-12-18T01:00:00Z"), enabled: true, dailyConfirmedDate: "2026-12-18", cartAddLock: true, timeZone: tz });
+assert.equal(board.word, "NEEDS YOU", "an unconfirmed cart add lock is shown even when the run is armed for a later day");
+assert.match(board.detail, /unconfirmed/);
+
 board = describeBoard({ now: at("2026-12-17T03:02:00Z"), enabled: true, dailyConfirmedDate: today, purchaseStatus: "checkout-ready", timeZone: tz });
 assert.equal(board.action, "open-checkout");
 

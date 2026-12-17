@@ -190,7 +190,7 @@
       model.isOwner = message.isOwner === true;
       render();
     }
-    if (message?.type === "PAGE_STATUS_PING") {
+    if (message?.type === "PAGE_STATUS_PING" && sender?.id === chrome.runtime.id) {
       sendResponse({ ok: true, url: location.href, ...api.getStatus() });
       return false;
     }

@@ -1180,7 +1180,7 @@
   // Product JSON per product, sequential with a short gap. Never runs during a purchase and
   // never touches the cart; purchase decisions keep using their own verified path.
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message?.type !== "VERIFY_STOCK") return false;
+    if (message?.type !== "VERIFY_STOCK" || sender?.id !== chrome.runtime.id) return false;
     (async () => {
       if (purchaseBusy || location.origin !== "https://www.mellojoyjapan.com") return { ok: false, reason: "busy" };
       const results = [];

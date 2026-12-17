@@ -60,6 +60,18 @@
       return { ...board, word: "CHECKOUT OPEN", tone: "warn", time: jst.clock.slice(0, 5), timeLabel: "JST",
         detail: "Review the order in the shop tab and complete it there.", action: "open-checkout", actionLabel: "Open checkout" };
     }
+    // An unconfirmed cart add locks all new cart adds (also on later days) until the user unlocks.
+    if (input.cartAddLock === true) {
+      return { ...board, word: "NEEDS YOU", tone: "stop", time: jst.clock.slice(0, 5), timeLabel: "JST",
+        detail: "The last cart add is unconfirmed. Check the shop's cart, then unlock below. No new cart adds until then.",
+        action: "none", actionLabel: "" };
+    }
+    // A stop before any cart add lets the bot re-evaluate the other priority products by itself.
+    if (purchaseStatus === "stopped" && input.retryableStop === true) {
+      return { ...board, word: "WATCHING", tone: "warn", time: jst.clock, timeLabel: "JST · live",
+        detail: "Nothing was added to the cart. Still watching for your other priority products.",
+        action: armed && inWindow ? "disarm" : "none", actionLabel: armed && inWindow ? "Disarm" : "" };
+    }
     if (purchaseStatus === "stopped" || purchaseStatus === "error") {
       return { ...board, word: "NEEDS YOU", tone: "stop", time: jst.clock.slice(0, 5), timeLabel: "JST",
         detail: "A purchase stopped. Check the shop's cart, then unlock below.", action: "none", actionLabel: "" };

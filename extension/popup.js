@@ -255,6 +255,13 @@ const BOARD_STATUS_WORDS = Object.freeze({
   "Needs review": "Needs review", "Stopped": "Stopped"
 });
 
+// Mirrors the Background's re-evaluation rule: a batch that stopped before any cart add, with
+// retry-safe failures only, is retried automatically for the other priority products.
+function isRetryableStop(session, cartAddLock) {
+  return Boolean(session?.status === "stopped" && session.mode === "batch" &&
+    session.preflightRetryEligible === true && session.cartAddAttempted !== true && !cartAddLock &&
+    Number(session.preflightRetryCount || 0) < 2);
+}
 // Plain-words detail per purchase step, for friends who do not know "Product JSON".
 const PLAIN_DETAILS = Object.freeze({
   verifying: "Checking stock and variant", verified: "In stock, variant confirmed",
@@ -477,7 +484,8 @@ async function refreshPopup() {
   boardInput = {
     enabled: state.enabled === true, dailyConfirmedDate: state.dailyConfirmedDate,
     lastAutoStartDate: state.lastAutoStartDate, detectionOnlyMode: state.detectionOnlyMode === true,
-    purchaseStatus: session.status, watchdog: monitorWatchdog,
+    purchaseStatus: session.status, watchdog: monitorWatchdog, cartAddLock: Boolean(state.cartAddAttemptLock),
+    retryableStop: isRetryableStop(session, state.cartAddAttemptLock),
     runSummaryText: todayRun ? MellojoyRunHistoryUtils.describeRun(todayRun).text : ""
   };
   renderBoard();
@@ -519,8 +527,10 @@ async function refreshPopup() {
   if (IS_POPUP) {
     // The popup shows only what needs a decision now: usable buttons and a stop reason.
     for (const id of ["#markOrderComplete", "#markOrderFailed", "#resetPurchase"]) $(id).hidden = $(id).disabled;
-    // "Unlock" is only offered when a purchase is actually stuck after a stop.
-    $("#resetPurchase").hidden = !["stopped", "error"].includes(session.status);
+    // "Unlock" is only offered when purchases are actually stuck: an unconfirmed cart add, or a
+    // stop the bot will not re-evaluate by itself.
+    $("#resetPurchase").hidden = !state.cartAddAttemptLock &&
+      !(["stopped", "error"].includes(session.status) && !isRetryableStop(session, state.cartAddAttemptLock));
     const anyButton = ["#markOrderComplete", "#markOrderFailed", "#resetPurchase", "#cancelPurchase"].some(id => !$(id).hidden);
     $("#purchaseActions").hidden = !anyButton && reasonEl.hidden;
   }
