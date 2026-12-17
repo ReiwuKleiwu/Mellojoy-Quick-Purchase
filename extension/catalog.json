@@ -726,6 +726,18 @@
     "thumbnailSource": "official-exact-sku"
   },
   {
+    "code": "Z072-13",
+    "name": "メロジョイ抹茶スフレ",
+    "parentCode": "Z072",
+    "texture": "ムースクリーム",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantId": 50358908748016,
+    "variantName": "1 * ボックス",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%83%9F%E3%83%87%E3%82%A3%E3%82%A2%E3%83%A0%E3%82%B5%E3%82%A4%E3%82%BA%E4%B8%AD%E5%8F%B7m%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E6%8A%B9%E8%8C%B6%E3%82%B9%E3%83%95%E3%83%AC-z072-13-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1",
+    "officialTitle": "Mellojoy - ムースクリーム——ミディアムサイズ(中号M)メロジョイ抹茶スフレ【Z072-13】【 ブラインドボックスのおもちゃ】"
+  },
+  {
     "code": "Z072-15",
     "name": "メロジョイ贅沢スフレ いちご",
     "parentCode": "Z072",
@@ -979,6 +991,33 @@
     "variantName": "Z084-1 もちもちもち"
   },
   {
+    "code": "Z085",
+    "name": "プリンクリームわん",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "officialTitle": "Mellojoy - もちもちもち - プリンクリームわん【Z085】【 開封後のキャンセルができません】",
+    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%82%82%E3%81%A1%E3%82%82%E3%81%A1%E3%82%82%E3%81%A1-%E3%83%97%E3%83%AA%E3%83%B3%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0%E3%82%8F%E3%82%93-z085-%E9%96%8B%E5%B0%81%E5%BE%8C%E3%81%AE%E3%82%AD%E3%83%A3%E3%83%B3%E3%82%BB%E3%83%AB%E3%81%8C%E3%81%A7%E3%81%8D%E3%81%BE%E3%81%9B%E3%82%93-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1?variant=51398893568240"
+  },
+  {
+    "code": "Z085-1",
+    "name": "プリンクリームわん ミルクソルト",
+    "parentCode": "Z085",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "【Z085-1】プリンクリームわん ミルクソルト"
+  },
+  {
+    "code": "Z085-2",
+    "name": "プリンクリームわん キャラメルオリジナル",
+    "parentCode": "Z085",
+    "texture": "もちもちもち",
+    "status": "未確認",
+    "enabledForPurchase": false,
+    "variantName": "【Z085-2】プリンクリームわん キャラメルオリジナル"
+  },
+  {
     "code": "Z087-1",
     "name": "モメンドウフ",
     "parentCode": "Z087",
@@ -1120,17 +1159,5 @@
     "imageUrl": "https://www.mellojoyjapan.com/cdn/shop/files/20261201-090322.jpg?v=1796087108",
     "autoImageUrl": "https://www.mellojoyjapan.com/cdn/shop/files/20261201-090322.jpg?v=1796087108",
     "thumbnailSource": "official-exact-sku"
-  },
-  {
-    "code": "Z072-13",
-    "name": "メロジョイ抹茶スフレ",
-    "parentCode": "Z072",
-    "texture": "ムースクリーム",
-    "status": "未確認",
-    "enabledForPurchase": false,
-    "variantId": 50358908748016,
-    "variantName": "1 * ボックス",
-    "productUrl": "https://www.mellojoyjapan.com/products/mellojoy-%E3%83%A0%E3%83%BC%E3%82%B9%E3%82%AF%E3%83%AA%E3%83%BC%E3%83%A0-%E3%83%9F%E3%83%87%E3%82%A3%E3%82%A2%E3%83%A0%E3%82%B5%E3%82%A4%E3%82%BA%E4%B8%AD%E5%8F%B7m%E3%83%A1%E3%83%AD%E3%82%B8%E3%83%A7%E3%82%A4%E6%8A%B9%E8%8C%B6%E3%82%B9%E3%83%95%E3%83%AC-z072-13-%E3%83%96%E3%83%A9%E3%82%A4%E3%83%B3%E3%83%89%E3%83%9C%E3%83%83%E3%82%AF%E3%82%B9%E3%81%AE%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83-12%E6%AD%B3%E4%BB%A5%E4%B8%8A%E5%AF%BE%E8%B1%A1",
-    "officialTitle": "Mellojoy - ムースクリーム——ミディアムサイズ(中号M)メロジョイ抹茶スフレ【Z072-13】【 ブラインドボックスのおもちゃ】"
   }
 ]
