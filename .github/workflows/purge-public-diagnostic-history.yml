@@ -43,7 +43,7 @@ jobs:
 
           # git-filter-repo removes the origin remote intentionally; restore it for force-with-lease-free
           # coordinated ref updates. This workflow is gated to the owner-approved trigger branch.
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git push --force --all origin
           git push --force --tags origin
 
