@@ -56,6 +56,11 @@ assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
 assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
   reason: Object.assign(new Error("owner lost"), { name: "AbortError" })
 }).failureKind, "aborted", "AbortError remains a global stop");
+assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
+  reason: Object.assign(new Error("stale sold-out snapshot"), {
+    purchaseGate: { reasonCode: "variant-sold-out", inventoryDetectedAt: 2000, inventoryCheckedAt: 1000 }
+  })
+}).failureKind, "inventory-snapshot-stale", "stale stock evidence cannot authorize late-candidate re-evaluation");
 const availableValue = { candidate: { code: "A002" }, productAvailability: true, variantAvailability: true,
   inventoryVerified: true, inventoryDetectedAt: decisionNow - 200, inventoryCheckedAt: decisionNow - 100, available: true };
 const soldOutError = new Error("A001: 選択したVariantは在庫切れです");
