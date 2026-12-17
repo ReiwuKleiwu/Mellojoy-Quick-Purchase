@@ -20,6 +20,7 @@ assert.ok(detectionDecisionSource.includes("message.preflightRetryEligible !== t
   "Background uses shared guards to validate every candidate failure and the absence of a Cart Add attempt lock");
 assert.ok(source.includes("const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils") &&
   source.includes("canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2)") &&
+  detectionDecisionSource.includes("!cartAddAttemptLock") &&
   detectionDecisionSource.includes("Number(purchaseSession.preflightRetryCount || 0) < Math.max(0, Number(maxRetries) || 0)") &&
   source.includes('expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"]'),
   "late candidate retry requires stopped same-tab session, no uncertainty lock, and bounded retry count");
