@@ -45,7 +45,8 @@ const newItem = {
 };
 const created = api.buildNewCandidate({
   code: "Z099-1", name: "新しい商品 ぬいぐるみ", parentCode: "Z099", item: newItem,
-  priority: 7, isOfficialImageUrl: () => true
+  priority: 7, isOfficialImageUrl: () => true,
+  normalizeProductUrl: value => discovery.normalizeProductUrl(value)
 });
 assert.deepEqual(JSON.parse(JSON.stringify(created)), {
   code: "Z099-1", name: "新しい商品 ぬいぐるみ", parentCode: "Z099",
@@ -54,14 +55,21 @@ assert.deepEqual(JSON.parse(JSON.stringify(created)), {
 });
 const createdWithImage = api.buildNewCandidate({
   code: "Z099", name: "新しい商品", item: { ...newItem, imageUrl: "https://cdn.shopify.com/s/files/1/new.jpg" },
-  priority: 8, isOfficialImageUrl: url => url.startsWith("https://cdn.shopify.com/")
+  priority: 8, isOfficialImageUrl: url => url.startsWith("https://cdn.shopify.com/"),
+  normalizeProductUrl: value => discovery.normalizeProductUrl(value)
 });
 assert.equal(createdWithImage.imageUrl, "https://cdn.shopify.com/s/files/1/new.jpg");
 assert.equal(createdWithImage.thumbnailSource, "official-discovery");
 const createdWithoutImage = api.buildNewCandidate({
   code: "Z100", name: "画像なし", item: { ...newItem, imageUrl: "https://evil.example/image.jpg" },
-  priority: 9, isOfficialImageUrl: () => false
+  priority: 9, isOfficialImageUrl: () => false,
+  normalizeProductUrl: value => discovery.normalizeProductUrl(value)
 });
 assert.equal("imageUrl" in createdWithoutImage, false);
+const unsafeUrlCandidate = api.buildNewCandidate({
+  code: "Z101", name: "不正URL", item: { ...newItem, url: "https://evil.example/products/z101" },
+  priority: 10, normalizeProductUrl: value => discovery.normalizeProductUrl(value)
+});
+assert.equal(unsafeUrlCandidate.productUrl, "", "不正URLを新規候補へ保存しない");
 
 process.stdout.write("Popup discovery candidate preparation tests passed.\n");
