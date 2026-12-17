@@ -27,7 +27,7 @@
 | P0-C | 1 / 2 / 3商品別の1,000ms benchmark整合 | 完了（PR #347 main反映・PR/main/Windows CI成功） | 1 / 2 / 3商品別p50 / p95 / maxとnetwork/internal分解を維持し、実利用ログとmock値を混同しない |
 | P0 | 商品検知→Checkout画面到達の1,000ms挑戦目標 | 継続KPI | 外部通信・Shopify応答・queueと拡張機能内処理を分離し、同条件p50 / p95 / maxで評価。保証値にしない |
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
-| P0-D | 検知後Product JSON handoffのセッション遷移競合 | PR #359実装中・Validate / Chromium E2E確認中。main未反映 | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
+| P0-D | 検知後Product JSON handoffのセッション遷移競合 | PR #359実装済み・Validate / Chromium E2E / Package Extension success。Windows E2E未実施・main未反映 | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
 | P0-E | 公開直後404の限定再取得・候補単位の失敗分離 | 12/17実機ログで初回JSON/HTML 404後に約39秒後のJSON取得成功を確認／修正未着手 | bounded retry/backoffと候補単位のunresolved分類。404を不存在と断定せず、他の独立した確認済み候補を止めない |
 | P0-F | 後続priority候補の再評価 | 12/17実機ログでZ095-1の後続検知後に購入再評価なし／修正未着手 | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
 | P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・CI成功。ただし12/17実機ログでprefetch reuse 0、fallback計測0 | P0-D〜F修正後、許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
@@ -49,7 +49,7 @@
 - Homepage 224 / Collection 216のHTML pollは全件HTTP 200、HTTP 5xxは0。JSON/HTMLの404が直接停止原因であり、監視全体のHTTP 500停止ではない。
 
 **P0-D: handoffのsession transition race（PR #359実装中）**
-- PR #359では、BackgroundからContentへ保存済みbatch sessionの最小識別情報を渡し、同一session / official homepage / tab / selected code / Handleの一致時だけ遷移中の先行GETを継続する修正を実装。Validate / Chromium E2E / Package Extensionは再実行中で、成功確認前の完了扱い・mergeはしない。
+- PR #359では、BackgroundからContentへ保存済みbatch sessionの最小識別情報を渡し、同一session / official homepage / tab / selected code / Handleの一致時だけ遷移中の先行GETを継続する修正を実装。PR #359の最新Run #3905 / #3906でValidate / Chromium E2E / Package Extensionすべてsuccess。Windows Chrome for Testingは未実施であり、main未反映。
 - main `background.js`は購入sessionを`adding-to-cart`としてStorageへ保存してから`START_BATCH_PURCHASE`をContent Scriptへ送る。
 - main `content.js`の先行GET有効性判定はhandoff前に`purchaseSession.status === "idle"`を要求する。Backgroundの保存が先に完了すると、handoff messageを受け取る前に進行中GETが無効化され、AbortErrorになり得る。
 - handoff後は`purchaseBusy` / `activeBatchPurchase` / sessionId / startedAtを要求するため、前後の状態遷移を安全に橋渡しする明示的なtransition authorizationが必要。
