@@ -2,7 +2,7 @@
   "use strict";
 
   function renderPrioritySlots({
-    document, host, candidates, slots, productSeries = [],
+    document, host, candidates, slots, productSeries = [], isOfficialImageUrl,
     buildProductGroups, normalizePrioritySlots, productGroupSearchText,
     onGroupChange, onVariantChange
   }) {
@@ -124,7 +124,9 @@
       const caption = document.createElement("span");
       const selectedItem = candidateList.find(item => item.code === slot.variantCode) ||
         (group?.variants.length === 1 ? group.variants[0] : null);
-      if (selectedItem?.imageUrl) { image.src = selectedItem.imageUrl; image.hidden = false; }
+      const safeImageUrl = typeof isOfficialImageUrl === "function" && isOfficialImageUrl(selectedItem?.imageUrl)
+        ? selectedItem.imageUrl : "";
+      if (safeImageUrl) { image.src = safeImageUrl; image.hidden = false; }
       caption.textContent = selectedItem ? selectedItem.name + " · " + selectedItem.code :
         (group ? "バリエーションを選択してください" : "未選択");
       preview.append(image, caption);
