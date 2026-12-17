@@ -9,7 +9,7 @@
 - Open PRs requiring independent follow-up: #357 is dirty / merge-conflicted; #257 is a stale Draft with dirty merge state; #259 is a clean Draft but its historical test must be rerun against current main before merge.
 - Repository visibility is Public. 35 tracked files under `review-upload/` total 52,570,311 bytes (~50.13 MiB), including full backups and user-environment logs. A limited current-blob pattern scan found no Webhook URL, email, Bearer token, Cookie, or Checkout token, but the data still contains user-specific candidate / priority / purchase-session / log state. Do not treat it as safe for public exposure. Existing artifacts were preserved pending user approval for visibility or cleanup changes.
 - Main branch metadata reports `protected=false`; detailed branch-protection settings could not be read through the current GitHub connection. Required PR reviews / status checks need owner-side configuration.
-- This audit branch adds CodeQL, Dependabot and npm audit automation, limits Validate workflow token permissions, and synchronizes README / handoff / roadmap. CI results for these additions are pending.
+- PR #362 head is extension/package 0.1.17. It adds CodeQL, Dependabot and npm audit automation, limits Validate workflow token permissions, removes the unreachable legacy single-item DOM purchase path, removes unused activeTab permission, and synchronizes README / handoff / roadmap. Latest-head Validate / Chromium E2E / CodeQL are pending; do not merge until all required checks pass.
 - Real-site impact and detection→Checkout arrival latency remain unmeasured. The 1,000ms target is not confirmed. Any real-site monitoring requires an explicit user-authorized window.
 
 
