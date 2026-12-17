@@ -63,7 +63,8 @@
   function matchesBatchPurchaseSession(session, entry, parseHandle, officialOrigin = "https://www.mellojoyjapan.com") {
     if (!session || session.status !== "adding-to-cart" || session.mode !== "batch" ||
         !String(session.sessionId || "") || !Number.isFinite(Number(session.startedAt)) ||
-        Number(session.startedAt) <= 0 || !Number.isInteger(Number(session.tabId)) ||
+        Number(session.startedAt) <= 0 || session.tabId === null || session.tabId === undefined ||
+        !Number.isInteger(Number(session.tabId)) ||
         Number(session.tabId) < 0 || typeof parseHandle !== "function") return false;
     try {
       const source = new URL(String(session.sourceUrl || ""));
