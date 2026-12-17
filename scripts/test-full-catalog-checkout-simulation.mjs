@@ -4,45 +4,15 @@ import vm from "node:vm";
 import { performance } from "node:perf_hooks";
 
 const catalog = JSON.parse(fs.readFileSync("extension/catalog.json", "utf8"));
-const snapshotExport = JSON.parse(fs.readFileSync(
-  "review-upload/mellojoy-product-json-snapshots-2026-12-12.json", "utf8"
-));
 const identityContext = { URL };
 vm.runInNewContext(fs.readFileSync("extension/product-identity-utils.js", "utf8"), identityContext);
 vm.runInNewContext(fs.readFileSync("extension/cart-validation-utils.js", "utf8"), identityContext);
-vm.runInNewContext(fs.readFileSync("extension/product-json-collection-utils.js", "utf8"), identityContext);
 const identity = identityContext.MellojoyProductIdentityUtils;
 const cartUtils = identityContext.MellojoyCartValidationUtils;
-const collectionUtils = identityContext.MellojoyProductJsonCollectionUtils;
 const BATCH_SIZE = 3;
 const totalStartedAt = performance.now();
 
-// First, exercise the real audit path against the latest checked-in snapshots.
-// The export timestamp is used as the audit clock so the fixture tests the
-// snapshot merge/matching behavior without pretending old data is fresh today.
-const snapshotAuditStartedAt = performance.now();
-const snapshotNow = Date.parse(snapshotExport.exportedAt);
-assert.ok(Number.isFinite(snapshotNow), "snapshot export timestamp must be valid");
-const preparedSnapshots = collectionUtils.prepareAuditProducts(snapshotExport.products, {
-  now: snapshotNow,
-  maxAgeMs: 5 * 60 * 1000
-});
-const snapshotAudit = collectionUtils.auditCatalog(
-  catalog,
-  preparedSnapshots,
-  snapshotExport.summary.products,
-  {},
-  { collectionComplete: false }
-);
-const snapshotAuditMs = performance.now() - snapshotAuditStartedAt;
-assert.equal(snapshotAudit.summary.catalogCount, 114);
-assert.equal(snapshotAudit.summary.candidateCount, 103);
-assert.equal(snapshotAudit.summary.publishedProductCount, 9);
-assert.ok(snapshotAudit.results.some(item => item.matchReason === "registered-variant-id"),
-  "the saved snapshots must contribute real registered-Variant-ID matches");
-assert.ok(snapshotAudit.results.some(item => item.matchReason === "not-found"),
-  "uncollected products must remain explicitly unresolved");
-
+// This test uses only synthetic, offline fixtures. Raw user exports are deliberately not part of CI.
 // Second, construct an all-in-stock, complete-identity virtual fixture for every
 // leaf catalog entry. Synthetic IDs and URLs exist only in this test process;
 // they are never written to catalog.json, Storage, or official product mappings.
@@ -209,14 +179,6 @@ console.log(JSON.stringify({
   catalogEntries: catalog.length,
   parentSeries: catalog.length - candidates.length,
   purchasableLeafEntries: candidates.length,
-  savedSnapshotProducts: snapshotExport.summary.products,
-  savedSnapshotVersions: snapshotExport.summary.versions,
-  realSnapshotAudit: {
-    candidateCount: snapshotAudit.summary.candidateCount,
-    publishedProductCount: snapshotAudit.summary.publishedProductCount,
-    matchedByRegisteredVariantId: snapshotAudit.results.filter(item => item.matchReason === "registered-variant-id").length,
-    unresolved: snapshotAudit.summary.review + snapshotAudit.summary.stopped
-  },
   virtualFixtureProducts: fixtures.length,
   virtualVariantsAllAvailable: true,
   syntheticIdsPersisted: false,
