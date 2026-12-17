@@ -59,6 +59,26 @@
     return !existing || existing.controller?.signal?.aborted === true;
   }
 
+
+  function matchesBatchPurchaseSession(session, entry, parseHandle, officialOrigin = "https://www.mellojoyjapan.com") {
+    if (!session || session.status !== "adding-to-cart" || session.mode !== "batch" ||
+        !String(session.sessionId || "") || !Number.isFinite(Number(session.startedAt)) ||
+        Number(session.startedAt) <= 0 || !Number.isInteger(Number(session.tabId)) ||
+        Number(session.tabId) < 0 || typeof parseHandle !== "function") return false;
+    try {
+      const source = new URL(String(session.sourceUrl || ""));
+      if (source.origin !== officialOrigin || source.pathname !== "/") return false;
+    } catch { return false; }
+    const code = String(entry?.productCode || "");
+    const handle = String(entry?.handle || "");
+    if (!code || !handle || !Array.isArray(session.batchCandidates)) return false;
+    return session.batchCandidates.some(candidate => {
+      if (String(candidate?.code || "") !== code) return false;
+      const url = candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl || "";
+      try { return parseHandle(url) === handle; } catch { return false; }
+    });
+  }
+
   function canHandoff(entry, inventoryDetectedAt, now = Date.now(), freshnessWindowMs = 5000) {
     const detectedAt = Number(inventoryDetectedAt);
     const currentTime = Number(now);
@@ -96,6 +116,7 @@
     selectPriorityDetectionTargets,
     shouldStartPostDetectionPreflight,
     canHandoff,
+    matchesBatchPurchaseSession,
     canUseCompletedResult
   });
 })();
