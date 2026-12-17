@@ -561,17 +561,13 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
   const items = Array.isArray(message.items) ? message.items : [];
-  const preflightRetryLimit = 2;
   const preflightAttemptedCandidateCodes = Array.isArray(purchaseSession.preflightAttemptedCandidateCodes)
     ? purchaseSession.preflightAttemptedCandidateCodes.map(code => String(code || "").trim().toUpperCase()).filter(Boolean)
     : (Array.isArray(purchaseSession.batchCandidates)
       ? purchaseSession.batchCandidates.map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean)
       : []);
-  const canReevaluatePreflight = purchaseSession.status === "stopped" &&
-    purchaseSession.mode === "batch" && purchaseSession.preflightRetryEligible === true &&
-    purchaseSession.cartAddAttempted !== true && !cartAddAttemptLock &&
-    Number(purchaseSession.tabId) === Number(sender.tab.id) &&
-    Number(purchaseSession.preflightRetryCount || 0) < preflightRetryLimit;
+  const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils
+    .canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2);
   const decision = globalThis.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
     items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
     senderTabId: sender.tab.id,
@@ -1751,23 +1747,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           { status: "stopped", stage: "purchase", reason: message.reason || "購入処理が停止しました" });
       }
       let preflightRetryEligible = false;
-      const retryablePreflightFailureKinds = new Set([
-        "product-data-unavailable", "availability-unknown", "sold-out"
-      ]);
-      const failureKindByCode = new Map((Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [])
-        .map(item => [String(item?.code || "").trim().toUpperCase(), String(item?.failureKind || "")])
-        .filter(([code]) => Boolean(code)));
-      const expectedPreflightCodes = (Array.isArray(purchaseSession.batchCandidates) ? purchaseSession.batchCandidates : [])
-        .map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean);
-      const everyCandidateFailureRetryable = expectedPreflightCodes.length > 0 &&
-        failureKindByCode.size === expectedPreflightCodes.length &&
-        expectedPreflightCodes.every(code => retryablePreflightFailureKinds.has(failureKindByCode.get(code)));
-      if (message.status === "stopped" && message.preflightRetryEligible === true &&
-          message.cartAddAttempted === false && everyCandidateFailureRetryable &&
-          purchaseSession.mode === "batch" && purchaseSession.status === "adding-to-cart" &&
-          purchaseSession.cartAddAttempted !== true) {
+      if (message.status === "stopped" && message.preflightRetryEligible === true) {
         const uncertaintyState = await chrome.storage.local.get(globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY);
-        preflightRetryEligible = !uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY];
+        preflightRetryEligible = globalThis.MellojoyBackgroundDetectionDecisionUtils
+          .isPreflightRetryMessageEligible(
+            purchaseSession, message,
+            uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY] || null
+          );
       }
       const next = {
         ...purchaseSession,
