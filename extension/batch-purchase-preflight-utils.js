@@ -256,10 +256,12 @@ const loadProductJson = (handle, productCode, inventoryDetectedAt) => {
           const finalError = new Error("商品情報API取得失敗（" + String(error?.message || error) +
             "）／HTML代替取得失敗（" + String(htmlError?.message || htmlError) + "）");
           finalError.httpStatus = Number(htmlResponse?.status) || Number(error?.httpStatus) || null;
-          finalError.productDataUnavailable = Boolean(
-            Number(htmlResponse?.status) === 404 || Number(error?.httpStatus) === 404 ||
-            htmlError?.name === "TypeError" || htmlError?.timedOut === true
-          );
+          const htmlStatus = Number(htmlResponse?.status) || 0;
+          const transientHtmlStatus = [404, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 529]
+            .includes(htmlStatus);
+          finalError.productDataUnavailable = transientHtmlStatus || (!htmlResponse && (
+            Number(error?.httpStatus) === 404 || htmlError?.name === "TypeError" || htmlError?.timedOut === true
+          ));
           finalError.cause = htmlError;
           throw finalError;
         } finally {
