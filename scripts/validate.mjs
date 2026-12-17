@@ -644,7 +644,7 @@ assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
 const scanStart = contentScript.indexOf("function scheduleScan(force = false) {");
-const scanEnd = contentScript.indexOf("async function startPurchase", scanStart);
+const scanEnd = contentScript.indexOf("function requestPageStateSnapshot", scanStart);
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
