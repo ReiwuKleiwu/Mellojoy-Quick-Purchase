@@ -1112,6 +1112,11 @@
     } catch (error) {
       // 同一セッションの重複起動は先行処理の結果を上書きしない。POST再送も失敗通知も行わない。
       if (error?.code === "duplicate-cart-add-attempt") return;
+      // Preflight attaches per-candidate failures when no candidate can proceed. Restore
+      // them here so Background can independently validate retry eligibility.
+      if (!rejectedCandidates.length && Array.isArray(error?.preflightRejectedCandidates)) {
+        rejectedCandidates = error.preflightRejectedCandidates;
+      }
       // Retry is permitted only when every selected candidate failed in a retry-safe
       // preflight category before any Cart Add attempt. Capture abort state before cleanup.
       const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
