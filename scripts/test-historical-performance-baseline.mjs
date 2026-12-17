@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 
 function parseCsv(source) {
   const rows = [];
@@ -30,9 +31,12 @@ const exports = [
   { path: "review-upload/mellojoy-performance-2026-12-13T03-58-26-253Z.csv", days: ["2026-12-13"] }
 ];
 
+const privateInputDir = path.resolve(process.env.PRIVATE_REVIEW_UPLOAD_DIR || "review-upload");
+const missingInputs = exports.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file.path))));
+if (missingInputs.length) throw new Error("Set PRIVATE_REVIEW_UPLOAD_DIR to a private directory containing the historical CSV exports. Raw exports are not stored in this public repository.");
 const recordsByDay = new Map();
 for (const file of exports) {
-  const rows = parseCsv(fs.readFileSync(file.path, "utf8"));
+  const rows = parseCsv(fs.readFileSync(path.join(privateInputDir, path.basename(file.path)), "utf8"));
   for (const day of file.days) recordsByDay.set(day, rows.filter(row => row.at.startsWith(day)));
 }
 const days = ["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
