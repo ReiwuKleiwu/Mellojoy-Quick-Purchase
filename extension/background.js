@@ -1,7 +1,7 @@
 importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "cart-add-uncertainty-utils.js", "performance-log-utils.js", "daily-metric-reset-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
-importScripts("product-json-collection-alarm-utils.js");
+importScripts("product-json-collection-alarm-utils.js", "thumbnail-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
@@ -565,7 +565,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
 
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
-  const items = Array.isArray(message.items) ? message.items : [];
+  const items = (Array.isArray(message.items) ? message.items : [])
+    .filter(item => item && typeof item === "object" && !Array.isArray(item))
+    .map(item => {
+      const officialUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url || item.productUrl);
+      const officialImageUrl = globalThis.MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+        ? item.imageUrl : "";
+      return { ...item, url: officialUrl, productUrl: officialUrl, imageUrl: officialImageUrl };
+    });
   const preflightAttemptedCandidateCodes = Array.isArray(purchaseSession.preflightAttemptedCandidateCodes)
     ? purchaseSession.preflightAttemptedCandidateCodes.map(code => String(code || "").trim().toUpperCase()).filter(Boolean)
     : (Array.isArray(purchaseSession.batchCandidates)
@@ -778,7 +785,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     // Code-less products are captured only when a user keyword matches an official product URL.
     if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;
     if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
-    const discoveryUrl = String(item.url || item.productUrl || officialProductUrl);
+    if (!officialProductUrl) continue;
+    const discoveryUrl = officialProductUrl;
     const discoveryKey = String(item.code || "") + "|" + discoveryUrl;
     if (deletedDiscoveryKeys.has(discoveryKey)) continue;
     const index = discoveries.findIndex(old =>
