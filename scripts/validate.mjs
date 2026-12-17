@@ -90,6 +90,7 @@ assert.ok(
   detectionAggregationUtils.includes("firstDetectedAt"),
   "購入候補の最初のraw detection後に開始したProduct JSONだけをmerge後の購入preflightへhandoffすること");
 execFileSync(process.execPath, ["scripts/test-purchase-preflight-handoff.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-purchase-network.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-product-json-overlap.mjs"], { stdio: "inherit" });
 
 assert.ok(preflightScript.includes("^(?:A|B|D|Z)\\d{3}") &&
