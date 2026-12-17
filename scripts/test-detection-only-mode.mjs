@@ -12,6 +12,15 @@ const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
 const handlerSource = source.slice(start, end);
+assert.ok(source.includes("message.preflightRetryEligible === true") &&
+  source.includes("message.cartAddAttempted === false") &&
+  source.includes("preflightRetryEligible = !uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY]"),
+  "Background only persists retry eligibility for a stopped batch with no Cart Add attempt lock");
+assert.ok(source.includes("const canReevaluatePreflight = purchaseSession.status === \"stopped\"") &&
+  source.includes("!cartAddAttemptLock") &&
+  source.includes("preflightRetryCount || 0) < preflightRetryLimit") &&
+  source.includes('expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"]'),
+  "late candidate retry requires stopped same-tab session, no uncertainty lock, and bounded retry count");
 assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
   "検知のみモードでは診断用Product JSON取得も抑止する");
 assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])'),
