@@ -21,7 +21,7 @@ const inputPaths = [...snapshotPaths, ...backupPaths];
 const readJson = file => JSON.parse(fs.readFileSync(path.join(privateInputDir, path.basename(file)), "utf8"));
 const missingInputs = inputPaths.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file))));
 if (missingInputs.length) {
-  throw new Error("Private historical exports are not present. Set PRIVATE_REVIEW_UPLOAD_DIR to an owner-controlled private directory containing the required exports; raw exports are intentionally not committed to this repository. Missing: " + missingInputs.map(path.basename).join(", "));
+  throw new Error("Private historical exports are not present. Set PRIVATE_REVIEW_UPLOAD_DIR to an owner-controlled private directory containing the required exports; raw exports are intentionally not committed to this repository. Missing: " + missingInputs.map(file => path.basename(file)).join(", "));
 }
 const catalog = readJson("extension/catalog.json");
 const snapshotSources = snapshotPaths.map(readJson);
