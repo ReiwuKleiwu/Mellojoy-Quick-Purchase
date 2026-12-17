@@ -104,6 +104,8 @@ assert.equal(cancelRequest.isCurrent(), true, "個別キャンセルはrequest g
 cancelRequest.finish();
 
 const content = fs.readFileSync("extension/content.js", "utf8");
+const background = fs.readFileSync("extension/background.js", "utf8");
+const handoffUtils = fs.readFileSync("extension/purchase-preflight-handoff-utils.js", "utf8");
 const preflight = fs.readFileSync("extension/batch-purchase-preflight-utils.js", "utf8");
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
@@ -116,6 +118,14 @@ assert.ok(content.includes("startPostDetectionProductJsonPreflight(items, observ
   content.includes("requestStartedAt: Date.now()") &&
   content.includes("selectPriorityDetectionTargets"),
   "fresh Product JSON starts after a raw selected-priority detection and before merged dispatch");
+assert.ok(content.includes("matchesBatchPurchaseSession") &&
+  content.includes("session.status === \"idle\"") &&
+  content.includes("message.purchaseSession") &&
+  content.includes('sender?.id === chrome.runtime.id') &&
+  background.includes("purchaseSession: {") &&
+  background.includes("batchCandidates: session.batchCandidates") &&
+  handoffUtils.includes("function matchesBatchPurchaseSession"),
+  "a pending prefetch may bridge only the exact official batch-session transition, with session/tab/candidate identity preserved");
 assert.ok(preflight.includes("postDetectionProductJsonByHandle?.get(handle)") &&
   preflight.includes("requestStartedWallAt >= detectedAt") &&
   preflight.includes("fetchedAt >= detectedAt") &&
