@@ -208,3 +208,14 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 - review-uploadの既存35ファイル、商品カタログ、画像、Variant ID、ユーザーデータは変更しない。
 - 旧式の到達不能な単品DOM購入経路のみ削除。現行のbatch preflight / Cart / Checkout経路と監視時間窓は変更しない。unused activeTab permissionを削除し、Manifest / package versionを0.1.17へ更新。
 - CodeQL / Dependabot / npm auditの自動化、Validate token権限最小化、旧単品DOM購入経路の撤去、activeTab権限削減、README / handoff / roadmap整合性更新を実施。PR #362とmain CIで検証済み。
+
+
+## 2026-12-17 — public diagnostic data minimization (current disposition)
+
+- Owner authorized removal of unnecessary private information and raw diagnostic exports from the public repository.
+- A cleanup branch removes 34 raw files from `review-upload/` (full backups, performance JSON/CSV, Product JSON snapshots and catalog-audit exports) and retains only a rewritten `review-upload/README.md` describing the safe evidence policy.
+- The 34 files are not being copied into another location by this operation. Curated engineering findings and test conclusions remain in this audit, roadmap, and progress log. No raw browser/session data is required for ongoing maintenance.
+- The retained README explicitly warns that deleting files from the current tree does not erase Git history, forks, clones, caches, or downloaded artifacts.
+- Current-tree removal is proposed via PR; it is not yet merged. Historical purge still requires a separate coordinated history rewrite/force update and review of exposed Checkout URLs. Any still-live URL must be invalidated at its originating service; no URL value is reproduced here.
+- No runtime source, catalog, product image, Variant ID, purchase flag, manifest permission, or checkout behavior is changed by this cleanup.
+- Do not claim complete secret removal until history rewrite and any URL invalidation are verified.

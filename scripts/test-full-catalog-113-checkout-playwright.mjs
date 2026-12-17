@@ -7,16 +7,12 @@ import { chromium } from "playwright";
 
 const root = process.cwd();
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "extension/catalog.json"), "utf8"));
-const snapshotPath = path.resolve(process.env.FULL_CATALOG_SNAPSHOT_PATH ||
-  path.join(root, "review-upload/mellojoy-product-json-snapshots-2026-12-12.json"));
-const snapshotExport = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
 const context = { URL };
-for (const file of ["product-identity-utils.js", "cart-validation-utils.js", "product-json-collection-utils.js"]) {
+for (const file of ["product-identity-utils.js", "cart-validation-utils.js"]) {
   vm.runInNewContext(fs.readFileSync(path.join(root, "extension", file), "utf8"), context);
 }
 const identity = context.MellojoyProductIdentityUtils;
 const cartUtils = context.MellojoyCartValidationUtils;
-const collectionUtils = context.MellojoyProductJsonCollectionUtils;
 const officialOrigin = "https://www.mellojoyjapan.com";
 const outputDir = path.resolve(process.env.FULL_CATALOG_REPORT_DIR || "artifacts/full-catalog-checkout-114");
 const suiteStartedAt = performance.now();
@@ -28,15 +24,7 @@ assert.equal(catalog.length, 114, "canonical catalog must contain exactly 114 re
 assert.equal(leaves.length, 103, "103 leaf records should be individually cart-testable");
 assert.equal(catalog.length - leaves.length, 11, "parent/series records must be retained as explicit non-cartable rows");
 
-const snapshotNow = Date.parse(snapshotExport.exportedAt);
-assert.ok(Number.isFinite(snapshotNow), "snapshot export timestamp must be valid");
-const preparedSnapshots = collectionUtils.prepareAuditProducts(snapshotExport.products, {
-  now: snapshotNow, maxAgeMs: 5 * 60 * 1000
-});
-const audit = collectionUtils.auditCatalog(
-  catalog, preparedSnapshots, snapshotExport.summary.products, {}, { collectionComplete: false }
-);
-const auditByCode = new Map((audit.results || []).map(item => [String(item.code || "").toUpperCase(), item]));
+// This is an offline synthetic-inventory E2E. It does not load private historical exports.
 const rows = [];
 let orderSubmissionAttempts = 0;
 let paymentRequestAttempts = 0;
@@ -127,10 +115,9 @@ try {
       purchaseProcessingMs: null, cartProcessingMs: null, checkoutNavigationMs: null,
       orderSubmissionAttempts: 0, paymentRequestAttempts: 0
     };
-    const auditItem = auditByCode.get(code);
-    row.officialEvidence = auditItem ? String(auditItem.classification || auditItem.status || "audited") : "not-in-audit";
-    row.officialEvidenceReason = auditItem ? String(auditItem.reason || "") : "公式Product JSONの監査結果なし";
-    row.officialMatchReason = auditItem ? String(auditItem.matchReason || "") : "";
+    row.officialEvidence = "not-audited";
+    row.officialEvidenceReason = "このオフラインE2Eは合成データのみを使用し、公式Product JSONを判定しない";
+    row.officialMatchReason = "";
     if (parentCodes.has(code) || !/^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/.test(code)) {
       row.recordType = "parent-series";
       row.identityStatus = "not-purchasable";
@@ -276,7 +263,7 @@ const report = {
   purchasableLeafRecords: 103,
   parentSeriesRecords: 11,
   successfulCheckoutRecords: successful.length,
-  informationInsufficientStops: audit.results.filter(item => item.classification !== "進行可能").length,
+  informationInsufficientStops: null, // Official Product JSON is intentionally not part of this offline synthetic test.
   virtualIdentityStops: rows.filter(row => row.identityStatus !== "matched" && row.recordType === "purchasable-leaf").length,
   otherFailures: rows.filter(row => row.recordType === "purchasable-leaf" && row.checkoutStatus !== "ready" && row.identityStatus === "matched").length,
   virtualInventoryAvailableTrue: rows.filter(row => row.recordType === "purchasable-leaf").length,
@@ -294,16 +281,6 @@ const report = {
     cartProcessing: "cart add request start to cart snapshot validation complete",
     checkoutNavigation: "checkout GET request start to checkout DOM ready",
     note: "Offline Playwright browser timings against intercepted local fixtures; not live Mellojoy network/server/queue timings."
-  },
-  realOfficialSnapshotAudit: {
-    exportedAt: snapshotExport.exportedAt,
-    products: snapshotExport.summary.products,
-    candidateCount: audit.summary.candidateCount,
-    publishedProductCount: audit.summary.publishedProductCount,
-    proceedable: audit.summary.proceedable,
-    review: audit.summary.review,
-    stopped: audit.summary.stopped,
-    unresolved: Number(audit.summary.review || 0) + Number(audit.summary.stopped || 0)
   },
   rows
 };
