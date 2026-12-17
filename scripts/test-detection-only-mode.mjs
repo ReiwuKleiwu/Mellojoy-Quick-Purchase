@@ -18,9 +18,9 @@ assert.ok(detectionDecisionSource.includes("message.preflightRetryEligible !== t
   source.includes("canReevaluatePreflightSession") &&
   source.includes("uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY]"),
   "Background uses shared guards to validate every candidate failure and the absence of a Cart Add attempt lock");
-assert.ok(source.includes("const canReevaluatePreflight = purchaseSession.status === \"stopped\"") &&
-  source.includes("!cartAddAttemptLock") &&
-  source.includes("preflightRetryCount || 0) < preflightRetryLimit") &&
+assert.ok(source.includes("const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils") &&
+  source.includes("canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2)") &&
+  detectionDecisionSource.includes("Number(purchaseSession.preflightRetryCount || 0) < Math.max(0, Number(maxRetries) || 0)") &&
   source.includes('expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"]'),
   "late candidate retry requires stopped same-tab session, no uncertainty lock, and bounded retry count");
 assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
