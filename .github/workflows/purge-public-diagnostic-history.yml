@@ -44,7 +44,13 @@ jobs:
           # git-filter-repo removes the origin remote intentionally; restore it for force-with-lease-free
           # coordinated ref updates. This workflow is gated to the owner-approved trigger branch.
           git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git push --force --all origin
+          # A mirror clone sets remote.origin.mirror=true. Do not push git-filter-repo's
+          # internal refs/replace mapping; publish only branch and tag namespaces.
+          git config --unset remote.origin.mirror || true
+          git for-each-ref --format="%(refname)" refs/replace | while IFS= read -r ref; do
+            git update-ref -d "$ref"
+          done
+          git push --force origin "refs/heads/*:refs/heads/*"
           git push --force --tags origin
 
       - name: Restore the sanitized data-handling policy on main
