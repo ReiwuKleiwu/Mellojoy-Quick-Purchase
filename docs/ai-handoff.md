@@ -1,20 +1,15 @@
-# Current handoff — 2026-12-17 final repository audit merge
+# Current handoff — 2026-12-17 repository-wide re-audit
 
-- Current main SHA: `937347c94d9acf3c1056c863f910d8edfc9dc66a`.
-- Extension / package version: `0.1.17`.
-- Main Validate / Chromium E2E / Package Extension: Run #4056 / `49985940411`, success. Windows Chrome for Testing: Run #74 / `49985940346`, success. CodeQL: Run #15 / `49985940353`, success.
-- `npm audit --audit-level=high` passed in Validate. Official Product JSON audit was skipped by workflow condition; no live monitoring, Product JSON request, Cart / Checkout request, order confirmation, or payment was performed.
-- Latest package artifact: `Mellojoy-Quick-Purchase-0.1.17`, artifact ID `17084828403`, 193,257 bytes, SHA256 `d2b7c144f106de60b0eb1317d9570d5a11b8cab78773a1cdf6ba73e793d74437`.
-- PR #362 merged as `937347c94d9acf3c1056c863f910d8edfc9dc66a`. CodeQL, Dependabot, npm audit, Validate token permission minimization and documentation reconciliation are in main.
-- Old single-item DOM purchase path (`legacy-start`, `START_PURCHASE`, `startPurchase()`) removed. Batch purchase is the only current purchase-start path; `legacy-stop` remains to safely stop old `opening-product` sessions. Unused `activeTab` permission removed.
-- P0-D / P0-E / P0-F remain integrated. Strict product identity, exact Variant ID, latest inventory, empty-cart baseline, one Cart Add attempt, uncertainty lock and full Cart read-back remain intact. No order/payment automation.
-- Open PR #357 is dirty / merge-conflicted and its branch still carries version 0.1.17; after rebasing its catalog change onto this main, bump it to 0.1.18. PR #257 is Draft / dirty. PR #259 is Draft / clean but based on an old main; re-run its test against current main before considering merge.
-- Repository visibility is Public. 35 tracked files under `review-upload/` total 52,570,311 bytes (~50.13 MiB), including full backups and user-environment logs. A limited current-blob pattern scan found no Webhook URL, email, Bearer token, Cookie, or Checkout token, but the files contain user-specific candidate / priority / purchase-session / log state. Existing artifacts were preserved pending user approval for visibility or cleanup changes.
-- Main branch metadata reports `protected=false`; detailed branch-protection settings could not be read through the current GitHub connection. Required PR reviews / status checks need owner-side configuration.
-- Real-site prefetch reuse, 404 recovery and detection→Checkout latency remain unmeasured. The 1,000ms target is not confirmed. Any real-site monitoring requires an explicit user-authorized window.
-
-
----
+- Re-audit baseline main SHA: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`; recursive tree 296 entries; extension/package version 0.1.17.
+- Working branch based directly on current main: `audit/repo-wide-hardening-current-20261217`; PR #370 opened against main. Extension / package / lock version bumped to 0.1.18.
+- Implemented on working branch: exact Popup-only authorization for privileged Background messages; HTTPS official product URL normalization; HTTPS official / Shopify CDN image allowlist across all Popup image sinks; safe Discovery registration / link rendering / thumbnail fetch; checkout credentials disabled in workflows; Actions pinned to reviewed commit SHAs; Playwright cache key synchronized to 1.66.0; README / audit / roadmap / test-plan / security policy / review-upload inventory updates.
+- The previous PR #367 is stale and `mergeable_state=dirty` (main is six commits ahead of its base). Its relevant changes were independently reviewed and ported to the new current-main branch; do not merge #367 as-is.
+- PR #370 runtime code commit `aac985a171a7a85d8b4feb2bca5d035cb5ef46c8`; final documentation commit `59c7a3dc1071c080deca56e953d3aa56560e0580` contains no runtime changes. Validate / Chromium E2E / Package Extension Run ID `49994375595` success on final docs head, Windows Chrome E2E Run ID `49994375576` success, CodeQL Run ID `49994375613` success. Official Product JSON audit skipped. PR #370 is mergeable and ready for squash merge. Main baseline Validate / Chromium E2E / Package Extension Run ID `49987922201`, Windows E2E `49987922174`, and CodeQL `49987922156` succeeded; Official Product JSON audit skipped.
+- P0 public-data finding: `review-upload/` has 35 tracked files / 52,570,311 bytes. The 12/10 Full Backup contains two Checkout URL values. No values are reproduced. No existing backup, Git history, or repository visibility was changed; explicit owner decision required for invalidation / Private conversion / history scrub.
+- Duplicate data: two 12/10 performance CSV files have identical Git blob SHA. Preserved pending user confirmation.
+- main branch metadata reports `protected=false`; required PR review / status checks need owner-side GitHub Settings.
+- Open backlog: #357 Z085 children have unresolved Variant mapping; #257 stale Draft UI PR; #259 old-baseline Draft simulation. Do not merge without rebase and current-main tests.
+- No live Mellojoy monitoring, Product JSON request, Cart / Checkout request, order confirmation, or payment was performed. Real-site prefetch reuse / 404 recovery / detection→Checkout p50/p95 and 1,000ms target remain unverified.
 
 # AI shared handoff
 

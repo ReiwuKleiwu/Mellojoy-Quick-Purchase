@@ -490,11 +490,13 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("monitor-pol
   contentScript.includes("MellojoyPollingStateUtils.createPollingState"),
   "polling state machineをContent Scriptより先に読み込み、2つのpoll channelへ注入すること");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-diagnostics.js") < script.js.indexOf("content.js")), "Product JSON診断ユーティリティをContent Scriptより先に読み込むこと");
-assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
+assert.ok(manifest.content_scripts.some(script => script.js.indexOf("dom-product-collector.js") < script.js.indexOf("thumbnail-utils.js") &&
+  script.js.indexOf("thumbnail-utils.js") < script.js.indexOf("dom-product-collector-adapter.js") &&
   script.js.indexOf("dom-product-collector-adapter.js") < script.js.indexOf("content.js")) &&
+  domProductCollectorAdapterScript.includes("MellojoyThumbnailUtils?.isOfficialImageUrl") &&
   domProductCollectorAdapterScript.includes("function createCollector") &&
   contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
-  "DOM collector adapterをcollector本体の後・Content Scriptの前に読み込むこと");
+  "共有画像URL validatorをcollector adapterの前に読み込むこと");
 
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-snapshot-utils.js") < script.js.indexOf("content.js")), "Product JSON保存ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-json-prefetch-cache-utils.js") < script.js.indexOf("content.js")) &&
@@ -963,9 +965,10 @@ assert.ok(background.includes('message?.type === "MONITOR_ACCESS_BLOCKED"'), "�
 assert.ok(!contentScript.includes("location.reload()"), "監視のための定期的な全面再読み込みを行わないこと");
 
 assert.ok(domProductCollectorAdapterScript.includes("function officialImageUrl") &&
-  domProductCollectorAdapterScript.includes("url.protocol === \"https:\"") &&
+  domProductCollectorAdapterScript.includes("MellojoyThumbnailUtils?.isOfficialImageUrl?.(url.href)") &&
+  thumbnailUtils.includes("url.protocol === \"https:\"") &&
   contentScript.includes("MellojoyDomProductCollectorAdapter.createCollector"),
-  "公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
+  "共有thumbnail-utilsで公式ストア画像URLのみをDOM collector adapter経由で抽出すること");
 assert.ok(thumbnailCollector.includes("codes.length !== 1"), "複数SKUを含む曖昧な商品カードに画像を割り当てないこと");
 assert.ok(thumbnailUtils.includes("(?:A|B|D|Z)\\d{3}(?:-\\d{1,2})?"), "A系を含む枝番付きSKUを完全なコードとして抽出すること");
 assert.ok(!thumbnailCollector.includes("item.parentCode ? imageByCode.get"), "親シリーズ画像を個別バリエーションへ流用しないこと");

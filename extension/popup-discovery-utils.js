@@ -46,10 +46,11 @@
       discoveryUtils.normalizeName(candidate.name).includes(term)
     )).slice(0, 8);
   }
-  function buildNewCandidate({ code, name, parentCode = "", item, priority, isOfficialImageUrl }) {
+  function buildNewCandidate({ code, name, parentCode = "", item, priority, isOfficialImageUrl, normalizeProductUrl }) {
+    const productUrl = typeof normalizeProductUrl === "function" ? normalizeProductUrl(item?.url) : "";
     const candidate = {
       code, name, ...(parentCode ? { parentCode } : {}),
-      productUrl: item.url, productTitle: item.productTitle || item.name,
+      productUrl, productTitle: item.productTitle || item.name,
       status: "未確認", enabledForPurchase: false, priority
     };
     if (item.imageUrl && typeof isOfficialImageUrl === "function" && isOfficialImageUrl(item.imageUrl)) {

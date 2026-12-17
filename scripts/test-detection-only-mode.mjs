@@ -7,6 +7,7 @@ const purchaseSessionQueueUtilsSource = fs.readFileSync("extension/purchase-sess
 const cartAddUncertaintyUtilsSource = fs.readFileSync("extension/cart-add-uncertainty-utils.js", "utf8");
 const contentSource = fs.readFileSync("extension/content.js", "utf8");
 const discoveryUtilsSource = fs.readFileSync("extension/discovery-utils.js", "utf8");
+const thumbnailUtilsSource = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const detectionDecisionSource = fs.readFileSync("extension/background-detection-decision-utils.js", "utf8");
 const start = source.indexOf("async function handleDetections(");
 const end = source.indexOf("\nchrome.runtime.onMessage.addListener", start);
@@ -92,6 +93,7 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }, extraS
     queue: context.purchaseQueue, storage: context.chrome.storage.local
   });
   vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
+  vm.runInNewContext(thumbnailUtilsSource, context, { filename: "thumbnail-utils.js" });
   vm.runInNewContext(detectionDecisionSource, context, { filename: "background-detection-decision-utils.js" });
   vm.runInNewContext(handlerSource, context);
   return { state, sent, logs, metrics, run: context.handleDetections,

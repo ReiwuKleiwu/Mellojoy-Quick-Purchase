@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mellojoy Quick Purchase",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Mellojoy日本公式ショップの商品出現・在庫確認を補助します。",
   "permissions": [
     "storage",
@@ -64,6 +64,7 @@
         "detection-aggregation-utils.js",
         "detection-dispatch-utils.js",
         "dom-product-collector.js",
+        "thumbnail-utils.js",
         "dom-product-collector-adapter.js",
         "monitor-control-utils.js",
         "dom-mutation-observer.js",

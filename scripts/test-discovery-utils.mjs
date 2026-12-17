@@ -9,6 +9,12 @@ const catalog = [
   { code: "A035", name: "ミニランド もちもちもち" }
 ];
 assert.equal(utils.normalizeProductUrl("https://www.mellojoyjapan.com/products/butter-cream?variant=123#details"), "https://www.mellojoyjapan.com/products/butter-cream");
+for (const unsafe of [
+  "http://www.mellojoyjapan.com/products/butter-cream",
+  "https://www.mellojoyjapan.com:8443/products/butter-cream",
+  "https://user:pass@www.mellojoyjapan.com/products/butter-cream",
+  "https://evil.example/products/butter-cream"
+]) assert.equal(utils.normalizeProductUrl(unsafe), "", "unsafe product URL must be rejected: " + unsafe);
 assert.equal(utils.findCatalogDuplicate({ url: "https://www.mellojoyjapan.com/products/butter-cream?variant=999", name: "別表示名" }, catalog)?.reason, "url");
 assert.equal(utils.findCatalogDuplicate({ productTitle: " ミニランド　もちもちもち " }, catalog), null,
   "名称一致だけでは既存商品と断定せず候補に残す");

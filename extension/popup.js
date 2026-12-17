@@ -84,6 +84,7 @@ async function fetchOfficialThumbnails() {
     fetch: window.fetch.bind(window),
     DOMParser: window.DOMParser,
     MellojoyThumbnailUtils,
+    MellojoyDiscoveryUtils,
     refreshPopup,
     now: () => Date.now(),
     setTimeout: window.setTimeout.bind(window)
@@ -100,6 +101,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
     buildProductGroups,
     normalizePrioritySlots,
     productGroupSearchText,
+    isOfficialImageUrl: MellojoyThumbnailUtils.isOfficialImageUrl,
     onGroupChange: async ({ index, groupCode, autoVariant }) => {
       const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
       const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
@@ -198,8 +200,9 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
     image.className = "purchase-progress-thumb";
     image.alt = "";
     image.loading = "lazy";
-    if (item.imageUrl) image.src = item.imageUrl;
-    image.hidden = !item.imageUrl;
+    const safeProgressImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    image.src = safeProgressImageUrl;
+    image.hidden = !safeProgressImageUrl;
     const body = document.createElement("div");
     body.className = "purchase-progress-body";
     const heading = document.createElement("strong");
@@ -370,8 +373,9 @@ async function refreshPopup() {
     thumb.className = "candidate-thumb";
     thumb.alt = "";
     thumb.loading = "lazy";
-    if (item.imageUrl) thumb.src = item.imageUrl;
-    thumb.hidden = !item.imageUrl;
+    const safeCandidateImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    thumb.src = safeCandidateImageUrl;
+    thumb.hidden = !safeCandidateImageUrl;
     const info = document.createElement("div");
     info.className = "candidate-info";
     const title = document.createElement("strong");
@@ -428,7 +432,6 @@ async function refreshPopup() {
   }
 
   $("#discoveryCount").textContent = discoveries.length + "件";
-  $("#discoveryCount").textContent = discoveries.length + "件";
   MellojoyPopupDiscoveryUI.renderDiscoveredProducts({
     document,
     host: $("#discoveredList"),
@@ -456,9 +459,15 @@ async function refreshPopup() {
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries", "imageLibrary"]);
       const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
       if (!selected) { window.alert("統合先の商品が見つかりません。"); return; }
+      const discoveredProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url);
+      if (!discoveredProductUrl) {
+        window.alert("日本公式の商品ページURLを確認できないため、既存商品への統合を停止しました。");
+        return;
+      }
       const updatedCandidates = (latest.candidates || []).map(candidate => {
         if (candidate.code !== selectedTarget) return candidate;
-        let updated = { ...candidate, productUrl: candidate.productUrl || item.url, productTitle: candidate.productTitle || item.productTitle || item.name };
+        const existingProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(candidate.productUrl);
+        let updated = { ...candidate, productUrl: existingProductUrl || discoveredProductUrl, productTitle: candidate.productTitle || item.productTitle || item.name };
         if (applyImage && item.imageUrl && MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)) {
           updated = MellojoyThumbnailUtils.applyManual(updated, { url: item.imageUrl, title: item.name, sourceCode: item.code });
         }
@@ -511,7 +520,8 @@ async function refreshPopup() {
       } else if (code.includes("-")) { window.alert("枝番付きコードは「親シリーズから子商品を追加」を選択してください。"); return; }
       const newCandidate = MellojoyPopupDiscoveryUtils.buildNewCandidate({
         code, name, parentCode, item, priority: current.length,
-        isOfficialImageUrl: url => MellojoyThumbnailUtils.isOfficialImageUrl(url)
+        isOfficialImageUrl: url => MellojoyThumbnailUtils.isOfficialImageUrl(url),
+        normalizeProductUrl: url => MellojoyDiscoveryUtils.normalizeProductUrl(url)
       });
       const updatedCandidates = [...current, newCandidate];
       await chrome.storage.local.set({

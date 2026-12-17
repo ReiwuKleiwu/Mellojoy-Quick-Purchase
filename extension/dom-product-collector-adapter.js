@@ -12,8 +12,7 @@
       if (!raw) return "";
       try {
         const url = new URL(raw, baseUrl);
-        return url.protocol === "https:" &&
-          (url.hostname === "www.mellojoyjapan.com" || url.hostname.endsWith(".shopify.com"))
+        return globalThis.MellojoyThumbnailUtils?.isOfficialImageUrl?.(url.href)
           ? url.href : "";
       } catch { return ""; }
     }

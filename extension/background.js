@@ -1,13 +1,18 @@
 importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-utils.js", "cart-add-uncertainty-utils.js", "performance-log-utils.js", "daily-metric-reset-utils.js", "product-json-snapshot-utils.js", "discovery-utils.js", "background-detection-decision-utils.js", "product-json-collection-utils.js", "product-page-html-utils.js", "cart-validation-utils.js", "discord-webhook-utils.js");
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
-importScripts("product-json-collection-alarm-utils.js");
+importScripts("product-json-collection-alarm-utils.js", "thumbnail-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
 const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
+
+function isExtensionUiSender(sender) {
+  return !sender?.tab && typeof sender?.url === "string" &&
+    sender.url === chrome.runtime.getURL("popup.html");
+}
 // すべてのpurchaseSession更新と購入イベント処理で同じ直列キューを共有する。
 const purchaseQueue = globalThis.MellojoyPurchaseSessionQueueUtils.createSerialQueue();
 const purchaseSessionStore = globalThis.MellojoyPurchaseSessionQueueUtils.createPurchaseSessionStore({
@@ -560,7 +565,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
 
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
 
-  const items = Array.isArray(message.items) ? message.items : [];
+  const items = (Array.isArray(message.items) ? message.items : [])
+    .filter(item => item && typeof item === "object" && !Array.isArray(item))
+    .map(item => {
+      const officialUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url || item.productUrl);
+      const officialImageUrl = globalThis.MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl)
+        ? item.imageUrl : "";
+      return { ...item, url: officialUrl, productUrl: officialUrl, imageUrl: officialImageUrl };
+    });
   const preflightAttemptedCandidateCodes = Array.isArray(purchaseSession.preflightAttemptedCandidateCodes)
     ? purchaseSession.preflightAttemptedCandidateCodes.map(code => String(code || "").trim().toUpperCase()).filter(Boolean)
     : (Array.isArray(purchaseSession.batchCandidates)
@@ -773,7 +785,8 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     // Code-less products are captured only when a user keyword matches an official product URL.
     if (!item.code && (!matchedKeywords.length || !officialProductUrl)) continue;
     if (MellojoyDiscoveryUtils.findCatalogDuplicate(item, candidates)) continue;
-    const discoveryUrl = String(item.url || item.productUrl || officialProductUrl);
+    if (!officialProductUrl) continue;
+    const discoveryUrl = officialProductUrl;
     const discoveryKey = String(item.code || "") + "|" + discoveryUrl;
     if (deletedDiscoveryKeys.has(discoveryKey)) continue;
     const index = discoveries.findIndex(old =>
@@ -949,6 +962,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CONFIRM_DAILY_RUN") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     (async () => {
       const today = japanDate();
       if (japanClock() >= "12:10:00") {
@@ -963,6 +980,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CANCEL_DAILY_RUN") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     (async () => {
       await chrome.alarms.clear("mellojoy-daily-start");
       await chrome.storage.local.set({ enabled: false, dailyConfirmedDate: "", status: "本日の起動未確定" });
@@ -971,6 +992,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "SCHEDULE_DAILY_START") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     scheduleDailyStart(true).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
     return true;
   }
@@ -1610,6 +1635,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CANCEL_PURCHASE") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     return handleManualBatchPurchaseCancellation(message, sendResponse);
   }
   if (message?.type === "PURCHASE_RESULT") {
@@ -1798,6 +1827,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "GET_STATE") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     chrome.storage.local.get(null).then(sendResponse);
     return true;
   }
@@ -1953,6 +1986,10 @@ async function runProductJsonCollection() {
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "SCHEDULE_PRODUCT_JSON_COLLECTION") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     (async () => {
       const clock = japanClock(), today = japanDate();
       if (clock >= "12:10:00") return { ok: false, reason: "本日の収集時間は終了しています" };
@@ -1971,6 +2008,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "CANCEL_PRODUCT_JSON_COLLECTION") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM).then(async () => {
       await chrome.storage.local.set({ productJsonCollectionScheduledDate: "", productJsonCollectionStatus: { state: "cancelled", updatedAt: Date.now() } });
       sendResponse({ ok: true });
@@ -2050,15 +2091,13 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "SAVE_DISCORD_WEBHOOK" || message?.type === "TEST_DISCORD_WEBHOOK") {
-    const extensionPrefix = chrome.runtime.getURL("");
-    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+    if (!isExtensionUiSender(sender)) {
       sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
       return false;
     }
   }
   if (message?.type === "RESET_PURCHASE_SESSION") {
-    const extensionPrefix = chrome.runtime.getURL("");
-    if (sender.tab || !String(sender.url || "").startsWith(extensionPrefix)) {
+    if (!isExtensionUiSender(sender)) {
       sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
       return false;
     }
@@ -2160,6 +2199,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "RECORD_PURCHASE_OUTCOME") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "拡張機能の設定画面から操作してください。" });
+      return false;
+    }
     (async () => {
       const outcome = String(message.outcome || "");
       if (!["completed", "failed"].includes(outcome)) return { ok: false, reason: "購入結果の指定が正しくありません。" };

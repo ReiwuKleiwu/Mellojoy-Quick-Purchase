@@ -3,41 +3,47 @@
 更新日: 2026-12-17  
 正本: このファイルを唯一の実装優先順位・進行管理の正本とする。個別監査レポートやフェーズ別資料は根拠・詳細仕様として参照し、優先順位が異なる場合は本書を優先する。
 
+## 2026-12-17 リポジトリ全体再監査 — 最新状態
 
-## 2026-12-17 P0-D〜P0-F最終統合結果（履歴スナップショット）
+- 再監査開始時main SHA: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`、tree 296 entries、extension/package version 0.1.17。
+- 修正ブランチ: `audit/repo-wide-hardening-current-20261217`。sender boundary、Product URL / image URL allowlist、Actions checkout credential無効化、Actions SHA pinning、Playwright cache key整合、ドキュメント更新を実装中。Manifest / package / lock versionは0.1.18。
+- P0-D / P0-E / P0-Fはmain反映済み。商品identity / exact Variant ID / fresh availability / empty Cart / one Cart Add / uncertainty lock / full Cart read-backは維持。
+- 監査詳細: [repository-audit-2026-12-17.md](repository-audit-2026-12-17.md)。公開データ棚卸し: [review-upload-inventory-2026-12-17.md](review-upload-inventory-2026-12-17.md)。
 
-- PR #358（サイト構造・実機ログ監査・ロードマップ統合）Squash Merge: `934471491f2d57a0f46d826802735aeeef2b0aac`。
-- PR #361 → #360 → #359の順でstacked runtime PRを統合。PR #359 merge commit / final main SHA: `a76485f0f02ba1d9d294984f09b09929705531a9`。
-- Final main Run #3975 / `49981535960`: Validate / Chromium E2E / Package Extension success。Windows Chrome for Testing Run #70 / `49981536068`: success。
-- Official Product JSON auditはworkflow conditionによりskip。実サイト監視・Cart / Checkout通信・注文・決済は行っていない。
-- Main extension version: `0.1.16`。ZIP artifact: `Mellojoy-Quick-Purchase-0.1.16`（artifact ID `17083033634`、Run #3975）。
-- PR #358〜#361はすべてmerged。実サイトでのprefetch reuse / retry recovery / Checkout到達短縮効果は、ユーザー許可の監視窓で別途測定する。1,000ms目標の達成とは扱わない。
-
-## 2026-12-17 リポジトリ全体監査 — 優先順位更新
-
-監査詳細: [repository-audit-2026-12-17.md](repository-audit-2026-12-17.md)。監査開始時のmain `6c59e73cc935fc36eb2c705c196fe541b496e7c4`、tree 293 entries。PR #362統合後のcurrent mainは `937347c94d9acf3c1056c863f910d8edfc9dc66a`。
+## 統合優先順位（2026-12-17再監査）
 
 | 優先 | 項目 | 状態 | 次の対応 |
 |---|---|---|---|
-| P0 | Public repository内のreview-uploadユーザーデータ露出 | **ユーザー判断待ち** | 35 tracked files / 52,570,311 bytes。Public repoのまま安全とは扱わない。Private化または追跡解除・履歴対応の方針を決める。既存ファイル・履歴は承認前に削除/改変しない |
-| P1 | main branch protection / required checks | **owner設定待ち** | main metadataはprotected=false。PR reviewとValidate / Chromium / Windows checksをrequiredにする |
-| P1 | CodeQL / Dependabot / npm audit | **完了（PR #362 main反映・CI成功）** | CodeQL Run #15、npm audit high threshold、Validate / Chromium E2E / Package Extension成功。Dependabot weeklyを有効化 |
-| P1 | README / handoff / roadmapの状態不一致 | **完了（PR #362 + docs同期）** | v0.1.17、main SHA、artifact、CI状態を同期 |
-| P1 | 未統合PR #357 / #257 / #259 | **再base・再検証待ち** | #357はdirtyかつversion 0.1.17のため、mainから再構成後0.1.18へ更新。#257はdirty、#259はcleanだが旧main基準。現行main上のCI成功を確認するまでmergeしない |
-| P2 | Playwright 1.57.0 → latest 1.66.0 | **更新PR待ち** | Dependabot提案を専用PRで検証。Chromium / Windows E2EとNode 24互換を確認してから更新 |
-| P1 | 旧式単品DOM購入経路の撤去 | **完了（PR #362 main反映・CI成功）** | 到達不能legacy-start分岐、START_PURCHASE handler / startPurchase関数を削除。一括購入経路に統一し、旧opening-productは安全停止 |
-| P2 | 不要なactiveTab permission | **完了（PR #362 main反映・CI成功）** | 利用箇所がmanifestのみだったため削除し、manifest testで再導入を防止 |
-| P2 | GitHub Actions major tag参照 | **改善候補** | Actionsをcommit SHA pinningし、DependabotでSHA更新を追跡 |
-| P3 | 重複npm alias / 古い監査文書 | **整理候補** | test:full-catalog-checkout-113と...-114は同一script参照。互換性確認後に正本へ集約し、履歴資料は削除せず履歴と明記 |
+| P0 | Public repository内のreview-uploadユーザーデータ / Checkout URL露出 | **Owner判断待ち** | 35 tracked files / 52,570,311 bytes。12/10 Full BackupにCheckout URL 2件。URL失効確認、Private化または履歴scrubの方針を決める。承認前に削除・履歴rewriteしない |
+| P1 | Background特権message sender authorization | **PR #370 CI全件成功・Squash Merge待ち** | 特権messageを正確なPopup URLに限定し、別extension / website / content script / tab senderを拒否 |
+| P1 | Product URL / image URL trust boundary | **PR #370 CI全件成功** | 全Popup表示sink、Discovery登録、Thumbnail collectorでHTTPS・公式host・pathを検証 |
+| P1 | GitHub Actions token / checkout credential / SHA pinning | **修正ブランチ実装済み・CI待ち** | least privilege、persist-credentials:false、commit SHA pinning、Dependabotで更新追跡 |
+| P1 | main branch protection / required checks | **Owner設定待ち** | mainはprotected=false。PR必須、Validate / Chromium / Windows / CodeQLをrequiredにする |
+| P1 | 実サイトのprefetch reuse / 404 recovery / detection→Checkout latency | **許可監視窓で実測待ち** | 実サイトアクセスは明示許可された時間だけ。1,000ms達成を未検証のまま主張しない |
+| P2 | Playwright cache key 1.57.0 → 1.66.0 | **修正ブランチで同期済み・CI待ち** | lockfileのPlaywright 1.66.0とCI cache keyを一致させる |
+| P2 | README / handoff / roadmap / test-plan整合性 | **修正ブランチで同期中** | current SHA・version・114-record test・security境界を統一 |
+| P2 | review-uploadの重複CSV | **確認待ち** | 2ファイルは同一blob SHA。ユーザー元データ保全のため削除しない |
+| P2 | 古いPR #357 / #257 / #259 | **再検証待ち** | #357はZ085 child Variant未確定、#257はstale UI差分、#259はold baseline。最新mainで再検証するまでmergeしない |
+| P3 | 旧互換script alias / 歴史資料 | **維持** | 113→114移行の履歴・互換aliasは利用影響を確認するまで保持 |
 
-### 現在のmain検証基準
+## 監査時点のCI証拠（main 0.1.17）
 
-- current main SHA `937347c94d9acf3c1056c863f910d8edfc9dc66a`。
-- Validate / Chromium E2E / Package Extension Run #4056 / `49985940411` success。Windows Chrome for Testing Run #74 / `49985940346` success。CodeQL Run #15 / `49985940353` success。
-- Official Product JSON auditはskip。実サイト効果の証明ではない。
-- v0.1.17 artifact ID `17084828403`、193,257 bytes。SHA256 `d2b7c144f106de60b0eb1317d9570d5a11b8cab78773a1cdf6ba73e793d74437`。
-- P0-D / P0-E / P0-Fはmain反映済み。検知後JSON handoff、限定404 retry、候補単位failure isolation、POST前priority re-evaluationを実装。strict product/Variant/inventory/Cart safety gatesは維持。
-- 実サイトでのprefetch reuse、404 recovery、detection→Checkout p50/p95/max、1,000ms targetは未検証。明示的な許可監視窓まで実サイト監視を行わない。
+- Validate / Chromium E2E / Package Extension Run ID `49987922201`: success。
+- Windows Chrome for Testing Run ID `49987922174`: success。
+- CodeQL Run ID `49987922156`: success。
+- `npm audit --audit-level=high`: Validate内success。
+- Official Product JSON audit: skipped。skipは成功扱いではない。
+- PR #370 runtime code commit `aac985a171a7a85d8b4feb2bca5d035cb5ef46c8`、docs-only follow-up head `59c7a3dc1071c080deca56e953d3aa56560e0580`。最終docs headでValidate / Chromium / Package Run ID `49994375595`、Windows Run ID `49994375576`、CodeQL Run ID `49994375613`すべてsuccess。Official Product JSON auditはskip。Squash Merge可能。
+
+## 統合ルール
+
+- 商品コード・Handle・商品名・exact Variant ID・available=true・空Cart baseline・Cart全体read-backの安全条件を緩和しない。
+- Cart Addは一回のみ。結果不明時に再POSTしない。
+- 実サイトの監視・Product JSON・Cart / Checkout通信は、ユーザーが明示的に許可した時間帯だけ実施する。
+- 注文確定・決済は自動化しない。
+- review-upload、商品カタログ、画像、Variant ID、バックアップはユーザー承認なしに削除・上書きしない。
+
+---
 
 ## 1. 目的と完了条件
 

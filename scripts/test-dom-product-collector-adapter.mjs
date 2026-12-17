@@ -2,8 +2,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
+const thumbnailSource = fs.readFileSync("extension/thumbnail-utils.js", "utf8");
 const source = fs.readFileSync("extension/dom-product-collector-adapter.js", "utf8");
 const context = vm.createContext({ URL, Object, TypeError });
+vm.runInContext(thumbnailSource, context, { timeout: 1000 });
 vm.runInContext(source, context, { timeout: 1000 });
 const documentRef = { kind: "document" };
 const locationRef = { origin: "https://www.mellojoyjapan.com", href: "https://www.mellojoyjapan.com/" };
@@ -33,6 +35,9 @@ assert.equal(call.options.officialImageUrl({ src: "https://cdn.shopify.com/s/fil
   "https://cdn.shopify.com/s/files/product.jpg", "Shopify CDNのHTTPS画像を許可");
 assert.equal(call.options.officialImageUrl({ src: "http://cdn.shopify.com/s/files/product.jpg" }), "", "HTTP画像を拒否");
 assert.equal(call.options.officialImageUrl({ src: "https://example.com/product.jpg" }), "", "外部画像hostを拒否");
+assert.equal(call.options.officialImageUrl({ src: "https://cdn.shopify.com:8443/s/files/product.jpg" }), "", "非標準portを拒否");
+assert.equal(call.options.officialImageUrl({ src: "https://user@cdn.shopify.com/s/files/product.jpg" }), "", "userinfo付き画像URLを拒否");
+assert.equal(call.options.officialImageUrl({ src: "https://images.shopify.com/product.jpg" }), "", "Shopifyの別サブドメインを拒否");
 assert.equal(call.options.officialImageUrl({ src: "/relative.jpg" }),
   "https://www.mellojoyjapan.com/relative.jpg", "公式origin内の相対画像をHTTPS URLへ正規化");
 

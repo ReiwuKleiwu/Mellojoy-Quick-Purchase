@@ -16,7 +16,9 @@
       const card = document.createElement("article");
       card.className = "image-library-item";
       const preview = document.createElement("img");
-      preview.src = image.url;
+      const safeImageUrl = isOfficialImageUrl(image.url) ? image.url : "";
+      preview.src = safeImageUrl;
+      preview.hidden = !safeImageUrl;
       preview.alt = "";
       const info = document.createElement("div");
       info.className = "image-library-info";
