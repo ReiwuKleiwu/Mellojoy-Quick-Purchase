@@ -2098,3 +2098,6 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 
 
 - P0-F PR #361 latest run #3957: Validate success / Package Extension success / Chromium E2E in progress. Official Product JSON audit skipped. Windows Chrome for Testing not run; PR stack remains unmerged.
+
+
+- P0-F PR #361 latest run #3966 completed successfully: Validate / Chromium E2E / Package Extension all success. Added late-candidate Product JSON prefetch during the retryable stopped session so it overlaps Background re-evaluation, restricted to unattempted registered priority codes. Official Product JSON audit skipped; Windows Chrome for Testing not run; PR stack remains unmerged.
