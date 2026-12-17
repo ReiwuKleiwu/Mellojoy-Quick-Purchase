@@ -45,6 +45,38 @@ assert.equal(handoff.shouldStartPostDetectionPreflight({
   state: "pending", requestStartedAt: 1000, controller: { signal: { aborted: true } }
 }), true, "an aborted request may be restarted for a later detection");
 
+
+const parseOfficialHandle = raw => {
+  const url = new URL(String(raw));
+  if (url.origin !== "https://www.mellojoyjapan.com") return "";
+  const match = url.pathname.match(/^\\/products\\/([^/]+)\\/?$/);
+  return match?.[1] || "";
+};
+const transitionSession = {
+  status: "adding-to-cart", mode: "batch", sessionId: "session-123", startedAt: 2000,
+  tabId: 7, sourceUrl: "https://www.mellojoyjapan.com/",
+  batchCandidates: [{ code: "A040", url: "https://www.mellojoyjapan.com/products/a040" }]
+};
+const transitionEntry = { productCode: "A040", handle: "a040" };
+assert.equal(handoff.matchesBatchPurchaseSession(transitionSession, transitionEntry, parseOfficialHandle), true,
+  "the matching batch session transition is allowed for the exact selected code and official Handle");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, status: "idle" }, transitionEntry, parseOfficialHandle), false,
+  "only the adding-to-cart transition can bridge the handoff");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, mode: "single" }, transitionEntry, parseOfficialHandle), false,
+  "single purchase sessions cannot authorize a batch prefetch");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, tabId: null }, transitionEntry, parseOfficialHandle), false,
+  "missing tab ownership cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({ ...transitionSession, sourceUrl: "https://evil.example/" }, transitionEntry, parseOfficialHandle), false,
+  "non-official session origin cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({
+  ...transitionSession, batchCandidates: [{ code: "A040", url: "https://www.mellojoyjapan.com/products/other" }]
+}, transitionEntry, parseOfficialHandle), false,
+  "Handle mismatch cannot authorize the transition");
+assert.equal(handoff.matchesBatchPurchaseSession({
+  ...transitionSession, batchCandidates: [{ code: "A041", url: "https://www.mellojoyjapan.com/products/a040" }]
+}, transitionEntry, parseOfficialHandle), false,
+  "product code mismatch cannot authorize the transition");
+
 const pending = {
   purchasePreflight: true,
   state: "pending",
