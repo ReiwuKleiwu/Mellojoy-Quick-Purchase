@@ -29,7 +29,7 @@
 | P0 | Checkout到達→準備完了・14分51秒区間の原因切り分け | 計測基盤あり／実利用ログで原因確定待ち | queue / access challenge / hydration / observerを同一sessionで照合。正規の待機を迂回しない |
 | P0-D | 検知後Product JSON handoffのセッション遷移競合 | PR #359実装済み・Validate / Chromium E2E / Package Extension success。Windows E2E未実施・main未反映 | Backgroundがadding-to-cartを保存した直後でも、対象候補・同一session・ownerを検証して検知後GETを維持・handoffする。無関係通信は引き続き破棄 |
 | P0-E | 公開直後404の限定再取得・候補単位の失敗分離 | PR #360実装済み。Run #3929 Validate / Chromium E2E / Package Extension success。main未反映 | bounded retry/backoffと候補単位のunresolved分類。404を不存在と断定せず、他の独立した確認済み候補を止めない |
-| P0-F | 後続priority候補の再評価 | PR #361実装済み。Run #3957 Validate / Package Extension success、Chromium E2E進行中。main未反映 | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
+| P0-F | 後続priority候補の再評価 | PR #361実装済み。Run #3966 Validate / Chromium E2E / Package Extension success。Windows E2E未実施・main未反映 | Cart Add POST前・uncertainty lock未取得の安全な状態に限り、後続候補を同一処理へ合流または再評価。POST後の再送・session再開は禁止 |
 | P1 | Product JSON / Cart / Checkoutの不要通信・重複処理監査 | PR #352 / #355 / #356 main反映・CI成功。ただし12/17実機ログでprefetch reuse 0、fallback計測0 | P0-D〜F修正後、許可監視窓でGET数・reuse / fallback数・検知→JSON開始・検知→Checkout到達を同条件比較 |
 | P1 | 監視障害からの復旧・検知完全性 | PR #340 / #341 main反映済み | HTTP 5xx recovery、monitor gap、復旧後catch-upを実利用ログで確認 |
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
@@ -66,7 +66,7 @@
 - Content Scriptは全候補がretry-safe preflight failureで、Cart Add未実行、手動キャンセル・AbortErrorなしの場合だけretry flagを付ける。Backgroundは候補コード別failureKindを再検証し、uncertainty lockがない場合だけ保存。
 - 停止sessionと同じowner tab、同じ有効監視窓、最大2回の再評価に限定。累積attempted codeを保持し、既に試行した候補は再評価から除外する。
 - Cart Add開始後・結果不明・uncertainty lockあり・identity mismatch・stale inventory・manual cancel・owner lossでは再評価しない。POST再送は行わない。
-- 後続検知候補をpriority order・max 3・明示登録済みslotに限って統合する。
+- 後続検知候補をpriority order・max 3・明示登録済みslotに限って統合する。新候補のProduct JSON prefetchはretryable stopped session中から開始し、Background再評価と並列化する。
 - 再評価はCart Add POST開始前、uncertainty lock claim前に限る。POST開始後・結果不明・lock保持中は新しい候補を投入せず、session再開・POST再送をしない。
 - 先行候補のpreflight失敗だけでバッチ全体を即時終了せず、候補単位で`verified / sold-out / unresolved / identity-mismatch`を分類。独立したverified候補のみを一括POST対象とする。曖昧な候補は決して代替選択しない。
 - 既存sessionの安全な更新または未POST終了後の新規評価について、session/tab/generation/owner lockと重複実行防止を設計・テストする。後続候補を待つために常時待機時間を増やさず、検知後GETはdetection settleと並列に開始する。
