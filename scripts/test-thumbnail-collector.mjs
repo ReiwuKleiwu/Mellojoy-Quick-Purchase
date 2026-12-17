@@ -115,6 +115,18 @@ assert.ok(collection.stored.thumbnailLastFetchedAt === new Date("2026-12-08T12:0
 assert.equal(collection.button.disabled, false);
 assert.equal(collection.refreshCount, 1);
 
+const maliciousProductUrl = "https://evil.example/products/test-product";
+const malicious = createHarness({
+  now: new Date("2026-12-08T12:00:00+09:00").getTime(),
+  candidates: [{ ...candidate, productUrl: maliciousProductUrl }],
+  seed: [{ code: "Z999-1", name: "E2E Thumbnail", productUrl: maliciousProductUrl }]
+});
+await malicious.run();
+assert.equal(malicious.calls.some(url => url.includes("evil.example")), false,
+  "外部商品URLを画像取得先としてfetchしない");
+assert.equal(malicious.stored.candidates[0].autoImageUrl, undefined,
+  "外部商品URLから画像を登録しない");
+
 const manual = createHarness({
   now: new Date("2026-12-08T12:00:00+09:00").getTime(),
   candidates: [{ ...candidate, manualImageUrl: "https://cdn.shopify.com/manual.jpg", imageUrl: "https://cdn.shopify.com/manual.jpg" }],
