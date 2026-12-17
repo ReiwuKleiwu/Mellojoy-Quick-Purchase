@@ -126,7 +126,8 @@
         (group?.variants.length === 1 ? group.variants[0] : null);
       const safeImageUrl = typeof isOfficialImageUrl === "function" && isOfficialImageUrl(selectedItem?.imageUrl)
         ? selectedItem.imageUrl : "";
-      if (safeImageUrl) { image.src = safeImageUrl; image.hidden = false; }
+      image.src = safeImageUrl;
+      image.hidden = !safeImageUrl;
       caption.textContent = selectedItem ? selectedItem.name + " · " + selectedItem.code :
         (group ? "バリエーションを選択してください" : "未選択");
       preview.append(image, caption);
