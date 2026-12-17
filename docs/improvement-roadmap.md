@@ -25,8 +25,8 @@
 | P1 | README / handoff / roadmapの状態不一致 | **本監査PRで修正** | version、main SHA、artifact、CI状態を最新値へ統一 |
 | P1 | 未統合PR #357 / #257 / #259 | **再base・再検証待ち** | #357/#257はdirty、#259はcleanだが旧main基準。現行main上のCI成功を確認するまでmergeしない |
 | P2 | Playwright 1.57.0 → latest 1.66.0 | **更新PR待ち** | Dependabot提案を専用PRで検証。Chromium / Windows E2EとNode 24互換を確認してから更新 |
-| P2 | 不要なactiveTab permission | **削除候補** | main検索ではmanifest以外に利用なし。次のversion bumpでmanifest testと同時に削除 |
-| P2 | GitHub Actions major tag参照 | **改善候補** | Actionsをcommit SHA pinningし、DependabotでSHA更新を追跡 |
+| P1 | 旧式単品DOM購入経路の撤去 | **PR #362で実装・CI検証待ち** | 到達不能legacy-start分岐、START_PURCHASE handler / startPurchase関数を削除。一括購入経路に統一し、旧opening-productは安全停止 |
+| P2 | 不要なactiveTab permission | **PR #362で削除・CI検証待ち** | 利用箇所がmanifestのみだったため削除し、manifest testで再導入を防止 |\n| P2 | GitHub Actions major tag参照 | **改善候補** | Actionsをcommit SHA pinningし、DependabotでSHA更新を追跡 |
 | P3 | 重複npm alias / 古い監査文書 | **整理候補** | test:full-catalog-checkout-113と...-114は同一script参照。互換性確認後に正本へ集約し、履歴資料は削除せず履歴と明記 |
 
 ### 現在のmain検証基準
