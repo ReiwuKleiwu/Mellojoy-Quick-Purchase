@@ -1,1 +1,0 @@
-Owner-authorized one-time history cleanup trigger. This marker contains no secrets or diagnostic data.
