@@ -1,5 +1,12 @@
 name: Validate extension
 
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
@@ -19,6 +26,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked development dependencies
         run: npm ci --ignore-scripts
+      - name: Audit locked npm dependencies
+        run: npm audit --audit-level=high
       - name: Validate manifest and product catalog
         run: npm run validate
       - name: Test canonical catalog and local data merge
