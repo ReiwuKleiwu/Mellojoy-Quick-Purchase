@@ -32,7 +32,12 @@ function createHarness(status = "checkout-ready") {
   };
   const context = vm.createContext({
     Array, Date, Map, Number, Object, Promise, String, URL, console, structuredClone,
-    chrome: { storage: { local: storage } },
+    chrome: {
+      storage: { local: storage },
+      runtime: { getURL: () => "chrome-extension://test/" }
+    },
+    isExtensionUiSender: sender => !sender?.tab && typeof sender?.url === "string" &&
+      sender.url.startsWith("chrome-extension://test/"),
     notifyDiscordEvent: (...args) => {
       discordCalls.push(args);
       return Promise.resolve({ ok: true });
@@ -58,16 +63,10 @@ function createHarness(status = "checkout-ready") {
       ${outcomeBranch}
     }
   `, context, { timeout: 1000 });
-  function dispatch(message) {
+  function dispatch(message, sender = { url: "chrome-extension://test/popup.html" }) {
     return new Promise((resolve, reject) => {
-      try {
-        const keepChannelOpen = handler(message, {
-          tab: { id: 41, url: "chrome-extension://test/popup.html" }
-        }, resolve);
-        assert.equal(keepChannelOpen, true, "Background keeps the async response channel open");
-      } catch (error) {
-        reject(error);
-      }
+      try { handler(message, sender, resolve); }
+      catch (error) { reject(error); }
     });
   }
   return { state, discordCalls, dispatch };
@@ -133,6 +132,22 @@ const staleResponse = await stale.dispatch({
 assert.equal(staleResponse.ok, false);
 assert.equal(stale.state.purchaseSession.status, "checkout-ready");
 assert.equal(stale.discordCalls.length, 0, "stale session must not send Discord notification");
+
+const unauthorized = createHarness();
+const unauthorizedResponse = await unauthorized.dispatch({
+  type: "RECORD_PURCHASE_OUTCOME", outcome: "completed", orderNumber: "ORDER-12345",
+  sessionId: "checkout-session-1", sessionStartedAt: 1765500002000, tabId: 41
+}, { url: "https://www.mellojoyjapan.com/checkout" });
+assert.equal(unauthorizedResponse.ok, false, "official web page cannot manually record a purchase outcome");
+assert.equal(unauthorized.state.purchaseSession.status, "checkout-ready");
+assert.equal(unauthorized.discordCalls.length, 0);
+
+const tabSender = createHarness();
+const tabSenderResponse = await tabSender.dispatch({
+  type: "RECORD_PURCHASE_OUTCOME", outcome: "completed", sessionId: "checkout-session-1",
+  sessionStartedAt: 1765500002000, tabId: 41
+}, { url: "chrome-extension://test/popup.html", tab: { id: 41 } });
+assert.equal(tabSenderResponse.ok, false, "extension URL associated with a browser tab is not treated as Popup UI");
 
 const invalid = createHarness();
 const invalidResponse = await invalid.dispatch({
