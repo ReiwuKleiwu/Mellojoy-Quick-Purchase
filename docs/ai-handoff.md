@@ -1,16 +1,17 @@
-# Current handoff — 2026-12-17 repository-wide audit
+# Current handoff — 2026-12-17 final repository audit merge
 
-- Current main SHA: `6c59e73cc935fc36eb2c705c196fe541b496e7c4`.
-- Extension / package version: `0.1.16`.
-- Latest main Validate / Chromium E2E / Package Extension: Run #3978 / `49981912779`, all success. Windows Chrome for Testing: Run #73 / `49981912832`, success.
-- Official Product JSON audit was skipped by workflow condition. No live monitoring, Cart / Checkout request, order confirmation, or payment was performed.
-- Latest package artifact: `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083760294`, 195,508 bytes, SHA256 `d803f720d8a5ffb11e288638bfb753b7a25d146ded8e1915cc9915068b802095`.
-- PR #358–#361 are merged. P0-D / P0-E / P0-F are in main; strict identity, Variant, inventory, Cart baseline/read-back and one-POST safety gates remain.
-- Open PRs requiring independent follow-up: #357 is dirty / merge-conflicted; #257 is a stale Draft with dirty merge state; #259 is a clean Draft but its historical test must be rerun against current main before merge.
-- Repository visibility is Public. 35 tracked files under `review-upload/` total 52,570,311 bytes (~50.13 MiB), including full backups and user-environment logs. A limited current-blob pattern scan found no Webhook URL, email, Bearer token, Cookie, or Checkout token, but the data still contains user-specific candidate / priority / purchase-session / log state. Do not treat it as safe for public exposure. Existing artifacts were preserved pending user approval for visibility or cleanup changes.
+- Current main SHA: `937347c94d9acf3c1056c863f910d8edfc9dc66a`.
+- Extension / package version: `0.1.17`.
+- Main Validate / Chromium E2E / Package Extension: Run #4056 / `49985940411`, success. Windows Chrome for Testing: Run #74 / `49985940346`, success. CodeQL: Run #15 / `49985940353`, success.
+- `npm audit --audit-level=high` passed in Validate. Official Product JSON audit was skipped by workflow condition; no live monitoring, Product JSON request, Cart / Checkout request, order confirmation, or payment was performed.
+- Latest package artifact: `Mellojoy-Quick-Purchase-0.1.17`, artifact ID `17084828403`, 193,257 bytes, SHA256 `d2b7c144f106de60b0eb1317d9570d5a11b8cab78773a1cdf6ba73e793d74437`.
+- PR #362 merged as `937347c94d9acf3c1056c863f910d8edfc9dc66a`. CodeQL, Dependabot, npm audit, Validate token permission minimization and documentation reconciliation are in main.
+- Old single-item DOM purchase path (`legacy-start`, `START_PURCHASE`, `startPurchase()`) removed. Batch purchase is the only current purchase-start path; `legacy-stop` remains to safely stop old `opening-product` sessions. Unused `activeTab` permission removed.
+- P0-D / P0-E / P0-F remain integrated. Strict product identity, exact Variant ID, latest inventory, empty-cart baseline, one Cart Add attempt, uncertainty lock and full Cart read-back remain intact. No order/payment automation.
+- Open PR #357 is dirty / merge-conflicted and its branch still carries version 0.1.17; after rebasing its catalog change onto this main, bump it to 0.1.18. PR #257 is Draft / dirty. PR #259 is Draft / clean but based on an old main; re-run its test against current main before considering merge.
+- Repository visibility is Public. 35 tracked files under `review-upload/` total 52,570,311 bytes (~50.13 MiB), including full backups and user-environment logs. A limited current-blob pattern scan found no Webhook URL, email, Bearer token, Cookie, or Checkout token, but the files contain user-specific candidate / priority / purchase-session / log state. Existing artifacts were preserved pending user approval for visibility or cleanup changes.
 - Main branch metadata reports `protected=false`; detailed branch-protection settings could not be read through the current GitHub connection. Required PR reviews / status checks need owner-side configuration.
-- PR #362 head is extension/package 0.1.17. It adds CodeQL, Dependabot and npm audit automation, limits Validate workflow token permissions, removes the unreachable legacy single-item DOM purchase path, removes unused activeTab permission, and synchronizes README / handoff / roadmap. Latest-head Validate / Chromium E2E / CodeQL are pending; do not merge until all required checks pass.
-- Real-site impact and detection→Checkout arrival latency remain unmeasured. The 1,000ms target is not confirmed. Any real-site monitoring requires an explicit user-authorized window.
+- Real-site prefetch reuse, 404 recovery and detection→Checkout latency remain unmeasured. The 1,000ms target is not confirmed. Any real-site monitoring requires an explicit user-authorized window.
 
 
 ---
