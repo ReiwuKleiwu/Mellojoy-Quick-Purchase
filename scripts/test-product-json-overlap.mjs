@@ -126,6 +126,9 @@ assert.ok(content.includes("matchesBatchPurchaseSession") &&
   background.includes("batchCandidates: session.batchCandidates") &&
   handoffUtils.includes("function matchesBatchPurchaseSession"),
   "a pending prefetch may bridge only the exact official batch-session transition, with session/tab/candidate identity preserved");
+assert.ok(content.includes("canPrefetchForRetryableStoppedSession") &&
+  handoffUtils.includes("function canPrefetchForRetryableStoppedSession"),
+  "a new priority candidate can prefetch during a retryable stopped session without reusing prior candidate requests");
 assert.ok(preflight.includes("postDetectionProductJsonByHandle?.get(handle)") &&
   preflight.includes("requestStartedWallAt >= detectedAt") &&
   preflight.includes("fetchedAt >= detectedAt") &&
