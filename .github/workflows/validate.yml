@@ -223,14 +223,11 @@ jobs:
         run: npm ci
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
-      - name: Merge historical Product JSON and detection evidence (sanitized, read-only)
-        env:
-          HISTORICAL_PRODUCT_AUDIT_DIR: ${{ runner.temp }}/mellojoy-full-catalog-114
-        run: node scripts/audit-historical-product-json.mjs
+      - name: Note private historical Product JSON audit is intentionally excluded from public CI
+        run: echo "SKIP: raw Product JSON snapshots are private; use owner-controlled PRIVATE_REVIEW_UPLOAD_DIR for a manual offline audit."
       - name: Run 114-record virtual-inventory Playwright Checkout verification
         env:
           FULL_CATALOG_REPORT_DIR: ${{ runner.temp }}/mellojoy-full-catalog-114
-          FULL_CATALOG_SNAPSHOT_PATH: ${{ runner.temp }}/mellojoy-full-catalog-114/historical-product-json-merged-snapshot.json
         run: xvfb-run -a npm run test:full-catalog-checkout-114
       - name: Upload 114-record product results and timing reports
         if: always()
