@@ -56,25 +56,42 @@ const soldOutFallback = selectPriorityCandidates([
 assert.equal(soldOutFallback.status, "ready", "確認済み売り切れだけを飛ばして次候補へ進む");
 assert.deepEqual([...soldOutFallback.skippedSoldOut].map(item => item.candidate.code), ["A001"]);
 assert.deepEqual([...soldOutFallback.selected].map(item => item.candidate.code), ["A002"]);
-const networkHold = selectPriorityCandidates([
-  { candidate: { code: "A001" }, result: { status: "rejected", reason: new Error("Failed to fetch") } },
+const networkPartial = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: Object.assign(new Error("Product JSON 404 / HTML 404"), { productDataUnavailable: true }) } },
   { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
 ], decisionNow);
-assert.equal(networkHold.status, "hold", "通信失敗時は下位候補へ進まない");
-assert.equal(networkHold.selected.length, 0, "通信失敗時は部分投入もしない");
+assert.equal(networkPartial.status, "ready", "商品情報を取得できない候補だけを除外し、独立して確認できた候補を継続する");
+assert.deepEqual([...networkPartial.selected].map(item => item.candidate.code), ["A002"]);
+assert.deepEqual([...networkPartial.skippedUnresolved].map(item => item.candidate.code), ["A001"]);
+const abortHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: Object.assign(new Error("owner lost"), { name: "AbortError" }) } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(abortHold.status, "hold", "session/owner abort is global and cannot be downgraded to a candidate-level skip");
 const unknownHold = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
     candidate: { code: "A001" }, variantAvailability: undefined } } },
   { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
 ], decisionNow);
-assert.equal(unknownHold.status, "hold", "在庫不明時は下位候補へ進まない");
-assert.equal(unknownHold.selected.length, 0);
+assert.equal(unknownHold.status, "ready", "在庫不明の候補だけを除外し、独立したavailable候補を継続する");
+assert.deepEqual([...unknownHold.selected].map(item => item.candidate.code), ["A002"]);
+assert.deepEqual([...unknownHold.skippedUnresolved].map(item => item.candidate.code), ["A001"]);
 const conflictHold = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
     candidate: { code: "A001" }, productAvailability: false } } },
   { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
 ], decisionNow);
-assert.equal(conflictHold.status, "hold", "商品全体とVariantの在庫情報が矛盾する場合は停止する");
+assert.equal(conflictHold.status, "ready", "商品全体がavailable=falseの候補を除外し、独立したavailable候補を継続する");
+assert.deepEqual([...conflictHold.selected].map(item => item.candidate.code), ["A002"]);
+
+const identityHold = selectPriorityCandidates([
+  { candidate: { code: "A001" }, result: { status: "rejected", reason: Object.assign(new Error("Variant ID mismatch"), {
+    variantDiagnostic: { reasonCode: "variant-id-mismatch" }, purchaseGate: { reasonCode: "variant-id-mismatch" }
+  }) } },
+  { candidate: availableValue.candidate, result: { status: "fulfilled", value: availableValue } }
+], decisionNow);
+assert.equal(identityHold.status, "hold", "商品identity / Variant ID不一致は候補単位skipへ格下げせずバッチ全体を停止する");
+
 const olderButPostDetection = selectPriorityCandidates([
   { candidate: { code: "A001" }, result: { status: "fulfilled", value: { ...availableValue,
     candidate: { code: "A001" }, inventoryDetectedAt: decisionNow - 10000, inventoryCheckedAt: decisionNow - 9000 } } }
