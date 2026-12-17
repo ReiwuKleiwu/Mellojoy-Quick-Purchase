@@ -219,3 +219,15 @@ GitHub repository metadataは `visibility=public`。一方、`review-upload/READ
 - Current-tree removal is proposed via PR; it is not yet merged. Historical purge still requires a separate coordinated history rewrite/force update and review of exposed Checkout URLs. Any still-live URL must be invalidated at its originating service; no URL value is reproduced here.
 - No runtime source, catalog, product image, Variant ID, purchase flag, manifest permission, or checkout behavior is changed by this cleanup.
 - Do not claim complete secret removal until history rewrite and any URL invalidation are verified.
+
+
+## Final privacy cleanup status — 2026-12-17
+
+- PR #372 merged: 34 raw full-backup, performance JSON/CSV, Product JSON snapshot, and catalog-audit exports removed from the current public tree. Only the safe `review-upload/README.md` remains.
+- PRs #373 and #374 merged: history purge workflow remote/refspec corrections.
+- History rewrite run #50001596203 updated all advertised branch and tag refs after filtering the full `review-upload/` path from reachable history.
+- Verification run #50002219353 passed for branch/tag refs: 393 branches, 0 tags, 4,293 reachable commits; no raw `review-upload/` paths remain.
+- The initial `git log --all` check included GitHub-internal pull-request refs and found old paths there. These refs are not owner-pushable; GitHub Support cleanup is still required for cached PR views/internal refs.
+- PR #371, #257, and #259 are closed as duplicate/superseded/stale. PR #357 remains Draft and blocked pending authoritative Z085 parent/child and exact Variant evidence; all proposed Z085 purchase flags remain OFF.
+- Main branch protection remains disabled (`protected=false`); owner must configure PR-required protection and mandatory checks in GitHub Settings.
+- No live Mellojoy/Product JSON/Cart/Checkout/order/payment requests were made.
