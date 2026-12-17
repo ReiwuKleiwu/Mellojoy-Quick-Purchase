@@ -13,6 +13,28 @@
 - Main extension version: `0.1.16`。ZIP artifact: `Mellojoy-Quick-Purchase-0.1.16`（artifact ID `17083033634`、Run #3975）。
 - PR #358〜#361はすべてmerged。実サイトでのprefetch reuse / retry recovery / Checkout到達短縮効果は、ユーザー許可の監視窓で別途測定する。1,000ms目標の達成とは扱わない。
 
+## 2026-12-17 repository-wide audit — current priority update
+
+- Baseline main: `6c59e73cc935fc36eb2c705c196fe541b496e7c4`, extension `0.1.16`; baseline main CI #3978 and Windows E2E #73 passed.
+- Audit branch `audit/security-and-repository-integrity-20261217` contains a security hardening release candidate `0.1.17`. Its CI must pass before merge.
+- P0-D / P0-E / P0-F remain complete on main. The next code integration is the audit branch: privileged Background sender authorization, official URL/image allowlisting, and GitHub Actions least privilege.
+- P1 data exposure: two Checkout URL values remain in the public 12/10 Full Backup and Git history. No values are copied into this document. Do not delete/rewrite the backup or history without explicit approval.
+- P1 live verification: Product JSON reuse, 404 recovery and detection→Checkout p50/p95/max remain unmeasured. Only test during a user-authorized monitoring window.
+- P2 PR backlog: #257 requires rebase/conflict review; #259 requires validation against current fixtures before deciding whether its historical multi-run test is still useful; #357 remains unmerged until Z085 product/Variant evidence is verified.
+- P2 data hygiene: 35 review-upload files occupy about 50.13 MiB; two CSVs are exact duplicates. Preserve until the user confirms the original backup is no longer needed.
+- P2 maintenance: Dependabot weekly proposals and SECURITY.md were added on the audit branch. Playwright is a development dependency; updates must pass the complete browser test matrix.
+
+### Repository audit action order
+
+1. Complete branch CI and Windows E2E; fix every regression before merge.
+2. Review the full diff and merge the 0.1.17 security hardening PR.
+3. Ask for explicit approval before scrubbing the Checkout URL from Git history or changing repository visibility.
+4. Rebase and test #257/#259 separately; do not merge stale branches as-is.
+5. Verify Z085 catalog source and exact Variant mapping before #357 can merge.
+6. Schedule live measurement only in a user-authorized release window; never automate final order submission or payment.
+
+---
+
 ## 1. 目的と完了条件
 
 商品検知から、商品・Variantの厳密な照合、在庫確認、カート全体検証、Checkout画面到達までを、安全性・速度・再現性を保って実行できるChrome拡張機能にする。注文確定・決済は自動化しない。
@@ -45,9 +67,11 @@
 | P1 | 公式Product JSON不足情報・Variant mapping監査 | 実PC snapshot待ち | 公式根拠が揃った場合のみcatalog補完。A041・曖昧IDは停止維持 |
 | P2 | Page Bridge / Checkout Observer負荷改善 | mock最適化・計測基盤あり | 実利用でCPU代理指標・検知遅延を比較し、購入経路P0を阻害しない範囲で実施 |
 
-**進行ルール:** P0-A / P0-B / P0-Cは完了済み。2026-12-17の実機ログで新たに判明したP0-D → P0-E → P0-Fを最優先で実装・検証する。商品identity / Variant / latest available / 空Cart / Cart read-back等の安全条件は緩和せず、待ち時間・handoff・再取得・候補再評価だけを改善する。実サイト通信はユーザーが許可した時間帯のみ、注文確定・決済は実行しない。
+**進行ルール:** P0-A〜P0-Fはmain反映済み。次はリポジトリ総合監査で見つかった特権message送信元制限・URL allowlist・CI権限の修正をテストし、成功後に統合する。商品identity / Variant / latest available / 空Cart / Cart read-back等の安全条件は緩和しない。実サイト通信はユーザーが許可した時間帯のみ、注文確定・決済は実行しない。
 
-### P0-D〜P0-F — 2026-12-17実機ログで判明した発売直後の停止要因（最優先）
+### P0-D〜P0-F — 2026-12-17実機ログで判明した発売直後の停止要因（原因分析の履歴）
+
+> 以下のPR #359実装中・未反映等の表現は作業当時の履歴。P0-D〜P0-Fはその後mainへ統合済み。現在状態は本書冒頭とAI handoffを参照。
 
 **監査資料:** [`docs/runtime-log-analysis-2026-12-17.md`](runtime-log-analysis-2026-12-17.md)。対象は12/17のperformance JSON / CSV / Full Backup。実サイトへの追加アクセスは行わず、保存済みログとmainコードを照合した。
 
