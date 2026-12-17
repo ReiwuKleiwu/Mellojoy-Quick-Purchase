@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const extensionDir = path.resolve("extension");
 const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, "manifest.json"), "utf8"));
+assert.ok(!manifest.permissions.includes("activeTab"), "未使用のactiveTab権限を要求しないこと");
 const backgroundPath = path.join(extensionDir, manifest.background.service_worker);
 assert.ok(fs.existsSync(backgroundPath), "ManifestのService Workerが存在すること");
 assert.ok(fs.existsSync(path.join(extensionDir, manifest.action.default_popup)), "ManifestのPopupが存在すること");

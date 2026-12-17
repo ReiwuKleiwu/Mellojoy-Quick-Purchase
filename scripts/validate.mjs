@@ -639,12 +639,12 @@ assert.ok(popupScript.includes("購入OFF（希望未登録）"), "商品一覧�
 
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
-assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
+assert.ok(productIdentityUtils.includes("公式タイトル内の商品コードが登録商品コードと一致しません") && productIdentityUtils.includes("商品コードを確認できません"), "購入用Product JSON identity gateで登録商品コードを厳密照合すること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
-assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
+assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("skuMatches") && productIdentityUtils.includes("titleProductCodeMatches"), "購入用Product JSONで商品コード・SKU・Variant子コードを厳密照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
 const scanStart = contentScript.indexOf("function scheduleScan(force = false) {");
-const scanEnd = contentScript.indexOf("async function startPurchase", scanStart);
+const scanEnd = contentScript.indexOf("function cancelActiveBatchPurchase", scanStart);
 const scanFunction = scanStart >= 0 && scanEnd > scanStart ? contentScript.slice(scanStart, scanEnd) : "";
 assert.ok(scanFunction, "スキャン関数を定義すること");
 assert.ok(!scanFunction.includes("chrome.storage.local.get"), "DOMスキャンごとにstorageを読み込まないこと");
@@ -856,11 +856,11 @@ assert.ok(background.includes("/cart(?:[/?#]|$)/.test(senderPageUrl)") &&
   "旧カートページと同一タブ公式トップページの両方で送信元URL・セッションを検証すること");
 assert.ok(background.includes("senderUrl &&") && background.includes("/checkouts?(?:[/?#]|$)/.test(senderUrl)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
-assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
-assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
-assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
-assert.ok(contentScript.includes("選択されたバリエーションが希望商品と一致しません"), "選択後のバリエーションを再確認すること");
-assert.ok(contentScript.includes("if (hasVariantControls && !selected)"), "バリエーション選択UIがあるのに希望選択肢を特定できない場合は停止すること");
+assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") &&
+  cartValidationUtils.includes("quantity !== 1") &&
+  cartValidationUtils.includes("expectedNames.some"), "Cart全体read-backでVariant ID・数量・商品名を照合すること");
+assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("variant-evidence-conflict"),
+  "購入前のProduct JSONでVariant子コードと登録商品コードの衝突を検出すること");
 assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
 assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
 assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");

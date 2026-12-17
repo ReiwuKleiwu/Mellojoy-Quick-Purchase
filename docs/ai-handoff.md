@@ -1,18 +1,23 @@
-# Current handoff — 2026-12-17 final integration
+# Current handoff — 2026-12-17 repository-wide audit
 
-- Final main SHA: `a76485f0f02ba1d9d294984f09b09929705531a9` plus documentation status update commit `90464957f5c84039f9cad28ff5fe8c98c8dde875`.
-- PR #358, #359, #360, #361 are all merged. Runtime integration order: #361 → #360 → #359; docs PR #358 merged separately.
-- Final runtime main Run #3975 / `49981535960`: Validate, Chromium E2E, Package Extension all success. Windows Chrome for Testing Run #70 / `49981536068`: success.
-- Official Product JSON audit skipped by workflow condition; no live-store monitoring, Cart / Checkout request, order confirmation, or payment was performed.
-- Extension version remains `0.1.16`. Latest ZIP artifact: `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083033634`, workflow run #3975.
-- P0-D session-transition handoff, P0-E bounded 404 retry / candidate-level isolation, P0-F late registered-priority candidate re-evaluation are now in main. Strict product identity, exact Variant ID, latest availability, empty-cart baseline, single Cart Add, uncertainty lock, full Cart read-back and no order/payment automation remain intact.
-- Real-site impact and detection→Checkout arrival latency remain unmeasured. The 1,000ms target is not confirmed. Next real-site measurement requires explicit user-authorized monitoring window.
+- Current main SHA: `6c59e73cc935fc36eb2c705c196fe541b496e7c4`.
+- Extension / package version: `0.1.16`.
+- Latest main Validate / Chromium E2E / Package Extension: Run #3978 / `49981912779`, all success. Windows Chrome for Testing: Run #73 / `49981912832`, success.
+- Official Product JSON audit was skipped by workflow condition. No live monitoring, Cart / Checkout request, order confirmation, or payment was performed.
+- Latest package artifact: `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083760294`, 195,508 bytes, SHA256 `d803f720d8a5ffb11e288638bfb753b7a25d146ded8e1915cc9915068b802095`.
+- PR #358–#361 are merged. P0-D / P0-E / P0-F are in main; strict identity, Variant, inventory, Cart baseline/read-back and one-POST safety gates remain.
+- Open PRs requiring independent follow-up: #357 is dirty / merge-conflicted; #257 is a stale Draft with dirty merge state; #259 is a clean Draft but its historical test must be rerun against current main before merge.
+- Repository visibility is Public. 35 tracked files under `review-upload/` total 52,570,311 bytes (~50.13 MiB), including full backups and user-environment logs. A limited current-blob pattern scan found no Webhook URL, email, Bearer token, Cookie, or Checkout token, but the data still contains user-specific candidate / priority / purchase-session / log state. Do not treat it as safe for public exposure. Existing artifacts were preserved pending user approval for visibility or cleanup changes.
+- Main branch metadata reports `protected=false`; detailed branch-protection settings could not be read through the current GitHub connection. Required PR reviews / status checks need owner-side configuration.
+- PR #362 head is extension/package 0.1.17. It adds CodeQL, Dependabot and npm audit automation, limits Validate workflow token permissions, removes the unreachable legacy single-item DOM purchase path, removes unused activeTab permission, and synchronizes README / handoff / roadmap. Latest-head Validate / Chromium E2E / CodeQL are pending; do not merge until all required checks pass.
+- Real-site impact and detection→Checkout arrival latency remain unmeasured. The 1,000ms target is not confirmed. Any real-site monitoring requires an explicit user-authorized window.
+
 
 ---
 
 # AI shared handoff
 
-## 最新状態（2026-12-17 実機ログ監査・P0-D〜P0-F追加）
+## 2026-12-17 実機ログ監査（P0-D〜P0-F実装前の履歴。現在の状態は冒頭のCurrent handoffを正とする）
 
 - 2026-12-17のperformance JSON / CSV / Full Backupを監査。詳細は `docs/runtime-log-analysis-2026-12-17.md`、優先順位の正本は `docs/improvement-roadmap.md`。
 - 結論: Checkout前の商品identity/Variant/在庫検査が厳しすぎたのではない。A040 / A041の検知後Product JSON先行GETがAbortError、通常JSONとHTML fallbackも404となり、Product JSON検証へ到達する前に停止。後続Z095-1も最初のバッチ終了後に再評価されなかった。

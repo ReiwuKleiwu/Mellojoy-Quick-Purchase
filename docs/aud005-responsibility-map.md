@@ -1,4 +1,4 @@
-# AUD-005 責務境界マップ（2026-12-11）
+# AUD-005 責務境界マップ（2026-12-17）
 
 ## 目的と読み方
 
@@ -8,11 +8,11 @@
 
 | ファイル | Git tree bytes | 主な責務 | 実行コンテキスト |
 |---|---:|---|---|
-| `extension/background.js` | 104,360 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
-| `extension/content.js` | 63,830 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
-| `extension/dom-product-collector.js` | 8,836 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
+| `extension/background.js` | 139,015 | 監視所有権、日次スケジューラ、purchaseSession調停、検知受付、Product JSON収集調整、Discord通知、性能・通信ログ | Extension Service Worker |
+| `extension/content.js` | 87,631 | DOM収集モジュールの接続、MutationObserver、監視ポーリング、ページ比較スナップショット、Product JSON/HTML取得、Variant照合、カート投入、Checkout要求 | ISOLATED Content Script |
+| `extension/dom-product-collector.js` | 9,715 | DOM商品カード特定、商品コード・名称・在庫・公式画像・Variant ID抽出 | ISOLATED Content Script |
 | `extension/popup.js` | 58,650 | カタログ同期、優先枠・候補・シリーズ・画像・発見候補UI、Popup状態取得、設定・バックアップ・CSV出力操作 | Popup document |
-| `scripts/validate.mjs` | 115,671 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
+| `scripts/validate.mjs` | 135,249 | Manifest/カタログ/購入安全条件/依存関係/コード構造の静的検証 | Node.js 24 |
 
 ## 境界一覧
 
@@ -56,7 +56,7 @@
 
 ## メッセージ境界（ソース内の静的文字列から抽出）
 
-- Background側の主な受信・通知型：`START_PURCHASE`、`START_BATCH_PURCHASE`、`GO_TO_CHECKOUT`、`MONITOR_OWNER_CHANGED`。
+- Background側の主な受信・通知型：`START_BATCH_PURCHASE`、`GO_TO_CHECKOUT`、`MONITOR_OWNER_CHANGED`。旧`START_PURCHASE`単品DOM購入経路は2026-12-17に削除。旧`opening-product` sessionは`legacy-stop`で安全停止する。
 - Content Script側の主な送信・受信型：`PRODUCT_DETECTIONS`、`PRODUCT_JSON_SNAPSHOT`、`PRODUCT_PAGE_HTML_SNAPSHOT`、`PURCHASE_RESULT`、`CHECKOUT_PROGRESS`、`CART_PAGE_LOADED`、`MONITOR_ACCESS_BLOCKED`、`CHECK_MONITOR_OWNER`。
 - Popup側からの主な操作型：`RESET_PURCHASE_SESSION`、`RECORD_PURCHASE_OUTCOME`、`SCHEDULE_PRODUCT_JSON_COLLECTION`、`CANCEL_PRODUCT_JSON_COLLECTION`、`SAVE_DISCORD_WEBHOOK`、`TEST_DISCORD_WEBHOOK`。
 - 実際の送信方向・payload・応答条件は、各ハンドラと送信元を確認する。上記一覧だけで互換性を判断しない。
