@@ -2095,3 +2095,6 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - P0-Fは同じowner tab・同じ有効監視窓・最大2回、累積attempted codesを保持して既試行候補を除外。Cart Add開始後・結果不明・manual cancel・AbortError・identity mismatch・stale inventory・lockありでは再評価禁止。
 - PR #361のValidate / Chromium E2Eは最新Run #3943で進行中。Package Extension success。成功確認前の完了扱い・mergeはしない。
 - PR #359 / #360 / #361はstacked PRで未merge。Windows Chrome for Testingは未実施。実サイト効果も未測定。
+
+
+- P0-F PR #361 latest run #3957: Validate success / Package Extension success / Chromium E2E in progress. Official Product JSON audit skipped. Windows Chrome for Testing not run; PR stack remains unmerged.
