@@ -394,12 +394,16 @@ const purchaseDecision = selectPriorityCandidates(checks.map((result, index) => 
   candidate: candidates[index], result
 })));
 if (purchaseDecision.status === "hold") {
-  throw new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
+  const error = new Error("優先候補の在庫・商品情報を確認できないため一括投入を停止しました: " +
     String(purchaseDecision.blockedCandidate?.code || "") + " " + purchaseDecision.reason);
+  error.preflightRejectedCandidates = rejectedCandidates;
+  throw error;
 }
 const verifiedCandidates = purchaseDecision.selected;
 if (!verifiedCandidates.length) {
-  throw new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
+  const error = new Error(purchaseDecision.reason || "在庫ありと確認できたVariantがありません。");
+  error.preflightRejectedCandidates = rejectedCandidates;
+  throw error;
 }
 const uniqueIds = new Set(verifiedCandidates.map(item => item.variantId));
 if (uniqueIds.size !== verifiedCandidates.length) {
