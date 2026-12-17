@@ -14,7 +14,7 @@
 
 ### P0 — Public repository内のユーザー環境データ・Checkout URL露出
 
-<badge>Owner action required</badge>
+**Owner action required**
 
 - `review-upload/` の35ファイル、合計52,570,311 bytes（約50.13 MiB）がPublic repositoryで追跡されている。
 - Full Backup 7件、Performance JSON 8件、Performance CSV 10件、Product JSON snapshot / catalog audit 9件、README 1件。
