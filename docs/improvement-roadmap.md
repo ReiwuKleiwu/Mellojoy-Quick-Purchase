@@ -15,26 +15,26 @@
 
 ## 2026-12-17 リポジトリ全体監査 — 優先順位更新
 
-監査詳細: [repository-audit-2026-12-17.md](repository-audit-2026-12-17.md)。監査基準main `6c59e73cc935fc36eb2c705c196fe541b496e7c4`、tree 293 entries。
+監査詳細: [repository-audit-2026-12-17.md](repository-audit-2026-12-17.md)。監査開始時のmain `6c59e73cc935fc36eb2c705c196fe541b496e7c4`、tree 293 entries。PR #362統合後のcurrent mainは `937347c94d9acf3c1056c863f910d8edfc9dc66a`。
 
 | 優先 | 項目 | 状態 | 次の対応 |
 |---|---|---|---|
 | P0 | Public repository内のreview-uploadユーザーデータ露出 | **ユーザー判断待ち** | 35 tracked files / 52,570,311 bytes。Public repoのまま安全とは扱わない。Private化または追跡解除・履歴対応の方針を決める。既存ファイル・履歴は承認前に削除/改変しない |
 | P1 | main branch protection / required checks | **owner設定待ち** | main metadataはprotected=false。PR reviewとValidate / Chromium / Windows checksをrequiredにする |
-| P1 | CodeQL / Dependabot / npm audit | **本監査PRで追加・CI検証待ち** | JS/TS CodeQL、npmとActionsのweekly update、npm audit high threshold |
-| P1 | README / handoff / roadmapの状態不一致 | **本監査PRで修正** | version、main SHA、artifact、CI状態を最新値へ統一 |
-| P1 | 未統合PR #357 / #257 / #259 | **再base・再検証待ち** | #357/#257はdirty、#259はcleanだが旧main基準。現行main上のCI成功を確認するまでmergeしない |
+| P1 | CodeQL / Dependabot / npm audit | **完了（PR #362 main反映・CI成功）** | CodeQL Run #15、npm audit high threshold、Validate / Chromium E2E / Package Extension成功。Dependabot weeklyを有効化 |
+| P1 | README / handoff / roadmapの状態不一致 | **完了（PR #362 + docs同期）** | v0.1.17、main SHA、artifact、CI状態を同期 |
+| P1 | 未統合PR #357 / #257 / #259 | **再base・再検証待ち** | #357はdirtyかつversion 0.1.17のため、mainから再構成後0.1.18へ更新。#257はdirty、#259はcleanだが旧main基準。現行main上のCI成功を確認するまでmergeしない |
 | P2 | Playwright 1.57.0 → latest 1.66.0 | **更新PR待ち** | Dependabot提案を専用PRで検証。Chromium / Windows E2EとNode 24互換を確認してから更新 |
-| P1 | 旧式単品DOM購入経路の撤去 | **PR #362で実装・CI検証待ち** | 到達不能legacy-start分岐、START_PURCHASE handler / startPurchase関数を削除。一括購入経路に統一し、旧opening-productは安全停止 |
-| P2 | 不要なactiveTab permission | **PR #362で削除・CI検証待ち** | 利用箇所がmanifestのみだったため削除し、manifest testで再導入を防止 |\n| P2 | GitHub Actions major tag参照 | **改善候補** | Actionsをcommit SHA pinningし、DependabotでSHA更新を追跡 |
+| P1 | 旧式単品DOM購入経路の撤去 | **完了（PR #362 main反映・CI成功）** | 到達不能legacy-start分岐、START_PURCHASE handler / startPurchase関数を削除。一括購入経路に統一し、旧opening-productは安全停止 |
+| P2 | 不要なactiveTab permission | **完了（PR #362 main反映・CI成功）** | 利用箇所がmanifestのみだったため削除し、manifest testで再導入を防止 |\n| P2 | GitHub Actions major tag参照 | **改善候補** | Actionsをcommit SHA pinningし、DependabotでSHA更新を追跡 |
 | P3 | 重複npm alias / 古い監査文書 | **整理候補** | test:full-catalog-checkout-113と...-114は同一script参照。互換性確認後に正本へ集約し、履歴資料は削除せず履歴と明記 |
 
 ### 現在のmain検証基準
 
-- main SHA `6c59e73cc935fc36eb2c705c196fe541b496e7c4`。
-- Validate / Chromium E2E / Package Extension Run #3978 / `49981912779` success。Windows Chrome for Testing Run #73 / `49981912832` success。
+- current main SHA `937347c94d9acf3c1056c863f910d8edfc9dc66a`。
+- Validate / Chromium E2E / Package Extension Run #4056 / `49985940411` success。Windows Chrome for Testing Run #74 / `49985940346` success。CodeQL Run #15 / `49985940353` success。
 - Official Product JSON auditはskip。実サイト効果の証明ではない。
-- v0.1.16 artifact ID `17083760294`、195,508 bytes。SHA256 `d803f720d8a5ffb11e288638bfb753b7a25d146ded8e1915cc9915068b802095`。
+- v0.1.17 artifact ID `17084828403`、193,257 bytes。SHA256 `d2b7c144f106de60b0eb1317d9570d5a11b8cab78773a1cdf6ba73e793d74437`。
 - P0-D / P0-E / P0-Fはmain反映済み。検知後JSON handoff、限定404 retry、候補単位failure isolation、POST前priority re-evaluationを実装。strict product/Variant/inventory/Cart safety gatesは維持。
 - 実サイトでのprefetch reuse、404 recovery、detection→Checkout p50/p95/max、1,000ms targetは未検証。明示的な許可監視窓まで実サイト監視を行わない。
 
