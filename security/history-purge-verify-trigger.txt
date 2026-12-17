@@ -1,1 +1,0 @@
-One-time read-only verification trigger for owner-authorized branch/tag history cleanup.
