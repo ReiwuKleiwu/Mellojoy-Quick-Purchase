@@ -15,8 +15,10 @@ const isExtensionUiSender = context.__check;
 
 assert.equal(isExtensionUiSender({ url: "chrome-extension://test-extension/popup.html" }), true,
   "extension Popup sender is accepted");
-assert.equal(isExtensionUiSender({ url: "chrome-extension://test-extension/options.html" }), true,
-  "extension-owned UI page is accepted");
+assert.equal(isExtensionUiSender({ url: "chrome-extension://test-extension/options.html" }), false,
+  "unregistered extension page is rejected");
+assert.equal(isExtensionUiSender({ url: "chrome-extension://test-extension/popup.html?unexpected=1" }), false,
+  "unexpected popup URL parameters are rejected");
 assert.equal(isExtensionUiSender({ url: "https://www.mellojoyjapan.com/checkout" }), false,
   "official website content script is rejected");
 assert.equal(isExtensionUiSender({ url: "https://evil.example/" }), false,
