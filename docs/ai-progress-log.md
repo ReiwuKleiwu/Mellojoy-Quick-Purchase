@@ -2033,3 +2033,44 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - PR #355 / #356ともにmock / offline / virtual inventoryのみ。実サイトアクセス、Cart Add、注文確定、決済は実施していない。実サイトでのGET負荷・検知→Checkout短縮効果は次回ユーザー許可監視窓で測定する。
 - main post-merge Run #49740723531（Validate）およびWindows Chrome for Testing Run #49740723307の完了結果・0.1.16 artifactは追記確認する。
 - Final documentation-sync main Run #49740828488: Validate / Chromium E2E / Package Extension all success。Windows Chrome for Testing Run #49740828496もsuccess。Artifact `Mellojoy-Quick-Purchase-0.1.16` ID `16972032628`、192,094 bytes、expired=false。114-record virtual Checkout artifact ID `16971398245`。
+
+
+## 2026-12-17 — 実機ログ監査とP0優先順位の再編
+
+担当: ChatGPT  
+状態: ログ監査・ロードマップ反映済み。runtime修正は次工程。
+
+### 対象
+- `review-upload/mellojoy-performance-2026-12-17T03-03-58-770Z.json`
+- `review-upload/mellojoy-performance-2026-12-17T03-04-00-154Z.csv`
+- `review-upload/mellojoy-full-backup-2026-12-17T03-06-25-849Z.json`
+- mainの`extension/content.js` / `extension/background.js` / Product JSON preflight utilities。
+
+### 確認結果
+- 12:00:04頃にA040 / A041を検知。post-detection prefetchはAbortError、通常Product JSONは404、HTML fallbackも404となり12:00:06.472頃に停止。
+- Z095-1は12:00:08.100頃に後続検知されたが、最初の購入処理終了後に再評価された記録がない。
+- Full Backupには12:00:44台のA040 / A041 / Z095-1 Product JSON snapshotが保存され、3商品とも選択Variant available=true、登録Variant IDと一致。
+- Prefetch hit 0 / in-flight handoff 0 / overlap 0ms / fallback count 0。prefetch高速化が実利用上機能しなかった。
+- Homepage 224 / Collection 216 HTML pollsは全件200、5xx 0。ETag送信・304は0、decoded response bytesは約225MiB。
+- hidden tab時のmonitor gap約5.97秒、visibility changeとowner releaseも記録されたが、404の直接原因とは断定しない。
+
+### 原因分析
+- BackgroundはpurchaseSessionを`adding-to-cart`で保存してからSTART_BATCH_PURCHASEを送信。
+- Content Scriptの先行GET validity guardはhandoff前にpurchaseSession.status=`idle`を要求する。Background保存後、handoff message受信前にrequest validity checkが走るとAbortErrorになり得る。
+- 404 retryは最大2回・350ms間隔の後にHTML fallbackへ進み、HTMLも404だと候補情報取得が停止する。後続snapshotの取得成功は、初回404を商品不存在と見なせないことを示す。
+- 後続候補Z095-1の再評価経路が今回の実行履歴に現れていない。
+
+### 決定・制約
+- P0-D session transition handoff、P0-E bounded 404 retry / candidate-level failure isolation、P0-F pre-POST後続候補再評価をロードマップへ追加。
+- 商品名・商品コード・Handle・Variant ID・available=true・空Cart baseline・Cart全体read-back・uncertainty lock・Cart Add一回の安全条件は緩めない。
+- 404/timeout/abortは未解決として扱い、商品不存在・在庫なしと混同しない。独立した候補は安全に個別評価できるようにする。
+- POST開始後または結果不明の場合は再評価・POST再送を行わず、既存uncertainty lockを維持。
+- 実サイトの追加監視・Cart / Checkoutアクセス・注文確定・決済は行っていない。
+
+### 次の作業
+1. START_BATCH_PURCHASE直前のsession遷移を跨ぐhandoff認可を、同一session / tab / candidate / official Handleに限定して修正。
+2. 404の限定backoffとcandidate-level failure isolationを実装。
+3. Cart Add POST前に限る後続候補再評価とsession重複防止を実装。
+4. Abort reason / handoff / fallback / retry count / unresolved candidateをログへ追加。
+5. mock tests → Validate → Chromium E2E → Windows Chrome for Testing → Package Extension。
+6. CI成功後も実サイト効果はユーザーが明示許可した監視窓で別途測定。
