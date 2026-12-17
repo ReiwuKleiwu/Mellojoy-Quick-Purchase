@@ -1,11 +1,27 @@
 # AI shared handoff
 
-最終更新: 2026-12-16  
+## 最新状態（2026-12-17 実機ログ監査・P0-D〜P0-F追加）
+
+- 2026-12-17のperformance JSON / CSV / Full Backupを監査。詳細は `docs/runtime-log-analysis-2026-12-17.md`、優先順位の正本は `docs/improvement-roadmap.md`。
+- 結論: Checkout前の商品identity/Variant/在庫検査が厳しすぎたのではない。A040 / A041の検知後Product JSON先行GETがAbortError、通常JSONとHTML fallbackも404となり、Product JSON検証へ到達する前に停止。後続Z095-1も最初のバッチ終了後に再評価されなかった。
+- Full Backupには12:00:44台のA040 / A041 / Z095-1 snapshotがあり、3商品とも選択Variant available=true、登録Variant ID一致。初期404が商品不存在やVariant不一致を示す証拠ではない。
+- コード監査: Backgroundは`adding-to-cart` sessionを保存後にSTART_BATCH_PURCHASEを送信。一方Content Scriptの先行GET有効性判定はhandoff前にsession `idle`を要求するため、状態遷移と競合してpending GETがAbortErrorになり得る。P0-Dとして修正。
+- P0-E: 404のbounded retry/backoffと候補単位のunresolved分類。P0-F: Cart Add POST前・uncertainty lock claim前だけ後続priority候補を再評価。
+- 商品コード・Handle・商品名・Variant ID・available=true・空Cart・Cart全体read-back・POST一回の条件は一切緩めない。商品情報未取得の候補は通過させず、再取得または除外する。
+- 最新main extension versionは0.1.16。PR #355/#356のpost-detection prefetch / repeated-detection guardはmain反映済みだが、12/17実機ログでhit 0 / handoff 0 / overlap 0ms / fallback count 0を確認。修正未着手。
+- 監視HTMLはHomepage 224 / Collection 216件が全HTTP 200、HTTP 5xxは0。HTML pollは継続した。ETag送信/304は0で、decoded response bytesは約225MiB。これはP0-D〜F完了後のP1計測課題。
+- 監視loopには11:56:05頃のhidden tab約5.97秒gap、12:00:42頃のvisibility change、12:00:47頃のowner releaseを記録。直接原因と断定せず、再現テストと実機での追加確認対象。
+- 次の実装順: (1) session transitionを跨ぐ安全なhandoff (2) bounded 404 retry / candidate-level failure isolation (3) pre-POST後続候補re-evaluation (4) observability correction (5) full CI / Windows E2E。
+- 実サイトへの追加アクセス・監視、Cart / Checkout操作はユーザーの明示許可まで行わない。注文確定・決済は実行しない。
+
+---
+
+最終更新: 2026-12-17  
 対象リポジトリ: `v3n1l/Mellojoy-Quick-Purchase`
 
 このファイルは現在状態の引き継ぎ情報の正本。正式な優先順位は `docs/improvement-roadmap.md`、役割分担は `docs/ai-collaboration-protocol.md`、作業履歴は追記専用の `docs/ai-progress-log.md` を参照する。作業開始時はGitHubのmain・PR・CIを再取得する。
 
-## 最新状態（2026-12-16 PR #355 / #356 post-detection Product JSON handoff・重複GET抑止 main反映・CI成功）
+## 2026-12-16 main反映済み機能（PR #355 / #356）
 
 - main SHA: `0515a1844c43370aa2715fb4df25b73d81aeb7e1`（handoff更新前）。拡張機能 / package versionは `0.1.16`。
 - PR #355 Squash Merge: `f9930405980734d988c0212340665ea843b3d8e9`。selected priority候補のraw detection後に専用 `cache: no-store` Product JSON GETを開始し、最大3 unique Handlesで同一Handleをdedupe。検知後に開始・完了したfresh requestだけをpurchase sessionへhandoff。
