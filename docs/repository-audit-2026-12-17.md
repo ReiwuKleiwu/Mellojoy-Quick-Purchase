@@ -37,6 +37,7 @@
 - 商品URLをHTTPS・日本公式host・単一 `/products/<handle>` path・userinfoなし・非標準portなしに限定し、正規URLへ変換する。
 - 画像URLをHTTPS・userinfoなし・非標準portなし・日本公式hostまたはShopify CDNに限定し、Popupの全表示sinkで検証する。
 - Discovery候補の新規登録・既存候補への統合時にも商品URLを正規化し、不正URLなら保存・表示を拒否する。
+- Background受信時点で検知URL・画像URLを再検証し、外部URLをlastDetections / discoveredProducts / candidatesへ保存せず、Discord通知の候補説明にも渡さない。DOM collectorとBackgroundは同じthumbnail-utils validatorを使う。
 - Thumbnail collectorは公式商品URL以外をfetchしない。
 - `innerHTML` のruntime利用は固定されたselect option文字列のみ。ユーザー由来文字列をHTMLへ連結する経路は確認されなかった。runtimeの `eval` / `new Function` 実行も確認されなかった。
 
