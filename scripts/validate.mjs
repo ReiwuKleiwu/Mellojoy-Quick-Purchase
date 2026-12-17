@@ -641,7 +641,7 @@ assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフ�
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
 assert.ok(productIdentityUtils.includes("公式タイトル内の商品コードが登録商品コードと一致しません") && productIdentityUtils.includes("商品コードを確認できません"), "購入用Product JSON identity gateで登録商品コードを厳密照合すること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
-assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
+assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("skuMatches") && productIdentityUtils.includes("titleProductCodeMatches"), "購入用Product JSONで商品コード・SKU・Variant子コードを厳密照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
 const scanStart = contentScript.indexOf("function scheduleScan(force = false) {");
 const scanEnd = contentScript.indexOf("function cancelActiveBatchPurchase", scanStart);
