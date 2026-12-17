@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const readText = file => fs.readFileSync(path.join(root, file), "utf8");
+const privateInputDir = path.resolve(process.env.PRIVATE_REVIEW_UPLOAD_DIR || "review-upload");
+const readText = file => fs.readFileSync(path.join(privateInputDir, path.basename(file)), "utf8");
 
 function parseCsv(text) {
   const rows = [];
@@ -48,6 +49,9 @@ function parseCsv(text) {
 const jsonPath = "review-upload/mellojoy-performance-2026-12-13T03-09-24-387Z.json";
 const firstCsvPath = "review-upload/mellojoy-performance-2026-12-13T03-09-27-763Z.csv";
 const latestCsvPath = "review-upload/mellojoy-performance-2026-12-13T03-58-26-253Z.csv";
+const requiredInputs = [jsonPath, firstCsvPath, latestCsvPath];
+const missingInputs = requiredInputs.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file))));
+if (missingInputs.length) throw new Error("Set PRIVATE_REVIEW_UPLOAD_DIR to a private directory containing the historical runtime exports. Raw exports are not stored in this public repository.");
 const performanceJson = JSON.parse(readText(jsonPath));
 const firstCsv = parseCsv(readText(firstCsvPath));
 const latestCsv = parseCsv(readText(latestCsvPath));
