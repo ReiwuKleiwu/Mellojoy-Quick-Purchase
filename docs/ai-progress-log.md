@@ -2147,3 +2147,14 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - Open PR #357はdirtyでversion 0.1.17を保持するため、mainから再構成し0.1.18へ更新する必要あり。#257はDraft/dirty、#259はDraft/cleanだが旧main基準。未検証のためmergeしない。
 - Public repo内review-upload 35 files / 52,570,311 bytesの露出課題は未解決。既存データ保全のため削除・追跡解除・履歴改変は未実施。ユーザーのvisibility/cleanup方針待ち。
 - 実サイト監視・Product JSON・Cart / Checkout・注文・決済は行っていない。1,000ms target、prefetch reuse、404 recovery、detection→Checkout latencyは未検証。
+
+## 2026-12-17 — リポジトリ全体再監査・セキュリティ境界改善（修正ブランチ）
+
+- 再監査開始時main: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`、recursive tree 296 entries。Manifest / runtime / Popup URL sinks / workflows / npm lock / docs / open PR / review-upload inventoryを横断確認。
+- P0: Public repositoryの `review-upload/` に35 tracked files / 52,570,311 bytes。12/10 Full BackupにCheckout URL 2件を限定パターンスキャンで検出。既存backup・Git履歴・visibilityはユーザー承認前に変更しない。
+- P1: Background特権messageを完全一致の `chrome-extension://.../popup.html` senderに限定。website / content script / tab / 別extension / 未登録extension pageを拒否する回帰テストを追加。
+- P1: 商品URLをHTTPS・公式host・商品path・userinfoなし・非標準portなしに限定。画像URLもHTTPS・許可host・userinfoなし・非標準portなしに限定し、Discovery / candidates / priority slots / purchase progress / image libraryの表示sinkを検証。
+- P1: GitHub Actionsのcheckout credential永続化を無効化し、Actionsをfull commit SHAへpin。Dependabotで更新追跡。Validate job timeoutを追加。
+- P2: Playwright 1.66.0とCI cache keyを同期。README / handoff / roadmap / test-plan / SECURITY.md / audit inventoryを更新。version 0.1.18へ同期。
+- データ保全: 2つの性能CSVは同一blob SHAだが削除していない。Catalog / images / Variant IDs / backupsは変更していない。
+- CIは修正ブランチ最終headで実行待ち。Official Product JSON auditはskipであり、成功扱いにしない。実サイト監視・Product JSON・Cart / Checkout・注文・決済は実施していない。
