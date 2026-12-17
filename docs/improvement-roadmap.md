@@ -1238,3 +1238,19 @@ Safety: do not change purchase execution, cart / Checkout / order handling, prod
 - 実サイトの速度短縮・HTTP負荷は未測定。次回はユーザーが許可した監視窓でのみ、Product JSON GET数・p50/p95・検知→JSON開始・検知→Checkout arrivalを比較する。
 - PR Run #3803 / `49733429367`: Validate / Chromium E2E / Package Extensionすべてsuccess。Official Product JSON auditは条件skip。実サイトへのアクセス・Cart / Checkout / 注文 / 決済は未実施。
 - main Run #3811 / `49734216890`: Validate / Chromium E2E / Package Extension success。Official Product JSON auditは条件skip。Windows Chrome for Testing Run #58 / `49734216924` success。main ZIP artifact: `Mellojoy-Quick-Purchase-0.1.15`（artifact ID `16968513948`）。
+
+
+---
+
+## 2026-12-17 — privacy/data-minimization priority update
+
+| Priority | Item | Action / status |
+|---|---|---|
+| P0 | Raw diagnostic exports in public `review-upload/` | Owner authorized removal. Cleanup branch deletes 34 raw full-backup, performance, catalog-audit and Product JSON snapshot files; retains only a safe README and curated findings in docs. PR validation/merge pending. |
+| P0 | Historical exposure of previously committed raw files | Not resolved by current-tree deletion. Requires coordinated Git history rewrite and force-update; verify exposed session URLs are invalidated. Do not claim complete purge before verification. |
+| P1 | Main branch protection | Still disabled; owner must configure PR requirement and mandatory CI checks in GitHub Settings. |
+| P1 | Stale/unverified catalog PR #357 | Do not merge until official product and exact Variant mapping evidence exists. |
+| P2 | Stale PR #257 and #259 | Port only unique, still-useful coverage to current main; do not merge stale branches as-is. |
+| P2 | Duplicate export | Raw duplicate CSV is removed with the raw export set; no runtime impact. |
+
+The cleanup is documentation/data-only: no extension runtime code, catalog purchase eligibility, product identity, Variant ID, or real-store interaction changes.
