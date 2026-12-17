@@ -1,21 +1,24 @@
 # テスト計画
 
-最終更新: 2026-12-13
+最終更新: 2026-12-17
 
 ## 自動検証
 
 GitHub Actionsで次を実行する。
 
 - Manifest V3・公式ショップ権限・商品台帳の整合性
-- 商品検知・サムネイル・高速フロー・単品カート検証
+- 商品検知・サムネイル・高速フロー・一括カート検証
 - Service Worker停止・再起動・Storage復旧、購入セッションgeneration / 重複アクション防止
-- 113レコード（102 leaf + 11 parent）の仮想在庫Checkout検証
+- 114レコード（103 leaf + 11 parent）の仮想在庫Checkout検証
 - 同一セッション検知→Checkout到達KPI、queue / navigation timing、CSV出力・プライバシー
 - 一括購入payload生成と複数商品カート検証
 - 監視ページ・ページ比較・商品一覧からの候補検知連携・監視タイミング・購入セッション制御
 - background.js / content.js / popup.js の構文検査
 - 商品カタログMarkdownとJSONのSKU一覧・商品メモ参照整合性
 - 補足商品メモの商品コード・親コード・子コード参照と未登録親コード一覧の整合性
+- Backgroundの特権メッセージ送信元が拡張機能Popupに限定されること
+- Discovery / priority slot / image libraryのProduct URL・image URLが許可リスト外を拒否すること
+- GitHub Actionsのtoken権限、checkout credential、job timeout、依存lock/cache versionの整合性
 
 ## 実装監査で確認する条件
 
@@ -41,6 +44,13 @@ GitHub Actionsで次を実行する。
 - [x] 商品一覧の比較計測ログと購入候補検知ログを区別する
 - [x] 希望商品名の5文字以上の連続部分一致で候補検知し、短すぎる一般語の断片は除外する
 - [x] 部分一致後も商品コード・Handle・Variant ID・available=trueの購入ゲートを維持する
+
+## セキュリティ境界のオフライン自動テスト
+
+- `scripts/test-background-ui-message-authorization.mjs` でPopup以外の送信元（公式サイトcontent script、外部サイト、別extension、他のextension page、tab sender）による特権Background messageを拒否する。
+- `scripts/test-discovery-utils.mjs` と `scripts/test-popup-discovery-utils.mjs` でHTTP、外部host、userinfo、port、不正pathの商品URLを拒否する。
+- `scripts/test-thumbnail-collector.mjs`、`scripts/test-thumbnails.mjs`、Popup画像UIテストで外部host・HTTP・不正画像URLを表示・取得しない。
+- `npm audit --audit-level=high` と CodeQL JavaScript/TypeScriptをCIで実行する。Official Product JSON auditのskipは成功扱いにしない。
 
 ## オフライン自動テスト
 
