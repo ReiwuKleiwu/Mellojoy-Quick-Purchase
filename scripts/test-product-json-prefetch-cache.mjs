@@ -47,9 +47,9 @@ const invalidateEnd = content.indexOf("\n  function visible(", invalidateStart);
 const invalidateBody = content.slice(invalidateStart, invalidateEnd);
 assert.ok(invalidateBody.includes("monitorRequestGate.invalidate({ preserveRequests })"),
   "監視通信の世代無効化を継続する");
-assert.ok(content.includes('if (message?.type === "START_PURCHASE"') &&
+assert.ok(!content.includes('if (message?.type === "START_PURCHASE"') &&
   content.includes('if (message?.type === "START_BATCH_PURCHASE"'),
-  "通常購入と一括購入の開始経路を確認");
+  "旧単品購入経路を持たず、一括購入経路だけを保持する");
 const batchStart = content.indexOf('if (message?.type === "START_BATCH_PURCHASE"');
 const checkoutStart = content.indexOf('if (message?.type === "GO_TO_CHECKOUT"', batchStart);
 assert.ok(batchStart >= 0 && checkoutStart > batchStart &&
