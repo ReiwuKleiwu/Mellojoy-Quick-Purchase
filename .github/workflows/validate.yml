@@ -14,11 +14,17 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -168,6 +174,8 @@ jobs:
         run: npm run test:background-purchase-result-guards
       - name: Test manual order outcome and immediate Discord dispatch guards
         run: node scripts/test-manual-order-result-discord.mjs
+      - name: Test Popup-only authorization for privileged Background messages
+        run: npm run test:background-ui-message-auth
       - name: Test P1-2 Content Script cart-add POST generation and duplicate guard
         run: npm run test:content-cart-add-attempt-guard
       - name: Test Checkout queue and access-challenge diagnostics
@@ -195,8 +203,11 @@ jobs:
 
   chromium-e2e:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -255,8 +266,11 @@ jobs:
 
   package-extension:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read extension version
         id: version
         run: |
@@ -277,6 +291,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
