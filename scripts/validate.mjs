@@ -639,7 +639,7 @@ assert.ok(popupScript.includes("購入OFF（希望未登録）"), "商品一覧�
 
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
-assert.ok(contentScript.includes("商品コードが商品ページ内で完全一致しません"), "商品コード完全一致チェックがあること");
+assert.ok(productIdentityUtils.includes("公式タイトル内の商品コードが登録商品コードと一致しません") && productIdentityUtils.includes("商品コードを確認できません"), "購入用Product JSON identity gateで登録商品コードを厳密照合すること");
 assert.ok(!contentScript.includes("candidate.enabledForPurchase !== true"), "事前の購入ON・公式確認フラグを購入条件にしないこと");
 assert.ok(contentScript.includes("includes(wantedCode)"), "商品ページ上で希望バリエーションのコードを照合すること");
 assert.ok(contentScript.includes("chrome.storage.onChanged.addListener"), "監視状態を変更イベントでキャッシュへ反映すること");
