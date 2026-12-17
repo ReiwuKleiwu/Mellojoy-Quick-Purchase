@@ -33,7 +33,10 @@ const exports = [
 
 const privateInputDir = path.resolve(process.env.PRIVATE_REVIEW_UPLOAD_DIR || "review-upload");
 const missingInputs = exports.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file.path))));
-if (missingInputs.length) throw new Error("Set PRIVATE_REVIEW_UPLOAD_DIR to a private directory containing the historical CSV exports. Raw exports are not stored in this public repository.");
+if (missingInputs.length) {
+  console.log("SKIP: historical performance baseline requires private CSV exports. Set PRIVATE_REVIEW_UPLOAD_DIR to an owner-controlled private directory to run it; raw exports are intentionally absent from this public repository.");
+  process.exit(0);
+}
 const recordsByDay = new Map();
 for (const file of exports) {
   const rows = parseCsv(fs.readFileSync(path.join(privateInputDir, path.basename(file.path)), "utf8"));
