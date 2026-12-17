@@ -856,11 +856,11 @@ assert.ok(background.includes("/cart(?:[/?#]|$)/.test(senderPageUrl)") &&
   "旧カートページと同一タブ公式トップページの両方で送信元URL・セッションを検証すること");
 assert.ok(background.includes("senderUrl &&") && background.includes("/checkouts?(?:[/?#]|$)/.test(senderUrl)"), "checkout通知の送信元URLを確認すること");
 assert.ok(background.includes("purchaseSession.batchCandidates") && background.includes("fallbackCandidate.variantName || purchaseSession.variantName"), "カート内で希望バリエーションをセッション情報からも照合すること");
-assert.ok(contentScript.includes("cartIdentityMatches"), "カートドロワーで商品名・バリエーションを確認すること");
-assert.ok(contentScript.includes("hasWrongVariantCode"), "カートドロワーで別SKUを検出して停止すること");
-assert.ok(contentScript.includes("希望バリエーション名を商品ページで確認できません"), "単一バリエーション商品でも希望触感を確認すること");
-assert.ok(contentScript.includes("選択されたバリエーションが希望商品と一致しません"), "選択後のバリエーションを再確認すること");
-assert.ok(contentScript.includes("if (hasVariantControls && !selected)"), "バリエーション選択UIがあるのに希望選択肢を特定できない場合は停止すること");
+assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)") &&
+  cartValidationUtils.includes("quantity !== 1") &&
+  cartValidationUtils.includes("expectedNames.some"), "Cart全体read-backでVariant ID・数量・商品名を照合すること");
+assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("variant-evidence-conflict"),
+  "購入前のProduct JSONでVariant子コードと登録商品コードの衝突を検出すること");
 assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
 assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
 assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");
