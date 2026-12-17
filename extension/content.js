@@ -407,7 +407,8 @@
     const officialHomepage = location.origin === "https://www.mellojoyjapan.com" && location.pathname === "/";
     if (entry.handoffRequested) {
       const active = activeBatchPurchase;
-      return officialHomepage && !state.detectionOnlyMode && purchaseBusy && Boolean(active) &&
+      return officialHomepage && monitorControl.isOwner() && state.enabled === true &&
+        !state.detectionOnlyMode && purchaseBusy && Boolean(active) &&
         active.sessionId === entry.handoffSessionId &&
         active.sessionStartedAt === entry.handoffSessionStartedAt;
     }
