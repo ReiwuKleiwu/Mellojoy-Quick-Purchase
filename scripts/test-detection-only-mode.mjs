@@ -14,6 +14,7 @@ assert.ok(start >= 0 && end > start, "本番の検知処理を抽出できる");
 const handlerSource = source.slice(start, end);
 assert.ok(source.includes("message.preflightRetryEligible === true") &&
   source.includes("message.cartAddAttempted === false") &&
+  source.includes("everyCandidateFailureRetryable") &&
   source.includes("preflightRetryEligible = !uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY]"),
   "Background only persists retry eligibility for a stopped batch with no Cart Add attempt lock");
 assert.ok(source.includes("const canReevaluatePreflight = purchaseSession.status === \"stopped\"") &&
