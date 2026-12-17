@@ -1,10 +1,10 @@
 # Current handoff — 2026-12-17 repository-wide re-audit
 
 - Re-audit baseline main SHA: `25eb2706c6c2e546c8908e4199dacf95dc3cd72f`; recursive tree 296 entries; extension/package version 0.1.17.
-- Working branch based directly on current main: `audit/repo-wide-hardening-current-20261217`; extension / package / lock version bumped to 0.1.18.
+- Working branch based directly on current main: `audit/repo-wide-hardening-current-20261217`; PR #370 opened against main. Extension / package / lock version bumped to 0.1.18.
 - Implemented on working branch: exact Popup-only authorization for privileged Background messages; HTTPS official product URL normalization; HTTPS official / Shopify CDN image allowlist across all Popup image sinks; safe Discovery registration / link rendering / thumbnail fetch; checkout credentials disabled in workflows; Actions pinned to reviewed commit SHAs; Playwright cache key synchronized to 1.66.0; README / audit / roadmap / test-plan / security policy / review-upload inventory updates.
 - The previous PR #367 is stale and `mergeable_state=dirty` (main is six commits ahead of its base). Its relevant changes were independently reviewed and ported to the new current-main branch; do not merge #367 as-is.
-- CI / Windows E2E for the final working-branch head are pending. Main baseline Validate / Chromium E2E / Package Extension Run ID `49987922201`, Windows E2E `49987922174`, and CodeQL `49987922156` succeeded; Official Product JSON audit skipped.
+- PR #370 latest head `486f84800faf81f9e189ab0b4e1ac1f4530f4dae4`; Validate / Chromium E2E / Package Extension, Windows Chrome E2E and CodeQL are running. Earlier malformed workflow run #4179 had zero jobs because a duplicate YAML permissions key was introduced during porting; duplicate key was removed before current PR run #4181. Main baseline Validate / Chromium E2E / Package Extension Run ID `49987922201`, Windows E2E `49987922174`, and CodeQL `49987922156` succeeded; Official Product JSON audit skipped.
 - P0 public-data finding: `review-upload/` has 35 tracked files / 52,570,311 bytes. The 12/10 Full Backup contains two Checkout URL values. No values are reproduced. No existing backup, Git history, or repository visibility was changed; explicit owner decision required for invalidation / Private conversion / history scrub.
 - Duplicate data: two 12/10 performance CSV files have identical Git blob SHA. Preserved pending user confirmation.
 - main branch metadata reports `protected=false`; required PR review / status checks need owner-side GitHub Settings.
