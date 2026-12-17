@@ -473,7 +473,7 @@ assert.equal(htmlFallbackFailure.result.status, "cart-added", "HTML代替取得�
 assert.equal(htmlFallbackFailure.postCount, 1, "HTML代替取得不能の商品を除外した残りのverified候補だけを1回POSTする");
 assert.equal(htmlFallbackFailure.htmlFallbackCount, 1);
 assert.deepEqual(JSON.parse(htmlFallbackFailure.calls.find(call => call.url.endsWith("/cart/add.js")).body),
-  { items: [{ id: 9000, quantity: 1 }] }, "HTML代替取得不能の商品を除外して他候補のみ投入する");
+  { items: [{ id: 49705257763056, quantity: 1 }] }, "HTML代替取得不能の商品を除外して他候補のみ投入する");
 assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === candidates[0].code).status, "stopped",
   "取得不能候補は商品単位で停止表示する");
 assert.equal(htmlFallbackFailure.result.candidateResults.find(item => item.code === "Z071-6").status, "cart-added",
