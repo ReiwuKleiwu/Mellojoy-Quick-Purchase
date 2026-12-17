@@ -7,7 +7,7 @@
 - 合計サイズ: 52,570,311 bytes（約50.13 MiB）
 - 内訳:
   - Full Backup JSON: 7
-  - Performance JSON / CSV: 18
+  - Performance JSON: 8\n  - Performance CSV: 10
   - Product JSON snapshots / catalog audit JSON / CSV: 9
   - README: 1
 
@@ -20,8 +20,8 @@
 | 対象 | Checkout URL | Webhook URL | Bearer token | Email形式 |
 |---|---:|---:|---:|---:|
 | Full Backup 7件 | 2件（12/10 backup） | 0 | 0 | 0 |
-| Performance JSON 9件 | 0 | 0 | 0 | 0 |
-| Performance CSV 9件 | 0 | 0 | 0 | 0 |
+| Performance JSON 8件 | 0 | 0 | 0 | 0 |
+| Performance CSV 10件 | 0 | 0 | 0 | 0 |
 | Product JSON / catalog audit 9件 | 0 | 0 | 0 | 0 |
 
 Checkout URLの実値はここに転載しない。検出された2件は `review-upload/mellojoy-full-backup-2026-12-10T03-25-36-871Z.json` に含まれる。公開リポジトリ上のCheckout URLは第三者がアクセスできる可能性があるため、対象linkの失効・有効期限を確認する必要がある。
