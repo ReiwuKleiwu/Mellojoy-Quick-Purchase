@@ -51,7 +51,10 @@ const firstCsvPath = "review-upload/mellojoy-performance-2026-12-13T03-09-27-763
 const latestCsvPath = "review-upload/mellojoy-performance-2026-12-13T03-58-26-253Z.csv";
 const requiredInputs = [jsonPath, firstCsvPath, latestCsvPath];
 const missingInputs = requiredInputs.filter(file => !fs.existsSync(path.join(privateInputDir, path.basename(file))));
-if (missingInputs.length) throw new Error("Set PRIVATE_REVIEW_UPLOAD_DIR to a private directory containing the historical runtime exports. Raw exports are not stored in this public repository.");
+if (missingInputs.length) {
+  console.log("SKIP: historical 2026-12-13 runtime-log audit requires private exports. Set PRIVATE_REVIEW_UPLOAD_DIR to an owner-controlled private directory to run it; raw exports are intentionally absent from this public repository.");
+  process.exit(0);
+}
 const performanceJson = JSON.parse(readText(jsonPath));
 const firstCsv = parseCsv(readText(firstCsvPath));
 const latestCsv = parseCsv(readText(latestCsvPath));
