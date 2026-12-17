@@ -200,8 +200,9 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
     image.className = "purchase-progress-thumb";
     image.alt = "";
     image.loading = "lazy";
-    if (item.imageUrl) image.src = item.imageUrl;
-    image.hidden = !item.imageUrl;
+    const safeProgressImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    image.src = safeProgressImageUrl;
+    image.hidden = !safeProgressImageUrl;
     const body = document.createElement("div");
     body.className = "purchase-progress-body";
     const heading = document.createElement("strong");
@@ -372,8 +373,9 @@ async function refreshPopup() {
     thumb.className = "candidate-thumb";
     thumb.alt = "";
     thumb.loading = "lazy";
-    if (item.imageUrl) thumb.src = item.imageUrl;
-    thumb.hidden = !item.imageUrl;
+    const safeCandidateImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    thumb.src = safeCandidateImageUrl;
+    thumb.hidden = !safeCandidateImageUrl;
     const info = document.createElement("div");
     info.className = "candidate-info";
     const title = document.createElement("strong");
