@@ -2101,3 +2101,15 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 
 
 - P0-F PR #361 latest run #3966 completed successfully: Validate / Chromium E2E / Package Extension all success. Added late-candidate Product JSON prefetch during the retryable stopped session so it overlaps Background re-evaluation, restricted to unattempted registered priority codes. Official Product JSON audit skipped; Windows Chrome for Testing not run; PR stack remains unmerged.
+
+
+### 2026-12-17 — P0-D〜P0-F / サイト構造監査のmain統合完了
+
+- PR #358 docs統合をSquash Merge: `934471491f2d57a0f46d826802735aeeef2b0aac`。
+- PR #361を#360へMerge: `7d2a06eb5033d4b221706e2d2817b58397de4ad3`。PR #360を#359へMerge: `a0b35f1647dd6cd71adae8606667127c5b783217`。PR #359をmainへMerge: `a76485f0f02ba1d9d294984f09b09929705531a9`。
+- PR #358 / #359 / #360 / #361はすべてmerged。P0-D session transition handoff、P0-E bounded 404 retry / candidate-level isolation、P0-F late priority candidate re-evaluationをmainへ統合。
+- Final main Run #3975 / `49981535960`: Validate success / Chromium E2E success / Package Extension success。Windows Chrome for Testing Run #70 / `49981536068`: success。
+- Earlier docs-only main Run #3971 had one Chromium diagnostic screenshot assertion failure. Final integrated main Run #3975 passed all jobs; no code rollback required.
+- Official Product JSON audit skipped by workflow condition. All tests were mocked / virtual inventory. No live monitoring, Cart mutation, Checkout request, order confirmation, or payment performed.
+- Main extension version remains `0.1.16`. Latest package artifact `Mellojoy-Quick-Purchase-0.1.16`, artifact ID `17083033634`, Run #3975.
+- Roadmap and AI handoff refreshed. Real-site effect, retry recovery on the live store, prefetch reuse, and detection→Checkout arrival p50/p95/max remain unmeasured pending user-authorized monitoring window. 1,000ms target is not claimed achieved.
