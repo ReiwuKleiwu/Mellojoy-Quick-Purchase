@@ -3,10 +3,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync("extension/official-thumbnail-collector.js", "utf8");
-const collector = vm.runInNewContext(
-  source + "\nglobalThis.MellojoyOfficialThumbnailCollector",
-  { URL, Intl, Date, Promise, Set, Map, Object, Number, String, Array, Error }
-);
+const context = { URL, Intl, Date, Promise, Set, Map, Object, Number, String, Array, Error };
+vm.runInNewContext(fs.readFileSync("extension/discovery-utils.js", "utf8"), context);
+vm.runInNewContext(source, context);
+const collector = context.MellojoyOfficialThumbnailCollector;
 
 function createHarness({ now, enabled = false, dailyConfirmedDate = null, candidates = [], imageLibrary = [], seed = [] }) {
   const button = { disabled: false, textContent: "公式画像を再取得" };
@@ -69,6 +69,7 @@ function createHarness({ now, enabled = false, dailyConfirmedDate = null, candid
         fetch,
         DOMParser: FakeDOMParser,
         MellojoyThumbnailUtils: thumbnailUtils,
+        MellojoyDiscoveryUtils: context.MellojoyDiscoveryUtils,
         refreshPopup: async () => { refreshCount += 1; },
         now: () => now,
         setTimeout: callback => callback()
@@ -113,6 +114,18 @@ assert.equal(collection.stored.imageLibrary.length, 1, "取得画像をライブ
 assert.ok(collection.stored.thumbnailLastFetchedAt === new Date("2026-12-08T12:00:00+09:00").getTime());
 assert.equal(collection.button.disabled, false);
 assert.equal(collection.refreshCount, 1);
+
+const maliciousProductUrl = "https://evil.example/products/test-product";
+const malicious = createHarness({
+  now: new Date("2026-12-08T12:00:00+09:00").getTime(),
+  candidates: [{ ...candidate, productUrl: maliciousProductUrl }],
+  seed: [{ code: "Z999-1", name: "E2E Thumbnail", productUrl: maliciousProductUrl }]
+});
+await malicious.run();
+assert.equal(malicious.calls.some(url => url.includes("evil.example")), false,
+  "外部商品URLを画像取得先としてfetchしない");
+assert.equal(malicious.stored.candidates[0].autoImageUrl, undefined,
+  "外部商品URLから画像を登録しない");
 
 const manual = createHarness({
   now: new Date("2026-12-08T12:00:00+09:00").getTime(),
