@@ -95,8 +95,8 @@
 
 ### 修正ブランチ（0.1.18）
 
-- 現在の修正ブランチCIは、sender authorization、URL/image allowlist、Actions SHA pinning、docs/version同期を含む最終headで再実行する。
-- Windows E2Eはworkflow_dispatchで修正ブランチheadに対して別途確認する。
+- PR #370は最新main基準で作成。sender authorization、URL/image allowlist、Actions SHA pinning、docs/version同期を含む最終headでCIを再実行中。
+- Windows Chrome E2EはPRでも起動するようworkflowを更新し、PR #370 headで確認する。
 - CIが完了するまでは実装完了・merge済みと扱わない。
 
 ## 今回の変更境界
