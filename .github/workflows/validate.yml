@@ -224,7 +224,7 @@ jobs:
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
       - name: Note private historical Product JSON audit is intentionally excluded from public CI
-        run: echo "SKIP: raw Product JSON snapshots are private; use owner-controlled PRIVATE_REVIEW_UPLOAD_DIR for a manual offline audit."
+        run: 'echo "SKIP: raw Product JSON snapshots are private; use owner-controlled PRIVATE_REVIEW_UPLOAD_DIR for a manual offline audit."'
       - name: Run 114-record virtual-inventory Playwright Checkout verification
         env:
           FULL_CATALOG_REPORT_DIR: ${{ runner.temp }}/mellojoy-full-catalog-114
