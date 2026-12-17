@@ -37,3 +37,11 @@ The prior scan did not detect Discord Webhook URLs, Bearer token patterns, or em
 - Read-only branch/tag verification run #50002219353 passed: 393 branches, 0 tags, 4,293 reachable commits; no raw `review-upload/` paths were found in advertised branch/tag history.
 - The earlier broad `--all` check found historical paths in GitHub-internal PR refs. Those refs are outside owner-pushable branch/tag namespaces and require GitHub Support cleanup; do not claim complete internal-cache purge.
 - Existing forks, clones, caches, and downloaded artifacts are outside the scope of repository ref rewriting.
+
+
+## One-time workflow retirement — 2026-12-17
+
+- PR #376 removed the one-time purge and verification workflows from main after successful use.
+- Trigger branches were made inert by deleting their workflow and marker files.
+- Current tree remains README-only. Branch/tag history verification passed; internal PR refs/cached views remain a separate Support eligibility question.
+- GitHub Support may not assist if the data is non-sensitive or can be made safe by revocation/rotation. Invalidate any still-live Checkout URL before requesting further cleanup.

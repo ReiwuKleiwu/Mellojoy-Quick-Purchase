@@ -47,3 +47,15 @@ The workflow does not access the Mellojoy store, Product JSON, Cart, Checkout, o
 - No raw export was copied to an external private store. Any still-needed original must be retained by the owner in a private location outside this public repository.
 - Exposed Checkout URL validity/revocation was not verified. If any URL is still live, invalidate it at its originating service. No live store request was made.
 - One-time purge and verification workflows are being removed from main after successful verification; their trigger branches are being made inert.
+
+
+## Post-cleanup closeout — 2026-12-17
+
+- PR #376 merged. The one-time purge and verification workflows were removed from main after use.
+- The two trigger branches were made inert by deleting their workflow and marker files. They remain as ordinary refs; no one-time workflow is active on them.
+- Final main before this docs-only PR: `39b685b9813eaf6acf104bbd42a5411f3d26391f`. Main tree retains only `review-upload/README.md`.
+- Main CI after the closeout merge: Validate / Chromium E2E / Package Extension, Windows Chrome E2E, and CodeQL all passed.
+- PR #357 was refreshed to current main and remains Draft / not mergeable pending official Z085 child Variant evidence.
+- Main branch protection is still disabled; owner action remains.
+- GitHub Support eligibility is not guaranteed. GitHub states it assists only where the data is sensitive and the risk cannot be mitigated by revoking/rotating affected credentials. Invalidate any still-live Checkout URL first. A support request should include repository owner/name, affected PR count, and first changed commit IDs from git-filter-repo output; those two exact support-ticket details were not captured by the automated workflow and must not be guessed.
+- Official guidance: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository

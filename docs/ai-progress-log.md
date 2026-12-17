@@ -2199,3 +2199,12 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - GitHub internal PR refs/cached views remain a GitHub Support follow-up. Forks/clones/caches/downloaded artifacts are outside the ref rewrite.
 - Old PR cleanup: #371, #257, #259 closed; #357 moved to Draft pending authoritative official Variant evidence. No stale runtime changes merged.
 - No live Mellojoy/Product JSON/Cart/Checkout/order/payment requests.
+
+
+## 2026-12-17 — one-time workflow retirement and final CI
+
+- PR #376 merged; removed the one-time purge and branch/tag verification workflows from main.
+- Removed workflow and marker files from both trigger branches so they are inert; branches remain but no automatic purge/verification trigger is active.
+- Final main closeout commit `39b685b9813eaf6acf104bbd42a5411f3d26391f` passed Validate / Chromium E2E / Package Extension, Windows Chrome E2E, and CodeQL.
+- PR #357 base refreshed to current main; remains Draft and not mergeable until official Z085 child Variant mapping is verified.
+- GitHub Support follow-up is conditional: official guidance says Support only assists with sensitive data when risk cannot be mitigated by revocation/rotation. Invalidate any still-live Checkout URL first. Affected PR count and git-filter-repo first-changed commit IDs still need to be gathered before any Support ticket; no values guessed.
