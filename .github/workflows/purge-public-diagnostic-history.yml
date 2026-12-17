@@ -1,0 +1,91 @@
+name: Purge raw diagnostic exports from repository history
+
+on:
+  push:
+    branches:
+      - security/history-purge-trigger
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repository-history-purge
+  cancel-in-progress: false
+
+jobs:
+  purge-history:
+    if: github.ref == 'refs/heads/security/history-purge-trigger'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Install git-filter-repo
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes git-filter-repo
+
+      - name: Rewrite every branch and tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/repo.git"
+          cd "${RUNNER_TEMP}/repo.git"
+
+          # Remove the entire raw-export directory from every reachable commit on every branch and tag.
+          # The sanitized policy README is re-created as a new main-only commit after the rewrite.
+          git filter-repo --path review-upload/ --invert-paths --force
+
+          if git log --all --name-only --format= -- review-upload/ | grep -q .; then
+            echo "Unexpected review-upload path remains after history rewrite."
+            exit 1
+          fi
+
+          # git-filter-repo removes the origin remote intentionally; restore it for force-with-lease-free
+          # coordinated ref updates. This workflow is gated to the owner-approved trigger branch.
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git push --force --all origin
+          git push --force --tags origin
+
+      - name: Restore the sanitized data-handling policy on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git clone "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/worktree"
+          cd "${RUNNER_TEMP}/worktree"
+          git checkout main
+          mkdir -p review-upload
+          cat > review-upload/README.md <<'EOF'
+          # Review upload evidence
+
+          This directory intentionally contains no raw backups, browser/session exports, full request logs, or unredacted performance dumps.
+
+          Keep originals only in an owner-controlled private location outside this public repository. Commit only minimal redacted reproductions or aggregate metrics required for maintenance.
+
+          Remove Checkout/Cart URLs, cookies, authorization headers, tokens, customer/account identifiers, session IDs, and unrelated browser state before sharing diagnostics. Prefer synthetic fixtures for automated tests.
+
+          Removing files from this repository cannot erase forks, existing clones, caches, or previously downloaded artifacts. Contact GitHub Support for cached views or pull-request references that remain after the history rewrite.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add review-upload/README.md
+          git commit -m "security: restore sanitized diagnostic data policy"
+          git push origin main
+
+      - name: Verify rewritten public refs contain no raw review exports
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git clone --mirror "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/verify.git"
+          cd "${RUNNER_TEMP}/verify.git"
+          unexpected="$(git log --all --name-only --format= -- review-upload/ | grep -v '^review-upload/README\.md$' || true)"
+          if [ -n "$unexpected" ]; then
+            printf '%s\n' "$unexpected"
+            echo "Raw review-upload paths remain in reachable public history."
+            exit 1
+          fi
+          echo "PASS: all advertised branches and tags are free of raw review-upload history."
