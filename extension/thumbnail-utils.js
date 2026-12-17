@@ -2,7 +2,7 @@
   function isOfficialImageUrl(value) {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" &&
+      return url.protocol === "https:" && !url.port && !url.username && !url.password &&
         (url.hostname === "cdn.shopify.com" || url.hostname === "www.mellojoyjapan.com");
     } catch {
       return false;
