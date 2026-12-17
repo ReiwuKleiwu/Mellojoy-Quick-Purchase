@@ -13,7 +13,6 @@ for (const file of ["product-identity-utils.js", "cart-validation-utils.js"]) {
 }
 const identity = context.MellojoyProductIdentityUtils;
 const cartUtils = context.MellojoyCartValidationUtils;
-const collectionUtils = context.MellojoyProductJsonCollectionUtils;
 const officialOrigin = "https://www.mellojoyjapan.com";
 const outputDir = path.resolve(process.env.FULL_CATALOG_REPORT_DIR || "artifacts/full-catalog-checkout-114");
 const suiteStartedAt = performance.now();
@@ -264,7 +263,7 @@ const report = {
   purchasableLeafRecords: 103,
   parentSeriesRecords: 11,
   successfulCheckoutRecords: successful.length,
-  informationInsufficientStops: audit.results.filter(item => item.classification !== "進行可能").length,
+  informationInsufficientStops: null, // Official Product JSON is intentionally not part of this offline synthetic test.
   virtualIdentityStops: rows.filter(row => row.identityStatus !== "matched" && row.recordType === "purchasable-leaf").length,
   otherFailures: rows.filter(row => row.recordType === "purchasable-leaf" && row.checkoutStatus !== "ready" && row.identityStatus === "matched").length,
   virtualInventoryAvailableTrue: rows.filter(row => row.recordType === "purchasable-leaf").length,
