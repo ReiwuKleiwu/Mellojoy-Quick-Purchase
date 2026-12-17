@@ -2136,3 +2136,14 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 旧関数専用の`CART_SUCCESS` matcherを削除。ValidateのDOM scan source boundary、detection-only test、Product JSON prefetch test、AUD-005 message mapを更新。
 - main code searchでmanifest以外の利用が見つからなかった`activeTab` permissionを削除。manifest dependency testで再導入を防止。
 - Extension / package / lock versionを0.1.17へ同期。PR #362のValidate / Chromium E2E / Package Extension / CodeQLで回帰検証する。実サイト通信・Cart・Checkout・注文・決済は実施しない。
+
+
+### 2026-12-17 — PR #362 main統合・最終検証
+
+- PR #362 `audit: harden CI security and retire legacy purchase path`をSquash Merge。main commit `937347c94d9acf3c1056c863f910d8edfc9dc66a`。Manifest/package/lock/README versionは0.1.17。
+- PR #362 head `c4b7be844d7a8a0adda66210b591b5b3bc348ff0`のValidate / Chromium E2E / Package Extension / CodeQLがsuccess。npm audit high thresholdもsuccess。
+- main反映後: Validate / Chromium E2E / Package Extension Run #4056 / `49985940411` success、Windows Chrome for Testing Run #74 / `49985940346` success、CodeQL Run #15 / `49985940353` success。Official Product JSON auditはskip。
+- 0.1.17 artifact ID `17084828403` / 193,257 bytes / SHA256 `d2b7c144f106de60b0eb1317d9570d5a11b8cab78773a1cdf6ba73e793d74437`。ZIP integrity test success、manifest version 0.1.17、permissionsはstorage / alarms / notifications / tabs / webNavigation。
+- Open PR #357はdirtyでversion 0.1.17を保持するため、mainから再構成し0.1.18へ更新する必要あり。#257はDraft/dirty、#259はDraft/cleanだが旧main基準。未検証のためmergeしない。
+- Public repo内review-upload 35 files / 52,570,311 bytesの露出課題は未解決。既存データ保全のため削除・追跡解除・履歴改変は未実施。ユーザーのvisibility/cleanup方針待ち。
+- 実サイト監視・Product JSON・Cart / Checkout・注文・決済は行っていない。1,000ms target、prefetch reuse、404 recovery、detection→Checkout latencyは未検証。
