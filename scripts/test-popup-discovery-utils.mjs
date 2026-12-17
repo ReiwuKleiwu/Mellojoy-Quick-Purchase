@@ -71,5 +71,10 @@ const unsafeUrlCandidate = api.buildNewCandidate({
   priority: 10, normalizeProductUrl: value => discovery.normalizeProductUrl(value)
 });
 assert.equal(unsafeUrlCandidate.productUrl, "", "不正URLを新規候補へ保存しない");
+const popupSource = fs.readFileSync("extension/popup.js", "utf8");
+assert.ok(popupSource.includes("const discoveredProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url);"),
+  "既存候補への紐付け時も発見商品URLを公式URLへ正規化する");
+assert.ok(popupSource.includes("const existingProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(candidate.productUrl);"),
+  "既存候補の保存済みURLも再検証してから保持する");
 
 process.stdout.write("Popup discovery candidate preparation tests passed.\n");
