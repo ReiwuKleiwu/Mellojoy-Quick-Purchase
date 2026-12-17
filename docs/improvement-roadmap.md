@@ -15,7 +15,7 @@
 | 優先 | 項目 | 状態 | 次の対応 |
 |---|---|---|---|
 | P0 | Public repository内のreview-uploadユーザーデータ / Checkout URL露出 | **Owner判断待ち** | 35 tracked files / 52,570,311 bytes。12/10 Full BackupにCheckout URL 2件。URL失効確認、Private化または履歴scrubの方針を決める。承認前に削除・履歴rewriteしない |
-| P1 | Background特権message sender authorization | **修正ブランチ実装済み・CI待ち** | 特権messageを正確なPopup URLに限定し、別extension / website / content script / tab senderを拒否 |
+| P1 | Background特権message sender authorization | **PR #370 opened・CI待ち** | 特権messageを正確なPopup URLに限定し、別extension / website / content script / tab senderを拒否 |
 | P1 | Product URL / image URL trust boundary | **修正ブランチ実装済み・CI待ち** | 全Popup表示sink、Discovery登録、Thumbnail collectorでHTTPS・公式host・pathを検証 |
 | P1 | GitHub Actions token / checkout credential / SHA pinning | **修正ブランチ実装済み・CI待ち** | least privilege、persist-credentials:false、commit SHA pinning、Dependabotで更新追跡 |
 | P1 | main branch protection / required checks | **Owner設定待ち** | mainはprotected=false。PR必須、Validate / Chromium / Windows / CodeQLをrequiredにする |
@@ -33,7 +33,7 @@
 - CodeQL Run ID `49987922156`: success。
 - `npm audit --audit-level=high`: Validate内success。
 - Official Product JSON audit: skipped。skipは成功扱いではない。
-- 修正ブランチは最終headでCI・Windows E2Eを再実行し、成功確認前にmergeしない。
+- PR #370の最終headでValidate / Chromium / Package / Windows / CodeQLを再実行し、成功確認前にmergeしない。
 
 ## 統合ルール
 
