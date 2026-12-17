@@ -48,7 +48,9 @@ assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
   reason: Object.assign(new Error("Product JSON and HTML fallback returned 404"), { productDataUnavailable: true })
 }).failureKind, "product-data-unavailable", "Product JSON / HTML transient fetch failure is classified for safe preflight re-evaluation");
 assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
-  reason: Object.assign(new Error("availability unknown"), { purchaseGate: { reasonCode: "variant-availability-unknown" } })
+  reason: Object.assign(new Error("availability unknown"), { purchaseGate: {
+    reasonCode: "variant-availability-unknown", inventoryDetectedAt: 1000, inventoryCheckedAt: 1001
+  } })
 }).failureKind, "availability-unknown", "unknown stock is classified without being treated as available");
 assert.equal(buildRejectedCandidateRecord({ code: "A001" }, {
   reason: Object.assign(new Error("Variant ID mismatch"), { variantDiagnostic: { reasonCode: "variant-id-mismatch" } })
