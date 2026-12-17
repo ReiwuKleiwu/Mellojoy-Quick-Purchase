@@ -2082,3 +2082,6 @@ GitHub main / PR状態を再取得し、12/13にmainへ反映された変更をh
 - 回帰テストにmatching / mismatching session metadataを追加し、Validateにhandoff unit testとoverlap integration guard testを追加。
 - 初回CIでテストfixtureのregex escape不備、次runでdetection-only source assertionの更新漏れを発見。いずれもテスト側を修正し、最新headで再検証中。Package Extensionはsuccess。Validate / Chromium E2Eは最新runでin progress。
 - P0-DはCI成功・差分レビュー・必要なWindows E2E確認まで完了扱いにしない。P0-E / P0-Fは未実装。
+
+
+- P0-D PR #359 validation update: latest PR runs #3905 / #3906 completed with Validate / Chromium E2E / Package Extension all success. Official Product JSON audit skipped by workflow condition. Windows Chrome for Testing not yet run; PR remains open and unmerged. This validates the mock/offline code path only, not real-site prefetch reuse.
