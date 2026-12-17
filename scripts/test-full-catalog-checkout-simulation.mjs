@@ -190,7 +190,6 @@ console.log(JSON.stringify({
   finalOrderSubmissions: 0,
   liveStoreRequests: 0,
   measured: {
-    snapshotAuditMs,
     candidateSelectionMs,
     fixtureBuildMs,
     identityMatchMs,
