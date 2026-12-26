@@ -1263,13 +1263,20 @@ function downloadLocalJson(filename, value) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-async function ensureDataToolsIdle() {
-  const { enabled, purchaseSession = { status: "idle" } } = await chrome.storage.local.get(["enabled", "purchaseSession"]);
-  if (enabled || purchaseSession.status !== "idle") {
-    alert("Data operations can only be run while monitoring is stopped and the purchase process is idle.");
-    return false;
-  }
-  return true;
+async function ensureDataToolsIdle({ restoring = false } = {}) {
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession", "cartAddAttemptLock",
+    "monitorStart", "replenishTime", "monitorEnd"]);
+  const japan = MellojoyBoardStateUtils.japanParts(Date.now());
+  const reason = MellojoyPurchaseSessionRecoveryUtils.dataToolsBlockReason({
+    restoring,
+    armedToday: state.enabled === true && state.dailyConfirmedDate === MellojoyMonitorWindowUtils.jstDateOf(Date.now()),
+    inWindow: MellojoyMonitorWindowUtils.isInWindow(MellojoyMonitorWindowUtils.normalizeWindow(state), japan.clock),
+    session: state.purchaseSession,
+    abandoned: await isPurchaseAbandoned(state.purchaseSession),
+    cartAddLock: state.cartAddAttemptLock
+  });
+  if (reason) alert(reason);
+  return !reason;
 }
 $("#exportFullBackup").addEventListener("click", async () => {
   if (!await ensureDataToolsIdle()) return;
@@ -1294,7 +1301,7 @@ $("#importFullBackup").addEventListener("change", async event => {
   if (!file) return;
   const status = $("#backupStatus");
   try {
-    if (!await ensureDataToolsIdle()) return;
+    if (!await ensureDataToolsIdle({ restoring: true })) return;
     if (file.size > 8 * 1024 * 1024) throw new Error("The file exceeds 8 MB.");
     const envelope = JSON.parse(await file.text());
     const incoming = MellojoyBackupUtils.validateBackupEnvelope(envelope);

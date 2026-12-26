@@ -75,6 +75,14 @@ try {
   await action.click();
   await until(async () => await read("enabled") === false, "disarmed from the Control room");
 
+  // A stopped purchase stays saved after the run and must not block the exports.
+  await worker.evaluate(() => chrome.storage.local.set({ purchaseSession: { status: "stopped", mode: "batch", startedAt: Date.now() } }));
+  await page.goto(base + "control.html#data");
+  for (const id of ["exportProductJsonSnapshots", "exportFullBackup", "exportCatalogJson"]) {
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), page.click("#" + id)]);
+    assert.match(download.suggestedFilename(), /\.json$/, id);
+  }
+
   // Popup: the ready check counts the choices; the phone-wide Control room does not scroll sideways.
   const popup = await context.newPage();
   await popup.setViewportSize({ width: 400, height: 600 });

@@ -140,7 +140,7 @@ in-stock alerts with Product JSON verification, a monitoring watchdog and an on-
 
 ## Backup and moving to a new PC
 
-1. On the old PC stop monitoring and make sure the purchase process shows *Idle*.
+1. On the old PC make sure no monitoring window or purchase is running.
 2. In the Control room under *Data* press *Back up all data* and save the JSON file.
 3. Move the JSON file to the new PC (it contains candidates, image URLs, logs and priority slots —
    handle it with care).

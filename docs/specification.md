@@ -103,6 +103,8 @@ The PC must be awake, unmuted and have its speakers on; the extension cannot cha
 - The ready check (products, shop tab, alarm) is a hint. It never blocks arming.
 - Questions use `ui-dialog.js` instead of the browser's own dialogs. Escape and *Cancel* always mean "no".
 - Changing, clearing, reordering or filling a priority slot from the catalog disarms today's run, as before.
+- Exports only read, so they wait just for a running monitoring window or purchase. Restoring a backup also needs a
+  disarmed run, no open checkout and no unconfirmed cart add. A finished or stopped purchase blocks neither.
 - Product pictures are only loaded from the official image addresses.
 
 ## Take over by hand

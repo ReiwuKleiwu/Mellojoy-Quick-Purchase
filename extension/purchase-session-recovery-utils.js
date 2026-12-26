@@ -99,7 +99,24 @@
         (cartAddSent || session.status === "checking-cart" ? " A cart add was already sent: check the shop's cart first." : "") };
   }
 
+  // Why the data tools must wait, or "" when they may run. An export only reads, so it waits just for the
+  // monitoring window and a purchase that is really running. A restore overwrites settings: it also needs a
+  // disarmed run, no open checkout and no unconfirmed cart add. A finished or stopped purchase stays saved
+  // until the next arming and blocks neither.
+  function dataToolsBlockReason({ restoring = false, armedToday = false, inWindow = false, session = null, abandoned = false,
+    cartAddLock = null, now = Date.now() } = {}) {
+    const earlier = isFromEarlierRun(session, cartAddLock, now);
+    if (isActiveStatus(session?.status) && !abandoned && !earlier) return "A purchase is running. Try again when it has finished.";
+    if (armedToday && inWindow) return "Monitoring is running. Try again after the window ends, or disarm today's run.";
+    if (!restoring) return "";
+    if (armedToday) return "Today's run is armed. Disarm it before you restore a backup.";
+    if (cartAddLock) return "A cart add is unconfirmed. Check the shop's cart and unlock in the popup before you restore a backup.";
+    if (session?.status === "checkout-ready" && !earlier) return "Checkout is open. Record the order result in the popup before you restore a backup.";
+    return "";
+  }
+
   globalThis.MellojoyPurchaseSessionRecoveryUtils = Object.freeze({
+    dataToolsBlockReason,
     decideCheckoutWait, checkoutTabId, isTakenOver, buildTakeOver,
     isActiveStatus, isFromEarlierRun, isAbandoned, isInterruptedPreflight, RETIRE_MIN_AGE_MS, INTERRUPTED_AFTER_MS
   });

@@ -323,7 +323,7 @@ assert.ok(background.includes("function mergePurchaseCandidateResults") && backg
 assert.ok(popupStateUtils.includes("session?.candidateResults") && popupScript.includes("inventoryCheckedAt") &&
   popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
-assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
+assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("ensureDataToolsIdle({ restoring: true })") && popupScript.includes("MellojoyPurchaseSessionRecoveryUtils.dataToolsBlockReason"), "監視中・購入処理中のデータ操作を拒否すること");
 assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元用データでは監視と購入セッションを待機状態にすること");
 assert.ok(popupScript.includes("const { purchaseSession: ignoredPurchaseSession, ...restoredState } = merged") &&
   popupScript.includes("chrome.storage.local.set(restoredState)") &&

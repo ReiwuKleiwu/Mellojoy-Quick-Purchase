@@ -297,4 +297,27 @@ for (const status of ["adding-to-cart", "checking-cart", "checkout-opening", "ch
   assert.equal(maskUrl("https://x.example/checkouts/cn/Z2NwLWFzaWEtbm9ydGhl4XN0?key=abc#f"), "https://x.example/checkouts/cn/[id]?key=[value]#");
   assert.equal(JSON.stringify(jsonShape({ email: "a@b.jp", items: [{ price: 1 }] })), '{"email":"string(6)","items":{"array":1,"item":{"price":"number"}}}');
 }
+// Data tools: a finished purchase stays saved until the next arming and must not block exports or a restore.
+{
+  const context = { Intl, Date, URL, globalThis: {} };
+  vm.runInNewContext(read("purchase-session-recovery-utils.js"), context);
+  const { dataToolsBlockReason } = context.globalThis.MellojoyPurchaseSessionRecoveryUtils;
+  const blocked = input => dataToolsBlockReason({ now: NOW, ...input }) !== "";
+  const session = (status, startedAt = NOW - 1000) => ({ status, startedAt });
+  assert.equal(blocked({}), false);
+  for (const status of ["stopped", "error", "completed", "failed"]) {
+    for (const restoring of [false, true]) assert.equal(blocked({ restoring, session: session(status) }), false, status);
+  }
+  assert.equal(blocked({ armedToday: true }), false, "armed but before the window: an export only reads");
+  assert.equal(blocked({ armedToday: true, inWindow: true }), true, "not while monitoring runs");
+  for (const status of ["adding-to-cart", "checking-cart", "checkout-opening", "queue-waiting"]) {
+    assert.equal(blocked({ session: session(status) }), true, status);
+    assert.equal(blocked({ session: session(status), abandoned: true }), false, status + " without its shop tab");
+    assert.equal(blocked({ session: session(status, YESTERDAY), restoring: true }), false, status + " from yesterday");
+  }
+  assert.equal(blocked({ session: session("checkout-ready") }), false);
+  assert.equal(blocked({ session: session("checkout-ready"), restoring: true }), true);
+  assert.equal(blocked({ armedToday: true, restoring: true }), true);
+  assert.equal(blocked({ cartAddLock: { attemptId: "x" }, restoring: true }), true, "a restore never touches an unconfirmed cart add");
+}
 console.log("Purchase session recovery tests passed: earlier days, interrupted purchases, lasting re-checks, hidden-tab beat.");
