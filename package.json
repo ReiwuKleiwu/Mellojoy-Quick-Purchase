@@ -33,6 +33,14 @@
     "test:dom-collector": "node scripts/test-product-card-boundaries.mjs",
     "test:dom-collector-adapter": "node scripts/test-dom-product-collector-adapter.mjs",
     "test:monitor-control": "node scripts/test-monitor-control-utils.mjs",
+    "test:monitor-window": "node scripts/test-monitor-window.mjs",
+    "test:wake-alarm": "node scripts/test-wake-alarm.mjs",
+    "test:take-over-e2e": "node scripts/test-take-over-e2e.mjs",
+    "test:checkout-recorder-e2e": "node scripts/test-checkout-recorder-e2e.mjs",
+    "test:checkout-sample": "node scripts/test-checkout-sample.mjs",
+    "test:checkout-sample-e2e": "node scripts/test-checkout-sample-e2e.mjs",
+    "test:session-recovery": "node scripts/test-purchase-session-recovery.mjs",
+    "test:variant-recheck": "node scripts/test-variant-matching-recheck.mjs",
     "test:polling-state": "node scripts/test-monitor-polling-state.mjs",
     "test:dom-mutation-scheduler": "node scripts/test-dom-mutation-scheduler.mjs",
     "test:dom-scan-executor": "node scripts/test-dom-scan-executor.mjs",
@@ -61,7 +69,9 @@
     "test:mj-card-collector": "node scripts/test-mj-card-collector.mjs",
     "test:monitor-start-e2e": "node scripts/test-monitor-start-e2e.mjs",
     "test:board": "node scripts/test-board-and-run-history.mjs",
-    "test:control-room-e2e": "node scripts/test-control-room-settings-e2e.mjs"
+    "test:control-room-e2e": "node scripts/test-control-room-settings-e2e.mjs",
+    "test:monitor-window-e2e": "node scripts/test-monitor-window-e2e.mjs",
+    "test:wake-alarm-e2e": "node scripts/test-wake-alarm-e2e.mjs"
   },
   "devDependencies": {
     "playwright": "1.66.0"

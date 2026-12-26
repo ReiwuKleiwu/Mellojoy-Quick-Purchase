@@ -1,16 +1,21 @@
 (() => {
   function createPollingState(options = {}) {
     const intervalMs = Number(options.intervalMs) > 0 ? Number(options.intervalMs) : 1000;
+    // The 1 s timer sometimes fires a few ms early. Refusing that beat would leave a 2 s gap, so a
+    // poll may start slightly early. The next slot still counts from the planned time, so the average
+    // never exceeds one request per interval. Waiting times after a failure are never shortened.
+    const toleranceMs = intervalMs / 10;
     let inFlight = false, nextAt = 0, failureCount = 0;
     return Object.freeze({
       tryStart(now = Date.now()) {
-        if (inFlight || Number(now) < nextAt) return false;
+        if (inFlight || Number(now) < nextAt - (failureCount ? 0 : toleranceMs)) return false;
         inFlight = true;
         return true;
       },
       onSuccess(startedAt = Date.now()) {
         failureCount = 0;
-        nextAt = Number(startedAt) + intervalMs;
+        const earlyMs = nextAt - Number(startedAt);
+        nextAt = (earlyMs > 0 && earlyMs <= toleranceMs ? nextAt : Number(startedAt)) + intervalMs;
         return nextAt;
       },
       onFailure(error, now = Date.now(), decideFailure) {

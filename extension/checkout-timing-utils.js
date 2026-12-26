@@ -41,7 +41,16 @@
       ? Math.round(milliseconds) + "ms"
       : (milliseconds / 1000).toFixed(1) + " s";
   }
+  // Known pages of the shop itself. Any other path the shop opens on the way to checkout may be its
+  // waiting queue (Shopify does not promise a fixed address for it).
+  const STORE_ROUTE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:$|(?:products|collections|cart|pages|blogs|search|account|policies|apps|orders|checkouts?|thank[_-]?you)(?:\/|$))/i;
+  function isPossibleQueueRoute(pathname) {
+    const path = String(pathname || "/");
+    return !STORE_ROUTE.test(path) && !/\/thank[_-]?you(?:\/|$)|\/orders\//i.test(path);
+  }
+
   globalThis.MellojoyCheckoutTimingUtils = Object.freeze({
+    isPossibleQueueRoute,
     toFiniteOrNull, toNonNegativeOrNull, elapsedMs, deriveCheckoutIntervals, formatDuration
   });
 })();

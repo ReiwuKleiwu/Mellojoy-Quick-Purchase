@@ -2,9 +2,9 @@
 // the one primary action from storage state. Pure, so it can be tested without Chrome.
 (() => {
   "use strict";
-  const RELEASE = "12:00:00";
-  const WINDOW_START = "11:55";
-  const WINDOW_END = "12:10:00";
+  // Default window; the user's window arrives as input.window ({ start, release, end }, "HH:MM" JST).
+  const DEFAULT_WINDOW = { start: "11:55", release: "12:00", end: "12:10" };
+  const JST_OFFSET_HOURS = 9;
   const PURCHASE_ACTIVE = new Set(["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"]);
 
   function japanParts(at) {
@@ -27,32 +27,34 @@
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
     return h ? h + " h " + String(m).padStart(2, "0") + " min" : m + " min " + String(s).padStart(2, "0") + " s";
   }
-  function localTimeOfRelease(at, timeZone) {
-    // 12:00 JST is 03:00 UTC.
-    const today = japanParts(at).date;
-    const release = new Date(today + "T03:00:00Z");
+  // "HH:MM" JST on the JST day of `at`, in the given (or the browser's) time zone. JST has no DST.
+  function localTimeOf(time, at, timeZone) {
+    const [year, month, day] = japanParts(at).date.split("-").map(Number);
+    const [hour, minute] = String(time).split(":").map(Number);
     return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })
-      .format(release);
+      .format(new Date(Date.UTC(year, month - 1, day, hour - JST_OFFSET_HOURS, minute)));
   }
 
   /**
    * input: { now, enabled, dailyConfirmedDate, lastAutoStartDate, detectionOnlyMode,
-   *          purchaseStatus, watchdog: { heartbeatAt, alerted, gaveUp }, runSummaryText, timeZone }
+   *          purchaseStatus, watchdog: { heartbeatAt, alerted, gaveUp }, runSummaryText, timeZone,
+   *          window: { start, release, end } }
    */
   function describeBoard(input = {}) {
     const now = Number(input.now) || Date.now();
     const jst = japanParts(now);
     const armed = input.enabled === true && input.dailyConfirmedDate === jst.date;
-    const inWindow = jst.clock >= WINDOW_START && jst.clock < WINDOW_END;
+    const win = { ...DEFAULT_WINDOW, ...(input.window || {}) };
+    const inWindow = jst.clock >= win.start && jst.clock < win.end;
     const started = input.lastAutoStartDate === jst.date;
     const purchaseStatus = String(input.purchaseStatus || "idle");
     const watchdog = input.watchdog || {};
     const lastCheckAgo = watchdog.heartbeatAt ? Math.max(0, Math.round((now - watchdog.heartbeatAt) / 1000)) : null;
-    const localRelease = localTimeOfRelease(now, input.timeZone);
+    const localRelease = localTimeOf(win.release, now, input.timeZone);
     const board = {
       dateLabel: (jst.weekday + " " + jst.day + "." + jst.month + ".").toUpperCase(),
-      word: "NOT ARMED", tone: "idle", time: "12:00", timeLabel: "JST · " + localRelease + " your time",
-      detail: "Arm today's run to watch the shop from 11:55 to 12:10 JST.",
+      word: "NOT ARMED", tone: "idle", time: win.release, timeLabel: "JST · " + localRelease + " your time",
+      detail: "Arm today's run to watch the shop from " + win.start + " to " + win.end + " JST.",
       action: "arm", actionLabel: "Arm today", alert: null, testMode: input.detectionOnlyMode === true
     };
 
@@ -66,10 +68,22 @@
         detail: "The last cart add is unconfirmed. Check the shop's cart, then unlock below. No new cart adds until then.",
         action: "none", actionLabel: "" };
     }
+    if (input.sessionAbandoned === true) {
+      return { ...board, word: "NEEDS YOU", tone: "stop", time: jst.clock.slice(0, 5), timeLabel: "JST",
+        detail: "A purchase was interrupted. Check the shop's cart and your orders, then unlock below. No new purchase until then.",
+        action: "none", actionLabel: "" };
+    }
+    if (armed && jst.clock < win.end && (purchaseStatus === "completed" || purchaseStatus === "failed")) {
+      return { ...board, word: "NEEDS YOU", tone: "warn", time: jst.clock.slice(0, 5), timeLabel: "JST",
+        detail: "Today's purchase already has a result, so nothing more is bought. Unlock below to buy again today.",
+        action: "disarm", actionLabel: "Disarm" };
+    }
     // A stop before any cart add lets the bot re-evaluate the other priority products by itself.
     if (purchaseStatus === "stopped" && input.retryableStop === true) {
       return { ...board, word: "WATCHING", tone: "warn", time: jst.clock, timeLabel: "JST · live",
-        detail: "Nothing was added to the cart. Still watching for your other priority products.",
+        detail: input.soldOutRecheck === true
+          ? "Your selected variant is still sold out. Nothing was added to the cart; re-checking every few seconds."
+          : "Nothing was added to the cart. Still watching your priority products.",
         action: armed && inWindow ? "disarm" : "none", actionLabel: armed && inWindow ? "Disarm" : "" };
     }
     if (purchaseStatus === "stopped" || purchaseStatus === "error") {
@@ -89,20 +103,20 @@
           : "Monitoring stalled – restarting the shop tab automatically.") : null,
         action: "disarm", actionLabel: "Disarm" };
     }
-    if (armed && jst.clock < WINDOW_START) {
-      const wait = secondsOf(RELEASE) - secondsOf(jst.clock);
+    if (armed && jst.clock < win.start) {
+      const wait = Math.max(0, secondsOf(win.release) - secondsOf(jst.clock));
       const h = Math.floor(wait / 3600), m = Math.floor((wait % 3600) / 60), s = wait % 60;
       return { ...board, word: "ARMED", tone: "ok",
         time: (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"),
-        timeLabel: "until 12:00 JST · " + localRelease + " your time",
-        detail: "Monitoring starts 11:55 JST. Keep a shop tab open.",
+        timeLabel: "until " + win.release + " JST · " + localRelease + " your time",
+        detail: "Monitoring starts " + win.start + " JST (" + localTimeOf(win.start, now, input.timeZone) + " your time). Keep a shop tab open.",
         action: "disarm", actionLabel: "Disarm" };
     }
-    if (started && jst.clock >= WINDOW_END) {
-      return { ...board, word: "DEPARTED", tone: "idle", time: "12:00", timeLabel: "JST · today's run ended",
+    if (started && jst.clock >= win.end) {
+      return { ...board, word: "DEPARTED", tone: "idle", time: win.release, timeLabel: "JST · today's run ended",
         detail: (input.runSummaryText || "Run finished") + ". Arming for tomorrow opens at 00:00 JST.", action: "none", actionLabel: "" };
     }
-    if (jst.clock >= WINDOW_END) {
+    if (jst.clock >= win.end) {
       // A run can only be armed for the current JST day, so arming reopens at 00:00 JST (15:00 UTC).
       const reopen = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: input.timeZone })
         .format(new Date(japanParts(now).date + "T15:00:00Z"));
@@ -116,5 +130,5 @@
     return board;
   }
 
-  globalThis.MellojoyBoardStateUtils = Object.freeze({ describeBoard, japanParts, formatCountdown });
+  globalThis.MellojoyBoardStateUtils = Object.freeze({ describeBoard, japanParts, formatCountdown, localTimeOf });
 })();

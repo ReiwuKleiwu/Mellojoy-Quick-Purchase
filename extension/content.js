@@ -1,5 +1,6 @@
 (() => {
   if (window.__mellojoyQuickPurchaseLoaded) return;
+  if (chrome.extension?.inIncognitoContext === true) return; // Private windows are only used for the sample checkout recording.
   window.__mellojoyQuickPurchaseLoaded = true;
   const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
   const SOLD_OUT = /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i;
@@ -9,7 +10,7 @@
   let activeBatchPurchase = null;
   const cartAddAttemptGuard = globalThis.MellojoyCartAddAttemptGuardUtils.createCartAddAttemptGuard();
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
-    initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
+    initialState: { enabled: false, monitorStart: "11:55", monitorEnd: "12:10", replenishTime: "12:00", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
   const monitorLoopDiagnostics = globalThis.MellojoyMonitorLoopDiagnosticsUtils.createMonitorLoopDiagnostics({
     sendMetric: metrics => chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {})
@@ -197,7 +198,10 @@
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
   function queueProductJsonSnapshot(item, generation, firstSeenAt = null, priorityRank = null) {
-    if (monitorControl.getState().detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+    // Product data is captured only between the restock time and the end of the window.
+    const windowState = monitorControl.getState();
+    if (windowState.detectionOnlyMode || japanClock() < String(windowState.replenishTime || "12:00") ||
+        japanClock() >= String(windowState.monitorEnd || "12:10") ||
         !monitorControl.isOwner() || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
     const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
     if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
@@ -935,6 +939,7 @@
         } catch {
           throw new Error("Could not read the cart add response");
         }
+        globalThis.MellojoyCheckoutRecorder?.cartResponse(response.status, result);
         if (!result || typeof result !== "object" || Array.isArray(result)) {
           throw new Error("Unexpected cart add response format");
         }
@@ -1020,10 +1025,17 @@
       // preflight category before any Cart Add attempt. Capture abort state before cleanup.
       const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
       const retryableFailureKinds = new Set([
-        "product-data-unavailable", "availability-unknown", "sold-out"
+        "product-data-unavailable", "availability-unknown", "sold-out", "cart-check-unavailable"
       ]);
+      // A failed cart pre-check aborts the parallel product requests itself; that is no cancellation.
+      const cartCheckUnavailable = error?.cartCheckUnavailable === true && purchaseRequest?.isCurrent() === true;
+      if (cartCheckUnavailable) {
+        rejectedCandidates = candidates.map(candidate => ({
+          code: String(candidate?.code || ""), reason: String(error.message), diagnostic: null, failureKind: "cart-check-unavailable"
+        }));
+      }
       const preflightRetryEligible = !addAttempted && !manualCancelRequested &&
-        !preflightWasAlreadyAborted && error?.name !== "AbortError" &&
+        (cartCheckUnavailable || !preflightWasAlreadyAborted) && error?.name !== "AbortError" &&
         Array.isArray(candidates) && candidates.length > 0 &&
         rejectedCandidates.length === candidates.length &&
         rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
@@ -1093,6 +1105,10 @@
     if (message?.type === "CANCEL_PURCHASE") {
       sendResponse?.({ ok: cancelActiveBatchPurchase(message) });
       return true;
+    }
+    if (message?.type === "MONITOR_TICK") {
+      if (document.hidden) monitorControl.tickNow();
+      return;
     }
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       const nextOwner = message.isOwner === true;
@@ -1200,11 +1216,13 @@
           if (!response.ok) { results.push({ url, ok: false, reason: "HTTP " + response.status }); continue; }
           const product = await response.json();
           const variants = Array.isArray(product?.variants) ? product.variants : [];
-          const availableVariants = variants.filter(variant => variant?.available === true)
+          const inStockVariants = variants.filter(variant => variant?.available === true);
+          const availableVariants = inStockVariants
             .map(variant => String(variant.title || variant.public_title || variant.id || "").slice(0, 60));
           results.push({
             url, ok: true, available: product?.available === true || availableVariants.length > 0,
-            availableVariants: availableVariants.slice(0, 8), variantCount: variants.length
+            availableVariants: availableVariants.slice(0, 8), variantCount: variants.length,
+            availableVariantIds: inStockVariants.map(variant => Number(variant?.id)).filter(id => id > 0).slice(0, 50)
           });
         } catch (error) {
           results.push({ url, ok: false, reason: error?.name === "AbortError" ? "timeout" : "request failed" });
@@ -1235,7 +1253,7 @@
     if (areaName !== "local") return;
     let monitorConfigurationChanged = false;
     let purchaseSessionChanged = false;
-    for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]) {
+    for (const key of ["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "prioritySlots"]) {
       if (changes[key]) {
         monitorControl.updateState({ [key]: changes[key].newValue });
         if (key === "purchaseSession") {
@@ -1670,7 +1688,7 @@
         collectionPollState.finish();
       }
     }
-    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]).then(state => {
+    chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "prioritySlots"]).then(state => {
       monitorControl.replaceState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         monitorLoopDiagnostics.setOwner(result?.isOwner === true, monitorDiagnosticContext());

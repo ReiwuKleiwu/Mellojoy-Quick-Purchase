@@ -1,8 +1,12 @@
 (() => {
   if (window.__mellojoyCheckoutProgressLoaded) return;
+  if (chrome.extension?.inIncognitoContext === true) return; // Private windows are only used for the sample checkout recording.
   window.__mellojoyCheckoutProgressLoaded = true;
+  // The shop's waiting queue can have an address outside /checkout. There only the queue is reported,
+  // never an arrival at checkout.
+  const isWaitingRoute = () => globalThis.MellojoyCheckoutTimingUtils?.isPossibleQueueRoute?.(location.pathname) === true;
   if (location.origin !== "https://www.mellojoyjapan.com" ||
-      (!/^\/checkouts?(?:\/|$)/.test(location.pathname) &&
+      (!isWaitingRoute() && !/^\/checkouts?(?:\/|$)/.test(location.pathname) &&
        !/\/thank[_-]?you(?:\/|$)/.test(location.pathname) &&
        !/\/orders\/[^/]+/.test(location.pathname))) return;
 
@@ -224,7 +228,9 @@
       });
     }
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
-    const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
+    const waitingRoute = isWaitingRoute();
+    const indicator = readiness.ready && !waitingRoute ? "" : (detectCheckoutQueueIndicator(pageText, document.title) ||
+      (waitingRoute && /throttle|queue|waiting/i.test(location.pathname) ? "queue-route" : ""));
     const queueDiagnostics = extractCheckoutQueueDiagnostics(pageText);
     const structure = readiness.structureDiagnostics || {};
     const checkoutStructureSignature = [
@@ -248,7 +254,7 @@
       checkoutObserverInspectElapsedMs: Math.max(0, performance.now() - inspectStartedAt)
     });
     const errorCode = detectCheckoutError(pageText);
-    if (errorCode) {
+    if (errorCode && (!waitingRoute || indicator)) {
       sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, withObserverMetrics());
       return;
     }

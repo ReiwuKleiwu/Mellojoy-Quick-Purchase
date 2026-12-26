@@ -539,11 +539,21 @@ try {
     registeredProductUrl: a035Url,
     status: "未確認"
   };
+  // This test writes sessions past the background's queue. Wait until the previous scenario's last
+  // trace writes are done, otherwise one of them can overwrite the new session.
+  const waitForStorageIdle = () => popup.evaluate(() => new Promise(resolve => {
+    let timer = null;
+    const done = () => { chrome.storage.onChanged.removeListener(restart); resolve(); };
+    const restart = () => { clearTimeout(timer); timer = setTimeout(done, 500); };
+    chrome.storage.onChanged.addListener(restart);
+    restart();
+  }));
   const runA035Scenario = async scenario => {
     a035HtmlScenario = scenario;
     cartSnapshot = [];
     cartScenario = "valid";
     await page.goto("https://www.mellojoyjapan.com/", { waitUntil: "domcontentloaded" });
+    await waitForStorageIdle();
     const scenarioStartedAt = Date.now();
     const scenarioDetectionObservedAt = Date.now();
     const scenarioSessionId = "e2e-a035-" + scenario + "-" + scenarioStartedAt;
@@ -782,6 +792,7 @@ try {
     sku: "Z999-1", product_title: "Mellojoy - E2E Cart Product 【Z999-1】",
     title: "Blue", variant_title: "Blue", variant_id: 700001, quantity: 1
   }];
+  await waitForStorageIdle();
   await popup.evaluate(({ tabId, candidate }) => new Promise(resolve => chrome.storage.local.set({
     purchaseSession: {
       status: "checking-cart", mode: "batch", code: candidate.code,

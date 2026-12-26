@@ -8,7 +8,8 @@
     "alarms",
     "notifications",
     "tabs",
-    "webNavigation"
+    "webNavigation",
+    "offscreen"
   ],
   "host_permissions": [
     "https://www.mellojoyjapan.com/*",
@@ -44,6 +45,27 @@
         "checkout-progress.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
+        "checkout-recorder-utils.js",
+        "checkout-recorder.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
+        "shopify-url-utils.js",
+        "checkout-sample-utils.js",
+        "checkout-sample.js"
+      ],
+      "run_at": "document_idle"
     },
     {
       "matches": [

@@ -29,6 +29,13 @@
       <span id="statusDot" class="dot" hidden></span>
     </header>
 
+    <section class="wake-alarm-banner" role="alert" hidden>
+      <div>
+        <strong class="wake-alarm-title">Wake up</strong>
+        <p class="wake-alarm-detail"></p>
+      </div>
+      <button type="button" class="primary wake-alarm-stop">I'm awake</button>
+    </section>
     <p id="boardAlert" class="board-alert" role="alert" hidden></p>
     <p id="pageConnection" class="page-connection" aria-live="polite"><span class="dot"></span><span id="pageConnectionText">Checking the current tab…</span></p>
 
@@ -94,6 +101,11 @@
   <script src="popup-discovery-storage-utils.js"></script>
   <script src="run-history-utils.js"></script>
   <script src="board-state-utils.js"></script>
+  <script src="monitor-window-utils.js"></script>
+  <script src="wake-alarm-utils.js"></script>
+  <script src="purchase-session-recovery-utils.js"></script>
+  <script src="checkout-recorder-store.js"></script>
+  <script src="checkout-recorder-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

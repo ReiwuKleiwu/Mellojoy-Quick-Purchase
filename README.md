@@ -14,8 +14,15 @@ through the cart to checkout.
 ## How it works
 
 - **Daily arming.** Monitoring runs only on days where the user pressed *Confirm today's bot run*
-  in the popup. It runs from 11:55 to 12:10 JST (the shop restocks daily at 12:00 JST). Confirming
-  inside the window starts monitoring immediately.
+  in the popup. It runs from 11:55 to 12:10 JST by default (the shop restocks daily at 12:00 JST);
+  the window (start, restock and end time, JST) can be changed in the Control room under *Schedule*.
+  Confirming inside the window starts monitoring immediately.
+- **Wake-up alarm.** When a priority product is in stock, checkout opens, a purchase stops or monitoring fails,
+  a loud alarm loops on the PC until you press *I'm awake* (Control room → Notifications; on by default).
+  A purchase rings immediately: when the shop's product data confirms the stock, before the cart add is sent.
+- **Take over.** The badge at the bottom left of the shop page has a *Take over* button during the window, during a
+  purchase and while the alarm rings. It stops the alarm and the bot; a checkout or queue already open keeps going.
+  The bot buys nothing more until you unlock it in the extension.
 - **Detection.** The shop's top page is monitored with a DOM `MutationObserver` and an HTML poll
   about once per second (top page and `/collections/all`). Product cards are read from the shop's
   current theme (`a.mj-card`); a card counts as sold out when it carries the `売り切れ` tag.
@@ -41,6 +48,16 @@ through the cart to checkout.
 - **Product information vs. purchase.** Collecting product information is independent of
   purchasing; purchasing always has priority. No images or long descriptions are collected during a
   purchase.
+
+- **Not final:** sold-out variants and short shop errors are re-checked until the window ends. A session from an
+  earlier day is cleared when you arm the next run; an unconfirmed cart add always stays locked until you unlock it.
+
+- **On the way to checkout:** the bot waits up to 3 minutes for a slow checkout and up to 45 minutes on a waiting page, wakes you
+  after 30 seconds, and never reloads the checkout tab. Leave that tab open.
+- **Checkout recordings (Control room → Data):** from the cart add on, the pages and steps up to the payment are recorded on this
+  PC for later development. Look through an export before sharing it, and never commit one.
+- **Sample checkout (on by default, needs "Allow in Incognito"):** once, during an armed run, the bot puts one available
+  non-priority product into the separate cart of a private window and records the way to checkout. It fills in and orders nothing.
 
 ## Notifications and status
 

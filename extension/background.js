@@ -2,6 +2,7 @@ importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-u
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js", "thumbnail-utils.js");
+importScripts("monitor-window-utils.js", "wake-alarm-utils.js", "purchase-session-recovery-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
 const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
@@ -36,7 +37,7 @@ function recordCheckoutNavigationEvent(tabId, event) {
     const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
     const observedAt = checkoutTimingUtils.toFiniteOrNull(event.observedAt) ?? Date.now();
     const requestedAt = checkoutTimingUtils.toFiniteOrNull(purchaseSession.checkoutNavigationRequestedAt);
-    if (requestedAt === null || observedAt < requestedAt || observedAt - requestedAt > 120000) return;
+    if (requestedAt === null || observedAt < requestedAt || observedAt - requestedAt > 60 * 60 * 1000) return;
     const result = await purchaseSessionStore.update(current => {
       const trace = event.type === "navigation-start" ? [] :
         (Array.isArray(current.checkoutNavigationTrace) ? current.checkoutNavigationTrace : []);
@@ -129,7 +130,7 @@ registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details =
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
 const DEFAULTS = {
-  enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00",
+  enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00", monitorEnd: "12:10",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "Stopped"
 };
 async function markCartAddAttemptUncertainForSession(session, reason) {
@@ -321,30 +322,60 @@ async function buildPageComparisonDeltaMetric(metrics) {
 function japanClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date());
 }
-function nextJapanStartEpoch() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  const todayTarget = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 2, 55);
-  return todayTarget > Date.now() ? todayTarget : todayTarget + 24 * 60 * 60 * 1000;
+// The daily window (start / restock / end, JST) is set by the user in the Control room.
+// It is cached in memory and kept in step with storage; async callers await the first load.
+const monitorWindowUtils = globalThis.MellojoyMonitorWindowUtils;
+const MONITOR_WINDOW_KEYS = Object.values(monitorWindowUtils.STORAGE_KEYS);
+let monitorWindowRaw = {};
+let monitorWindowCache = monitorWindowUtils.normalizeWindow({});
+const monitorWindowLoaded = chrome.storage.local.get(MONITOR_WINDOW_KEYS).then(stored => {
+  monitorWindowRaw = { ...stored, ...monitorWindowRaw };
+  monitorWindowCache = monitorWindowUtils.normalizeWindow(monitorWindowRaw);
+}).catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !MONITOR_WINDOW_KEYS.some(key => changes[key])) return;
+  for (const key of MONITOR_WINDOW_KEYS) if (changes[key]) monitorWindowRaw[key] = changes[key].newValue;
+  monitorWindowCache = monitorWindowUtils.normalizeWindow(monitorWindowRaw);
+});
+async function loadMonitorWindow() {
+  await monitorWindowLoaded;
+  return monitorWindowCache;
+}
+function nextJapanStartEpoch(win = monitorWindowCache) {
+  return monitorWindowUtils.nextJstEpoch(win.start);
+}
+// A purchase session from an earlier day must not block today's run. An unconfirmed cart add stays locked.
+async function retireEarlierPurchaseSession() {
+  const recovery = globalThis.MellojoyPurchaseSessionRecoveryUtils;
+  const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+  const { [lockKey]: cartAddAttemptLock } = await chrome.storage.local.get(lockKey);
+  const result = await purchaseSessionStore.update(current =>
+    recovery.isFromEarlierRun(current, cartAddAttemptLock, Date.now()) ? { status: "idle" } : null);
+  if (result.ok) {
+    addCommunicationLog({
+      direction: "Session",
+      message: "Purchase session from an earlier day cleared (was: " + String(result.previousSession.status) + ")"
+    }).catch(() => {});
+  }
+  return result.ok;
 }
 async function scheduleDailyStart(immediateIfInWindow = false) {
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
+  const win = await loadMonitorWindow();
   const today = japanDate();
   const clock = japanClock();
-  if (!enabled || dailyConfirmedDate !== today || clock >= "12:10:00") {
+  if (!enabled || dailyConfirmedDate !== today || monitorWindowUtils.isAfterWindow(win, clock)) {
     await chrome.alarms.clear("mellojoy-daily-start");
     if (enabled && dailyConfirmedDate !== today) {
       await chrome.storage.local.set({ enabled: false, status: "Today's run not armed" });
     }
     return;
   }
-  if (immediateIfInWindow && clock >= "11:55" && clock < "12:10:00") {
+  if (immediateIfInWindow && monitorWindowUtils.isInWindow(win, clock)) {
     await startMonitoringForToday();
     return;
   }
-  if (clock < "11:55") chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch() });
+  if (monitorWindowUtils.isBeforeWindow(win, clock)) chrome.alarms.create("mellojoy-daily-start", { when: nextJapanStartEpoch(win) });
   else await chrome.alarms.clear("mellojoy-daily-start");
 }
 function createSerialExecutor() {
@@ -371,6 +402,14 @@ async function applyMonitorOwner(tabId, { reload = false } = {}) {
     ]).catch(() => {})
   ));
   if (reload && ownerId !== null) await chrome.tabs.reload(ownerId);
+  if (ownerId !== null) await moveRecheckToTab(ownerId);
+}
+// A stop that is still being re-checked follows the monitoring to its new tab.
+async function moveRecheckToTab(tabId) {
+  const moved = await purchaseSessionStore.update(current =>
+    current.status === "stopped" && current.mode === "batch" && current.preflightRetryEligible === true &&
+      current.cartAddAttempted !== true && current.tabId !== tabId ? { ...current, tabId } : null);
+  if (moved.ok) scheduleSoldOutRecheck();
 }
 async function setMonitorOwner(tabId, options = {}) {
   return runMonitorOwnerTransition(() => applyMonitorOwner(tabId, options));
@@ -388,13 +427,31 @@ async function transferMonitorOwner(excludedTabId = null, expectedOwnerTabId = e
       excludedTabId: expectedOwnerTabId
     })) return false;
     const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
-    const next = selectMonitorOwnerTab(tabs, excludedTabId);
+    const checkoutTabId = globalThis.MellojoyPurchaseSessionRecoveryUtils.checkoutTabId(purchaseSession);
+    const next = selectMonitorOwnerTab(tabs.filter(tab => tab.id !== checkoutTabId && tab.incognito !== true), excludedTabId);
     await applyMonitorOwner(next?.id ?? null, { reload: Boolean(next?.id) });
     return true;
   });
 }
+// Closing the shop tab ends a purchase that was still in progress there. Without this the session
+// would stay "in progress" forever and block every later purchase.
+async function stopPurchaseOfClosedTab(tabId) {
+  const recovery = globalThis.MellojoyPurchaseSessionRecoveryUtils;
+  const reason = "The shop tab was closed while a purchase was in progress. Check the shop's cart and your orders, then unlock.";
+  const result = await purchaseSessionStore.update(async current => {
+    if (current.tabId !== tabId || !recovery.isActiveStatus(current.status)) return null;
+    await markCartAddAttemptUncertainForSession(current, reason);
+    return { ...current, status: "stopped", reason, preflightRetryEligible: false, updatedAt: Date.now() };
+  }, { extraState: { status: "Purchase needs review" } });
+  if (!result.ok) return false;
+  await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
+  notify("Purchase interrupted", reason).catch(() => {});
+  notifyDiscordEvent("purchase-failed", "Shop tab closed during a purchase", reason,
+    "tab-closed|" + String(result.previousSession.startedAt || tabId)).catch(() => {});
+  return true;
+}
 chrome.tabs.onRemoved.addListener(tabId => {
-  transferMonitorOwner(tabId, tabId).catch(() => {});
+  stopPurchaseOfClosedTab(tabId).catch(() => {}).then(() => transferMonitorOwner(tabId, tabId)).catch(() => {});
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (!changeInfo.url) return;
@@ -431,44 +488,60 @@ async function recordMonitorHeartbeat(tabId) {
       "monitor-recovered|" + Date.now()).catch(() => {});
   }
 }
+// The monitoring tab never opens in a private window (e.g. the one of the sample checkout recording):
+// the cart and the sign-in are different there.
+async function createMonitorTab(active) {
+  const url = "https://www.mellojoyjapan.com/";
+  const created = await chrome.tabs.create({ url, active });
+  if (created.incognito !== true) return created;
+  await chrome.tabs.remove(created.id).catch(() => {});
+  const normal = (await chrome.windows.getAll({ windowTypes: ["normal"] })).find(item => item.incognito !== true);
+  if (normal) return chrome.tabs.create({ url, active, windowId: normal.id });
+  return (await chrome.windows.create({ url, incognito: false })).tabs[0];
+}
 async function recoverMonitorTab() {
-  const { monitorOwnerTabId } = await chrome.storage.local.get("monitorOwnerTabId");
+  const { monitorOwnerTabId, purchaseSession } = await chrome.storage.local.get(["monitorOwnerTabId", "purchaseSession"]);
+  // Never reload the tab that was sent to checkout; monitoring continues in another tab.
+  const checkoutTabId = globalThis.MellojoyPurchaseSessionRecoveryUtils.checkoutTabId(purchaseSession);
   let owner = null;
   if (Number.isInteger(monitorOwnerTabId)) {
     try { owner = await chrome.tabs.get(monitorOwnerTabId); } catch { owner = null; }
   }
   let ownerUrl = null;
   try { ownerUrl = new URL(owner?.url || owner?.pendingUrl || ""); } catch { ownerUrl = null; }
-  if (owner && ownerUrl?.origin === "https://www.mellojoyjapan.com" && ownerUrl.pathname === "/") {
+  if (owner && owner.id !== checkoutTabId && ownerUrl?.origin === "https://www.mellojoyjapan.com" && ownerUrl.pathname === "/") {
     await setMonitorOwner(owner.id, { reload: true });
     return "reloaded";
   }
   const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
-  const existing = tabs.find(tab => Number.isInteger(tab.id));
+  const existing = tabs.find(tab => Number.isInteger(tab.id) && tab.id !== checkoutTabId && tab.incognito !== true);
   if (existing) {
     await setMonitorOwner(existing.id, { reload: true });
     return "reloaded-other";
   }
-  const created = await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
+  const created = await createMonitorTab(checkoutTabId === null);
   await setMonitorOwner(created.id);
   return "opened";
 }
 async function runMonitorWatchdog() {
   if (monitorWatchdogRunning) return;
-  // Cheap clock check first: outside 11:55–12:10 JST there is nothing to watch.
-  const clockNow = japanClock();
-  if (clockNow < "11:55" || clockNow >= "12:10:00") return;
+  // Cheap clock check first: outside the monitoring window there is nothing to watch.
+  const win = await loadMonitorWindow();
+  if (!monitorWindowUtils.isInWindow(win, japanClock())) return;
   monitorWatchdogRunning = true;
   try {
     const state = await chrome.storage.local.get([
-      "enabled", "dailyConfirmedDate", "lastAutoStartDate", "monitorStart", "purchaseSession"
+      "enabled", "dailyConfirmedDate", "lastAutoStartDate", "purchaseSession"
     ]);
+    // The validated window, never a raw stored value.
+    state.monitorStart = win.start;
+    state.monitorEnd = win.end;
     const { monitorWatchdog = {} } = await chrome.storage.session.get("monitorWatchdog");
     const decision = MellojoyMonitorWatchdogUtils.decideWatchdogAction({
       now: Date.now(), clock: japanClock(), today: japanDate(), state, ...monitorWatchdog
     });
     if (decision.action === "reset") {
-      if (japanClock() >= "12:10:00") await chrome.alarms.clear(MONITOR_WATCHDOG_ALARM);
+      if (monitorWindowUtils.isAfterWindow(win, japanClock())) await chrome.alarms.clear(MONITOR_WATCHDOG_ALARM);
       return;
     }
     if (decision.action === "none") return;
@@ -490,8 +563,10 @@ async function runMonitorWatchdog() {
     } });
     const attemptText = "attempt " + decision.attempt + "/" + MellojoyMonitorWatchdogUtils.MAX_RECOVERY_ATTEMPTS;
     // Warn first: the restart itself may take a while if the tab is frozen.
-    notifyDiscordEvent("monitor-alert", "Monitoring stalled – " + silentText,
-      "Restarting the shop tab automatically (" + attemptText + ").", "monitor-stalled|" + Date.now()).catch(() => {});
+    const checkoutTabId = globalThis.MellojoyPurchaseSessionRecoveryUtils.checkoutTabId(state.purchaseSession);
+    notifyDiscordEvent("monitor-alert", "Monitoring stalled – " + silentText, checkoutTabId === null
+      ? "Restarting the shop tab automatically (" + attemptText + ")."
+      : "Continuing in another shop tab (" + attemptText + "). Your shop tab is not touched.", "monitor-stalled|" + Date.now()).catch(() => {});
     let outcome;
     try { outcome = await recoverMonitorTab(); } catch (error) { outcome = "failed: " + String(error?.message || error); }
     addCommunicationLog({ direction: "Monitor", message: "Monitoring stalled (" + silentText + "), " + attemptText + ": " + outcome }).catch(() => {});
@@ -505,24 +580,63 @@ async function runMonitorWatchdog() {
 }
 // 1 s checks while the worker is awake (poll reports keep it awake); the 30 s alarm wakes it
 // again if Chrome suspended the worker because the reports stopped.
-if (typeof setInterval === "function") setInterval(() => { runMonitorWatchdog().catch(() => {}); }, 1000);
+if (typeof setInterval === "function") setInterval(() => {
+  runMonitorWatchdog().catch(() => {});
+  runMonitorTick().catch(() => {});
+}, 1000);
+// Chrome slows timers in a hidden or covered tab down to one per minute. Messages are not slowed
+// down, so the worker gives the monitoring tab its 1 s beat; the tab uses it only while hidden.
+async function runMonitorTick() {
+  const win = await loadMonitorWindow();
+  if (!monitorWindowUtils.isInWindow(win, japanClock())) return;
+  const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+  const { enabled, dailyConfirmedDate, monitorOwnerTabId, purchaseSession, [lockKey]: cartAddAttemptLock } =
+    await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "monitorOwnerTabId", "purchaseSession", lockKey]);
+  if (!enabled || dailyConfirmedDate !== japanDate()) return;
+  const recovery = globalThis.MellojoyPurchaseSessionRecoveryUtils;
+  if (recovery.isInterruptedPreflight(purchaseSession, cartAddAttemptLock, Date.now())) await resumeInterruptedPreflight();
+  if (Number.isInteger(monitorOwnerTabId)) await chrome.tabs.sendMessage(monitorOwnerTabId, { type: "MONITOR_TICK" });
+}
+// Nothing was sent to the cart: leave "adding-to-cart" (which also refuses a late cart add of the old
+// attempt) and check the same products again.
+async function resumeInterruptedPreflight() {
+  const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+  const result = await purchaseSessionStore.update(async current => {
+    const { [lockKey]: lock } = await chrome.storage.local.get(lockKey);
+    if (!globalThis.MellojoyPurchaseSessionRecoveryUtils.isInterruptedPreflight(current, lock, Date.now())) return null;
+    const at = Date.now();
+    return {
+      ...current, status: "stopped", reason: "The product check was interrupted. Nothing was added to the cart.",
+      preflightRetryEligible: true, soldOutRecheck: false, dataRecheck: true, preflightRetryAt: at, updatedAt: at,
+      transientRecheckCount: Number(current.transientRecheckCount || 0) + 1,
+      preflightFailureKinds: (current.batchCandidates || []).map(item => ({ code: item.code, failureKind: "product-data-unavailable" }))
+    };
+  });
+  if (!result.ok) return;
+  addCommunicationLog({ direction: "Re-check", message: "The product check was interrupted before any cart add; checking again" }).catch(() => {});
+  scheduleSoldOutRecheck();
+}
 async function startMonitoringForToday() {
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
-  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() < "11:55" || japanClock() >= "12:10:00") return;
+  const win = await loadMonitorWindow();
+  if (!enabled || dailyConfirmedDate !== japanDate() || !monitorWindowUtils.isInWindow(win, japanClock())) return;
   await chrome.alarms.clear("mellojoy-daily-start");
+  await retireEarlierPurchaseSession().catch(error => console.warn("Mellojoy earlier session could not be cleared", error));
   await chrome.storage.local.set({ status: "Monitoring", lastAutoStartDate: japanDate() });
   // The watchdog is a safety net; a failure to arm it must never block the monitoring start.
   try {
-    recordRunEvent("monitor-start", "Monitoring started", "The shop tab checks for products until 12:10 JST.").catch(() => {});
+    recordRunEvent("monitor-start", "Monitoring started", "The shop tab checks for products until " + win.end + " JST.").catch(() => {});
   await resetMonitorWatchdog(Date.now() + MellojoyMonitorWatchdogUtils.START_GRACE_MS);
     chrome.alarms.create(MONITOR_WATCHDOG_ALARM, { periodInMinutes: 0.5 });
   } catch (error) {
     console.warn("Mellojoy monitor watchdog could not be armed", error);
   }
   // New products are looked for first on the shop's top page; the final check on the product page stays as before.
-  const tabs = await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" });
+  const { purchaseSession: savedSession } = await chrome.storage.local.get("purchaseSession");
+  const checkoutTabId = globalThis.MellojoyPurchaseSessionRecoveryUtils.checkoutTabId(savedSession);
+  const tabs = (await chrome.tabs.query({ url: "https://www.mellojoyjapan.com/" })).filter(tab => tab.id !== checkoutTabId && tab.incognito !== true);
   if (!tabs.length) {
-    const created = await chrome.tabs.create({ url: "https://www.mellojoyjapan.com/" });
+    const created = await createMonitorTab(checkoutTabId === null);
     await setMonitorOwner(created.id);
   } else {
     const owner = tabs.find(tab => Number.isInteger(tab.id));
@@ -544,8 +658,118 @@ function recordRunEvent(event, title, message, options = {}) {
   return runHistoryQueue;
 }
 let discordNotificationQueue = Promise.resolve();
+// Wake-up alarm: a looping sound from an offscreen document until the user says "I'm awake".
+const wakeAlarmUtils = globalThis.MellojoyWakeAlarmUtils;
+const WAKE_ALARM_STOP_ALARM = "mellojoy-wake-alarm-stop";
+const WAKE_ALARM_NOTIFICATION_ID = "mellojoy-wake-alarm";
+const WAKE_ALARM_DOCUMENT = "offscreen-alarm.html";
+let wakeAlarmQueue = Promise.resolve();
+async function ensureWakeAlarmDocument() {
+  const url = chrome.runtime.getURL(WAKE_ALARM_DOCUMENT);
+  if (typeof chrome.runtime.getContexts === "function") {
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] });
+    if (contexts.length) return;
+  }
+  try {
+    await chrome.offscreen.createDocument({
+      url: WAKE_ALARM_DOCUMENT, reasons: ["AUDIO_PLAYBACK"],
+      justification: "Plays the wake-up alarm the user switched on for the night-time release."
+    });
+  } catch (error) {
+    if (!/single offscreen|already/i.test(String(error?.message || error))) throw error;
+  }
+}
+function sendToWakeAlarmDocument(type, extra = {}) {
+  return chrome.runtime.sendMessage({ target: "wake-alarm-offscreen", type, ...extra });
+}
+function triggerWakeAlarm(trigger, key, title, detail, { test = false } = {}) {
+  const task = wakeAlarmQueue.catch(() => {}).then(async () => {
+    const stored = await chrome.storage.local.get([wakeAlarmUtils.SETTINGS_KEY, wakeAlarmUtils.STATE_KEY, "purchaseSession"]);
+    // After "Take over" the user is awake and at the shop tab.
+    if (!test && globalThis.MellojoyPurchaseSessionRecoveryUtils.isTakenOver(stored.purchaseSession)) {
+      return { ok: false, ring: false, reason: "user-took-over" };
+    }
+    const settings = wakeAlarmUtils.normalizeSettings(stored[wakeAlarmUtils.SETTINGS_KEY]);
+    const state = stored[wakeAlarmUtils.STATE_KEY] || {};
+    const decision = wakeAlarmUtils.decideRing({ settings, state, trigger, key, date: japanDate(), now: Date.now(), test });
+    if (!decision.ring) return { ok: false, ...decision };
+    let sound;
+    try {
+      await ensureWakeAlarmDocument();
+      sound = await sendToWakeAlarmDocument("PLAY", { volume: settings.volume });
+    } catch (error) {
+      sound = { ok: false, reason: String(error?.message || error) };
+    }
+    const now = Date.now();
+    await chrome.storage.local.set({ [wakeAlarmUtils.STATE_KEY]: {
+      ...state, active: true, test, trigger, key, title: String(title || "").slice(0, 120),
+      detail: String(detail || "").slice(0, 400), startedAt: state.active ? state.startedAt : now, updatedAt: now,
+      stopAt: decision.stopAt, soundOk: sound?.ok === true,
+      soundError: sound?.ok === true ? "" : String(sound?.reason || "no answer from the sound document").slice(0, 160),
+      ...(test ? {} : { rungDate: decision.rungDate, rungKeys: decision.rungKeys })
+    } });
+    await chrome.alarms.create(WAKE_ALARM_STOP_ALARM, { when: decision.stopAt });
+    chrome.notifications.create(WAKE_ALARM_NOTIFICATION_ID, {
+      type: "basic", iconUrl: "icon.svg", title: "Wake up: " + String(title || "Quick Purchase"),
+      message: String(detail || "Open the extension.").slice(0, 200), requireInteraction: true, priority: 2,
+      buttons: [{ title: "I'm awake – stop the alarm" }]
+    }).catch(() => {});
+    addCommunicationLog({ direction: "Alarm", message: (test ? "Wake-up alarm test" : "Wake-up alarm: " + title) +
+      (sound?.ok === true ? "" : " (sound failed: " + String(sound?.reason || "unknown").slice(0, 80) + ")") }).catch(() => {});
+    return { ok: true, ...decision, soundOk: sound?.ok === true };
+  });
+  wakeAlarmQueue = task;
+  return task;
+}
+function stopWakeAlarm(reason = "acknowledged") {
+  const task = wakeAlarmQueue.catch(() => {}).then(async () => {
+    await chrome.alarms.clear(WAKE_ALARM_STOP_ALARM);
+    try { await sendToWakeAlarmDocument("STOP"); } catch {}
+    try { await chrome.offscreen.closeDocument(); } catch {}
+    chrome.notifications.clear(WAKE_ALARM_NOTIFICATION_ID).catch(() => {});
+    const state = (await chrome.storage.local.get(wakeAlarmUtils.STATE_KEY))[wakeAlarmUtils.STATE_KEY] || {};
+    if (state.active) {
+      await chrome.storage.local.set({ [wakeAlarmUtils.STATE_KEY]: { ...state, active: false, stoppedAt: Date.now(), stopReason: reason } });
+      if (!state.test) addCommunicationLog({ direction: "Alarm", message: "Wake-up alarm stopped: " + reason }).catch(() => {});
+    }
+    return { ok: true };
+  });
+  wakeAlarmQueue = task;
+  return task;
+}
+chrome.notifications?.onButtonClicked?.addListener(id => {
+  if (id === WAKE_ALARM_NOTIFICATION_ID) stopWakeAlarm("acknowledged in the notification").catch(() => {});
+});
+chrome.notifications?.onClicked?.addListener(id => {
+  if (id === WAKE_ALARM_NOTIFICATION_ID) stopWakeAlarm("acknowledged in the notification").catch(() => {});
+});
+chrome.notifications?.onClosed?.addListener((id, byUser) => {
+  if (id === WAKE_ALARM_NOTIFICATION_ID && byUser) stopWakeAlarm("notification dismissed").catch(() => {});
+});
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === WAKE_ALARM_STOP_ALARM) stopWakeAlarm("time limit reached").catch(() => {});
+});
+// Rings the moment a purchase becomes real: the product data confirmed the stock and the cart add is about
+// to be sent, or checkout is requested. Once per purchase; never waited for, so the purchase is not slowed down.
+function wakeAlarmForPurchase(trigger, session, title, detail) {
+  if (typeof triggerWakeAlarm !== "function") return;
+  triggerWakeAlarm(trigger, "purchase|" + String(session?.startedAt || session?.tabId || "session"), title, detail).catch(() => {});
+}
+// Events that wake the user up (see wake-alarm-utils.js). Manual records come from the user, who is awake.
+function wakeAlarmTriggerForEvent(event, identity) {
+  const id = String(identity || "");
+  if (event === "variant-in-stock") return { trigger: "inStock", key: "in-stock" };
+  if (event === "checkout-reached") return { trigger: "checkout", key: "checkout-arrived" };
+  if (event === "purchase-failed" && !id.startsWith("purchase-failed-manual|")) return { trigger: "needsYou", key: "needs-you" };
+  if (event === "monitor-alert" && (id.startsWith("monitor-gave-up|") || id.startsWith("monitor-blocked|"))) {
+    return { trigger: "monitor", key: "monitor-failed" };
+  }
+  return null;
+}
 async function notifyDiscordEvent(event, title, message, identity = "session", options = {}) {
   recordRunEvent(event, title, message, options).catch(() => {});
+  const wake = wakeAlarmTriggerForEvent(event, identity);
+  if (wake) triggerWakeAlarm(wake.trigger, wake.key, title, message).catch(() => {});
   discordNotificationQueue = discordNotificationQueue.catch(() => {}).then(async () => {
     const { discordWebhookUrl = "", discordNotificationPreferences = null } =
       await chrome.storage.local.get(["discordWebhookUrl", "discordNotificationPreferences"]);
@@ -583,6 +807,25 @@ async function verifyStockInTab(tabId, items) {
     return null;
   }
 }
+// Rings the wake alarm when the shop's product data lists the exact Variant ID of a priority slot as
+// available. Covers parent product cards and "unknown" page labels, where the page cannot tell.
+async function wakeAlarmForVerifiedPriorityStock(results) {
+  if (typeof triggerWakeAlarm !== "function" || !Array.isArray(results)) return false;
+  const availableIds = new Set(results.filter(result => result?.ok && Array.isArray(result.availableVariantIds))
+    .flatMap(result => result.availableVariantIds.map(Number)).filter(id => id > 0));
+  if (!availableIds.size) return false;
+  const { prioritySlots = [], candidates = [], detectionOnlyMode = false } =
+    await chrome.storage.local.get(["prioritySlots", "candidates", "detectionOnlyMode"]);
+  const selected = prioritySlots.map(slot => typeof slot === "string" ? slot : slot?.variantCode).filter(Boolean)
+    .map(code => candidates.find(item => item.code === code))
+    .filter(item => item && availableIds.has(Number(item.variantId)));
+  if (!selected.length) return false;
+  await triggerWakeAlarm("inStock", "in-stock", "Priority product in stock",
+    selected.slice(0, 3).map(item => [item.code, item.name, item.variantName].filter(Boolean).join(" ")).join("\n") +
+    "\n(Confirmed by the shop's product data.)" +
+    (detectionOnlyMode ? "\n(Detection-only test mode: nothing is bought.)" : ""));
+  return true;
+}
 function notifyDiscordStockAvailability(items, tabId = null) {
   discordStockNotificationQueue = discordStockNotificationQueue.catch(() => {}).then(async () => {
     const utils = globalThis.MellojoyDiscordWebhookUtils;
@@ -614,6 +857,7 @@ function notifyDiscordStockAvailability(items, tabId = null) {
       await chrome.storage.session.set({ discordStockStates: current });
       addCommunicationLog({ direction: "Stock", message: "Listed as in stock but Product JSON says unavailable: " + recheckKeys.length }).catch(() => {});
     }
+    wakeAlarmForVerifiedPriorityStock(results).catch(() => {});
     if (!toNotify.length) return { ok: true, notified: 0 };
     const verifiedCount = toNotify.filter(item => item.stockNote.startsWith("✓")).length;
     const messages = utils.formatStockMessages(toNotify);
@@ -676,6 +920,46 @@ let productPageHtmlSnapshotQueue = Promise.resolve();
 let detectionQueue = Promise.resolve();
 // Record each "detected but no priority match" state once, so the log does not grow every second.
 const detectionDecisionAuditFingerprints = new Set();
+const variantConflictLogKeys = new Set();
+// After a sold-out-only stop the shop page may never change again (a parent product card stays
+// "available" while another variant is in stock), so the background re-checks by itself.
+let soldOutRecheckTimer = null;
+function scheduleSoldOutRecheck(delayMs = globalThis.MellojoyBackgroundDetectionDecisionUtils.SOLD_OUT_RECHECK_MS) {
+  if (soldOutRecheckTimer) clearTimeout(soldOutRecheckTimer);
+  soldOutRecheckTimer = setTimeout(() => {
+    soldOutRecheckTimer = null;
+    const task = detectionQueue.then(() => runSoldOutRecheck());
+    detectionQueue = task.catch(() => {});
+  }, delayMs + 50);
+}
+async function runSoldOutRecheck() {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (purchaseSession?.status !== "stopped" ||
+      (purchaseSession.soldOutRecheck !== true && purchaseSession.dataRecheck !== true)) return false;
+  const waitMs = Number(purchaseSession.preflightRetryAt || 0) +
+    globalThis.MellojoyBackgroundDetectionDecisionUtils.recheckDelayMs(purchaseSession) - Date.now();
+  if (waitMs > 0) { scheduleSoldOutRecheck(waitMs); return false; }
+  let tab = null;
+  try { tab = await chrome.tabs.get(Number(purchaseSession.tabId)); } catch { return false; }
+  const now = Date.now();
+  // Re-sends what the shop page showed for these products; handleDetections re-applies every gate
+  // (armed, today confirmed, inside the window, owner tab, no cart-add lock, strict matching).
+  // recheckItems holds every product of this run that is still open, not only those of the last check.
+  const watched = Array.isArray(purchaseSession.recheckItems) && purchaseSession.recheckItems.length
+    ? purchaseSession.recheckItems : purchaseSession.batchCandidates;
+  const items = (Array.isArray(watched) ? watched : [])
+    .map(item => ({
+      code: String(item.detectedProductCode || ""), name: String(item.name || ""),
+      url: String(item.url || ""), variantId: null,
+      state: item.detectedState === "available" ? "available" : "unknown",
+      isProductPage: false, detectedAt: now, firstDetectedAt: now
+    }))
+    .filter(item => item.url);
+  if (!items.length) return false;
+  await handleDetections({ type: "PRODUCT_DETECTIONS", items, sentAt: now, metrics: { source: "sold-out-recheck" } },
+    { tab, url: tab.url });
+  return true;
+}
 function addCommunicationLog(entry) {
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
@@ -727,12 +1011,35 @@ async function stopCheckoutNavigation(reason, failureCode, options = {}) {
   await notify("Navigation to checkout stopped", reason + " It was not retried automatically. Check the cart and the current page yourself.");
   return true;
 }
+// Runs every 30 s from the checkout request until checkout, a queue or an error is reported.
+async function checkCheckoutNavigation() {
+  const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
+  if (purchaseSession?.status !== "checkout-opening" || purchaseSession.checkoutPageArrivedAt) return;
+  const tab = Number.isInteger(purchaseSession.tabId) ? await chrome.tabs.get(purchaseSession.tabId).catch(() => null) : null;
+  const decision = globalThis.MellojoyPurchaseSessionRecoveryUtils.decideCheckoutWait(purchaseSession, tab, Date.now());
+  if (decision.action === "stop") {
+    await stopCheckoutNavigation(decision.reason, decision.code,
+      { expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession) });
+    return;
+  }
+  const first = !purchaseSession.checkoutSlowSince;
+  const waiting = await purchaseSessionStore.update(current => current.checkoutPageArrivedAt ? null : {
+    ...current, checkoutSlowSince: current.checkoutSlowSince || Date.now(), checkoutWaitState: decision.state, updatedAt: Date.now()
+  }, { expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession), expectedStatuses: ["checkout-opening"],
+    extraState: { status: decision.state === "loading" ? "Checkout is still loading" : "Waiting page or checkout open" } });
+  if (!waiting.ok) return;
+  await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
+  if (!first) return;
+  const title = decision.state === "loading" ? "Checkout is loading slowly" : "The shop shows a waiting page";
+  const detail = "Your products are in the cart. Leave the shop tab open and do not reload it; look at it now.";
+  notifyDiscordEvent("queue-started", title, detail, "checkout-slow|" + String(purchaseSession.startedAt || purchaseSession.tabId)).catch(() => {});
+  // Normally this purchase has already rung; this covers the case that only "needs you" is switched on.
+  wakeAlarmForPurchase("needsYou", purchaseSession, title, detail);
+  await notify(title, detail);
+}
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name === CHECKOUT_NAVIGATION_TIMEOUT_ALARM) {
-    await stopCheckoutNavigation(
-      "Checkout was not reached within 30 seconds of the navigation request.",
-      "arrival-timeout"
-    );
+    await checkCheckoutNavigation();
     return;
   }
   if (alarm.name === MONITOR_WATCHDOG_ALARM) {
@@ -741,7 +1048,7 @@ chrome.alarms.onAlarm.addListener(async alarm => {
   }
   if (alarm.name !== "mellojoy-daily-start") return;
   const { enabled, dailyConfirmedDate } = await chrome.storage.local.get(["enabled", "dailyConfirmedDate"]);
-  if (!enabled || dailyConfirmedDate !== japanDate() || japanClock() >= "12:10:00") {
+  if (!enabled || dailyConfirmedDate !== japanDate() || monitorWindowUtils.isAfterWindow(await loadMonitorWindow(), japanClock())) {
     await chrome.alarms.clear("mellojoy-daily-start");
     await chrome.storage.local.set({ enabled: false, status: "Today's run not armed" });
     return;
@@ -752,17 +1059,18 @@ chrome.alarms.onAlarm.addListener(async alarm => {
 async function handleDetections(message, sender, backgroundReceivedAt = Date.now()) {
   const backgroundHandlingStartedAt = Date.now();
   const state = await chrome.storage.local.get([
-    "enabled", "dailyConfirmedDate", "monitorStart", "monitorOwnerTabId", "lastDetections", "candidates",
+    "enabled", "dailyConfirmedDate", "monitorOwnerTabId", "lastDetections", "candidates",
     "discoveredProducts", "deletedDiscoveries", "discoveryKeywords", "variantMappings", "purchaseSession", "prioritySlots", "detectionOnlyMode",
     globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY
   ]);
   const {
-    enabled, monitorStart, candidates = [], lastDetections = {},
+    enabled, candidates = [], lastDetections = {},
     discoveredProducts = [], deletedDiscoveries = [], discoveryKeywords = [], variantMappings = {},
     purchaseSession = { status: "idle" }, prioritySlots = [], detectionOnlyMode = false,
     cartAddAttemptLock = null
   } = state;
-  if (!enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < monitorStart || japanClock() >= "12:10:00" ||
+  const win = await loadMonitorWindow();
+  if (!enabled || state.dailyConfirmedDate !== japanDate() || !monitorWindowUtils.isInWindow(win, japanClock()) ||
       !isAllowedDetectionSender(sender.tab?.url, sender.tab?.id, state.monitorOwnerTabId, purchaseSession)) return;
 
   if (detectionOnlyMode && purchaseSession.status !== "idle") return;
@@ -775,19 +1083,38 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         ? item.imageUrl : "";
       return { ...item, url: officialUrl, productUrl: officialUrl, imageUrl: officialImageUrl };
     });
+  if (message.metrics?.source !== "sold-out-recheck") {
+    rememberListingItems(items);
+    globalThis.MellojoyCheckoutSample?.offer(items);
+  }
   const preflightAttemptedCandidateCodes = Array.isArray(purchaseSession.preflightAttemptedCandidateCodes)
     ? purchaseSession.preflightAttemptedCandidateCodes.map(code => String(code || "").trim().toUpperCase()).filter(Boolean)
     : (Array.isArray(purchaseSession.batchCandidates)
       ? purchaseSession.batchCandidates.map(item => String(item?.code || "").trim().toUpperCase()).filter(Boolean)
       : []);
-  const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils
+  const soldOutRecheck = globalThis.MellojoyBackgroundDetectionDecisionUtils
+    .isSoldOutRecheckSession(purchaseSession, sender.tab.id, cartAddAttemptLock, Date.now());
+  const canReevaluatePreflight = soldOutRecheck || globalThis.MellojoyBackgroundDetectionDecisionUtils
     .canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2);
   const decision = globalThis.MellojoyBackgroundDetectionDecisionUtils.decideDetectionAction({
-    items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
+    items: soldOutRecheck ? withWatchedItems(items, purchaseSession) : items, candidates, prioritySlots, variantMappings, purchaseSession, detectionOnlyMode,
     senderTabId: sender.tab.id,
     allowPreflightRetry: canReevaluatePreflight,
-    excludeCandidateCodes: canReevaluatePreflight ? preflightAttemptedCandidateCodes : []
+    allowSoldOutRecheck: soldOutRecheck,
+    // A sold-out re-check looks at the same variants again; other retries only try untried products.
+    excludeCandidateCodes: canReevaluatePreflight && !soldOutRecheck ? preflightAttemptedCandidateCodes : []
   });
+  const variantConflicts = Array.isArray(decision.diagnostics?.variantConflicts) ? decision.diagnostics.variantConflicts : [];
+  for (const conflict of variantConflicts) {
+    const key = conflict.code + "|" + conflict.detectedVariantId;
+    if (variantConflictLogKeys.has(key)) continue;
+    variantConflictLogKeys.add(key);
+    addCommunicationLog({
+      direction: "Not matched",
+      message: "Selected product " + conflict.code + " is on the shop page, but the page points to Variant ID " +
+        conflict.detectedVariantId + " instead of the registered " + conflict.registeredVariantId + ". Not bought."
+    }).catch(() => {});
+  }
 
   if (decision.kind === "none" && decision.reasonCode && decision.diagnostics) {
     const audit = decision.diagnostics;
@@ -818,6 +1145,18 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     }
   }
 
+  // The page's "available" says something about the selected variant only for an exact match;
+  // a parent product card is available as soon as any variant is. Those wait for the product data.
+  const pageSaysSelectedInStock = item => item.detectedState === "available" &&
+    item.detectionMatchMode !== "parent-code";
+  if (typeof triggerWakeAlarm === "function" &&
+      (decision.kind === "batch-start" || decision.kind === "detection-only") &&
+      decision.batchCandidates.some(pageSaysSelectedInStock)) {
+    const inStock = decision.batchCandidates.filter(pageSaysSelectedInStock);
+    triggerWakeAlarm("inStock", "in-stock", "Priority product in stock",
+      inStock.slice(0, 3).map(item => [item.code, item.name, item.variantName].filter(Boolean).join(" ")).join("\n") +
+      (decision.kind === "detection-only" ? "\n(Detection-only test mode: nothing is bought.)" : "")).catch(() => {});
+  }
   if (decision.kind === "batch-start" && cartAddAttemptLock) {
     addCommunicationLog({
       direction: "stop",
@@ -908,20 +1247,34 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       candidateMatchingMs,
       extensionVersion: chrome.runtime?.getManifest?.()?.version || "",
       cartAddAttempted: false,
-      preflightRetryCount: canReevaluatePreflight ? Number(purchaseSession.preflightRetryCount || 0) + 1 : 0,
+      // Sold-out re-checks repeat until the window ends and do not use up the retry budget.
+      preflightRetryCount: soldOutRecheck ? Number(purchaseSession.preflightRetryCount || 0)
+        : canReevaluatePreflight ? Number(purchaseSession.preflightRetryCount || 0) + 1 : 0,
+      recheckItems: mergeRecheckItems(canReevaluatePreflight ? purchaseSession : null, batchCandidates),
+      transientRecheckCount: canReevaluatePreflight ? Number(purchaseSession.transientRecheckCount || 0) : 0,
+      soldOutRecheckCount: soldOutRecheck ? Number(purchaseSession.soldOutRecheckCount || 0) + 1 : 0,
       preflightAttemptedCandidateCodes: [...new Set([
         ...preflightAttemptedCandidateCodes,
         ...batchCandidates.map(item => String(item.code || "").trim().toUpperCase()).filter(Boolean)
       ])],
       preflightRetrySourceSessionId: canReevaluatePreflight ? String(purchaseSession.sessionId || "") : ""
     };
-    const sessionSaved = await purchaseSessionStore.update(() => session, {
+    const sessionSaved = await purchaseSessionStore.update(current =>
+      Number(current.userTookOverAt) > 0 ? null : session, {
       expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession),
       expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"],
       extraState: { status: "Checking several products at once" }
     });
     if (!sessionSaved.ok) return;
-    if (canReevaluatePreflight) {
+    if (soldOutRecheck) {
+      if (session.soldOutRecheckCount === 1 || session.soldOutRecheckCount % 20 === 0) {
+        addCommunicationLog({
+          direction: "Re-check",
+          message: "Re-checking selected variants with fresh product data (check " + session.soldOutRecheckCount + "): " +
+            batchCandidates.map(item => item.code).join(" / ")
+        }).catch(() => {});
+      }
+    } else if (canReevaluatePreflight) {
       addCommunicationLog({
         direction: "Re-evaluate",
         message: "The previous pre-check sent no cart add; re-evaluating untried priority products: " +
@@ -964,6 +1317,14 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
         }
       });
     } catch {
+      if (soldOutRecheck) {
+        // The tab is just being reloaded: nothing was sent, so keep watching instead of giving up.
+        const restored = await purchaseSessionStore.update(() => ({ ...purchaseSession, preflightRetryAt: Date.now() }), {
+          expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedStatuses: ["adding-to-cart"]
+        });
+        if (restored.ok) scheduleSoldOutRecheck();
+        return;
+      }
       await purchaseSessionStore.update(current => ({
         ...current, status: "error", reason: "Could not start the batch purchase",
         candidateResults: mergePurchaseCandidateResults(current.candidateResults,
@@ -1064,6 +1425,47 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
     }
   }
 }
+// The shop tab reports a product only when it changes. A product that appears while another one is
+// being checked would be lost, so the latest state of each listed product is kept for the re-checks.
+const latestListingItems = new Map();
+function listingItemKey(item) { return String(item.code || "") + "|" + String(item.url || "").split("?")[0]; }
+function rememberListingItems(items) {
+  for (const item of items) {
+    if (!item.url || item.isProductPage === true) continue;
+    latestListingItems.delete(listingItemKey(item));
+    latestListingItems.set(listingItemKey(item), { ...item, seenOn: japanDate() });
+  }
+  while (latestListingItems.size > 500) latestListingItems.delete(latestListingItems.keys().next().value);
+}
+// One entry per product still open in this run, in the form runSoldOutRecheck() sends again.
+function mergeRecheckItems(previousSession, batchCandidates) {
+  const previous = previousSession?.recheckItems?.length ? previousSession.recheckItems : previousSession?.batchCandidates;
+  const merged = new Map();
+  for (const item of [...(Array.isArray(previous) ? previous : []), ...batchCandidates]) {
+    if (!item?.code || !item.url) continue;
+    merged.set(item.code, {
+      code: item.code, detectedProductCode: item.detectedProductCode || "", name: item.name || "",
+      url: item.url, detectedState: item.detectedState || "unknown"
+    });
+  }
+  return [...merged.values()];
+}
+// Items for a re-check: what was just reported, the products already being watched, and products that
+// appeared in the meantime. Every item still passes the strict matching and the product data check.
+function withWatchedItems(items, session) {
+  const now = Date.now();
+  const watched = mergeRecheckItems(session, []).map(item => ({
+    code: item.detectedProductCode, name: item.name, url: item.url, variantId: null,
+    state: item.detectedState === "available" ? "available" : "unknown", isProductPage: false
+  }));
+  const today = japanDate();
+  const seen = [...latestListingItems.values()].filter(item => item.seenOn === today);
+  const merged = new Map();
+  for (const item of [...items, ...watched, ...seen]) {
+    if (!merged.has(listingItemKey(item))) merged.set(listingItemKey(item), { ...item, detectedAt: now, firstDetectedAt: now });
+  }
+  return [...merged.values()];
+}
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_JSON_SNAPSHOT") {
     const messageReceivedAt = performance.now();
@@ -1075,7 +1477,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const productJsonSnapshotStorageReadMs = performance.now() - storageReadStartedAt;
       let senderUrl;
       try { senderUrl = new URL(sender.tab?.url || ""); } catch { return { ok: false }; }
-      if (!state.enabled || state.dailyConfirmedDate !== japanDate() || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+      if (!state.enabled || state.dailyConfirmedDate !== japanDate() ||
+          !monitorWindowUtils.isInPurchaseWindow(await loadMonitorWindow(), japanClock()) ||
           sender.tab?.id !== state.monitorOwnerTabId || senderUrl.origin !== "https://www.mellojoyjapan.com" || senderUrl.pathname !== "/") return { ok: false };
       const snapshotSanitizeStartedAt = performance.now();
       const snapshot = MellojoyProductJsonSnapshotUtils.sanitizeSnapshotRecord(message.snapshot);
@@ -1178,15 +1581,61 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     (async () => {
       const today = japanDate();
-      if (japanClock() >= "12:10:00") {
+      if (monitorWindowUtils.isAfterWindow(await loadMonitorWindow(), japanClock())) {
         await chrome.storage.local.set({ enabled: false, dailyConfirmedDate: "", status: "Outside today's monitoring window" });
         await chrome.alarms.clear("mellojoy-daily-start");
         return { ok: false, reason: "Today's monitoring window has ended" };
       }
+      await retireEarlierPurchaseSession();
       await chrome.storage.local.set({ enabled: true, dailyConfirmedDate: today, status: "Today's run is armed" });
       await scheduleDailyStart(true);
       return { ok: true, date: today };
     })().then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (message?.type === "SET_MONITOR_WINDOW") {
+    if (!isExtensionUiSender(sender)) {
+      sendResponse({ ok: false, reason: "Use the extension's own pages for this." });
+      return false;
+    }
+    (async () => {
+      const checked = monitorWindowUtils.validateWindow(message.window || {});
+      if (!checked.ok) return checked;
+      const state = await chrome.storage.local.get([
+        "enabled", "dailyConfirmedDate", "lastAutoStartDate", "purchaseSession",
+        "productJsonCollectionScheduledDate", "productJsonCollectionStatus"
+      ]);
+      const today = japanDate(), clock = japanClock();
+      const current = await loadMonitorWindow();
+      const status = String(state.purchaseSession?.status || "idle");
+      if (["opening-product", "adding-to-cart", "checking-cart", "checkout-opening", "checkout-ready"].includes(status)) {
+        return { ok: false, reason: "A purchase is in progress. Change the window after it has finished." };
+      }
+      const live = state.enabled === true && state.dailyConfirmedDate === today && monitorWindowUtils.isInWindow(current, clock);
+      if (live) return { ok: false, reason: "Monitoring is running right now. Disarm today's run first, then change the window." };
+      if (productJsonCollectionRunning) return { ok: false, reason: "The product data collection is running. Try again when it has finished." };
+
+      await chrome.storage.local.set(monitorWindowUtils.toStorage(checked.window));
+      Object.assign(monitorWindowRaw, monitorWindowUtils.toStorage(checked.window));
+      monitorWindowCache = monitorWindowUtils.normalizeWindow(monitorWindowRaw);
+      const win = monitorWindowCache;
+      addCommunicationLog({ direction: "Settings", message: "Monitoring window set to " + monitorWindowUtils.describeWindow(win) }).catch(() => {});
+
+      // An armed run follows the new window right away (and starts now if the new window is open).
+      if (state.enabled === true && state.dailyConfirmedDate === today) {
+        await chrome.alarms.clear("mellojoy-daily-start");
+        await scheduleDailyStart(true);
+      }
+      // A scheduled product data collection moves with the window start.
+      if (state.productJsonCollectionScheduledDate === today && state.productJsonCollectionStatus?.state === "scheduled") {
+        await chrome.alarms.clear(PRODUCT_JSON_COLLECTION_ALARM);
+        await chrome.storage.local.set({ productJsonCollectionStatus: {
+          ...state.productJsonCollectionStatus, scheduledFor: monitorWindowUtils.jstEpoch(today, win.start), updatedAt: Date.now()
+        } });
+        reconcileProductJsonCollectionAlarm("monitor-window-changed").catch(() => {});
+      }
+      return { ok: true, window: { start: win.start, release: win.release, end: win.end } };
+    })().then(sendResponse).catch(error => sendResponse({ ok: false, reason: String(error?.message || error) }));
     return true;
   }
   if (message?.type === "CANCEL_DAILY_RUN") {
@@ -1311,6 +1760,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { ok: false, reason: "The previous cart add result is unconfirmed. Check the shop's cart, then unlock the purchase." };
       }
       await chrome.storage.local.set({ [lockKey]: record });
+      wakeAlarmForPurchase("inStock", session, "In stock – buying now",
+        (Array.isArray(session.batchCandidates) ? session.batchCandidates : []).slice(0, 3)
+          .map(item => [item.code, item.name, item.variantName].filter(Boolean).join(" ")).join("\n") +
+        "\nPress \"Take over\" on the shop page to continue by hand.");
       return { ok: true, attemptId: record.attemptId };
     });
     task.then(sendResponse).catch(error => {
@@ -1491,6 +1944,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const sessionStorageWriteCompletedAt = checkoutSessionSaved.storageWriteCompletedAt ?? null;
       const sessionStorageWriteMs = checkoutSessionSaved.storageWriteMs ?? null;
       if (!checkoutSessionSaved.ok) return;
+      wakeAlarmForPurchase("checkout", purchaseSession, "In the cart – opening checkout",
+        "Your products are in the cart. Leave the shop tab open and get ready to pay.");
       await clearCartAddAttemptLockAfterVerifiedCart(purchaseSession, result.ok === true && !message.cartError);
       const checkoutNavigationDispatchStartedAt = Date.now();
       let checkoutNavigationDispatchCompletedAt = null;
@@ -1609,8 +2064,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const errorCode = String(message.errorCode || "");
       // At document_start a message can arrive before tab.url updates,
       // so the URL of the document that actually sent the message is checked first.
+      // The queue may have an address of its own; everything else must come from a checkout page.
+      let senderPath = "";
+      try { senderPath = new URL(senderPageUrl).origin === "https://www.mellojoyjapan.com" ? new URL(senderPageUrl).pathname : ""; } catch {}
+      const fromQueuePage = ["queue-waiting", "queue-passed", "queue-error"].includes(state) &&
+        senderPath !== "" && checkoutTimingUtils.isPossibleQueueRoute(senderPath);
       if (["checkout-diagnostics", "checkout-arrived", "checkout-ready", "queue-waiting", "queue-passed", "queue-error"].includes(state) &&
-          senderPageUrl && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
+          senderPageUrl && !fromQueuePage && !/^https:\/\/www\.mellojoyjapan\.com\/checkouts?(?:[/?#]|$)/.test(senderPageUrl)) {
         return await recordDiagnostic("rejected", "sender-route-not-checkout");
       }
       if (state === "checkout-error" && errorCode !== "navigation-dispatch-failed" &&
@@ -1708,6 +2168,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         next.checkoutRequestToArrivalMs = checkoutTimingUtils.elapsedMs(next.checkoutNavigationRequestedAt, observedAt);
         next.status = "checkout-arrived";
       } else if (state === "queue-waiting") {
+        // A queue may take long; the arrival timeout only applies while nothing is known.
+        await chrome.alarms.clear(CHECKOUT_NAVIGATION_TIMEOUT_ALARM);
         if (!next.queueStartedAt) {
           next.queueStartedAt = observedAt;
           next.queueWaitMonotonicMs = null;
@@ -1732,6 +2194,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-opening";
+        await chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 });
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => item.status === "queue-waiting",
           { status: "queue-passed", stage: "queue", reason: "" });
@@ -1973,11 +2436,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY] || null
           );
       }
+      // Every selected variant was sold out and nothing reached the cart: not an error, keep watching.
+      const soldOutOnlyStop = message.status === "stopped" && preflightRetryEligible === true &&
+        message.cartAddAttempted !== true &&
+        globalThis.MellojoyBackgroundDetectionDecisionUtils.isSoldOutOnlyFailure(message.preflightFailureKinds);
+      // The shop could not be read for a moment: also not final, checked again with growing pauses.
+      const dataRecheckStop = message.status === "stopped" && preflightRetryEligible === true &&
+        message.cartAddAttempted !== true && !soldOutOnlyStop &&
+        globalThis.MellojoyBackgroundDetectionDecisionUtils.isRecheckableFailure(message.preflightFailureKinds);
+      const transientRecheckCount = dataRecheckStop ? Number(purchaseSession.transientRecheckCount || 0) + 1 : 0;
       const next = {
         ...purchaseSession,
         ...(Array.isArray(message.batchCandidates) && message.batchCandidates.length
           ? { batchCandidates: message.batchCandidates, batchSize: message.batchCandidates.length } : {}),
         preflightRetryEligible,
+        soldOutRecheck: soldOutOnlyStop,
+        dataRecheck: dataRecheckStop,
+        transientRecheckCount,
         preflightFailureKinds: Array.isArray(message.preflightFailureKinds) ? message.preflightFailureKinds : [],
         cartAddAttempted: message.status === "cart-added" || message.status === "checkout-ready" ||
           message.cartAddAttempted === true || purchaseSession.cartAddAttempted === true,
@@ -1995,7 +2470,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab?.id,
         expectedStatuses: [purchaseSession.status],
         extraState: { status: message.status === "checkout-ready" ? "Waiting for review at checkout" :
-          message.status === "cart-added" ? "Verifying the whole cart" : "Purchase needs review" }
+          message.status === "cart-added" ? "Verifying the whole cart" :
+          soldOutOnlyStop ? "Selected variant sold out – re-checking" :
+          dataRecheckStop ? "Shop data unavailable – re-checking" : "Purchase needs review" }
       });
       if (!saved.ok) return { ok: false, reason: "purchase-session-save-failed" };
       if (message.status === "stopped") {
@@ -2020,6 +2497,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
       } else if (message.status === "checkout-ready") {
         await notify("Checkout opened", "Check products, quantities, address and payment, then place the order yourself.");
+        triggerWakeAlarm("checkout", "checkout-ready", "Checkout ready – pay now",
+          "Check products, quantities, address and payment in the shop tab, then place the order yourself.").catch(() => {});
+      } else if (soldOutOnlyStop) {
+        // Quiet on purpose: no notification, Discord message or wake alarm for "still sold out".
+        if (!Number(purchaseSession.soldOutRecheckCount)) {
+          addCommunicationLog({
+            direction: "Sold out",
+            message: "Selected variant(s) sold out according to the shop's product data: " +
+              (message.preflightFailureKinds || []).map(item => item.code).join(" / ") +
+              ". Nothing was added to the cart; re-checking every " +
+              Math.round(globalThis.MellojoyBackgroundDetectionDecisionUtils.SOLD_OUT_RECHECK_MS / 1000) +
+              " s until the window ends."
+          }).catch(() => {});
+        }
+        scheduleSoldOutRecheck();
+      } else if (dataRecheckStop) {
+        const delayMs = globalThis.MellojoyBackgroundDetectionDecisionUtils.recheckDelayMs(next);
+        addCommunicationLog({
+          direction: "Re-check",
+          message: "The shop's data could not be read (" + String(message.reason || "unknown").slice(0, 160) +
+            "). Nothing was added to the cart; checking again in " + Math.round(delayMs / 1000) + " s"
+        }).catch(() => {});
+        // One short disturbance is not worth waking the user; a lasting one is.
+        if (transientRecheckCount === 3) {
+          const reason = "The shop's data could not be read 3 times in a row. Nothing was added to the cart; the bot keeps trying.";
+          await notify("Shop data unavailable", reason);
+          notifyDiscordEvent("purchase-failed", "Shop data unavailable – still trying", reason,
+            "data-recheck|" + japanDate()).catch(() => {});
+        }
+        scheduleSoldOutRecheck(delayMs);
       } else {
         await notify("Purchase stopped", message.reason || "The product state could not be confirmed.");
         notifyDiscordEvent("purchase-failed", "Purchase stopped for safety", message.reason || "The product state could not be confirmed.",
@@ -2059,9 +2566,9 @@ async function setProductJsonCollectionStatus(patch) {
 }
 async function runProductJsonCollection() {
   if (productJsonCollectionRunning) return { ok: false, reason: "The product data collection is already running" };
-  const clock = japanClock();
-  if (clock < "11:55:00" || clock >= "12:10:00") {
-    return { ok: false, reason: "The product data collection only runs between 11:55 and 12:10 JST" };
+  const win = await loadMonitorWindow();
+  if (!monitorWindowUtils.isInWindow(win, japanClock())) {
+    return { ok: false, reason: "The product data collection only runs between " + win.start + " and " + win.end + " JST" };
   }
   productJsonCollectionRunning = true;
   const startedAt = Date.now();
@@ -2081,7 +2588,7 @@ async function runProductJsonCollection() {
     const auditCatalog = await catalogResponse.json();
     const { variantMappings = {} } = await chrome.storage.local.get("variantMappings");
     for (let page = 1; page <= PRODUCT_JSON_COLLECTION_MAX_PAGES; page += 1) {
-      if (japanClock() >= "12:10:00") break;
+      if (monitorWindowUtils.isAfterWindow(win, japanClock())) break;
       const requestUrl = "https://www.mellojoyjapan.com/products.json?limit=" +
         PRODUCT_JSON_COLLECTION_PAGE_SIZE + "&page=" + page;
       const response = await fetch(requestUrl, {
@@ -2156,7 +2663,7 @@ async function runProductJsonCollection() {
     }
     const latestStatus = (await chrome.storage.local.get("productJsonCollectionStatus")).productJsonCollectionStatus || {};
     const completedAt = Date.now();
-    const reachedWindowEnd = japanClock() >= "12:10:00";
+    const reachedWindowEnd = monitorWindowUtils.isAfterWindow(win, japanClock());
     const complete = latestStatus.state !== "partial" && globalCompletion?.complete === true && failedProducts === 0 && !reachedWindowEnd;
     const state = complete ? "completed" : "partial";
     const stopReason = complete ? "collection-complete" :
@@ -2203,9 +2710,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     (async () => {
       const clock = japanClock(), today = japanDate();
-      if (clock >= "12:10:00") return { ok: false, reason: "Today's collection window has ended" };
-      if (clock < "11:55:00") {
-        const when = nextJapanStartEpoch();
+      const win = await loadMonitorWindow();
+      if (monitorWindowUtils.isAfterWindow(win, clock)) return { ok: false, reason: "Today's collection window has ended" };
+      if (monitorWindowUtils.isBeforeWindow(win, clock)) {
+        const when = nextJapanStartEpoch(win);
         await chrome.storage.local.set({
           productJsonCollectionScheduledDate: today,
           productJsonCollectionStatus: { state: "scheduled", scheduledAt: Date.now(), scheduledFor: when, updatedAt: Date.now() }
@@ -2236,7 +2744,9 @@ async function reconcileProductJsonCollectionAlarm(trigger) {
   ]);
   const status = state.productJsonCollectionStatus || {};
   const alarm = await chrome.alarms.get(PRODUCT_JSON_COLLECTION_ALARM);
+  const win = await loadMonitorWindow();
   const decision = globalThis.MellojoyProductJsonCollectionAlarmUtils.decideRecovery({
+    windowStart: win.start, windowEnd: win.end,
     scheduledDate: state.productJsonCollectionScheduledDate,
     today: japanDate(),
     clock: japanClock(),
@@ -2334,10 +2844,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           });
         } catch {}
       }
+      // An "in progress" purchase whose tab is gone or silent can never finish by itself.
+      const sessionTab = Number.isInteger(purchaseSession?.tabId)
+        ? await chrome.tabs.get(purchaseSession.tabId).catch(() => null) : null;
+      const abandoned = globalThis.MellojoyPurchaseSessionRecoveryUtils.isAbandoned(purchaseSession, sessionTab, Date.now());
       const resettableStatuses = ["checkout-ready", "stopped", "error", "completed", "failed",
+        ...(abandoned ? [purchaseSession.status] : []),
         ...(cartAddAttemptLock && message.confirmCartAddUncertain === true ? ["adding-to-cart"] : [])];
       const result = await purchaseSessionStore.update(current =>
         resettableStatuses.includes(current.status) ? { status: "idle" } : null, {
+          expectedSessionKey: purchaseSessionStore.getSessionKey(purchaseSession),
           expectedStatuses: resettableStatuses, extraState: { status: enabled ? "Monitoring" : "Stopped" }
         });
       if (!result.ok) {
@@ -2485,3 +3001,57 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+// Wake-up alarm test and stop from the extension's own pages.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "WAKE_ALARM_TEST" && message?.type !== "WAKE_ALARM_STOP") return false;
+  if (!isExtensionUiSender(sender)) {
+    sendResponse({ ok: false, reason: "Use the extension's own pages for this." });
+    return false;
+  }
+  const task = message.type === "WAKE_ALARM_TEST"
+    ? triggerWakeAlarm("inStock", "test", "Alarm test", "This is how the wake-up alarm sounds. It stops by itself after " +
+      wakeAlarmUtils.TEST_SECONDS + " s.", { test: true })
+    : stopWakeAlarm("acknowledged in the extension");
+  task.then(sendResponse).catch(error => sendResponse({ ok: false, reason: String(error?.message || error) }));
+  return true;
+});
+// "Take over" on the shop page's status badge: silences the alarm and stops the bot from acting. This is
+// the only control accepted from a shop page; it can stop the bot, never start or unlock anything.
+async function takeOverPurchase(tabId) {
+  stopWakeAlarm("taken over by the user").catch(() => {});
+  const recovery = globalThis.MellojoyPurchaseSessionRecoveryUtils;
+  const result = await purchaseQueue.enqueue(async () => {
+    const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+    const { purchaseSession, [lockKey]: lock } = await chrome.storage.local.get(["purchaseSession", lockKey]);
+    if (recovery.isTakenOver(purchaseSession)) return { ok: true };
+    if (purchaseSession?.status === "adding-to-cart" && Number.isInteger(purchaseSession.tabId)) {
+      // Aborts product checks still running. A cart add that was already sent cannot be taken back.
+      await chrome.tabs.sendMessage(purchaseSession.tabId, {
+        type: "CANCEL_PURCHASE", sessionId: purchaseSession.sessionId, sessionStartedAt: purchaseSession.startedAt
+      }).catch(() => {});
+    }
+    return purchaseSessionStore.update(current => recovery.buildTakeOver(current, {
+      tabId, now: Date.now(), sessionId: crypto.randomUUID(), cartAddSent: Boolean(lock)
+    }), { inQueue: true, extraState: { status: "You took over" } });
+  });
+  // Again after saving: an alarm that was already on its way must not start now.
+  await stopWakeAlarm("taken over by the user");
+  if (!result.ok) return { ok: false, reason: "The bot could not be stopped. Try again." };
+  addCommunicationLog({ direction: "Take over", message: "The user took over on the shop page; the bot no longer acts." }).catch(() => {});
+  return { ok: true };
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "TAKE_OVER_PURCHASE") return false;
+  if (sender?.id !== chrome.runtime.id || !Number.isInteger(sender.tab?.id) || sender.frameId !== 0 ||
+      !/^https:\/\/www\.mellojoyjapan\.com\//.test(String(sender.url || ""))) {
+    sendResponse({ ok: false, reason: "Use the button on the shop page." });
+    return false;
+  }
+  takeOverPurchase(sender.tab.id).then(sendResponse)
+    .catch(error => sendResponse({ ok: false, reason: String(error?.message || error).slice(0, 160) }));
+  return true;
+});
+// Separate listeners, loaded last so that the purchase flow's own listeners always run first.
+importScripts("checkout-recorder-utils.js", "checkout-recorder-store.js", "checkout-recorder-background.js",
+  "checkout-sample-utils.js", "checkout-sample-background.js");

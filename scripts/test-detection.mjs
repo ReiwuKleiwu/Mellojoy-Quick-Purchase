@@ -66,7 +66,8 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
           return { ...state };
         },
         set: async values => Object.assign(state, values)
-      }
+      },
+      onChanged: { addListener() {} }
     },
     tabs: {
       onRemoved: { addListener() {} },
@@ -133,6 +134,14 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
         vm.runInNewContext(checkoutNavigationTraceUtilsSource, context, { filename: path });
       } else if (path === "checkout-timing-utils.js") {
         vm.runInNewContext(checkoutTimingUtilsSource, context, { filename: path });
+      } else if (path === "wake-alarm-utils.js") {
+        vm.runInNewContext(fs.readFileSync("extension/wake-alarm-utils.js", "utf8"), context, { filename: path });
+      } else if (/^checkout-(?:recorder|sample)-/.test(path)) {
+        vm.runInNewContext(fs.readFileSync("extension/" + path, "utf8"), context, { filename: path });
+      } else if (path === "purchase-session-recovery-utils.js") {
+        vm.runInNewContext(fs.readFileSync("extension/purchase-session-recovery-utils.js", "utf8"), context, { filename: path });
+      } else if (path === "monitor-window-utils.js") {
+        vm.runInNewContext(fs.readFileSync("extension/monitor-window-utils.js", "utf8"), context, { filename: path });
       } else if (path === "purchase-flow-timing-utils.js") {
         vm.runInNewContext(purchaseFlowTimingUtilsSource, context, { filename: path });
       } else {

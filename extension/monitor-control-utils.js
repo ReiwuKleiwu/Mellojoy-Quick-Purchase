@@ -1,15 +1,17 @@
 (() => {
   // Keep this gate limited to detection and pre-Checkout actions. Checkout queue/readiness
   // continues through checkout-progress.js and Background navigation listeners independently;
-  // adding post-arrival states here would keep DOM scans active beyond the 12:10 monitoring cutoff.
+  // adding post-arrival states here would keep DOM scans active beyond the monitoring end time.
   const PURCHASE_IN_PROGRESS = new Set([
     "opening-product", "adding-to-cart", "checking-cart", "checkout-opening"
   ]);
 
+  // The window comes from storage (monitorStart / monitorEnd, "HH:MM" JST, validated when saved
+  // by the background worker); "HH:MM" compares correctly against an "HH:MM:SS" clock.
   function isWithinMonitoringWindow(state, clock) {
     return Boolean(state?.enabled &&
-      clock >= (state.monitorStart || "11:55") &&
-      clock < "12:10:00");
+      clock >= String(state.monitorStart || "11:55") &&
+      clock < String(state.monitorEnd || "12:10"));
   }
 
   function isPurchaseInProgress(session) {
@@ -54,6 +56,12 @@
         timerId = setIntervalFn(() => {
           if (owner) tick();
         }, intervalMs);
+        return true;
+      },
+      // One extra beat from the background worker, for when Chrome slows this tab's own timer down.
+      tickNow() {
+        if (timerId === null || !owner) return false;
+        tick();
         return true;
       },
       stopPolling() {

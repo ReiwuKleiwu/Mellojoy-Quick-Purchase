@@ -104,7 +104,7 @@ button.primary:hover:not(:disabled) { background: var(--amber-fill); filter: bri
 button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 button.small-button, .small-button { font-size: var(--step-0); padding: 6px 10px; }
 
-input[type="text"], input[type="password"], input[type="search"], input:not([type]), textarea, select {
+input[type="text"], input[type="password"], input[type="search"], input[type="time"], input[type="number"], input:not([type]), textarea, select {
   font: 400 var(--step-0)/1.4 var(--font-body); color: var(--text); background: var(--raised);
   border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; width: 100%;
 }
@@ -124,3 +124,13 @@ img:not([src]), img[src=""] { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* Wake-up alarm banner (popup and Control room) */
+.wake-alarm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); background: var(--red); color: #fff; animation: wake-alarm-pulse 1s steps(2, jump-none) infinite; }
+.wake-alarm-banner[hidden] { display: none; }
+.wake-alarm-banner strong { font: 700 var(--step-3)/1.1 var(--font-board); letter-spacing: .04em; text-transform: uppercase; }
+.wake-alarm-banner p { margin: 2px 0 0; font-size: var(--step-0); white-space: pre-line; }
+.wake-alarm-banner button { flex: none; font-size: var(--step-2); padding: 10px 16px; }
+@keyframes wake-alarm-pulse { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .wake-alarm-banner { animation: none; } }

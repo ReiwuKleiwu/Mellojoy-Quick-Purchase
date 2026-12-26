@@ -5,7 +5,7 @@ import vm from "node:vm";
 // Load without chrome/document: only the pure status logic is exported.
 const context = { Intl, Date, Math, Number, String, Object, Set, globalThis: {} };
 vm.runInNewContext(fs.readFileSync("extension/page-status-indicator.js", "utf8"), context);
-const { describeStatus } = context.globalThis.MellojoyPageStatusIndicator;
+const { describeStatus, canTakeOver } = context.globalThis.MellojoyPageStatusIndicator;
 const base = { backgroundOk: true, enabled: true, dailyConfirmedDate: "2026-12-17", today: "2026-12-17",
   monitorStart: "11:55", clock: "12:01:00", isOwner: true, purchaseStatus: "idle", now: 100000 };
 
@@ -25,6 +25,20 @@ assert.equal(stale.tone, "warn", "no successful check for over 10 s is a warning
 assert.match(stale.title, /20 s/);
 assert.equal(describeStatus({ ...base, purchaseStatus: "adding-to-cart", enabled: false }).tone, "busy", "purchase state wins over arming state");
 assert.match(describeStatus({ ...base, detectionOnlyMode: true, lastScanAt: 99000 }).detail, /Detection-only/);
+
+// "Take over": offered while the bot may act or the alarm rings, not hours before the window.
+assert.equal(canTakeOver(base), true, "during the window");
+assert.equal(canTakeOver({ ...base, clock: "10:00:00" }), false, "an accidental click before the window must not skip the run");
+assert.equal(canTakeOver({ ...base, clock: "12:10:00" }), false);
+assert.equal(canTakeOver({ ...base, enabled: false }), false);
+assert.equal(canTakeOver({ ...base, enabled: false, alarmActive: true }), true, "a ringing alarm can always be answered");
+for (const purchaseStatus of ["adding-to-cart", "checking-cart", "checkout-opening", "queue-waiting", "checkout-ready"]) {
+  assert.equal(canTakeOver({ ...base, clock: "12:30:00", purchaseStatus }), true, purchaseStatus);
+}
+assert.equal(canTakeOver({ ...base, purchaseStatus: "completed" }), false);
+assert.equal(canTakeOver({ ...base, takenOver: true }), false);
+assert.equal(canTakeOver({ ...base, backgroundOk: false }), false);
+assert.equal(describeStatus({ ...base, takenOver: true, purchaseStatus: "stopped" }).title, "You have control");
 
 const manifest = JSON.parse(fs.readFileSync("extension/manifest.json", "utf8"));
 const scripts = manifest.content_scripts.find(entry => entry.js.includes("content.js")).js;

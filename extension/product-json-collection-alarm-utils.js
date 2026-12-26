@@ -7,6 +7,9 @@
     const scheduledFor = Number(input.scheduledFor);
     const now = Number(input.now);
     const alarmExists = input.alarmExists === true;
+    // The collection shares the monitoring window ("HH:MM" JST).
+    const windowStart = String(input.windowStart || "11:55");
+    const windowEnd = String(input.windowEnd || "12:10");
 
     if (!scheduledDate || state === "cancelled" || state === "completed" ||
         state === "partial" || state === "error" || state === "expired") {
@@ -15,13 +18,13 @@
     if (scheduledDate !== today) {
       return { action: "clear-stale", reason: "scheduled-date-mismatch" };
     }
-    if (clock >= "12:10:00") {
+    if (clock >= windowEnd) {
       return { action: "expire", reason: "collection-window-ended" };
     }
     if (state !== "scheduled") {
       return { action: "none", reason: state === "running" ? "already-running-or-interrupted" : "not-scheduled" };
     }
-    if (clock < "11:55:00") {
+    if (clock < windowStart) {
       if (alarmExists) return { action: "none", reason: "alarm-already-armed" };
       if (!Number.isFinite(scheduledFor) || scheduledFor <= 0) {
         return { action: "expire", reason: "scheduled-time-missing" };

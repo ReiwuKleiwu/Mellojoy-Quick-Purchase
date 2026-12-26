@@ -246,6 +246,8 @@ function normalizeBatchText(value) {
       "variant-availability-unknown", "product-availability-unknown"
     ].includes(reasonCode);
     const failureKind = error?.name === "AbortError" ? "aborted" :
+      // Rate limited: never re-checked automatically.
+      Number(error?.httpStatus) === 429 ? "rate-limited" :
       error?.productDataUnavailable === true ? "product-data-unavailable" :
       (availabilityReason && !freshAvailability) ? "inventory-snapshot-stale" :
       ["variant-sold-out", "product-availability-conflict"].includes(reasonCode) ? "sold-out" :

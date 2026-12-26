@@ -32,4 +32,6 @@ assert.ok(background.includes('if (metrics.source === "poll-html") recordMonitor
 assert.ok(background.indexOf('"Monitoring stalled – " + silentText') < background.indexOf("outcome = await recoverMonitorTab()"),
   "the Discord warning is sent before the (possibly slow) restart");
 assert.ok(background.includes("isOwner: tab.id === ownerId && !reload"), "a tab about to be reloaded does not start polling first");
+assert.ok(START_GRACE_MS >= 15000,
+  "a freshly started shop tab gets at least 15 s for its first check (8 s caused a needless restart on 2026-12-20)");
 console.log("Monitor watchdog tests passed.");

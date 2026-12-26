@@ -255,12 +255,18 @@ const BOARD_STATUS_WORDS = Object.freeze({
   "Needs review": "Needs review", "Stopped": "Stopped"
 });
 
+// "In progress" although its shop tab is gone or silent: the user may unlock it.
+async function isPurchaseAbandoned(session) {
+  if (!MellojoyPurchaseSessionRecoveryUtils.isActiveStatus(session?.status)) return false;
+  const tab = Number.isInteger(session.tabId) ? await chrome.tabs.get(session.tabId).catch(() => null) : null;
+  return MellojoyPurchaseSessionRecoveryUtils.isAbandoned(session, tab);
+}
 // Mirrors the Background's re-evaluation rule: a batch that stopped before any cart add, with
 // retry-safe failures only, is retried automatically for the other priority products.
 function isRetryableStop(session, cartAddLock) {
   return Boolean(session?.status === "stopped" && session.mode === "batch" &&
     session.preflightRetryEligible === true && session.cartAddAttempted !== true && !cartAddLock &&
-    Number(session.preflightRetryCount || 0) < 2);
+    (session.soldOutRecheck === true || session.dataRecheck === true || Number(session.preflightRetryCount || 0) < 2));
 }
 // Plain-words detail per purchase step, for friends who do not know "Product JSON".
 const PLAIN_DETAILS = Object.freeze({
@@ -299,8 +305,8 @@ function boardRowState(state, session, code = "") {
   }
   const byBoard = {
     "NOT ARMED": ["Not armed", "Arm today's run to watch for it"],
-    CLOSED: ["Not armed", "Next release tomorrow 12:00 JST"],
-    ARMED: ["Waiting", "Watched from 11:55 JST"],
+    CLOSED: ["Not armed", "Next release tomorrow " + currentMonitorWindow.release + " JST"],
+    ARMED: ["Waiting", "Watched from " + currentMonitorWindow.start + " JST"],
     LIVE: ["Waiting", "Not in stock yet"],
     BUYING: ["Waiting", "Not in stock yet"],
     DEPARTED: todayStockCodes.has(code) ? ["Not bought", "In stock, not bought"]
@@ -340,6 +346,129 @@ function renderRunTicker(runHistory) {
     host.append(item);
   }
 }
+
+// Daily monitoring window (JST), edited in the Control room's Schedule section.
+let currentMonitorWindow = MellojoyMonitorWindowUtils.normalizeWindow({});
+const monitorWindowInputs = { start: "#monitorWindowStart", release: "#monitorWindowRelease", end: "#monitorWindowEnd" };
+function readMonitorWindowInputs() {
+  return Object.fromEntries(Object.entries(monitorWindowInputs).map(([key, selector]) => [key, $(selector).value]));
+}
+function renderMonitorWindowLocalTimes() {
+  const entered = readMonitorWindowInputs();
+  for (const [key, selector] of Object.entries(monitorWindowInputs)) {
+    const value = entered[key];
+    $(selector + "Local").textContent = MellojoyMonitorWindowUtils.minutesOf(value) >= 0
+      ? MellojoyMonitorWindowUtils.localTimeOf(value) + " your time" : "—";
+  }
+}
+function setMonitorWindowStatus(text, isError = false) {
+  const status = $("#monitorWindowStatus");
+  status.textContent = text;
+  status.classList.toggle("error", isError);
+}
+let monitorWindowEdited = false;
+function renderMonitorWindow(state) {
+  const win = currentMonitorWindow;
+  // Keep the user's unsaved input while they are editing.
+  if (!monitorWindowEdited) {
+    for (const [key, selector] of Object.entries(monitorWindowInputs)) $(selector).value = win[key];
+    setMonitorWindowStatus("Current window: " + MellojoyMonitorWindowUtils.describeWindow(win) + " · " +
+      MellojoyMonitorWindowUtils.localTimeOf(win.start) + "–" + MellojoyMonitorWindowUtils.localTimeOf(win.end) + " your time" +
+      (win.isDefault ? " (default)" : ""));
+  }
+  renderMonitorWindowLocalTimes();
+  $("#productJsonCollectionStart").textContent = win.start;
+  const session = state.purchaseSession || { status: "idle" };
+  const today = MellojoyMonitorWindowUtils.jstDateOf(Date.now());
+  const clock = MellojoyBoardStateUtils.japanParts(Date.now()).clock;
+  const live = state.enabled === true && state.dailyConfirmedDate === today && MellojoyMonitorWindowUtils.isInWindow(win, clock);
+  const busy = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening", "checkout-ready"].includes(session.status);
+  $("#saveMonitorWindow").disabled = live || busy;
+  $("#resetMonitorWindow").disabled = live || busy;
+  $("#saveMonitorWindow").title = live ? "Disarm today's run first" : busy ? "A purchase is in progress" : "";
+}
+for (const selector of Object.values(monitorWindowInputs)) {
+  $(selector).addEventListener("input", () => {
+    monitorWindowEdited = true;
+    renderMonitorWindowLocalTimes();
+    const checked = MellojoyMonitorWindowUtils.validateWindow(readMonitorWindowInputs());
+    setMonitorWindowStatus(checked.ok ? "Not saved yet: " + MellojoyMonitorWindowUtils.describeWindow(MellojoyMonitorWindowUtils.normalizeWindow(
+      MellojoyMonitorWindowUtils.toStorage(checked.window))) : checked.reason, !checked.ok);
+  });
+}
+async function saveMonitorWindow(win) {
+  const checked = MellojoyMonitorWindowUtils.validateWindow(win);
+  if (!checked.ok) { setMonitorWindowStatus(checked.reason, true); return; }
+  const result = await chrome.runtime.sendMessage({ type: "SET_MONITOR_WINDOW", window: checked.window }).catch(error => ({ ok: false, reason: String(error?.message || error) }));
+  if (!result?.ok) { setMonitorWindowStatus(result?.reason || "Could not save the window.", true); return; }
+  monitorWindowEdited = false;
+  await refreshPopup();
+  setMonitorWindowStatus("Saved: " + MellojoyMonitorWindowUtils.describeWindow(currentMonitorWindow) + " · " +
+    MellojoyMonitorWindowUtils.localTimeOf(currentMonitorWindow.start) + "–" + MellojoyMonitorWindowUtils.localTimeOf(currentMonitorWindow.end) + " your time");
+}
+$("#monitorWindowForm").addEventListener("submit", event => {
+  event.preventDefault();
+  saveMonitorWindow(readMonitorWindowInputs());
+});
+$("#resetMonitorWindow").addEventListener("click", () => saveMonitorWindow({ ...MellojoyMonitorWindowUtils.DEFAULT_WINDOW }));
+
+// Wake-up alarm: banner with "I'm awake" in the popup and the Control room, settings in Notifications.
+const wakeAlarmTriggerInputs = {
+  inStock: "#wakeAlarmTriggerInStock", checkout: "#wakeAlarmTriggerCheckout",
+  needsYou: "#wakeAlarmTriggerNeedsYou", monitor: "#wakeAlarmTriggerMonitor"
+};
+function renderWakeAlarm(state) {
+  const settings = MellojoyWakeAlarmUtils.normalizeSettings(state[MellojoyWakeAlarmUtils.SETTINGS_KEY]);
+  const alarm = state[MellojoyWakeAlarmUtils.STATE_KEY] || {};
+  const ringing = alarm.active === true && Number(alarm.stopAt) > Date.now();
+  for (const banner of document.querySelectorAll(".wake-alarm-banner")) {
+    banner.hidden = !ringing;
+    banner.querySelector(".wake-alarm-title").textContent = ringing ? (alarm.test ? "Alarm test" : "Wake up · " + (alarm.title || "")) : "";
+    banner.querySelector(".wake-alarm-detail").textContent = ringing
+      ? (alarm.detail || "") + (alarm.soundOk === false ? "\nThe sound could not play: " + alarm.soundError : "") : "";
+  }
+  $("#wakeAlarmEnabled").checked = settings.enabled;
+  for (const [key, selector] of Object.entries(wakeAlarmTriggerInputs)) {
+    $(selector).checked = settings.triggers[key];
+    $(selector).disabled = !settings.enabled;
+  }
+  if (document.activeElement !== $("#wakeAlarmVolume")) $("#wakeAlarmVolume").value = String(settings.volume);
+  $("#wakeAlarmVolumeValue").textContent = settings.volume + " %";
+  if (document.activeElement !== $("#wakeAlarmMaxMinutes")) $("#wakeAlarmMaxMinutes").value = String(settings.maxMinutes);
+  const status = $("#wakeAlarmStatus");
+  const time = at => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  status.classList.toggle("error", alarm.soundOk === false);
+  status.textContent = ringing
+    ? (alarm.test ? "Test ringing" : "Ringing since " + time(alarm.startedAt) + ": " + alarm.title) +
+      (alarm.soundOk === false ? " · sound failed: " + alarm.soundError : "")
+    : alarm.stoppedAt
+      ? "Last alarm " + (alarm.test ? "(test) " : "") + "stopped at " + time(alarm.stoppedAt) + " (" + (alarm.stopReason || "") + ")" +
+        (alarm.soundOk === false ? " · sound failed: " + alarm.soundError : "")
+      : settings.enabled ? "On. Not rung yet." : "Off. Nothing rings on this PC.";
+}
+async function saveWakeAlarmSettings() {
+  const triggers = Object.fromEntries(Object.entries(wakeAlarmTriggerInputs).map(([key, selector]) => [key, $(selector).checked]));
+  const settings = MellojoyWakeAlarmUtils.normalizeSettings({
+    enabled: $("#wakeAlarmEnabled").checked, triggers,
+    volume: $("#wakeAlarmVolume").value, maxMinutes: $("#wakeAlarmMaxMinutes").value
+  });
+  await chrome.storage.local.set({ [MellojoyWakeAlarmUtils.SETTINGS_KEY]: settings });
+}
+for (const selector of ["#wakeAlarmEnabled", "#wakeAlarmVolume", "#wakeAlarmMaxMinutes", ...Object.values(wakeAlarmTriggerInputs)]) {
+  $(selector).addEventListener("change", () => saveWakeAlarmSettings().catch(() => {}));
+}
+$("#wakeAlarmVolume").addEventListener("input", () => { $("#wakeAlarmVolumeValue").textContent = $("#wakeAlarmVolume").value + " %"; });
+for (const button of document.querySelectorAll(".wake-alarm-stop")) {
+  button.addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ type: "WAKE_ALARM_STOP" }).catch(() => {});
+  });
+}
+$("#testWakeAlarm").addEventListener("click", async () => {
+  await saveWakeAlarmSettings().catch(() => {});
+  const result = await chrome.runtime.sendMessage({ type: "WAKE_ALARM_TEST" }).catch(error => ({ ok: false, reason: String(error?.message || error) }));
+  if (!result?.ok) alert(result?.reason || "The alarm test could not start.");
+  else if (result.soundOk === false) alert("The alarm started, but the sound could not play. See the status line.");
+});
 
 // Departure-board header: state word, next-departure time, detail and the primary action.
 let boardInput = null;
@@ -400,7 +529,11 @@ async function refreshPageConnection() {
 async function refreshPopup() {
   refreshPageConnection().catch(() => {});
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences", "cartAddAttemptLock", "lastAutoStartDate", "runHistory", "uiTheme"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences", "cartAddAttemptLock", "lastAutoStartDate", "runHistory", "uiTheme", ...Object.values(MellojoyMonitorWindowUtils.STORAGE_KEYS),
+    MellojoyWakeAlarmUtils.SETTINGS_KEY, MellojoyWakeAlarmUtils.STATE_KEY]);
+  renderWakeAlarm(state);
+  currentMonitorWindow = MellojoyMonitorWindowUtils.normalizeWindow(state);
+  renderMonitorWindow(state);
   const metricDay = MellojoyDailyMetricResetUtils.ensureCurrentDay(state);
   if (metricDay.changed) await chrome.storage.local.set(metricDay.values);
   Object.assign(state, metricDay.values);
@@ -437,7 +570,7 @@ async function refreshPopup() {
   $("#productJsonSnapshotCount").textContent = snapshotSummary.products + " products / " + snapshotSummary.versions + " versions";
   const collectionStatus = state.productJsonCollectionStatus || {};
   const collectionLabels = {
-    scheduled: "Collection scheduled to start at 11:55 today",
+    scheduled: "Collection scheduled to start at " + currentMonitorWindow.start + " today",
     running: "Fetching Product JSON for all products",
     completed: "Product JSON for all products fetched",
     partial: "Ended with partial fetch (check responses / time limit)",
@@ -481,12 +614,18 @@ async function refreshPopup() {
   const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
   const todayRun = MellojoyRunHistoryUtils.runForDate(state.runHistory || [], today);
   todayStockCodes = collectStockCodes(todayRun);
+  // An earlier day's session is cleared by arming, so it must not hide the arm button.
+  const earlierSession = MellojoyPurchaseSessionRecoveryUtils.isFromEarlierRun(session, state.cartAddAttemptLock);
+  const sessionAbandoned = !earlierSession && await isPurchaseAbandoned(session);
   boardInput = {
+    sessionAbandoned,
     enabled: state.enabled === true, dailyConfirmedDate: state.dailyConfirmedDate,
     lastAutoStartDate: state.lastAutoStartDate, detectionOnlyMode: state.detectionOnlyMode === true,
-    purchaseStatus: session.status, watchdog: monitorWatchdog, cartAddLock: Boolean(state.cartAddAttemptLock),
+    purchaseStatus: earlierSession ? "idle" : session.status, watchdog: monitorWatchdog, cartAddLock: Boolean(state.cartAddAttemptLock),
     retryableStop: isRetryableStop(session, state.cartAddAttemptLock),
-    runSummaryText: todayRun ? MellojoyRunHistoryUtils.describeRun(todayRun).text : ""
+    soldOutRecheck: session.soldOutRecheck === true && isRetryableStop(session, state.cartAddAttemptLock),
+    runSummaryText: todayRun ? MellojoyRunHistoryUtils.describeRun(todayRun).text : "",
+    window: { start: currentMonitorWindow.start, release: currentMonitorWindow.release, end: currentMonitorWindow.end }
   };
   renderBoard();
   renderRunTicker(state.runHistory || []);
@@ -521,7 +660,7 @@ async function refreshPopup() {
   const canCancelBatch = session.mode === "batch" && session.status === "adding-to-cart";
   $("#cancelPurchase").hidden = !canCancelBatch;
   $("#cancelPurchase").disabled = !canCancelBatch;
-  $("#resetPurchase").disabled = !canResetPurchase(session.status) && !state.cartAddAttemptLock;
+  $("#resetPurchase").disabled = !canResetPurchase(session.status) && !state.cartAddAttemptLock && !sessionAbandoned;
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   $("#markOrderFailed").disabled = session.status !== "checkout-ready";
   if (IS_POPUP) {
@@ -529,7 +668,9 @@ async function refreshPopup() {
     for (const id of ["#markOrderComplete", "#markOrderFailed", "#resetPurchase"]) $(id).hidden = $(id).disabled;
     // "Unlock" is only offered when purchases are actually stuck: an unconfirmed cart add, or a
     // stop the bot will not re-evaluate by itself.
-    $("#resetPurchase").hidden = !state.cartAddAttemptLock &&
+    // A finished purchase of today also blocks new ones; offer it once the user has armed again.
+    $("#resetPurchase").hidden = !state.cartAddAttemptLock && !sessionAbandoned &&
+      !(["completed", "failed"].includes(session.status) && confirmedToday && !earlierSession) &&
       !(["stopped", "error"].includes(session.status) && !isRetryableStop(session, state.cartAddAttemptLock));
     const anyButton = ["#markOrderComplete", "#markOrderFailed", "#resetPurchase", "#cancelPurchase"].some(id => !$(id).hidden);
     $("#purchaseActions").hidden = !anyButton && reasonEl.hidden;
@@ -852,8 +993,13 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(() => { refreshTimer = null; refreshPopup(); }, 250);
 }
 chrome.storage.onChanged.addListener((changes, area) => {
+  // The alarm banner must appear at once, without waiting for the full refresh.
+  if (area === "local" && (changes[MellojoyWakeAlarmUtils.STATE_KEY] || changes[MellojoyWakeAlarmUtils.SETTINGS_KEY])) {
+    chrome.storage.local.get([MellojoyWakeAlarmUtils.SETTINGS_KEY, MellojoyWakeAlarmUtils.STATE_KEY]).then(renderWakeAlarm).catch(() => {});
+  }
   if (area === "session" && changes.monitorWatchdog) scheduleRefresh();
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison || changes.prioritySlots || changes.candidates || changes.runHistory || changes.lastAutoStartDate || changes.dailyConfirmedDate)) scheduleRefresh();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison || changes.prioritySlots || changes.candidates || changes.runHistory || changes.lastAutoStartDate || changes.dailyConfirmedDate ||
+    changes.monitorStart || changes.replenishTime || changes.monitorEnd)) scheduleRefresh();
 });
 
 // Navigation between the popup and the Control room.
@@ -956,7 +1102,10 @@ $("#cancelPurchase").addEventListener("click", async () => {
 $("#resetPurchase").addEventListener("click", async () => {
   const { enabled, purchaseSession, cartAddAttemptLock } =
     await chrome.storage.local.get(["enabled", "purchaseSession", "cartAddAttemptLock"]);
-  if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock) {
+  const abandoned = await isPurchaseAbandoned(purchaseSession);
+  if (abandoned) {
+    // The tab is gone or silent; the background checks this again before unlocking.
+  } else if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock) {
     alert("Cannot unlock while a purchase is running. Once the result is final, check the shop's cart.");
     await refreshPopup();
     return;
@@ -1086,7 +1235,7 @@ $("#exportCatalogMarkdown").addEventListener("click", () => exportCatalogProposa
 
 
 $("#scheduleProductJsonCollection").addEventListener("click", async () => {
-  const ok = confirm("Between 11:55 and 12:10 today, the list of public Product JSON on the official site will be fetched read-only. Purchasing, adding to cart, and checkout are not touched. Schedule it?");
+  const ok = confirm("Between " + currentMonitorWindow.start + " and " + currentMonitorWindow.end + " JST today, the list of public Product JSON on the official site will be fetched read-only. Purchasing, adding to cart, and checkout are not touched. Schedule it?");
   if (!ok) return;
   const result = await chrome.runtime.sendMessage({ type: "SCHEDULE_PRODUCT_JSON_COLLECTION" });
   if (!result?.ok) alert(result?.reason || "Could not schedule the collection.");

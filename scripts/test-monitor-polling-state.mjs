@@ -16,6 +16,29 @@ assert.equal(state.tryStart(1099), false, "1秒未満の再開始を拒否");
 assert.equal(state.finish(), true, "finallyでin-flightを解除");
 assert.equal(state.finish(), false, "二重finishは状態を壊さない");
 assert.equal(state.tryStart(1100), true, "次回時刻到達後に再開");
+
+// Runs timer beats against the pacing and returns the start times of the polls.
+const startsFor = (beats, poll = create()) => beats.filter(at => {
+  if (!poll.tryStart(at)) return false;
+  poll.onSuccess(at + 1); // content.js reads the start time just after tryStart()
+  poll.finish();
+  return true;
+});
+const jitter = [0, 4, -3, 2, -6, 5, -1, 0, -8, 3];
+const beats = Array.from({ length: 600 }, (_, i) => 10000 + i * 1000 + jitter[i % jitter.length]);
+assert.equal(startsFor(beats).length, 600, "a beat that fires a few ms early must not be skipped");
+const dense = startsFor(Array.from({ length: 60000 }, (_, i) => 10000 + i * 10));
+assert.ok(dense.length <= 601, "never more than one request per second on average: " + dense.length + " in 600 s");
+const twoClocks = startsFor(beats.flatMap(at => [at, at + 930]).sort((a, b) => a - b));
+assert.ok(twoClocks.length <= 601, "the page timer and the worker beat together do not raise the rate");
+const early = create();
+early.tryStart(1000); early.onSuccess(1000); early.finish();
+assert.equal(early.tryStart(1899), false, "more than 100 ms early is refused");
+const waiting = create();
+waiting.onFailure(new Error("HTTP 503"), 1000, () => ({ stop: false, delayMs: 2000, reason: "" }));
+assert.equal(waiting.tryStart(2999), false, "the back-off after a failure is never shortened");
+assert.equal(waiting.tryStart(3000), true);
+
 const retry = create(), counts = [];
 for (const [now, delay] of [[2000, 1000], [4000, 2000], [7000, 4000]]) {
   const decision = retry.onFailure(new Error("network"), now, (_error, count) => {

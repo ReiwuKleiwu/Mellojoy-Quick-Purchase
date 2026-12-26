@@ -25,6 +25,7 @@
   <div class="layout">
     <nav class="nav" aria-label="Control room">
       <a href="#runs">Runs</a>
+      <a href="#schedule">Schedule</a>
       <a href="#products">Products</a>
       <a href="#notifications">Notifications</a>
       <a href="#data">Data</a>
@@ -32,6 +33,14 @@
     </nav>
 
     <main class="content">
+      <!-- Shown on every section while the wake-up alarm rings. -->
+      <section class="wake-alarm-banner" role="alert" hidden>
+        <div>
+          <strong class="wake-alarm-title">Wake up</strong>
+          <p class="wake-alarm-detail"></p>
+        </div>
+        <button type="button" class="primary wake-alarm-stop">I'm awake</button>
+      </section>
       <!-- Runs: one row per day, with the full event log of the selected run. -->
       <section data-section="runs" aria-labelledby="runsHeading">
         <div class="page-head">
@@ -71,6 +80,38 @@
           </div>
           <div id="communicationLog" class="communication-log" aria-live="polite"><p>Send and receive logs appear here once monitoring starts.</p></div>
         </details>
+      </section>
+
+      <!-- Schedule: the daily monitoring window (JST). -->
+      <section data-section="schedule" aria-labelledby="scheduleHeading" hidden>
+        <div class="page-head"><h1 id="scheduleHeading">Schedule</h1><span class="count">Times in JST</span></div>
+        <div class="panel monitor-window">
+          <h2>Daily monitoring window</h2>
+          <p class="hint">The shop is watched every day between the start and the end time, Japan time (JST). Product data is captured from the restock time on. The window applies from the next run; an armed run follows it right away.</p>
+          <form id="monitorWindowForm" class="window-fields" novalidate>
+            <div class="window-field">
+              <label for="monitorWindowStart">Start</label>
+              <input id="monitorWindowStart" type="time" step="60" required>
+              <span id="monitorWindowStartLocal" class="data muted">—</span>
+            </div>
+            <div class="window-field">
+              <label for="monitorWindowRelease">Restock</label>
+              <input id="monitorWindowRelease" type="time" step="60" required>
+              <span id="monitorWindowReleaseLocal" class="data muted">—</span>
+            </div>
+            <div class="window-field">
+              <label for="monitorWindowEnd">End</label>
+              <input id="monitorWindowEnd" type="time" step="60" required>
+              <span id="monitorWindowEndLocal" class="data muted">—</span>
+            </div>
+            <div class="button-row window-actions">
+              <button id="saveMonitorWindow" type="submit" class="small-button primary">Save window</button>
+              <button id="resetMonitorWindow" type="button" class="small-button">Default (11:55–12:10)</button>
+            </div>
+          </form>
+          <p id="monitorWindowStatus" class="hint" aria-live="polite">Loading…</p>
+          <p class="hint">Rules: start ≤ restock &lt; end, within one JST day, at most 60 minutes in total. While monitoring is running or a purchase is in progress the window cannot be changed; disarm first.</p>
+        </div>
       </section>
 
       <!-- Products: priority slots, catalog, images, series and newly discovered products. -->
@@ -116,9 +157,31 @@
         </div>
       </section>
 
-      <!-- Notifications: Discord. -->
+      <!-- Notifications: wake-up alarm on this PC and Discord. -->
       <section data-section="notifications" aria-labelledby="notificationsHeading" hidden>
         <div class="page-head"><h1 id="notificationsHeading">Notifications</h1></div>
+        <div class="panel wake-alarm-settings">
+          <h2>Wake-up alarm on this PC</h2>
+          <p class="hint">Plays a loud alarm on this computer until you press "I'm awake" (in the popup, here or in the system notification) or the time limit ends. Each reason rings at most once per day. The PC must be awake, not muted, with the speakers on.</p>
+          <label class="check"><input id="wakeAlarmEnabled" type="checkbox"> Wake-up alarm on</label>
+          <fieldset class="wake-alarm-triggers">
+            <legend>Ring when</legend>
+            <label class="check"><input id="wakeAlarmTriggerInStock" type="checkbox"> A priority product is in stock</label>
+            <label class="check"><input id="wakeAlarmTriggerCheckout" type="checkbox"> Checkout is open (you need to pay)</label>
+            <label class="check"><input id="wakeAlarmTriggerNeedsYou" type="checkbox"> A purchase stopped and needs you</label>
+            <label class="check"><input id="wakeAlarmTriggerMonitor" type="checkbox"> Monitoring failed and could not recover</label>
+          </fieldset>
+          <div class="wake-alarm-levels">
+            <label for="wakeAlarmVolume">Volume <span id="wakeAlarmVolumeValue" class="data muted">100 %</span></label>
+            <input id="wakeAlarmVolume" type="range" min="10" max="100" step="10">
+            <label for="wakeAlarmMaxMinutes">Stop after (minutes)</label>
+            <input id="wakeAlarmMaxMinutes" type="number" min="1" max="60" step="1">
+          </div>
+          <div class="button-row">
+            <button id="testWakeAlarm" type="button" class="small-button">Test alarm (20 s)</button>
+          </div>
+          <p id="wakeAlarmStatus" class="hint" aria-live="polite">Not rung yet.</p>
+        </div>
         <div class="panel discord-settings">
           <h2>Discord</h2>
           <label for="discordWebhookUrl">Webhook URL</label>
@@ -160,6 +223,27 @@
           <p id="backupStatus" class="hint">Backups are created on this PC and never uploaded anywhere.</p>
         </div>
         <div class="panel">
+          <h2>Checkout recordings</h2>
+          <p class="hint">From the cart add on, records the cart, queue, checkout and payment steps of that shop tab for up to 90 minutes: page HTML, fields, buttons, requests and timing. What you type, addresses, card data and ids are removed before saving, but a name can slip through. Pages of payment providers cannot be read. Stays on this PC; not part of the backup.</p>
+          <label><input id="checkoutRecorderEnabled" type="checkbox"> Record every purchase automatically</label>
+          <div class="button-row">
+            <button id="startCheckoutRecording" type="button" class="small-button">Record the shop tab now</button>
+            <button id="stopCheckoutRecording" type="button" class="small-button" disabled>Stop recording</button>
+          </div>
+          <div class="button-row">
+            <select id="checkoutRecordingList" aria-label="Recording" disabled></select>
+            <button id="exportCheckoutRecording" type="button" class="small-button" disabled>Export JSON</button>
+            <button id="deleteCheckoutRecording" type="button" class="small-button" disabled>Delete</button>
+          </div>
+          <p id="checkoutRecorderStatus" class="hint" aria-live="polite">No recordings yet.</p>
+          <label><input id="checkoutSampleEnabled" type="checkbox"> Record one sample checkout with any available product</label>
+          <p class="hint">Once, during an armed run: puts one non-priority product into the separate cart of a private window and opens checkout. Nothing is filled in or ordered, and your own cart is not touched. Needs "Allow in Incognito" (Edge: "InPrivate") in the extension's details.</p>
+          <p id="checkoutSampleStatus" class="hint" aria-live="polite"></p>
+          <div class="button-row">
+            <button id="repeatCheckoutSample" type="button" class="small-button" disabled>Record another sample</button>
+          </div>
+        </div>
+        <div class="panel">
           <h2>Catalog export for Git</h2>
           <p class="hint">Keeps the existing catalog and adds newly registered products, sorted by code. Review the files before committing them.</p>
           <div class="button-row">
@@ -174,7 +258,7 @@
             <button id="exportProductJsonSnapshots" type="button" class="small-button">Export collected data</button>
           </div>
           <p id="productJsonSnapshotStatus" class="hint">Nothing exported yet.</p>
-          <h3>Full collection at 11:55 JST</h3>
+          <h3>Full collection at <span id="productJsonCollectionStart">11:55</span> JST</h3>
           <div class="button-row">
             <button id="scheduleProductJsonCollection" type="button" class="small-button">Schedule today's collection</button>
             <button id="cancelProductJsonCollection" type="button" class="small-button">Cancel schedule</button>
@@ -237,6 +321,11 @@
   <script src="popup-discovery-storage-utils.js"></script>
   <script src="run-history-utils.js"></script>
   <script src="board-state-utils.js"></script>
+  <script src="monitor-window-utils.js"></script>
+  <script src="wake-alarm-utils.js"></script>
+  <script src="purchase-session-recovery-utils.js"></script>
+  <script src="checkout-recorder-store.js"></script>
+  <script src="checkout-recorder-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

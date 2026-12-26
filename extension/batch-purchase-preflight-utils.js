@@ -15,17 +15,26 @@
 // The cart add POST never starts before both have finished.
 const baselinePromise = (async () => {
   const baselineStartedAt = performance.now();
-  const baselineTimeout = setTimeout(() => preflightController.abort(), 5000);
+  let timedOut = false, status = 0;
+  const baselineTimeout = setTimeout(() => { timedOut = true; preflightController.abort(); }, 5000);
   let baseline;
   try {
     const response = await fetch(shopifyAjaxPath("cart.js"), {
       method: "GET", credentials: "same-origin", cache: "no-store",
       headers: { Accept: "application/json" }, signal: preflightController.signal
     });
+    status = Number(response.status) || 0;
     if (!response.ok || new URL(response.url).origin !== location.origin) {
       throw new Error("Cannot check the cart before buying");
     }
     baseline = await response.json();
+  } catch (error) {
+    // A timeout, network error or 5xx passes by itself; nothing was sent to the cart yet.
+    if (!timedOut && error?.name !== "TypeError" && status < 500) throw error;
+    const unavailable = new Error("The shop's cart could not be read before buying" + (status >= 500 ? " (HTTP " + status + ")" : ""));
+    unavailable.cartCheckUnavailable = true;
+    unavailable.cause = error;
+    throw unavailable;
   } finally {
     clearTimeout(baselineTimeout);
     phaseMetrics.cartBaselineMs = performance.now() - baselineStartedAt;

@@ -185,6 +185,14 @@ jobs:
         run: npm run test:checkout-timing
       - name: Test monitoring timing and JSON diagnostic
         run: node scripts/test-monitor-timing.mjs
+      - name: Test the configurable monitoring window
+        run: node scripts/test-monitor-window.mjs
+      - name: Test the wake-up alarm decisions and sound
+        run: node scripts/test-wake-alarm.mjs
+      - name: Stale, interrupted and re-checked purchase session tests
+        run: node scripts/test-purchase-session-recovery.mjs
+      - name: Variant matching and sold-out re-check tests
+        run: node scripts/test-variant-matching-recheck.mjs
       - name: Test monitor state and timer control
         run: npm run test:monitor-control
       - name: Test polling state transitions
@@ -239,6 +247,10 @@ jobs:
           retention-days: 30
       - name: Test P1-2 Chromium MV3 Service Worker stop and Storage recovery
         run: xvfb-run -a npm run test:service-worker-browser-restart
+      - name: Test the monitoring window setting in the Control room (Chromium)
+        run: xvfb-run -a npm run test:monitor-window-e2e
+      - name: Test the wake-up alarm sound and controls (Chromium)
+        run: xvfb-run -a npm run test:wake-alarm-e2e
       - name: Test Playwright E2E failure classification
         run: npm run test:e2e-failure-classifier
       - name: Test Playwright E2E failure diagnostics
@@ -249,6 +261,14 @@ jobs:
         env:
           PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics
         run: xvfb-run -a npm run test:e2e
+      - name: Run immediate alarm and take-over E2E
+        run: xvfb-run -a node scripts/test-take-over-e2e.mjs
+      - name: Run checkout wait and recorder E2E
+        run: xvfb-run -a node scripts/test-checkout-recorder-e2e.mjs
+      - name: Test sample checkout decisions
+        run: node scripts/test-checkout-sample.mjs
+      - name: Run sample checkout E2E in a private window
+        run: xvfb-run -a node scripts/test-checkout-sample-e2e.mjs
       - name: Upload Chromium E2E failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
