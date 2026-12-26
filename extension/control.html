@@ -8,29 +8,32 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="control.css">
 </head>
-<body data-page="control">
-  <header class="topbar">
-    <div class="brand">
-      <strong>Quick Purchase</strong>
-      <span class="muted">Unofficial helper for the Mellojoy Japan shop</span>
-    </div>
-    <fieldset class="theme-switch">
-      <legend>Theme</legend>
-      <label><input type="radio" name="uiTheme" value="system"> System</label>
-      <label><input type="radio" name="uiTheme" value="light"> Light</label>
-      <label><input type="radio" name="uiTheme" value="dark"> Dark</label>
-    </fieldset>
-  </header>
-
+<body data-page="control" data-look="idle" data-mood="sleepy">
   <div class="layout">
-    <nav class="nav" aria-label="Control room">
-      <a href="#runs">Runs</a>
-      <a href="#schedule">Schedule</a>
-      <a href="#products">Products</a>
-      <a href="#notifications">Notifications</a>
-      <a href="#data">Data</a>
-      <a href="#advanced">Advanced</a>
-    </nav>
+    <aside class="side">
+      <div class="brand"><strong>Quick Purchase</strong><span class="muted">Unofficial helper for the Mellojoy Japan shop</span></div>
+      <section class="hero" aria-label="Today's run">
+        <div class="mascot"></div>
+        <strong class="hero-title" data-board="title">Not armed</strong>
+        <time class="hero-time" data-board="time">12:00</time>
+        <span class="hero-label data" data-board="label">JST</span>
+        <button id="controlRoomAction" type="button" class="primary">Arm today</button>
+      </section>
+      <nav class="nav" aria-label="Control room">
+        <a href="#runs"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg>Runs</a>
+        <a href="#schedule"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg>Schedule</a>
+        <a href="#products"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4-7-9a3.7 3.7 0 0 1 7-1.700a3.700 3.700 0 0 1 7 1.700c0 5-7 9-7 9Z"/></svg>Products</a>
+        <a href="#notifications"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.500 1h-13ZM8.500 17.500h3"/></svg>Notifications</a>
+        <a href="#data"><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.500"/><path d="M4 5v10c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500V5M4 10c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500"/></svg>Data</a>
+        <a href="#advanced"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3v5L3.500 15.500A1 1 0 0 0 4.500 17h11a1 1 0 0 0 1-1.500L12 8V3M7 3h6"/></svg>Advanced</a>
+      </nav>
+      <fieldset class="theme-switch">
+        <legend>Theme</legend>
+        <label><input type="radio" name="uiTheme" value="system"><span>System</span></label>
+        <label><input type="radio" name="uiTheme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="uiTheme" value="dark"><span>Dark</span></label>
+      </fieldset>
+    </aside>
 
     <main class="content">
       <!-- Shown on every section while the wake-up alarm rings. -->
@@ -41,11 +44,12 @@
         </div>
         <button type="button" class="primary wake-alarm-stop">I'm awake</button>
       </section>
+      <p class="board-alert" role="alert" data-board="alert" hidden></p>
       <!-- Runs: one row per day, with the full event log of the selected run. -->
       <section data-section="runs" aria-labelledby="runsHeading">
         <div class="page-head">
           <h1 id="runsHeading">Runs</h1>
-          <span id="runCount" class="count">0 runs</span>
+          <span class="count">Times in JST · <span id="runCount">0 runs</span></span>
         </div>
         <div class="runs-grid">
           <div class="panel">
@@ -57,26 +61,25 @@
           <div class="panel">
             <div class="section-head">
               <h2 id="runDetailTitle">Run log</h2>
-              <span class="count">Times in JST</span>
-              <button id="exportRun" type="button" class="small-button" disabled>Export run JSON</button>
+              <button id="exportRun" type="button" disabled>Export run JSON</button>
             </div>
             <ol id="runEvents" class="event-log"></ol>
           </div>
         </div>
 
         <details class="panel diagnostics">
-          <summary><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 10.5 8 5.5 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg><h2>Diagnostics</h2><span class="muted">Raw communication log and performance measurements</span></summary>
+          <summary><h2>Diagnostics</h2><span class="muted">Raw communication log and performance measurements</span></summary>
           <div class="section-head">
             <div id="performanceMetricCount" class="communication-summary">Saved measurement data: 0</div>
             <div class="button-row">
-              <button id="exportMetricsJson" type="button" class="small-button">Export JSON</button>
-              <button id="exportMetricsCsv" type="button" class="small-button">Export CSV</button>
+              <button id="exportMetricsJson" type="button">Export JSON</button>
+              <button id="exportMetricsCsv" type="button">Export CSV</button>
             </div>
           </div>
           <p class="hint">Up to 20,000 regular records and 5,000 important records (API failures, variant and cart matching) are kept; the oldest are removed first. Clearing the log below does not delete measurements.</p>
           <div class="section-head">
             <div id="communicationSummary" class="communication-summary">Waiting for communication</div>
-            <button id="clearLogs" type="button" class="small-button">Clear log</button>
+            <button id="clearLogs" type="button">Clear log</button>
           </div>
           <div id="communicationLog" class="communication-log" aria-live="polite"><p>Send and receive logs appear here once monitoring starts.</p></div>
         </details>
@@ -87,7 +90,7 @@
         <div class="page-head"><h1 id="scheduleHeading">Schedule</h1><span class="count">Times in JST</span></div>
         <div class="panel monitor-window">
           <h2>Daily monitoring window</h2>
-          <p class="hint">The shop is watched every day between the start and the end time, Japan time (JST). Product data is captured from the restock time on. The window applies from the next run; an armed run follows it right away.</p>
+          <p class="hint">On every day you arm, the shop is watched between these times (Japan time).</p>
           <form id="monitorWindowForm" class="window-fields" novalidate>
             <div class="window-field">
               <label for="monitorWindowStart">Start</label>
@@ -105,12 +108,13 @@
               <span id="monitorWindowEndLocal" class="data muted">—</span>
             </div>
             <div class="button-row window-actions">
-              <button id="saveMonitorWindow" type="submit" class="small-button primary">Save window</button>
-              <button id="resetMonitorWindow" type="button" class="small-button">Default (11:55–12:10)</button>
+              <button id="saveMonitorWindow" type="submit" class="primary">Save window</button>
+              <button id="resetMonitorWindow" type="button">Default (11:55–12:10)</button>
             </div>
           </form>
+          <div id="windowTimeline" class="window-timeline" hidden><span id="windowBefore"></span><span id="windowAfter"></span></div>
           <p id="monitorWindowStatus" class="hint" aria-live="polite">Loading…</p>
-          <p class="hint">Rules: start ≤ restock &lt; end, within one JST day, at most 60 minutes in total. While monitoring is running or a purchase is in progress the window cannot be changed; disarm first.</p>
+          <p class="hint">At most 60 minutes, within one Japanese day. An armed run follows a change right away. While monitoring runs, disarm first.</p>
         </div>
       </section>
 
@@ -119,42 +123,54 @@
         <div class="page-head"><h1 id="productsHeading">Products</h1></div>
 
         <div class="panel">
-          <div class="section-head"><h2>Priority slots</h2><span class="count">1st – 3rd choice</span></div>
-          <p class="hint">Pick a series and the variant to buy for each slot. Slots are kept for the following days. Changing a slot disarms today's run, so arm it again in the popup afterwards.</p>
+          <div class="section-head"><h2>Your choices</h2><span class="count">Up to 3</span></div>
+          <p class="hint">Choice 1 matters most. Your choices stay for the next days. Changing one disarms today's run, so arm it again afterwards.</p>
           <div id="prioritySlots" class="priority-slots"></div>
         </div>
 
         <div class="panel">
-          <div class="section-head"><h2>Catalog</h2><span id="candidateCount" class="count">0</span></div>
-          <div class="button-row">
-            <button id="fetchThumbnails" type="button" class="small-button thumbnail-fetch">Fetch missing images</button>
-            <span id="thumbnailStatus" class="hint">Fetches official product images. Paused while today's run is armed.</span>
-          </div>
-          <div class="series-management"><h3>Series</h3><div id="seriesList" class="series-list"></div></div>
-          <div id="candidateList" class="candidate-list"></div>
-          <p class="hint">Products that are not yet verified can still be used in a slot. At purchase time the shop's product data is checked, and only products that match exactly go to the cart.</p>
-        </div>
-
-        <div class="panel">
-          <div class="section-head"><h2>Image library</h2><span id="imageLibraryCount" class="count">0</span></div>
-          <p class="hint">Images that could not be matched to a product. Assign them to a product by hand.</p>
-          <div id="imageLibraryList" class="image-library-list"></div>
-        </div>
-
-        <div class="panel">
           <div class="section-head"><h2>Newly discovered</h2><span id="discoveryCount" class="count">0</span></div>
-          <div class="discovery-keyword-settings">
+          <details class="discovery-keyword-settings">
+            <summary>Keywords to look for</summary>
             <label for="discoveryKeywords">Keywords for new products (one per line)</label>
             <textarea id="discoveryKeywords" rows="3" placeholder="e.g. Choco Record / Cherry blossom / New soufflé"></textarea>
             <div class="discovery-keyword-actions">
-              <button id="saveDiscoveryKeywords" type="button" class="small-button">Save keywords</button>
+              <button id="saveDiscoveryKeywords" type="button">Save keywords</button>
               <span id="discoveryKeywordStatus" class="hint">No keywords set</span>
             </div>
             <p class="hint">A product whose name contains a keyword (two or more characters) is listed here. A keyword match alone never buys or adds to the cart.</p>
-          </div>
+          </details>
           <div id="discoveredList" class="candidate-list"></div>
           <p class="hint">Only exact official-URL matches are treated as existing products. Name or code collisions stay listed with a warning, and you always decide whether to merge or register a product.</p>
         </div>
+
+        <div class="panel">
+          <div class="section-head"><h2>Catalog</h2><span id="candidateCount" class="count">0</span></div>
+          <div class="catalog-tools">
+            <input id="catalogSearch" type="search" placeholder="Search name, code or texture" aria-label="Search the catalog">
+            <select id="catalogFilter" aria-label="Show">
+              <option value="">All products</option>
+              <option value="chosen">My choices</option>
+              <option value="no-image">Without picture</option>
+            </select>
+            <button id="fetchThumbnails" type="button" class="thumbnail-fetch">Fetch missing images</button>
+          </div>
+          <p id="thumbnailStatus" class="hint">Fetches official product images. Paused while today's run is armed.</p>
+          <div id="candidateList" class="candidate-list"></div>
+          <p id="catalogEmpty" class="empty" hidden>No product matches. Try another word or show all products.</p>
+          <p class="hint">At purchase time the shop's product data is checked again. Only products that match exactly go to the cart.</p>
+        </div>
+
+        <details class="panel">
+          <summary><h2>Series</h2><span class="hint">Rename or delete parent series</span></summary>
+          <div id="seriesList" class="series-list"></div>
+        </details>
+
+        <details class="panel">
+          <summary><h2>Image library</h2><span class="hint">Pictures without a product: <span id="imageLibraryCount" class="count">0</span></span></summary>
+          <p class="hint">Images that could not be matched to a product. Assign them to a product by hand.</p>
+          <div id="imageLibraryList" class="image-library-list"></div>
+        </details>
       </section>
 
       <!-- Notifications: wake-up alarm on this PC and Discord. -->
@@ -162,14 +178,14 @@
         <div class="page-head"><h1 id="notificationsHeading">Notifications</h1></div>
         <div class="panel wake-alarm-settings">
           <h2>Wake-up alarm on this PC</h2>
-          <p class="hint">Plays a loud alarm on this computer until you press "I'm awake" (in the popup, here or in the system notification) or the time limit ends. Each reason rings at most once per day. The PC must be awake, not muted, with the speakers on.</p>
-          <label class="check"><input id="wakeAlarmEnabled" type="checkbox"> Wake-up alarm on</label>
+          <p class="hint">Rings on this computer until you press "I'm awake". Each reason rings at most once per day. Keep the PC awake and the speakers on.</p>
+          <label class="switch"><span>Wake-up alarm on</span><input id="wakeAlarmEnabled" type="checkbox"></label>
           <fieldset class="wake-alarm-triggers">
             <legend>Ring when</legend>
-            <label class="check"><input id="wakeAlarmTriggerInStock" type="checkbox"> A priority product is in stock</label>
-            <label class="check"><input id="wakeAlarmTriggerCheckout" type="checkbox"> Checkout is open (you need to pay)</label>
-            <label class="check"><input id="wakeAlarmTriggerNeedsYou" type="checkbox"> A purchase stopped and needs you</label>
-            <label class="check"><input id="wakeAlarmTriggerMonitor" type="checkbox"> Monitoring failed and could not recover</label>
+            <label class="switch"><span>A priority product is in stock</span><input id="wakeAlarmTriggerInStock" type="checkbox"></label>
+            <label class="switch"><span>Checkout is open (you need to pay)</span><input id="wakeAlarmTriggerCheckout" type="checkbox"></label>
+            <label class="switch"><span>A purchase stopped and needs you</span><input id="wakeAlarmTriggerNeedsYou" type="checkbox"></label>
+            <label class="switch"><span>Monitoring failed and could not recover</span><input id="wakeAlarmTriggerMonitor" type="checkbox"></label>
           </fieldset>
           <div class="wake-alarm-levels">
             <label for="wakeAlarmVolume">Volume <span id="wakeAlarmVolumeValue" class="data muted">100 %</span></label>
@@ -178,7 +194,7 @@
             <input id="wakeAlarmMaxMinutes" type="number" min="1" max="60" step="1">
           </div>
           <div class="button-row">
-            <button id="testWakeAlarm" type="button" class="small-button">Test alarm (20 s)</button>
+            <button id="testWakeAlarm" type="button">Test alarm (20 s)</button>
           </div>
           <p id="wakeAlarmStatus" class="hint" aria-live="polite">Not rung yet.</p>
         </div>
@@ -187,24 +203,24 @@
           <label for="discordWebhookUrl">Webhook URL</label>
           <input id="discordWebhookUrl" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/...">
           <div class="button-row">
-            <button id="saveDiscordWebhook" type="button" class="small-button">Save URL</button>
-            <button id="testDiscordWebhook" type="button" class="small-button">Send test message</button>
+            <button id="saveDiscordWebhook" type="button">Save URL</button>
+            <button id="testDiscordWebhook" type="button">Send test message</button>
           </div>
           <p id="discordWebhookStatus" class="hint" aria-live="polite">Not set. Nothing is sent to Discord until a URL is saved.</p>
           <p class="hint">The URL stays in this browser and is not included in backups or logs. Anyone who knows it can post to your channel, so do not share it.</p>
         </div>
         <div class="panel discord-notification-preferences">
           <h2>Events to send</h2>
-          <label><input id="discordNotifyStockAvailable" type="checkbox"> Any product in stock (all products, verified)</label>
-          <label><input id="discordNotifyProductDetection" type="checkbox"> New product or priority product detected</label>
-          <label><input id="discordNotifyInventoryConfirmed" type="checkbox"> In-stock variant confirmed</label>
-          <label><input id="discordNotifyCartAdded" type="checkbox"> Added to cart</label>
-          <label><input id="discordNotifyCartVerified" type="checkbox"> Cart verified</label>
-          <label><input id="discordNotifyCheckout" type="checkbox"> Checkout reached</label>
-          <label><input id="discordNotifyQueue" type="checkbox"> Queue started / passed</label>
-          <label><input id="discordNotifyErrors" type="checkbox"> Errors, safety stops and monitoring alerts</label>
-          <label><input id="discordNotifyPurchaseCompleted" type="checkbox"> Order completed</label>
-          <label><input id="discordNotifyPurchaseFailed" type="checkbox"> Purchase failed</label>
+          <label class="switch"><span>Any product in stock (all products, verified)</span><input id="discordNotifyStockAvailable" type="checkbox"></label>
+          <label class="switch"><span>New product or priority product detected</span><input id="discordNotifyProductDetection" type="checkbox"></label>
+          <label class="switch"><span>In-stock variant confirmed</span><input id="discordNotifyInventoryConfirmed" type="checkbox"></label>
+          <label class="switch"><span>Added to cart</span><input id="discordNotifyCartAdded" type="checkbox"></label>
+          <label class="switch"><span>Cart verified</span><input id="discordNotifyCartVerified" type="checkbox"></label>
+          <label class="switch"><span>Checkout reached</span><input id="discordNotifyCheckout" type="checkbox"></label>
+          <label class="switch"><span>Queue started / passed</span><input id="discordNotifyQueue" type="checkbox"></label>
+          <label class="switch"><span>Errors, safety stops and monitoring alerts</span><input id="discordNotifyErrors" type="checkbox"></label>
+          <label class="switch"><span>Order completed</span><input id="discordNotifyPurchaseCompleted" type="checkbox"></label>
+          <label class="switch"><span>Purchase failed</span><input id="discordNotifyPurchaseFailed" type="checkbox"></label>
           <p class="hint">All events are on by default. Repeats of the same event are suppressed.</p>
         </div>
       </section>
@@ -216,8 +232,8 @@
           <h2>Backup and restore</h2>
           <p class="hint">Saves products, discovered products, images, priority slots, learned IDs and logs as one JSON file. Restoring merges with the data here and always leaves monitoring and purchasing stopped.</p>
           <div class="button-row">
-            <button id="exportFullBackup" type="button" class="small-button">Back up all data</button>
-            <label class="small-button button backup-file-label" for="importFullBackup">Restore backup</label>
+            <button id="exportFullBackup" type="button">Back up all data</button>
+            <label class="button backup-file-label" for="importFullBackup">Restore backup</label>
             <input id="importFullBackup" type="file" accept="application/json,.json" hidden>
           </div>
           <p id="backupStatus" class="hint">Backups are created on this PC and never uploaded anywhere.</p>
@@ -225,55 +241,55 @@
         <div class="panel">
           <h2>Checkout recordings</h2>
           <p class="hint">From the cart add on, records the cart, queue, checkout and payment steps of that shop tab for up to 90 minutes: page HTML, fields, buttons, requests and timing. What you type, addresses, card data and ids are removed before saving, but a name can slip through. Pages of payment providers cannot be read. Stays on this PC; not part of the backup.</p>
-          <label><input id="checkoutRecorderEnabled" type="checkbox"> Record every purchase automatically</label>
+          <label class="switch"><span>Record every purchase automatically</span><input id="checkoutRecorderEnabled" type="checkbox"></label>
           <div class="button-row">
-            <button id="startCheckoutRecording" type="button" class="small-button">Record the shop tab now</button>
-            <button id="stopCheckoutRecording" type="button" class="small-button" disabled>Stop recording</button>
+            <button id="startCheckoutRecording" type="button">Record the shop tab now</button>
+            <button id="stopCheckoutRecording" type="button" disabled>Stop recording</button>
           </div>
           <div class="button-row">
             <select id="checkoutRecordingList" aria-label="Recording" disabled></select>
-            <button id="exportCheckoutRecording" type="button" class="small-button" disabled>Export JSON</button>
-            <button id="deleteCheckoutRecording" type="button" class="small-button" disabled>Delete</button>
+            <button id="exportCheckoutRecording" type="button" disabled>Export JSON</button>
+            <button id="deleteCheckoutRecording" type="button" disabled>Delete</button>
           </div>
           <p id="checkoutRecorderStatus" class="hint" aria-live="polite">No recordings yet.</p>
-          <label><input id="checkoutSampleEnabled" type="checkbox"> Record one sample checkout with any available product</label>
+          <label class="switch"><span>Record one sample checkout with any available product</span><input id="checkoutSampleEnabled" type="checkbox"></label>
           <p class="hint">Once, during an armed run: puts one non-priority product into the separate cart of a private window and opens checkout. Nothing is filled in or ordered, and your own cart is not touched. Needs "Allow in Incognito" (Edge: "InPrivate") in the extension's details.</p>
           <p id="checkoutSampleStatus" class="hint" aria-live="polite"></p>
           <div class="button-row">
-            <button id="repeatCheckoutSample" type="button" class="small-button" disabled>Record another sample</button>
+            <button id="repeatCheckoutSample" type="button" disabled>Record another sample</button>
           </div>
         </div>
         <div class="panel">
           <h2>Catalog export for Git</h2>
           <p class="hint">Keeps the existing catalog and adds newly registered products, sorted by code. Review the files before committing them.</p>
           <div class="button-row">
-            <button id="exportCatalogJson" type="button" class="small-button">Export catalog JSON</button>
-            <button id="exportCatalogMarkdown" type="button" class="small-button">Export catalog Markdown</button>
+            <button id="exportCatalogJson" type="button">Export catalog JSON</button>
+            <button id="exportCatalogMarkdown" type="button">Export catalog Markdown</button>
           </div>
         </div>
         <div class="panel">
           <div class="section-head"><h2>Collected product data</h2><span id="productJsonSnapshotCount" class="count">0</span></div>
           <p class="hint">Product data (variants, SKUs, prices, images) seen while products were on sale is kept on this PC, also after a product page is removed. It is never used to decide a purchase; the shop's live data is always checked again.</p>
           <div class="button-row">
-            <button id="exportProductJsonSnapshots" type="button" class="small-button">Export collected data</button>
+            <button id="exportProductJsonSnapshots" type="button">Export collected data</button>
           </div>
           <p id="productJsonSnapshotStatus" class="hint">Nothing exported yet.</p>
           <h3>Full collection at <span id="productJsonCollectionStart">11:55</span> JST</h3>
           <div class="button-row">
-            <button id="scheduleProductJsonCollection" type="button" class="small-button">Schedule today's collection</button>
-            <button id="cancelProductJsonCollection" type="button" class="small-button">Cancel schedule</button>
+            <button id="scheduleProductJsonCollection" type="button">Schedule today's collection</button>
+            <button id="cancelProductJsonCollection" type="button">Cancel schedule</button>
           </div>
           <p id="productJsonCollectionStatus" class="hint">Reads the shop's public product list once, independent of monitoring and purchasing.</p>
           <h3>Check the catalog against collected data</h3>
           <div class="button-row">
-            <button id="runProductJsonAudit" type="button" class="small-button">Run check</button>
-            <button id="exportProductJsonAudit" type="button" class="small-button" disabled>Export results (JSON/CSV)</button>
+            <button id="runProductJsonAudit" type="button">Run check</button>
+            <button id="exportProductJsonAudit" type="button" disabled>Export results (JSON/CSV)</button>
           </div>
           <p id="productJsonAuditSummary" class="hint">Shows how many catalog products can proceed, need review or would stop.</p>
           <h3>Product page fallback</h3>
           <p class="hint">Only when a product's JSON request fails is its normal product page read instead. A Variant ID missing from the page is never guessed; the purchase stops.</p>
           <div class="button-row">
-            <button id="exportProductPageHtmlComparison" type="button" class="small-button" disabled>Export fallback comparison</button>
+            <button id="exportProductPageHtmlComparison" type="button" disabled>Export fallback comparison</button>
           </div>
           <p id="productPageHtmlCollectionStatus" class="hint">No fallback data yet.</p>
         </div>
@@ -286,7 +302,7 @@
           <h2>Detection-only test mode</h2>
           <p class="hint">Records which products the monitor would act on, from the top page and the product list, without checking product data, adding to the cart or opening checkout. Only switchable while monitoring is stopped and no purchase is running.</p>
           <div class="button-row">
-            <button id="toggleDetectionTest" type="button" class="small-button">Detection-only mode: OFF</button>
+            <button id="toggleDetectionTest" type="button">Detection-only mode: OFF</button>
           </div>
           <p id="detectionTestSummary" class="hint">No test results yet.</p>
         </div>
@@ -294,6 +310,8 @@
       </section>
     </main>
   </div>
+  <script src="mascot.js"></script>
+  <script src="ui-dialog.js"></script>
   <script src="thumbnail-utils.js"></script>
   <script src="official-thumbnail-collector.js"></script>
   <script src="discovery-utils.js"></script>

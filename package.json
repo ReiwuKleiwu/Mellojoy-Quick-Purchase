@@ -69,6 +69,7 @@
     "test:mj-card-collector": "node scripts/test-mj-card-collector.mjs",
     "test:monitor-start-e2e": "node scripts/test-monitor-start-e2e.mjs",
     "test:board": "node scripts/test-board-and-run-history.mjs",
+    "test:control-room-usability-e2e": "node scripts/test-control-room-usability-e2e.mjs",
     "test:control-room-e2e": "node scripts/test-control-room-settings-e2e.mjs",
     "test:monitor-window-e2e": "node scripts/test-monitor-window-e2e.mjs",
     "test:wake-alarm-e2e": "node scripts/test-wake-alarm-e2e.mjs"

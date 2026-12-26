@@ -8,27 +8,8 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="popup.css">
 </head>
-<body data-page="popup">
+<body data-page="popup" data-look="idle" data-mood="sleepy">
   <main class="board">
-    <header class="board-head">
-      <div class="board-meta">
-        <span id="boardDate" class="data">—</span>
-        <span class="board-name">Quick Purchase <span class="muted">· unofficial</span></span>
-      </div>
-      <div class="departure">
-        <div>
-          <strong id="statusText" class="state idle">Stopped</strong>
-          <span id="testModeTag" class="test-tag" hidden>Test mode · no purchase</span>
-        </div>
-        <div class="departure-time">
-          <time id="boardTime" class="data">12:00</time>
-          <span id="boardTimeLabel" class="data muted">JST</span>
-        </div>
-      </div>
-      <p id="statusDetail" class="board-detail">Arm today's run to watch the shop from 11:55 to 12:10 JST.</p>
-      <span id="statusDot" class="dot" hidden></span>
-    </header>
-
     <section class="wake-alarm-banner" role="alert" hidden>
       <div>
         <strong class="wake-alarm-title">Wake up</strong>
@@ -36,10 +17,42 @@
       </div>
       <button type="button" class="primary wake-alarm-stop">I'm awake</button>
     </section>
-    <p id="boardAlert" class="board-alert" role="alert" hidden></p>
-    <p id="pageConnection" class="page-connection" aria-live="polite"><span class="dot"></span><span id="pageConnectionText">Checking the current tab…</span></p>
 
-    <section class="rows" aria-labelledby="rowsHeading">
+    <header class="hero">
+      <div class="hero-bar">
+        <span title="Unofficial helper for the Mellojoy Japan shop">Quick Purchase · <time id="boardDate">—</time></span>
+        <button id="openControlRoom" type="button" class="icon-button"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>Settings</button>
+      </div>
+      <div class="hero-main">
+        <strong id="statusText" class="hero-title">Not armed</strong>
+        <time id="boardTime" class="hero-time">12:00</time>
+        <span id="boardTimeLabel" class="hero-label data">JST</span>
+        <span id="testModeTag" class="test-tag" hidden>Test mode · no purchase</span>
+      </div>
+      <div class="mascot"></div>
+      <p id="statusDetail" class="hero-detail">Arm today's run to watch the shop from 11:55 to 12:10 JST.</p>
+    </header>
+    <p id="boardAlert" class="board-alert" role="alert" hidden></p>
+
+    <section id="purchaseActions" class="needs-you" aria-label="Your decision" hidden>
+      <p><strong>Purchase:</strong> <span id="purchaseStatus">Idle</span></p>
+      <p id="purchaseReason" class="purchase-reason" hidden></p>
+      <div class="needs-you-actions">
+        <button id="markOrderComplete" type="button" disabled>Order completed</button>
+        <button id="markOrderFailed" type="button" disabled>Order failed</button>
+        <button id="resetPurchase" type="button" title="After a stop, purchases stay locked so nothing is added twice. Check the shop's cart first, then unlock." disabled>Unlock after checking the cart</button>
+        <button id="cancelPurchase" type="button" class="danger" hidden disabled>Cancel batch</button>
+      </div>
+    </section>
+
+    <section class="ready" aria-label="Ready check">
+      <button type="button" data-ready="products">Products<span>Checking…</span></button>
+      <button type="button" data-ready="tab">Shop tab<span>Checking…</span></button>
+      <button type="button" data-ready="alarm">Wake-up alarm<span>Checking…</span></button>
+    </section>
+    <p id="pageConnection" class="page-connection" aria-live="polite"><span id="pageConnectionText">Checking the current tab…</span></p>
+
+    <section aria-labelledby="rowsHeading">
       <div class="rows-head">
         <h2 id="rowsHeading">Priority products</h2>
         <span id="purchaseProgressCount" class="count">0 items</span>
@@ -50,30 +63,20 @@
       <p id="checkoutTiming" class="hint checkout-timing" hidden></p>
     </section>
 
-    <section id="purchaseActions" class="needs-you" hidden>
-      <p><strong>Purchase:</strong> <span id="purchaseStatus">Idle</span></p>
-      <p id="purchaseReason" class="purchase-reason" hidden></p>
-      <div class="needs-you-actions">
-        <button id="markOrderComplete" type="button" class="small-button" disabled>Order completed</button>
-        <button id="markOrderFailed" type="button" class="small-button" disabled>Order failed</button>
-        <button id="cancelPurchase" type="button" class="small-button danger" hidden disabled>Cancel batch</button>
-        <button id="resetPurchase" type="button" class="small-button" title="After a stop, purchases stay locked so nothing is added twice. Check the shop's cart first, then unlock." disabled>Unlock after checking the cart</button>
-      </div>
-    </section>
-
-    <section class="ticker" aria-labelledby="tickerHeading">
+    <section aria-labelledby="tickerHeading">
       <div class="rows-head">
-        <h2 id="tickerHeading">Today's events</h2>
+        <h2 id="tickerHeading">Today</h2>
         <button id="openRuns" type="button" class="text-button">All runs</button>
       </div>
       <ol id="runTicker" class="ticker-list"><li class="ticker-empty">No events yet today.</li></ol>
     </section>
 
     <footer class="board-foot">
-      <button id="openControlRoom" type="button">Settings</button>
-      <button id="toggleMonitor" type="button" class="primary">Arm today</button>
+      <button id="toggleMonitor" type="button" class="primary board-action">Arm today</button>
     </footer>
   </main>
+  <script src="mascot.js"></script>
+  <script src="ui-dialog.js"></script>
   <script src="thumbnail-utils.js"></script>
   <script src="official-thumbnail-collector.js"></script>
   <script src="discovery-utils.js"></script>
@@ -81,7 +84,7 @@
   <script src="popup-discovery-utils.js"></script>
   <script src="popup-discovery-ui.js"></script>
   <script src="performance-log-utils.js"></script>
-    <script src="daily-metric-reset-utils.js"></script>
+  <script src="daily-metric-reset-utils.js"></script>
   <script src="checkout-timing-utils.js"></script>
   <script src="product-json-snapshot-utils.js"></script>
   <script src="checkout-navigation-trace-utils.js"></script>

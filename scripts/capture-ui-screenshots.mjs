@@ -1,5 +1,6 @@
 // Usage: node scripts/capture-ui-screenshots.mjs <out-dir> [<UTC time, e.g. 2026-12-17T03:00:04Z>] [idle|armed|live] [control]
-// Screenshots of the popup and Control room with seeded demo data (fresh profile, no network).
+// SECTIONS=runs,schedule,… and THEMES=dark,light choose what is captured; FULL=1 captures whole pages.
+// Screenshots of the popup and Control room with seeded demo data (fresh profile, no network; product pictures are placeholders).
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { chromium } from "playwright";
 const out = process.argv[2]; const clockUtc = process.argv[3] || ""; // e.g. 2026-12-17T03:00:04Z
@@ -12,7 +13,16 @@ if (clockUtc) {
 }
 const ctx = await chromium.launchPersistentContext(path.join(work, "p"), { channel: "chromium", headless: true,
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
-await ctx.route("**/*", r => /^chrome-extension:/.test(r.request().url()) ? r.continue() : r.abort());
+await ctx.route("**/*", r => {
+  const url = r.request().url();
+  if (/^chrome-extension:/.test(url)) return r.continue();
+  // Placeholder for product pictures: a soft blob whose colour depends on the address.
+  if (r.request().resourceType() === "image") {
+    const hue = [...url].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7);
+    return r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="hsl(${hue} 60% 92%)" d="M0 0h100v100H0z"/><circle cx="50" cy="54" r="30" fill="hsl(${hue} 65% 74%)"/></svg>` });
+  }
+  return r.abort();
+});
 const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker");
 const id = new URL(sw.url()).host;
 const base = new Date(clockUtc || Date.now()).getTime();
@@ -66,7 +76,7 @@ await sw.evaluate(async ({ today, base, scenario }) => {
   await chrome.storage.local.set(state);
   await chrome.storage.session.set({ monitorWatchdog: { heartbeatAt: Date.now() - 800, attempts: 0, alerted: false } });
 }, { today, base, scenario: process.argv[4] || "idle" });
-for (const theme of ["dark", "light"]) {
+for (const theme of (process.env.THEMES || "dark,light").split(",")) {
   await sw.evaluate(t => chrome.storage.local.set({ uiTheme: t }), theme);
   const popup = await ctx.newPage(); await popup.setViewportSize({ width: 400, height: 600 });
   await popup.goto(`chrome-extension://${id}/popup.html`); await popup.waitForTimeout(1500);
@@ -75,9 +85,9 @@ for (const theme of ["dark", "light"]) {
   await popup.close();
   if (process.argv[5] === "control") {
     const cr = await ctx.newPage(); await cr.setViewportSize({ width: 1280, height: 860 });
-    for (const sec of ["runs", "products"]) {
+    for (const sec of (process.env.SECTIONS || "runs,products").split(",")) {
       await cr.goto(`chrome-extension://${id}/control.html#${sec}`); await cr.waitForTimeout(1500);
-      await cr.screenshot({ path: `${out}/control-${sec}-${theme}.png` });
+      await cr.screenshot({ path: `${out}/control-${sec}-${theme}.png`, fullPage: process.env.FULL === "1" });
     }
     await cr.close();
   }

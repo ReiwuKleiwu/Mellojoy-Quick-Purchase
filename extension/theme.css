@@ -1,136 +1,119 @@
-/* Departure Board theme: shared tokens, fonts and base components for the popup and the
-   Control room. Light ("day board") and dark ("night board"); default follows the OS,
-   html[data-theme="light" | "dark"] overrides it. */
-
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("fonts/barlow-condensed-500-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("fonts/barlow-condensed-500-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap;
-  src: url("fonts/barlow-condensed-600-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap;
-  src: url("fonts/barlow-condensed-600-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap;
-  src: url("fonts/barlow-condensed-700-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap;
-  src: url("fonts/barlow-condensed-700-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Azeret Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url("fonts/azeret-mono-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Azeret Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url("fonts/azeret-mono-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-
+/* Shared look of the popup and the Control room: colours, type and base components.
+   One colour field tells the state of today's run (data-look on <body>): pink = resting, blue = armed,
+   green = watching, yellow = buying, red = needs you. A word always says the same.
+   Light and dark follow the OS; html[data-theme="light" | "dark"] overrides it. */
 :root {
-  /* Night board (dark) */
-  --night-ground: #0E1013; --night-raised: #16191E; --night-sunken: #0A0B0D; --night-rule: #2A2E35;
-  --night-text: #F2F2F2; --night-text-2: #A3A9B1; --night-amber: #FFB020; --night-amber-fill: #FFB020;
-  --night-on-amber: #14110A; --night-green: #36C26B; --night-red: #F0646A; --night-amber-tint: #FFB0201F;
-  --night-green-tint: #36C26B1F; --night-red-tint: #E5484D24; --night-focus: #FFB020;
-  /* Day board (light) */
-  --day-ground: #F3F4F2; --day-raised: #FFFFFF; --day-sunken: #E7E9E6; --day-rule: #D5D8DC;
-  --day-text: #121417; --day-text-2: #555B63; --day-amber: #8F5300; --day-amber-fill: #F2A31B;
-  --day-on-amber: #14110A; --day-green: #1D7342; --day-red: #B3242A; --day-amber-tint: #F2A31B29;
-  --day-green-tint: #1D73421A; --day-red-tint: #B3242A17; --day-focus: #8F5300;
+  --font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
+  --ease: cubic-bezier(.2, .9, .3, 1.2);
+  /* State fields are the same in both themes, so the colour always means the same. */
+  --look-idle: light-dark(#FFC2CD, #6A3143); --on-idle: light-dark(#4A1526, #FFE9ED);
+  --look-armed: light-dark(#3C50D4, #3142B4); --look-live: light-dark(#11784F, #0F6644);
+  --look-buy: light-dark(#FFCB45, #F0B72E); --on-buy: #3B2300;
+  --look-stop: light-dark(#CF1D40, #B71A39);
+  --bg: light-dark(#FFF4F5, #1D1015); --card: light-dark(#FFFFFF, #2A1A20); --sunken: light-dark(#FFE8EC, #35222A);
+  --rule: light-dark(#F3D3DA, #46303A); --field-rule: light-dark(#C58C9A, #87606D);
+  --text: light-dark(#3A1420, #FFF0F2); --text-2: light-dark(#7B4A58, #D0AEB8);
+  --accent: light-dark(#C2214A, #FF9DB2); --on-accent: light-dark(#FFFFFF, #3A0F1C);
+  --green: light-dark(#0D6B45, #6FDCAB); --amber: light-dark(#875000, #FFCF66); --red: light-dark(#BB1737, #FF8F9F); --blue: light-dark(#3143BE, #A9B5FF);
+  --green-tint: light-dark(#DDF5E8, #17392B); --amber-tint: light-dark(#FFF0C9, #43320F); --red-tint: light-dark(#FFE0E4, #4D1B27); --blue-tint: light-dark(#E6E9FF, #272E5E);
+  color-scheme: light dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
-  --font-board: "Barlow Condensed", "Arial Narrow", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --font-data: "Azeret Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --step--1: 12px; --step-0: 13px; --step-1: 15px; --step-2: 18px; --step-3: 24px; --step-4: 40px;
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
-  --radius: 0;
-  --ease-out: cubic-bezier(.16, 1, .3, 1);
-  color-scheme: dark light;
-}
-
-/* Theme selection: OS preference by default, explicit choice wins. */
-:root, :root[data-theme="dark"] {
-  --ground: var(--night-ground); --raised: var(--night-raised); --sunken: var(--night-sunken); --rule: var(--night-rule);
-  --text: var(--night-text); --text-2: var(--night-text-2); --amber: var(--night-amber); --amber-fill: var(--night-amber-fill);
-  --on-amber: var(--night-on-amber); --green: var(--night-green); --red: var(--night-red); --amber-tint: var(--night-amber-tint);
-  --green-tint: var(--night-green-tint); --red-tint: var(--night-red-tint); --focus: var(--night-focus);
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --ground: var(--day-ground); --raised: var(--day-raised); --sunken: var(--day-sunken); --rule: var(--day-rule);
-    --text: var(--day-text); --text-2: var(--day-text-2); --amber: var(--day-amber); --amber-fill: var(--day-amber-fill);
-    --on-amber: var(--day-on-amber); --green: var(--day-green); --red: var(--day-red); --amber-tint: var(--day-amber-tint);
-    --green-tint: var(--day-green-tint); --red-tint: var(--day-red-tint); --focus: var(--day-focus);
-    color-scheme: light;
-  }
-}
-:root[data-theme="light"] {
-  --ground: var(--day-ground); --raised: var(--day-raised); --sunken: var(--day-sunken); --rule: var(--day-rule);
-  --text: var(--day-text); --text-2: var(--day-text-2); --amber: var(--day-amber); --amber-fill: var(--day-amber-fill);
-  --on-amber: var(--day-on-amber); --green: var(--day-green); --red: var(--day-red); --amber-tint: var(--day-amber-tint);
-  --green-tint: var(--day-green-tint); --red-tint: var(--day-red-tint); --focus: var(--day-focus);
-  color-scheme: light;
-}
-
-* { box-sizing: border-box; }
-html { background: var(--ground); color: var(--text); }
-body { margin: 0; font: 400 var(--step-0)/1.45 var(--font-body); background: var(--ground); color: var(--text);
-  -webkit-font-smoothing: antialiased; }
-::selection { background: var(--amber-fill); color: var(--on-amber); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--rule); border: 3px solid var(--ground); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-a { color: var(--amber); text-underline-offset: 3px; }
-h1, h2, h3, h4 { font-family: var(--font-board); font-weight: 700; letter-spacing: .01em; margin: 0; line-height: 1.1; text-wrap: balance; }
-p { margin: 0; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; font: 400 14px/1.45 var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
-.data, time, code { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
+a { color: var(--accent); text-underline-offset: 3px; }
+time, .data { font-variant-numeric: tabular-nums; }
 .muted, .hint { color: var(--text-2); }
-.hint { font-size: var(--step--1); line-height: 1.5; max-width: 68ch; }
+.hint { font-size: 13px; line-height: 1.5; max-width: 68ch; }
+.count { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+img:not([src]), img[src=""] { visibility: hidden; }
+::selection { background: var(--look-idle); color: var(--on-idle); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.error { color: var(--red); }
 
-/* Status words: always a word, colour only reinforces it. */
-.state { font: 700 var(--step-1)/1 var(--font-board); letter-spacing: .06em; text-transform: uppercase; }
+/* Buttons: one filled primary per view, soft secondary, text buttons for links inside the extension. */
+button, .button { font: 600 14px/1.2 var(--font); color: var(--text); background: var(--sunken); border: 0; border-radius: var(--r-full);
+  min-height: 36px; padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .18s var(--ease), background-color .15s; }
+button:hover:not(:disabled), .button:hover { background: color-mix(in srgb, var(--sunken), var(--text) 9%); }
+button:active:not(:disabled), .button:active { transform: scale(.96, .92); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--on-accent); }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), var(--text) 14%); }
+button.danger, button.remove { color: var(--red); }
+.text-button { background: none; padding: 4px 0; min-height: 24px; color: var(--accent); }
+.text-button:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }
+
+input:not([type]), input[type="text"], input[type="password"], input[type="search"], input[type="time"], input[type="number"], textarea, select {
+  font: 400 14px/1.4 var(--font); color: var(--text); background: var(--card); border: 1px solid var(--field-rule); border-radius: var(--r-s);
+  min-height: 40px; padding: 8px 12px; width: 100%; }
+input::placeholder, textarea::placeholder { color: var(--text-2); }
+input:disabled, select:disabled { opacity: .55; }
+input[type="range"] { accent-color: var(--accent); width: 100%; }
+/* Checkboxes are switches everywhere. */
+input[type="checkbox"] { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: var(--r-full); cursor: pointer;
+  background: var(--field-rule); position: relative; transition: background-color .15s; }
+input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  transition: transform .2s var(--ease); }
+input[type="checkbox"]:checked { background: light-dark(#11784F, #2FA574); }
+input[type="checkbox"]:checked::after { transform: translateX(18px); }
+input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Result and step words: always a word, colour only supports it. */
+.state { font-weight: 700; }
 .state.ok, .tone-ok, .tone-success { color: var(--green); }
 .state.warn, .tone-warn, .tone-active, .tone-progress, .tone-working { color: var(--amber); }
 .state.stop, .tone-stop, .tone-error, .tone-danger, .tone-warning { color: var(--red); }
 .state.idle, .tone-idle, .tone-muted, .tone-neutral { color: var(--text-2); }
 
-/* Buttons: one amber primary per view, quiet secondary, text buttons for low-stakes actions. */
-button, .button, label.button {
-  font: 600 var(--step-1)/1 var(--font-board); letter-spacing: .04em; text-transform: uppercase;
-  color: var(--text); background: transparent; border: 1px solid var(--rule); border-radius: var(--radius);
-  padding: 9px 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  transition: background-color .18s var(--ease-out), border-color .18s var(--ease-out), color .18s var(--ease-out);
-}
-button:hover:not(:disabled), .button:hover { border-color: var(--text-2); background: var(--raised); }
-button:disabled { opacity: .45; cursor: not-allowed; }
-button.primary, .button.primary { background: var(--amber-fill); border-color: var(--amber-fill); color: var(--on-amber); }
-button.primary:hover:not(:disabled) { background: var(--amber-fill); filter: brightness(1.08); }
-button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); }
-button.small-button, .small-button { font-size: var(--step-0); padding: 6px 10px; }
+/* The state field: colour, state word, time and the mascot. */
+.hero { background: var(--look-idle); color: var(--on-idle); transition: background-color .3s; }
+[data-look="armed"] .hero { background: var(--look-armed); color: #fff; }
+[data-look="live"] .hero { background: var(--look-live); color: #fff; }
+[data-look="buy"] .hero { background: var(--look-buy); color: var(--on-buy); }
+[data-look="stop"] .hero { background: var(--look-stop); color: #fff; }
+.hero :focus-visible { outline-color: currentColor; }
+.hero-title { display: block; font-size: 24px; font-weight: 750; line-height: 1.1; letter-spacing: -.02em; }
+.hero-time { display: block; font-size: 48px; font-weight: 750; line-height: 1.05; letter-spacing: -.045em; }
+.hero-label, .hero-detail { font-size: 13px; line-height: 1.4; }
+.hero-label { font-weight: 600; }
 
-input[type="text"], input[type="password"], input[type="search"], input[type="time"], input[type="number"], input:not([type]), textarea, select {
-  font: 400 var(--step-0)/1.4 var(--font-body); color: var(--text); background: var(--raised);
-  border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; width: 100%;
-}
-input::placeholder, textarea::placeholder { color: var(--text-2); }
-input[type="checkbox"] { accent-color: var(--amber-fill); width: 16px; height: 16px; margin: 0; }
+.mascot { display: block; pointer-events: none; }
+.mascot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mascot .body { transform-origin: 50% 100%; animation: breathe 4s ease-in-out infinite; }
+.mascot [data-face] { display: none; }
+[data-mood="sleepy"] .mascot [data-face~="sleepy"], [data-mood="calm"] .mascot [data-face~="calm"], [data-mood="awake"] .mascot [data-face~="awake"],
+[data-mood="happy"] .mascot [data-face~="happy"], [data-mood="worried"] .mascot [data-face~="worried"] { display: inline; }
+[data-mood="happy"] .mascot .body { animation: squish .7s ease-in-out infinite; }
+[data-mood="awake"] .mascot .body { animation-duration: 2.2s; }
+@keyframes breathe { 50% { transform: scale(1.015, .97); } }
+@keyframes squish { 50% { transform: scale(1.07, .88); } }
 
-.text-button { border: 0; padding: 2px 0; font: 600 var(--step-0)/1 var(--font-board); letter-spacing: .06em; color: var(--text);
-  background: none; white-space: nowrap; }
-.text-button:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }
-/* One authored motion: the board's state word turns over when it changes. */
-@keyframes board-flip { from { clip-path: inset(0 0 100% 0); transform: translateY(-30%); } to { clip-path: inset(0); transform: none; } }
-.state.flip { animation: board-flip .34s var(--ease-out); }
-img:not([src]), img[src=""] { visibility: hidden; }
-.count { font: 500 var(--step--1) var(--font-data); color: var(--text-2); }
-.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+/* Wake-up alarm banner (popup and Control room): the biggest button of the extension. */
+.wake-alarm-banner { display: grid; gap: 12px; padding: 16px; background: #CF1D40; color: #fff; animation: ring 1s ease-in-out infinite; }
+.wake-alarm-banner strong { font-size: 20px; line-height: 1.2; }
+.wake-alarm-banner p { margin-top: 4px; white-space: pre-line; }
+.wake-alarm-banner button.primary { min-height: 52px; font-size: 18px; background: #fff; color: #8F0F29; }
+.wake-alarm-banner button.primary:hover { background: #FFE8EC; }
+.wake-alarm-banner :focus-visible { outline-color: #fff; }
+@keyframes ring { 50% { background: #A91332; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
 }
 
-/* Wake-up alarm banner (popup and Control room) */
-.wake-alarm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding: var(--space-3) var(--space-4); background: var(--red); color: #fff; animation: wake-alarm-pulse 1s steps(2, jump-none) infinite; }
-.wake-alarm-banner[hidden] { display: none; }
-.wake-alarm-banner strong { font: 700 var(--step-3)/1.1 var(--font-board); letter-spacing: .04em; text-transform: uppercase; }
-.wake-alarm-banner p { margin: 2px 0 0; font-size: var(--step-0); white-space: pre-line; }
-.wake-alarm-banner button { flex: none; font-size: var(--step-2); padding: 10px 16px; }
-@keyframes wake-alarm-pulse { 50% { filter: brightness(1.25); } }
-@media (prefers-reduced-motion: reduce) { .wake-alarm-banner { animation: none; } }
+/* Questions and messages (ui-dialog.js). */
+dialog.ask { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; border: 0; border-radius: var(--r-l); background: var(--card); color: var(--text); }
+dialog.ask::backdrop { background: rgb(40 10 20 / .55); }
+dialog.ask form { display: grid; gap: 12px; }
+.ask-text { font-size: 16px; font-weight: 650; line-height: 1.4; }
+.ask-detail { white-space: pre-line; color: var(--text-2); }
+.ask-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+button.primary.destructive { background: var(--look-stop); color: #fff; }

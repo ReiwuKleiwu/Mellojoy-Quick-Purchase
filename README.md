@@ -13,8 +13,8 @@ through the cart to checkout.
 
 ## How it works
 
-- **Daily arming.** Monitoring runs only on days where the user pressed *Confirm today's bot run*
-  in the popup. It runs from 11:55 to 12:10 JST by default (the shop restocks daily at 12:00 JST);
+- **Daily arming.** Monitoring runs only on days where the user pressed *Arm today* in the popup or
+  the Control room. It runs from 11:55 to 12:10 JST by default (the shop restocks daily at 12:00 JST);
   the window (start, restock and end time, JST) can be changed in the Control room under *Schedule*.
   Confirming inside the window starts monitoring immediately.
 - **Wake-up alarm.** When a priority product is in stock, checkout opens, a purchase stops or monitoring fails,
@@ -70,11 +70,14 @@ through the cart to checkout.
   - Purchase steps (in-stock variant confirmed, added to cart, cart verified, checkout reached,
     queue, safety stops, order completed / failed).
   - **Monitoring alerts** — see the watchdog below.
-  Each event type can be switched off in the popup.
+  Each event type can be switched off in the Control room under *Notifications*.
 - **Watchdog.** During the monitoring window the Background checks that the monitoring tab reports
   a poll at least every 7 seconds. If it goes silent, it sends a Discord warning, reloads (or
   reopens) the shop tab, and reports when monitoring has recovered. After three failed restarts it
   sends a final alert.
+- **Popup and Control room.** One colour field shows the state of today's run: pink = resting, blue = armed,
+  green = watching, yellow = buying, red = needs you. The word next to it always says the same. The popup's ready
+  check shows whether products are chosen, a shop tab is open and the alarm is on; a click opens the right place.
 - **Status badge.** On every shop page a small badge (bottom left) shows whether the extension is
   connected, armed, monitoring this tab (with the time of the last check) or stalled. The popup
   shows whether the active tab is connected and tells you when the extension must be reloaded.
@@ -138,7 +141,7 @@ in-stock alerts with Product JSON verification, a monitoring watchdog and an on-
 ## Backup and moving to a new PC
 
 1. On the old PC stop monitoring and make sure the purchase process shows *Idle*.
-2. In the popup press *Back up all data* and save the JSON file.
+2. In the Control room under *Data* press *Back up all data* and save the JSON file.
 3. Move the JSON file to the new PC (it contains candidates, image URLs, logs and priority slots —
    handle it with care).
 4. Load the latest extension on the new PC and choose *Restore backup*.
@@ -151,7 +154,7 @@ not restored. The backup JSON is generated locally and never sent to GitHub or a
 
 ## Updating the catalog in Git
 
-*Export catalog JSON* and *Export catalog Markdown* in the popup produce candidates for Git. The
+*Export catalog JSON* and *Export catalog Markdown* in the Control room produce candidates for Git. The
 existing codes, names and parent/child relations of the official catalog are kept; codes found only
 locally are de-duplicated and appended in code order with `enabledForPurchase: false`. Priority
 slots and personal purchase settings are not included. Review the diff before committing — the

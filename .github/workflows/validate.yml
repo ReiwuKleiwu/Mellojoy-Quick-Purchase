@@ -261,6 +261,8 @@ jobs:
         env:
           PLAYWRIGHT_DIAGNOSTICS_DIR: ${{ runner.temp }}/mellojoy-e2e-diagnostics
         run: xvfb-run -a npm run test:e2e
+      - name: Run Control room usability E2E
+        run: xvfb-run -a node scripts/test-control-room-usability-e2e.mjs
       - name: Run immediate alarm and take-over E2E
         run: xvfb-run -a node scripts/test-take-over-e2e.mjs
       - name: Run checkout wait and recorder E2E

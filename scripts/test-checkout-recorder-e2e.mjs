@@ -144,8 +144,8 @@ try {
   if (process.env.RECORDER_SAMPLE) fs.writeFileSync(process.env.RECORDER_SAMPLE, raw);
 
   // Switched off: no recording. Delete removes the data.
-  control.on("dialog", dialog => dialog.accept());
   await control.click("#deleteCheckoutRecording");
+  await control.locator("dialog.ask").getByRole("button", { name: "Delete recording" }).click();
   await control.waitForFunction(() => /No recordings yet/.test(document.querySelector("#checkoutRecorderStatus").textContent) || document.querySelector("#exportCheckoutRecording").disabled);
   await control.uncheck("#checkoutRecorderEnabled");
   await worker.evaluate(async id => {

@@ -1,4 +1,4 @@
-// Departure-board header for the popup: decides the state word, the "next departure" time and
+// State field of the popup and the Control room: decides the state word, its colour and mascot mood, the time and
 // the one primary action from storage state. Pure, so it can be tested without Chrome.
 (() => {
   "use strict";
@@ -40,7 +40,7 @@
    *          purchaseStatus, watchdog: { heartbeatAt, alerted, gaveUp }, runSummaryText, timeZone,
    *          window: { start, release, end } }
    */
-  function describeBoard(input = {}) {
+  function decideBoard(input = {}) {
     const now = Number(input.now) || Date.now();
     const jst = japanParts(now);
     const armed = input.enabled === true && input.dailyConfirmedDate === jst.date;
@@ -128,6 +128,21 @@
         detail: "The release window is open. Arm now to start monitoring immediately." };
     }
     return board;
+  }
+
+  // word is the stable key; title is what the user reads, look the colour field, mood the mascot's face.
+  const LOOKS = {
+    "NOT ARMED": ["Not armed", "idle", "sleepy"], ARMED: ["Armed", "armed", "calm"], LIVE: ["Watching", "live", "awake"],
+    WATCHING: ["Still watching", "live", "awake"], BUYING: ["Buying…", "buy", "happy"], "CHECKOUT OPEN": ["Checkout is open", "buy", "happy"],
+    "NEEDS YOU": ["Needs you", "stop", "worried"], DEPARTED: ["Run finished", "idle", "sleepy"], CLOSED: ["Closed for today", "idle", "sleepy"]
+  };
+  function describeBoard(input = {}) {
+    const board = decideBoard(input);
+    const [title, look, mood] = LOOKS[board.word];
+    if (board.word === "LIVE" && board.tone === "stop") return { ...board, title: "Watching stalled", look: "stop", mood: "worried" };
+    // The window is open and nothing is armed: the one moment where waiting costs the run.
+    if (board.word === "NOT ARMED" && board.tone === "warn") return { ...board, title, look: "buy", mood: "awake" };
+    return { ...board, title, look, mood };
   }
 
   globalThis.MellojoyBoardStateUtils = Object.freeze({ describeBoard, japanParts, formatCountdown, localTimeOf });

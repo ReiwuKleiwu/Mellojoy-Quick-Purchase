@@ -55,7 +55,7 @@ window in the Control room under *Schedule*:
   diagnostic is for comparison only). The daily start alarm and the scheduled full product data collection use
   this time.
 - **Restock** (default 12:00 JST): the shop's restock time. Product JSON snapshots are captured only from this
-  time until the end. The popup board counts down to it.
+  time until the end. The popup and the Control room count down to it.
 - **End** (default 12:10 JST, exclusive): monitoring, purchase starts and the product data collection stop.
 
 Rules, enforced by the background worker (`SET_MONITOR_WINDOW`, only from the extension's own pages):
@@ -94,6 +94,16 @@ Each reason rings at most once per JST day, so an acknowledged alarm does not re
 reason (e.g. checkout after in-stock) rings again. The alarm only plays sound; it never buys, adds to the cart or
 changes the purchase flow. The test button rings for 20 s even when the alarm is off. State: `wakeAlarmState`.
 The PC must be awake, unmuted and have its speakers on; the extension cannot change the system volume.
+
+## Popup and Control room
+- `describeBoard` (`board-state-utils.js`) decides the state once for both pages: `word` is the stable key, `title` the text
+  shown, `look` the colour field, `mood` the mascot's face. Colour and mascot never carry information the text lacks.
+- Arm and disarm are available on both pages and send the same messages. Unlocking a purchase and recording an order
+  outcome stay in the popup, next to the products they are about.
+- The ready check (products, shop tab, alarm) is a hint. It never blocks arming.
+- Questions use `ui-dialog.js` instead of the browser's own dialogs. Escape and *Cancel* always mean "no".
+- Changing, clearing, reordering or filling a priority slot from the catalog disarms today's run, as before.
+- Product pictures are only loaded from the official image addresses.
 
 ## Take over by hand
 The status badge on the shop page shows *Take over* during the monitoring window, during a purchase and while the

@@ -303,7 +303,7 @@ assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.i
 assert.ok(!popupDiscoveryUI.includes("chrome.storage") && !popupDiscoveryUI.includes("chrome.runtime"),
   "発見候補UI moduleがStorage / Runtimeへ直接アクセスしないこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
-assert.ok(popupDiscoveryUI.includes("① Merge into existing product") && popupDiscoveryUI.includes("② Register as a new product"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
+assert.ok(popupDiscoveryUI.includes("Merge into existing product") && popupDiscoveryUI.includes("Or register as a new product"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
 assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.includes("codeConflicts") && discoveryUtils.includes("nameMatches"), "カタログ未登録候補のURL・コード・名称一致を分類できること");
 assert.ok(discoveryUtils.includes("Only an exact URL match counts as an existing product"), "名称一致だけで新商品候補を自動除外しないこと");
@@ -636,8 +636,8 @@ assert.deepEqual(
   "希望枠に登録した有効な個別商品だけを購入ONにし、親シリーズ・不一致・未希望商品はOFFにすること"
 );
 assert.ok(popupScript.includes("candidates: syncedCandidates"), "起動時のカタログ同期で希望枠に基づく購入ON/OFFを反映すること");
-assert.ok(popupScript.includes("syncPurchaseFlags(latest.candidates || candidates, next)"), "希望枠変更時に購入ON/OFFを同時更新すること");
-assert.ok(popupScript.includes("Purchase OFF (not registered)"), "商品一覧に希望登録に基づく購入状態を表示すること");
+assert.ok(popupScript.includes("candidates: syncPurchaseFlags(candidates, slots),\n    prioritySlots: slots, enabled: false, dailyConfirmedDate: \"\""), "希望枠変更時に購入ON/OFFを同時更新すること");
+assert.ok(popupScript.includes('slotIndex >= 0 ? "Choice " + (slotIndex + 1)'), "The catalog shows which products are chosen for purchase");
 
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");

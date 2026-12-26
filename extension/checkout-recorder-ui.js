@@ -57,7 +57,7 @@
     return "Exported. Look through the file before you share it.";
   }));
   find("deleteCheckoutRecording").addEventListener("click", guarded(async () => {
-    if (confirm("Delete this recording? This cannot be undone.")) await store.remove(find("checkoutRecordingList").value);
+    if (await globalThis.MellojoyDialog.confirm("Delete this recording? This cannot be undone.", "Delete recording", true)) await store.remove(find("checkoutRecordingList").value);
   }));
   window.addEventListener("hashchange", () => render().catch(() => {}));
   render().catch(() => {});
