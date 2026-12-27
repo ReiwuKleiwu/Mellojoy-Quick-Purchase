@@ -31,7 +31,8 @@ try {
 
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/control.html#notifications`);
-  await page.waitForFunction(() => /Not rung yet/.test(document.querySelector("#wakeAlarmStatus")?.textContent || ""));
+  // "On." is only there once the settings are loaded; the bare page already says "Not rung yet."
+  await page.waitForFunction(() => /On\. Not rung yet/.test(document.querySelector("#wakeAlarmStatus")?.textContent || ""));
   assert.equal(await page.isChecked("#wakeAlarmEnabled"), true, "On by default");
   assert.equal(await page.inputValue("#wakeAlarmMaxMinutes"), "15");
 

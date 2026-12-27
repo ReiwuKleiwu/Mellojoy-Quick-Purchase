@@ -22,6 +22,10 @@ try {
     status: "adding-to-cart", mode: "batch", sessionId: "demo", startedAt: Date.now(), tabId: 1, batchSize: 2,
     batchCandidates: [{ code: "Z095-2" }, { code: "A043" }],
     candidateResults: [{ code: "Z095-2", status: first }, { code: "A043", status: "verifying" }], ...extra });
+  // The first install writes the default settings; anything saved before that would be overwritten.
+  for (let i = 0; i < 100 && !await worker.evaluate(async () => (await chrome.storage.local.get("candidatesSeeded")).candidatesSeeded === true); i += 1) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   await worker.evaluate(() => chrome.storage.local.set({
     prioritySlots: ["Z095-2", "A043"].map(code => ({ groupCode: code, variantCode: code })) }));
   await session("verifying");
