@@ -101,11 +101,11 @@ for (const [source, translated] of Object.entries(texts)) {
   assert.ok(translated.trim(), "empty translation: " + source);
 }
 
-// Every fixed text of the pages has a translation.
+// Every fixed text of the pages has a translation. Scripts are separate files and comments hold no ">text<", so neither is read as text.
 const decode = text => text.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
 const missing = new Set();
 for (const file of ["popup.html", "control.html"]) {
-  const html = read(file).replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, "").replace(/<(\w+) data-no-i18n>[^<]*<\/\1>/g, "");
+  const html = read(file).replace(/<(\w+) data-no-i18n>[^<]*<\/\1>/g, "");
   const shown = [...html.matchAll(/>([^<>]+)</g), ...html.matchAll(/\s(?:title|placeholder|aria-label)="([^"]+)"/g)].map(match => decode(match[1]));
   for (const text of shown) if (/[A-Za-z]{2,}/.test(text.replace(/Quick Purchase|Discord/g, "")) && !/^https:/.test(text) && ja(text) === text && !(text in texts)) missing.add(file + ": " + text);
 }
