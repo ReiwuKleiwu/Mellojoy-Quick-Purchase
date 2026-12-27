@@ -2,6 +2,7 @@ importScripts("background-monitor-ownership-utils.js", "purchase-session-queue-u
 importScripts("checkout-navigation-trace-utils.js", "checkout-timing-utils.js");
 importScripts("purchase-flow-timing-utils.js");
 importScripts("product-json-collection-alarm-utils.js", "thumbnail-utils.js");
+importScripts("i18n-ja.js", "i18n.js");
 importScripts("monitor-window-utils.js", "wake-alarm-utils.js", "purchase-session-recovery-utils.js");
 const backgroundMonitorOwnershipUtils = globalThis.MellojoyBackgroundMonitorOwnershipUtils;
 const { isAllowedDetectionSender, selectMonitorOwnerTab, canTransferMonitorOwner } = backgroundMonitorOwnershipUtils;
@@ -9,6 +10,13 @@ const checkoutTraceUtils = globalThis.MellojoyCheckoutNavigationTraceUtils;
 const checkoutTimingUtils = globalThis.MellojoyCheckoutTimingUtils;
 const purchaseFlowTimingUtils = globalThis.MellojoyPurchaseFlowTimingUtils;
 const navigationTraceEvent = checkoutTraceUtils.buildNavigationTraceEvent;
+// The first start picks the language from the browser; an existing choice is never overwritten.
+globalThis.MellojoyI18n?.chooseOnce().catch(() => {});
+// Notifications and Discord messages are written in English and translated right before they leave.
+async function loadTranslate() {
+  await globalThis.MellojoyI18n?.ready;
+  return text => globalThis.MellojoyI18n?.translate(text) ?? String(text);
+}
 
 // Privileged messages are accepted only from the extension's own UI pages: the popup (never in a
 // tab) and the Control room (the options page, normally opened in a tab). Content scripts on the
@@ -709,10 +717,11 @@ function triggerWakeAlarm(trigger, key, title, detail, { test = false } = {}) {
       ...(test ? {} : { rungDate: decision.rungDate, rungKeys: decision.rungKeys })
     } });
     await chrome.alarms.create(WAKE_ALARM_STOP_ALARM, { when: decision.stopAt });
+    const translate = await loadTranslate();
     chrome.notifications.create(WAKE_ALARM_NOTIFICATION_ID, {
-      type: "basic", iconUrl: "icon.svg", title: "Wake up: " + String(title || "Quick Purchase"),
-      message: String(detail || "Open the extension.").slice(0, 200), requireInteraction: true, priority: 2,
-      buttons: [{ title: "I'm awake – stop the alarm" }]
+      type: "basic", iconUrl: "icon.svg", title: translate("Wake up: " + String(title || "Quick Purchase")),
+      message: translate(String(detail || "Open the extension.")).slice(0, 200), requireInteraction: true, priority: 2,
+      buttons: [{ title: translate("I'm awake – stop the alarm") }]
     }).catch(() => {});
     addCommunicationLog({ direction: "Alarm", message: (test ? "Wake-up alarm test" : "Wake-up alarm: " + title) +
       (sound?.ok === true ? "" : " (sound failed: " + String(sound?.reason || "unknown").slice(0, 80) + ")") }).catch(() => {});
@@ -783,7 +792,7 @@ async function notifyDiscordEvent(event, title, message, identity = "session", o
     const claim = MellojoyDiscordWebhookUtils.claimNotificationDedupe(stored.discordNotificationDedupe, dedupeKey, now);
     if (!claim.claimed) return { ok: false, skipped: "duplicate" };
     await chrome.storage.session.set({ discordNotificationDedupe: claim.entries });
-    const result = await MellojoyDiscordWebhookUtils.sendEventWebhook(discordWebhookUrl, { label: event, title, message }, fetch);
+    const result = await MellojoyDiscordWebhookUtils.sendEventWebhook(discordWebhookUrl, { label: event, title, message }, fetch, await loadTranslate());
     if (!result.ok) {
       const retryEntries = { ...claim.entries, [dedupeKey]: now - (12 * 60 * 60 * 1000 - 60 * 1000) };
       await chrome.storage.session.set({ discordNotificationDedupe: retryEntries });
@@ -876,7 +885,10 @@ function notifyDiscordStockAvailability(items, tabId = null) {
   return discordStockNotificationQueue;
 }
 async function notify(title, message) {
-  try { await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title, message }); } catch {}
+  try {
+    const translate = await loadTranslate();
+    await chrome.notifications.create({ type: "basic", iconUrl: "icon.svg", title: translate(title), message: translate(message) });
+  } catch {}
 }
 chrome.runtime.onInstalled.addListener(async () => {
   await sanitizeStoredCheckoutProgressDiagnostics();
@@ -3099,7 +3111,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "TEST_DISCORD_WEBHOOK") {
     (async () => {
       const { discordWebhookUrl = "" } = await chrome.storage.local.get("discordWebhookUrl");
-      return await globalThis.MellojoyDiscordWebhookUtils.sendTestWebhook(discordWebhookUrl, fetch);
+      return await globalThis.MellojoyDiscordWebhookUtils.sendTestWebhook(discordWebhookUrl, fetch, await loadTranslate());
     })().then(sendResponse).catch(() => sendResponse({
       ok: false, reason: "The Discord test message failed."
     }));

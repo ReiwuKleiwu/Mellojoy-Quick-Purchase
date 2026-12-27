@@ -77,6 +77,8 @@
     "test:control-room-usability-e2e": "node scripts/test-control-room-usability-e2e.mjs",
     "test:control-room-e2e": "node scripts/test-control-room-settings-e2e.mjs",
     "test:monitor-window-e2e": "node scripts/test-monitor-window-e2e.mjs",
+    "test:i18n": "node scripts/test-i18n.mjs",
+    "test:i18n-e2e": "node scripts/test-i18n-e2e.mjs",
     "test:wake-alarm-e2e": "node scripts/test-wake-alarm-e2e.mjs"
   },
   "devDependencies": {

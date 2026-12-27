@@ -187,7 +187,7 @@ async function fetchOfficialThumbnails({ $, chrome, fetch, DOMParser, MellojoyTh
       ", registered URLs " + productPageImages + "; registered URLs checked " + productPagesChecked + "). Unassigned images: " +
       nextLibrary.length + " saved to the library. Exact SKU match assigned " + updated +
       " new images. Existing and manually assigned images were kept." +
-      (ambiguousCards ? " Images with unknown or multiple SKUs: " + ambiguousCards + " — assign them by hand in the library." : "");
+      (ambiguousCards ? " Images with unknown or multiple SKUs: " + ambiguousCards + ". Assign them by hand in the library." : "");
     button.textContent = "Fetch missing images";
     await refreshPopup();
   } catch (error) {

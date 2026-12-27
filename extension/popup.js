@@ -1583,6 +1583,14 @@ function renderThemeChoice(value) {
 for (const input of document.querySelectorAll('input[name="uiTheme"]')) {
   input.addEventListener("change", () => { if (input.checked) globalThis.MellojoyTheme?.save(input.value); });
 }
+function renderLanguageChoice() {
+  for (const input of document.querySelectorAll('input[name="uiLanguage"]')) input.checked = input.value === MellojoyI18n.current();
+}
+for (const input of document.querySelectorAll('input[name="uiLanguage"]')) {
+  input.addEventListener("change", () => { if (input.checked) MellojoyI18n.save(input.value); });
+}
+MellojoyI18n.onChange(renderLanguageChoice);
+renderLanguageChoice();
 function showSection() {
   const sections = [...document.querySelectorAll("[data-section]")];
   if (!sections.length) return;

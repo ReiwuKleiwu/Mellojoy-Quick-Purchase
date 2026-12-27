@@ -19,11 +19,13 @@
 .nav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
 .nav a:hover svg { transform: scale(1.12) rotate(-4deg); }
 .nav a:active svg { transform: scale(.92); }
-.theme-switch { margin: auto 0 0; padding: 3px; border: 0; border-radius: var(--r-full); background: var(--sunken); display: flex; position: relative; }
+.side-end { margin-top: auto; display: grid; gap: 8px; }
+.theme-switch { margin: 0; padding: 3px; border: 0; border-radius: var(--r-full); background: var(--sunken); display: flex; position: relative; }
 /* One thumb that slides to the chosen theme. */
 .theme-switch::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: var(--r-full); background: var(--card);
   transition: transform .28s var(--ease); }
-.theme-switch:has(input[value="light"]:checked)::before { transform: translateX(100%); }
+.language-switch::before { width: calc((100% - 6px) / 2); }
+.theme-switch:has(input:is([value="light"], [value="ja"]):checked)::before { transform: translateX(100%); }
 .theme-switch:has(input[value="dark"]:checked)::before { transform: translateX(200%); }
 .theme-switch legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .theme-switch label { flex: 1; cursor: pointer; }
@@ -161,7 +163,7 @@ fieldset.wake-alarm-triggers legend { font-weight: 600; padding: 0; }
   .image-library-item { grid-template-columns: 52px minmax(0, 1fr); }
 }
 
-.board-table .state { text-transform: lowercase; }
+.board-table .state { text-transform: lowercase; white-space: nowrap; }
 .board-table .state::first-letter { text-transform: uppercase; }
 #checkoutRecordingList:empty { display: none; }
 #runDetailTitle { white-space: nowrap; }

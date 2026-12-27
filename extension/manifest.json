@@ -102,6 +102,8 @@
         "cart-add-attempt-guard-utils.js",
         "cart-add-uncertainty-utils.js",
         "polling-http-cache-utils.js",
+        "i18n-ja.js",
+        "i18n.js",
         "page-status-indicator.js",
         "content.js"
       ],

@@ -652,7 +652,7 @@
     "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes",
     "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "lastDetections",
     "discoveredProducts", "detectionTestRuns", "productJsonSnapshots", "productPageHtmlSnapshots",
-    "productPageHtmlComparison", "status", "runHistory", "uiTheme"
+    "productPageHtmlComparison", "status", "runHistory", "uiTheme", "uiLanguage"
   ]);
   let lastDomContentSignature = null;
   let lastDomContentChangedAt = 0;

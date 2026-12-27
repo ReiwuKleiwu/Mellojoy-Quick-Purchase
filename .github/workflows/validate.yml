@@ -269,6 +269,10 @@ jobs:
         run: xvfb-run -a node scripts/test-direct-buy-e2e.mjs
       - name: Run restock burst and rate limit E2E
         run: xvfb-run -a node scripts/test-restock-burst-e2e.mjs
+      - name: Test interface languages
+        run: node scripts/test-i18n.mjs
+      - name: Run interface language E2E
+        run: xvfb-run -a node scripts/test-i18n-e2e.mjs
       - name: Run UI motion E2E
         run: xvfb-run -a node scripts/test-ui-motion-e2e.mjs
       - name: Run checkout wait and recorder E2E

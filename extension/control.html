@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Quick Purchase · Control room</title>
+  <script src="i18n-ja.js"></script>
+  <script src="i18n.js"></script>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="control.css">
@@ -27,12 +29,19 @@
         <a href="#data"><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.500"/><path d="M4 5v10c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500V5M4 10c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500"/></svg>Data</a>
         <a href="#advanced"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3v5L3.500 15.500A1 1 0 0 0 4.500 17h11a1 1 0 0 0 1-1.500L12 8V3M7 3h6"/></svg>Advanced</a>
       </nav>
+      <div class="side-end">
+      <fieldset class="theme-switch language-switch">
+        <legend>Language</legend>
+        <label lang="en"><input type="radio" name="uiLanguage" value="en"><span data-no-i18n>English</span></label>
+        <label lang="ja"><input type="radio" name="uiLanguage" value="ja"><span data-no-i18n>日本語</span></label>
+      </fieldset>
       <fieldset class="theme-switch">
         <legend>Theme</legend>
         <label><input type="radio" name="uiTheme" value="system"><span>System</span></label>
         <label><input type="radio" name="uiTheme" value="light"><span>Light</span></label>
         <label><input type="radio" name="uiTheme" value="dark"><span>Dark</span></label>
       </fieldset>
+      </div>
     </aside>
 
     <main class="content">

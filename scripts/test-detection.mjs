@@ -98,7 +98,9 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
   };
   context.importScripts = (...paths) => {
     for (const path of paths) {
-      if (path === "background-monitor-ownership-utils.js") {
+      if (path === "i18n-ja.js" || path === "i18n.js") {
+        vm.runInNewContext(fs.readFileSync("extension/" + path, "utf8"), context, { filename: path });
+      } else if (path === "background-monitor-ownership-utils.js") {
         vm.runInNewContext(backgroundMonitorOwnershipUtilsSource, context, { filename: path });
       } else if (path === "purchase-session-queue-utils.js") {
         vm.runInNewContext(purchaseSessionQueueUtilsSource, context, { filename: path });

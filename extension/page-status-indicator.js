@@ -100,6 +100,8 @@
   let root = null;
   let elements = null;
 
+  const translate = text => globalThis.MellojoyI18n?.translate(text) ?? text;
+
   function currentInput() {
     const japan = japanParts();
     return { ...model, today: japan.date, clock: japan.clock, now: Date.now() };
@@ -171,7 +173,6 @@
     const pill = make("div", "pill" + (collapsed ? " collapsed" : "") + (isLightTheme() ? " light" : ""));
     pill.setAttribute("role", "status");
     pill.setAttribute("aria-live", "polite");
-    pill.title = "Quick Purchase (unofficial) · click to collapse or expand";
     pill.tabIndex = 0;
     const row = make("div", "row");
     const draw = (tag, attributes) => {
@@ -188,13 +189,12 @@
     );
     const mark = make("span", "mark"), beat = make("span", "beat");
     mark.append(beat, face);
-    row.append(mark, make("span", "title", "Connecting…"), make("span", "bar"));
+    row.append(mark, make("span", "title", translate("Connecting…")), make("span", "bar"));
     const fold = make("div", "fold"), foldInner = make("div", "");
     foldInner.append(make("div", "detail"));
     fold.append(foldInner);
-    const takeOver = make("button", "take-over", "Take over");
+    const takeOver = make("button", "take-over");
     takeOver.type = "button";
-    takeOver.title = "Stop the alarm and the bot; you continue by hand in this tab";
     takeOver.hidden = true;
     pill.append(row, fold, takeOver);
     root.append(style, pill);
@@ -205,7 +205,15 @@
       // Only a real click by the user, never one sent by a script on the page.
       if (event.isTrusted) requestTakeOver();
     });
+    labelControls();
     document.documentElement.appendChild(host);
+  }
+
+  function labelControls() {
+    elements.pill.lang = globalThis.MellojoyI18n?.current() || "en";
+    elements.pill.title = translate("Quick Purchase (unofficial) · click to collapse or expand");
+    elements.takeOver.textContent = translate("Take over");
+    elements.takeOver.title = translate("Stop the alarm and the bot; you continue by hand in this tab");
   }
 
   async function requestTakeOver() {
@@ -268,8 +276,8 @@
     const status = describeStatus(input);
     elements.pill.className = "pill " + status.tone + (collapsed ? " collapsed" : "") + (isLightTheme() ? " light" : "") + (canTakeOver(input) ? " asks" : "") +
       (PURCHASE_IN_PROGRESS.has(input.purchaseStatus) && status.tone === "busy" ? " working" : "");
-    elements.title.textContent = status.title;
-    elements.detail.textContent = takeOverError || status.detail;
+    elements.title.textContent = translate(status.title);
+    elements.detail.textContent = translate(takeOverError || status.detail);
     elements.takeOver.hidden = !canTakeOver(input);
     elements.takeOver.disabled = takeOverPending;
     animateChanges(status.tone);
@@ -308,6 +316,7 @@
 
   chrome.storage.local.get(["enabled", "dailyConfirmedDate", "monitorStart", "monitorEnd", "purchaseSession", "detectionOnlyMode", "wakeAlarmState", "uiTheme"])
     .then(state => { uiTheme = state.uiTheme || "system"; applyState(state); render(); }).catch(() => {});
+  globalThis.MellojoyI18n?.onChange(() => { if (elements) { labelControls(); render(); } });
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
     if (changes.uiTheme) { uiTheme = changes.uiTheme.newValue || "system"; render(); }

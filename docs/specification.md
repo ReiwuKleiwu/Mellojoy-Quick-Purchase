@@ -107,6 +107,18 @@ The PC must be awake, unmuted and have its speakers on; the extension cannot cha
   disarmed run, no open checkout and no unconfirmed cart add. A finished or stopped purchase blocks neither.
 - Product pictures are only loaded from the official image addresses.
 
+## Interface language
+
+- `uiLanguage` in `chrome.storage.local` is `en` or `ja`. If it is missing, the background sets it once: `ja` when the
+  browser's interface language is Japanese, otherwise `en`. An existing value is never overwritten, also not by
+  updates, restarts or another browser language. The user changes it at the bottom of the Control room's side bar.
+- English is the source language. Code, storage, run history, logs and exports contain English only; `extension/i18n.js`
+  translates a text when it is shown (pages, badge, notifications, Discord), so a translation never influences the
+  purchase and stored events follow a later change of the language. Shop data is not translated.
+- `extension/i18n-ja.js` maps English texts to Japanese (`{0}` any text, `{#0}` a number). A text without an entry is
+  shown in English. `scripts/test-i18n.mjs` and `scripts/test-i18n-e2e.mjs` report missing entries.
+- Deliberately English: the raw communication log under *Runs → Diagnostics*, and exported files.
+
 ## Take over by hand
 The status badge on the shop page shows *Take over* during the monitoring window, during a purchase and while the
 alarm rings (`TAKE_OVER_PURCHASE`, only from the shop page's main frame and only for a real click).

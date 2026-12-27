@@ -61,8 +61,11 @@ through the cart to checkout.
 
 ## Notifications and status
 
-- **Discord.** With a webhook configured, the extension posts events to a Discord channel (all
-  messages in English):
+- **Language.** English or Japanese: *Control room → bottom of the side bar*. The first start picks Japanese in a
+  Japanese browser and English in every other one; after that only you change it. Pages, the badge in the shop,
+  notifications and Discord messages follow the choice at once. The raw communication log and exports stay English.
+- **Discord.** With a webhook configured, the extension posts events to a Discord channel (in the
+  chosen language):
   - **In stock** — any product (not only priority slots) that is listed without the sold-out tag is
     checked once against its Product JSON; the alert shows "✓ verified in stock" with the available
     variants, or "⚠ not verified (reason)" if the check failed. Products the JSON reports as

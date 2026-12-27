@@ -11,9 +11,11 @@
     }
     return url.href;
   }
-  function createTestPayload() {
+  const asWritten = text => text;
+  // `translate` turns the English texts into the language the user chose (i18n.js).
+  function createTestPayload(translate = asWritten) {
     return {
-      content: "Mellojoy Quick Purchase: Discord connection test succeeded.",
+      content: translate("Mellojoy Quick Purchase: Discord connection test succeeded."),
       allowed_mentions: { parse: [] }
     };
   }
@@ -124,30 +126,30 @@
     "stock-available": "In stock",
     "monitor-alert": "Monitoring alert", "monitor-recovered": "Monitoring recovered"
   });
-  function createEventPayload(event) {
+  function createEventPayload(event, translate = asWritten) {
     const rawLabel = String(event?.label || "");
-    const label = String(EVENT_DISPLAY_LABELS[rawLabel] || rawLabel || "Mellojoy notification").replace(/[\r\n]+/g, " ").slice(0, 80);
-    const title = String(event?.title || "").replace(/[\r\n]+/g, " ").slice(0, 120);
-    const message = String(event?.message || "").replace(/\r/g, "").slice(0, 1500);
-    const resultHeading = rawLabel === "order-completed" ? "# SUCCESS" : rawLabel === "purchase-failed" ? "# FAILED" : "";
+    const label = translate(String(EVENT_DISPLAY_LABELS[rawLabel] || rawLabel || "Mellojoy notification")).replace(/[\r\n]+/g, " ").slice(0, 80);
+    const title = translate(String(event?.title || "")).replace(/[\r\n]+/g, " ").slice(0, 120);
+    const message = translate(String(event?.message || "").replace(/\r/g, "")).slice(0, 1500);
+    const resultHeading = rawLabel === "order-completed" ? "# " + translate("SUCCESS") : rawLabel === "purchase-failed" ? "# " + translate("FAILED") : "";
     const content = ["**[" + label + "]**", title, message, resultHeading].filter(Boolean).join("\n").slice(0, 1900);
     return { content, allowed_mentions: { parse: [] } };
   }
-  async function sendEventWebhook(value, event, fetchImpl) {
+  async function sendEventWebhook(value, event, fetchImpl, translate) {
     const url = normalizeWebhookUrl(value);
     if (!url) return { ok: false, reason: "No webhook URL is set." };
     if (typeof fetchImpl !== "function") return { ok: false, reason: "Network requests are unavailable." };
     try {
       const response = await fetchImpl(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(createEventPayload(event)), credentials: "omit",
+        body: JSON.stringify(createEventPayload(event, translate)), credentials: "omit",
         cache: "no-store", redirect: "error", referrerPolicy: "no-referrer"
       });
       return response.ok ? { ok: true, status: response.status }
         : { ok: false, status: response.status, reason: "Discord answered HTTP " + response.status + "." };
     } catch { return { ok: false, reason: "Sending to Discord failed." }; }
   }
-  async function sendTestWebhook(value, fetchImpl) {
+  async function sendTestWebhook(value, fetchImpl, translate) {
     const url = normalizeWebhookUrl(value);
     if (!url) return { ok: false, reason: "No webhook URL is set." };
     if (typeof fetchImpl !== "function") return { ok: false, reason: "Network requests are unavailable." };
@@ -155,7 +157,7 @@
       const response = await fetchImpl(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(createTestPayload()),
+        body: JSON.stringify(createTestPayload(translate)),
         credentials: "omit",
         cache: "no-store",
         redirect: "error",
