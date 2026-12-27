@@ -74,7 +74,12 @@
     const handle = String(entry?.handle || "");
     if (!code || !handle || !Array.isArray(session.batchCandidates)) return false;
     return session.batchCandidates.some(candidate => {
-      if (String(candidate?.code || "") !== code) return false;
+      // A listing card often shows only the parent code (Z001) while the selected variant is Z001-1.
+      // The request belongs to the candidate if that very card produced the match; the Handle must
+      // still be identical, and the Variant ID is checked against the product data as always.
+      const foundByParentCard = candidate?.detectionMatchMode === "parent-code" &&
+        String(candidate?.detectedProductCode || "") === code;
+      if (String(candidate?.code || "") !== code && !foundByParentCard) return false;
       const url = candidate?.url || candidate?.productUrl || candidate?.registeredProductUrl || "";
       try { return parseHandle(url) === handle; } catch { return false; }
     });

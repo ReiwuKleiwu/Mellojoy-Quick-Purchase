@@ -3,12 +3,14 @@
   "name": "Mellojoy Quick Purchase",
   "version": "0.1.18",
   "description": "Assists with product appearance and stock checks on the official Mellojoy Japan shop.",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "permissions": [
     "storage",
     "alarms",
     "notifications",
     "tabs",
-    "webNavigation"
+    "webNavigation",
+    "offscreen"
   ],
   "host_permissions": [
     "https://www.mellojoyjapan.com/*",
@@ -20,7 +22,8 @@
   "options_page": "control.html",
   "action": {
     "default_title": "Mellojoy Quick Purchase",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" }
   },
   "content_scripts": [
     {
@@ -50,10 +53,32 @@
         "https://www.mellojoyjapan.com/*"
       ],
       "js": [
+        "checkout-recorder-utils.js",
+        "checkout-recorder.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
+        "shopify-url-utils.js",
+        "checkout-sample-utils.js",
+        "checkout-sample.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.mellojoyjapan.com/*"
+      ],
+      "js": [
         "shopify-url-utils.js",
         "purchase-network-utils.js",
         "monitor-network-utils.js",
         "monitor-polling-state-utils.js",
+        "collection-json-utils.js",
         "page-state-utils.js",
         "product-json-diagnostics.js",
         "product-json-snapshot-utils.js",
@@ -77,6 +102,8 @@
         "cart-add-attempt-guard-utils.js",
         "cart-add-uncertainty-utils.js",
         "polling-http-cache-utils.js",
+        "i18n-ja.js",
+        "i18n.js",
         "page-status-indicator.js",
         "content.js"
       ],

@@ -1,8 +1,27 @@
 # Mellojoy Quick Purchase
 
+**English** · [日本語](README.ja.md)
+
 A Manifest V3 browser extension for Google Chrome and Microsoft Edge (Chromium) that watches the
 official Mellojoy Japan shop for products, verifies them strictly, and takes the selected products
 through the cart to checkout.
+
+## Screenshots
+
+| Popup, dark theme | Popup, light theme |
+| --- | --- |
+| <img src="docs/images/popup-dark-en.png" width="320" alt="Popup in the dark theme: armed, 39:59 until the restock, ready check and three priority products"> | <img src="docs/images/popup-light-en.png" width="320" alt="The same popup in the light theme"> |
+
+**Control room → Schedule:** the daily monitoring window to scale, with the mascot on the restock time.
+
+![Schedule: start 11:55, restock 12:00 and end 12:10, with 5 minutes before and 10 minutes after the restock](docs/images/schedule-en.png)
+
+**Control room → Runs:** what happened on each day.
+
+![Runs: a table of three days with their result, and the events of the selected run](docs/images/runs-en.png)
+
+The screenshots show demo data; the product pictures are placeholders. How to take them again is described at the top of
+[`scripts/capture-ui-screenshots.mjs`](scripts/capture-ui-screenshots.mjs).
 
 ## Scope
 - Shop: https://www.mellojoyjapan.com/
@@ -13,11 +32,18 @@ through the cart to checkout.
 
 ## How it works
 
-- **Daily arming.** Monitoring runs only on days where the user pressed *Confirm today's bot run*
-  in the popup. It runs from 11:55 to 12:10 JST (the shop restocks daily at 12:00 JST). Confirming
-  inside the window starts monitoring immediately.
+- **Daily arming.** Monitoring runs only on days where the user pressed *Arm today* in the popup or
+  the Control room. It runs from 11:55 to 12:10 JST by default (the shop restocks daily at 12:00 JST);
+  the window (start, restock and end time, JST) can be changed in the Control room under *Schedule*.
+  Confirming inside the window starts monitoring immediately.
+- **Wake-up alarm.** When a priority product is in stock, checkout opens, a purchase stops or monitoring fails,
+  a loud alarm loops on the PC until you press *I'm awake* (Control room → Notifications; on by default).
+  A purchase rings immediately: when the shop's product data confirms the stock, before the cart add is sent.
+- **Take over.** The badge at the bottom left of the shop page has a *Take over* button during the window, during a
+  purchase and while the alarm rings. It stops the alarm and the bot; a checkout or queue already open keeps going.
+  The bot buys nothing more until you unlock it in the extension.
 - **Detection.** The shop's top page is monitored with a DOM `MutationObserver` and an HTML poll
-  about once per second (top page and `/collections/all`). Product cards are read from the shop's
+  about once per second (top page and `/collections/all`; in the first minute after the restock time the shop's product data list twice per second, `/collections/all` every 1.5 seconds and the top page every 5 seconds). Product cards are read from the shop's
   current theme (`a.mj-card`); a card counts as sold out when it carries the `売り切れ` tag.
   Detection data is a hint only.
 - **Verification.** For candidates, the public Shopify Product JSON (`/products/<handle>.js`) is
@@ -27,6 +53,9 @@ through the cart to checkout.
   of stock, unknown or failed are skipped; independent in-stock candidates continue.
 - **Cart.** Verified products are added with one Shopify Cart API request. The cart is then read
   back and every product, Variant ID and quantity is compared before continuing to checkout.
+- **Direct buy (optional, off by default).** *Control room → Advanced* has a faster mode that skips the cart add and the
+  cart check and opens checkout directly. Product, variant and stock are still checked, but not what ends up in checkout:
+  compare products and quantities before you pay. It has not been proven in a real restock yet.
 - **Checkout.** Today the automation ends on the official checkout page; the user reviews and
   places the order. Automated order placement and payment are planned as an opt-in feature with a
   spending cap and dry-run mode (see [`AGENTS.md`](AGENTS.md)).
@@ -42,10 +71,23 @@ through the cart to checkout.
   purchasing; purchasing always has priority. No images or long descriptions are collected during a
   purchase.
 
+- **Not final:** sold-out variants and short shop errors are re-checked until the window ends. A session from an
+  earlier day is cleared when you arm the next run; an unconfirmed cart add always stays locked until you unlock it.
+
+- **On the way to checkout:** the bot waits up to 3 minutes for a slow checkout and up to 45 minutes on a waiting page, wakes you
+  after 30 seconds, and never reloads the checkout tab. Leave that tab open.
+- **Checkout recordings (Control room → Data):** from the cart add on, the pages and steps up to the payment are recorded on this
+  PC for later development. Look through an export before sharing it, and never commit one.
+- **Sample checkout (on by default, needs "Allow in Incognito"):** once, during an armed run, the bot puts one available
+  non-priority product into the separate cart of a private window and records the way to checkout. It fills in and orders nothing.
+
 ## Notifications and status
 
-- **Discord.** With a webhook configured, the extension posts events to a Discord channel (all
-  messages in English):
+- **Language.** English or Japanese: *Control room → bottom of the side bar*. The first start picks Japanese in a
+  Japanese browser and English in every other one; after that only you change it. Pages, the badge in the shop,
+  notifications and Discord messages follow the choice at once. The raw communication log and exports stay English.
+- **Discord.** With a webhook configured, the extension posts events to a Discord channel (in the
+  chosen language):
   - **In stock** — any product (not only priority slots) that is listed without the sold-out tag is
     checked once against its Product JSON; the alert shows "✓ verified in stock" with the available
     variants, or "⚠ not verified (reason)" if the check failed. Products the JSON reports as
@@ -53,11 +95,16 @@ through the cart to checkout.
   - Purchase steps (in-stock variant confirmed, added to cart, cart verified, checkout reached,
     queue, safety stops, order completed / failed).
   - **Monitoring alerts** — see the watchdog below.
-  Each event type can be switched off in the popup.
+  Each event type can be switched off in the Control room under *Notifications*.
 - **Watchdog.** During the monitoring window the Background checks that the monitoring tab reports
   a poll at least every 7 seconds. If it goes silent, it sends a Discord warning, reloads (or
   reopens) the shop tab, and reports when monitoring has recovered. After three failed restarts it
   sends a final alert.
+- **Theme.** System, light or dark: *Control room → bottom of the side bar*.
+- **Popup and Control room.** One colour field shows the state of today's run: pink = resting, blue = armed,
+  green = watching, yellow = buying, red = needs you. The word next to it always says the same. The popup's ready
+  check shows whether products are chosen, a shop tab is open and the alarm is on; a click opens the right place.
+  What is missing turns yellow.
 - **Status badge.** On every shop page a small badge (bottom left) shows whether the extension is
   connected, armed, monitoring this tab (with the time of the last check) or stalled. The popup
   shows whether the active tab is connected and tells you when the extension must be reloaded.
@@ -80,14 +127,21 @@ through the cart to checkout.
 - The HTML fallback is used only when the Product JSON request fails. If no Variant ID can be found
   in the HTML, the product does not go to the cart.
 
-## Current status (2026-12-17)
+## Current status (2026-12-27)
 
 Extension version **v0.1.18**: Manifest V3, product detection and merging, strict Product JSON /
 HTML identity and Variant matching, stock checks, cart read-back verification, navigation to
 checkout, backup and restore, product image management, performance logs, Discord notifications,
 in-stock alerts with Product JSON verification, a monitoring watchdog and an on-page status badge.
 
-### Recent changes and checks (upstream, up to v0.1.18)
+### Recent changes (2026-12-27)
+- Redesigned popup, Control room and shop page badge, with a light and a dark theme.
+- Japanese interface with a language switch.
+- Shorter way from the restock to checkout, and the optional direct buy mode. Measured in the local fixture shop only; see the
+  [specification](docs/specification.md).
+- Wake-up alarm, *Take over*, checkout recordings and the sample checkout.
+
+### Earlier changes and checks (upstream, up to v0.1.18)
 - The old single-product DOM purchase path (`START_PURCHASE` / `startPurchase`) was removed; purchases
   always use the strict batch path. Sessions left in `opening-product` by older versions stop safely.
 - The unused `activeTab` permission was removed.
@@ -120,8 +174,8 @@ in-stock alerts with Product JSON verification, a monitoring watchdog and an on-
 
 ## Backup and moving to a new PC
 
-1. On the old PC stop monitoring and make sure the purchase process shows *Idle*.
-2. In the popup press *Back up all data* and save the JSON file.
+1. On the old PC make sure no monitoring window or purchase is running.
+2. In the Control room under *Data* press *Back up all data* and save the JSON file.
 3. Move the JSON file to the new PC (it contains candidates, image URLs, logs and priority slots —
    handle it with care).
 4. Load the latest extension on the new PC and choose *Restore backup*.
@@ -134,7 +188,7 @@ not restored. The backup JSON is generated locally and never sent to GitHub or a
 
 ## Updating the catalog in Git
 
-*Export catalog JSON* and *Export catalog Markdown* in the popup produce candidates for Git. The
+*Export catalog JSON* and *Export catalog Markdown* in the Control room produce candidates for Git. The
 existing codes, names and parent/child relations of the official catalog are kept; codes found only
 locally are de-duplicated and appended in code order with `enabledForPurchase: false`. Priority
 slots and personal purchase settings are not included. Review the diff before committing — the
@@ -160,7 +214,7 @@ On Linux CI the headed Chromium E2E runs under `xvfb-run`; newer tests use headl
 2. Open the extensions page: Chrome `chrome://extensions`, Edge `edge://extensions`.
 3. Turn on *Developer mode*.
 4. Choose *Load unpacked* and select the `extension` folder.
-5. Configure the priority slots and press *Confirm today's bot run* on the day you want to monitor.
+5. Configure the priority slots and press *Arm today* on the day you want to monitor.
 
 After pulling a new version, reload the extension on the extensions page **and** reload any open
 shop tab — content scripts only update after the extension itself is reloaded.
@@ -176,7 +230,8 @@ use mocks and fixtures and never touch the real cart, checkout, order or payment
 
 ## Safety rules for the extension
 - Product identity is matched strictly; ambiguity or mismatch stops the purchase.
-- Checkout (and, once implemented, payment) continues only after the cart read-back matches.
+- Checkout (and, once implemented, payment) continues only after the cart read-back matches. The only
+  exception is the direct buy mode, which you have to switch on yourself.
 - Payment automation, when implemented, is opt-in, off by default, with a spending cap and a dry-run
   mode.
 - The bot does not bypass CAPTCHAs, the waiting queue, purchase limits or bot protection.

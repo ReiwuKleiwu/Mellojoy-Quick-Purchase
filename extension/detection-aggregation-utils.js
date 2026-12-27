@@ -10,7 +10,7 @@
   function mergeDetectionSnapshots(snapshots, now = Date.now(), ttlMs = 2600) {
     const merged = new Map();
     for (const snapshot of snapshots || []) {
-      if (!snapshot || !["homepage", "collection", "page-state"].includes(snapshot.source) ||
+      if (!snapshot || !["homepage", "collection", "collection-json", "page-state"].includes(snapshot.source) ||
           !Number.isFinite(snapshot.observedAt) || now - snapshot.observedAt < 0 ||
           now - snapshot.observedAt > ttlMs) continue;
       for (const item of Array.isArray(snapshot.items) ? snapshot.items : []) {

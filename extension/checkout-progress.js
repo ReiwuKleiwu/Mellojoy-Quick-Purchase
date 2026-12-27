@@ -1,8 +1,12 @@
 (() => {
   if (window.__mellojoyCheckoutProgressLoaded) return;
+  if (chrome.extension?.inIncognitoContext === true) return; // Private windows are only used for the sample checkout recording.
   window.__mellojoyCheckoutProgressLoaded = true;
+  // The shop's waiting queue can have an address outside /checkout. There only the queue is reported,
+  // never an arrival at checkout.
+  const isWaitingRoute = () => globalThis.MellojoyCheckoutTimingUtils?.isPossibleQueueRoute?.(location.pathname) === true;
   if (location.origin !== "https://www.mellojoyjapan.com" ||
-      (!/^\/checkouts?(?:\/|$)/.test(location.pathname) &&
+      (!isWaitingRoute() && !/^\/checkouts?(?:\/|$)/.test(location.pathname) &&
        !/\/thank[_-]?you(?:\/|$)/.test(location.pathname) &&
        !/\/orders\/[^/]+/.test(location.pathname))) return;
 
@@ -22,6 +26,8 @@
     const raw = String(value || "").normalize("NFKC");
     const lower = raw.toLocaleLowerCase("ja");
     const estimatePatterns = [
+      // The shop's queue page (seen 2026-12-27) says "92分程お待ちください".
+      /((?:\d{1,2}\s*時間\s*)?\d{1,3}\s*(?:秒|分|時間))\s*(?:程度?|ほど)?\s*お待ち/,
       /(?:推定|予想|目安|待ち時間|およそ|約|estimated wait|wait time|approximately|about)\s*[:：]?\s*(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))/i,
       /(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))\s*(?:待ち|程度|remaining|left)/i
     ];
@@ -143,7 +149,7 @@
   let progressEventSequence = 0;
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
-      diagnostics.accessChallengeIndicator || "", diagnostics.checkoutStructureSignature || ""].join("|");
+      diagnostics.queueStockState || "", diagnostics.accessChallengeIndicator || "", diagnostics.checkoutStructureSignature || ""].join("|");
     if (lastProgressSignature === signature) return progressSendQueue;
     lastProgressSignature = signature;
     const message = {
@@ -224,7 +230,9 @@
       });
     }
     // Checkout form/body readiness wins over a stale queue title after same-document queue release.
-    const indicator = readiness.ready ? "" : detectCheckoutQueueIndicator(pageText, document.title);
+    const waitingRoute = isWaitingRoute();
+    const indicator = readiness.ready && !waitingRoute ? "" : (detectCheckoutQueueIndicator(pageText, document.title) ||
+      (waitingRoute && /throttle|queue|waiting/i.test(location.pathname) ? "queue-route" : ""));
     const queueDiagnostics = extractCheckoutQueueDiagnostics(pageText);
     const structure = readiness.structureDiagnostics || {};
     const checkoutStructureSignature = [
@@ -248,7 +256,7 @@
       checkoutObserverInspectElapsedMs: Math.max(0, performance.now() - inspectStartedAt)
     });
     const errorCode = detectCheckoutError(pageText);
-    if (errorCode) {
+    if (errorCode && (!waitingRoute || indicator)) {
       sendProgress(queueObserved || indicator ? "queue-error" : "checkout-error", indicator, errorCode, withObserverMetrics());
       return;
     }
@@ -272,7 +280,10 @@
       if (checkoutReadySent) checkoutReadySent = false;
       if (!queueObserved) queueStartedMonotonicAt = readMonotonicNow();
       queueObserved = true;
-      sendProgress("queue-waiting", indicator, "", withObserverMetrics());
+      sendProgress("queue-waiting", indicator, "", {
+        ...withObserverMetrics(),
+        queueStockState: globalThis.MellojoyCheckoutTimingUtils?.detectQueueStock?.(pageText) || ""
+      });
       return;
     }
     if (queueObserved) {

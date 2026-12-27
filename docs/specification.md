@@ -39,7 +39,7 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 監視状態は初回読み込み後にstorage変更イベントでキャッシュを更新し、DOMスキャンごとのstorage読み込みを行わない
 - MutationObserverで商品カード・商品フォームのDOM変化を即時検知し、変化時だけ現在のDOMを走査する
 - 監視開始時刻は日本時間11:55:00、終了時刻は12:10:00（終了時刻を含まない）とし、公式トップページを開き、トップページHTMLと `/collections/all` の商品一覧HTMLをトップページのcontent scriptからそれぞれリクエスト開始時刻基準で約1秒間隔で取得して掲載タイミングを比較する。商品一覧の別タブでは独立した監視・購入検知を行わない。各ページの取得は同時に1件までとし、応答が1秒を超える場合は重複取得せず実際の間隔を延ばす
-- 通信は1件ずつ直列化し、タイムアウト・429・サーバーエラー時は最大30秒まで段階的に間隔を延ばす
+- Requests to one page never overlap. Timeouts and server errors slow the retries down to at most 30 s; for HTTP 429 see "HTTP 429 while monitoring"
 - 商品一覧HTMLの比較用Ajax Product JSON診断は1商品だけ非同期で行い、HTML監視を待たせない。購入候補の照合はこれとは独立し、検知した各希望商品のProduct JSONを並列取得する
 - カート投入・カート確認・チェックアウト処理中は監視用の定期通信を停止し、購入処理を優先する
 - 監視のための定期的なページ全面再読み込みは行わない
@@ -47,10 +47,93 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 複数の希望商品が同じ検知時点で見つかった場合は、第1〜第3希望順に候補を並べ、商品データ照合は並列で行い、購入可能な候補をShopify Cart APIの1回の複数商品追加リクエストで投入する。後から出現する商品を待つ固定待機時間は設けない。カート追加リクエスト開始後に出現した商品は同じ注文へ自動追加しない
 - コード不一致が明示された候補は除外する。未確認候補も5文字以上の部分一致で検知候補にするが、購入時は公開商品データで商品名・商品CD・variant IDを最終確認し、選択Variant自身のavailable=trueを確認できなければカートへ進まない。短い断片や商品名の類似度だけで購入しない
 
-## 時刻の目安
-- 11:55: トップページのDOM変化を即時検知し、トップページHTML・商品一覧HTMLをそれぞれ約1秒間隔で条件付き再確認（JSON診断は比較専用）
-- 12:00: 公式補充時刻の目安
-時刻設定は将来変更可能にする。時刻到来だけで在庫ありと判定しない。
+## Timing (configurable monitoring window)
+The times in this specification (11:55 / 12:00 / 12:10 JST) are the defaults. The user can change the daily
+window in the Control room under *Schedule*:
+- **Start** (default 11:55 JST): monitoring begins; DOM changes on the top page are detected immediately and the
+  top page HTML and the product list HTML are each re-checked conditionally about once per second (the JSON
+  diagnostic is for comparison only). The daily start alarm and the scheduled full product data collection use
+  this time.
+- **Restock** (default 12:00 JST): the shop's restock time. Product JSON snapshots are captured only from this
+  time until the end. The popup and the Control room count down to it.
+- **End** (default 12:10 JST, exclusive): monitoring, purchase starts and the product data collection stop.
+
+Rules, enforced by the background worker (`SET_MONITOR_WINDOW`, only from the extension's own pages):
+start ≤ restock < end (at least 1 minute between restock and end), all within one JST day (no crossing
+midnight), at most 60 minutes in total because the shop is polled about once per second. The window cannot be
+changed while monitoring is live or a purchase is in progress. Changing it while today's run is armed but not
+yet running keeps the run armed and moves its start alarm (starting immediately if the new window is already
+open); a scheduled product data collection moves with the start time. Stored keys: `monitorStart`,
+`replenishTime`, `monitorEnd` (`HH:MM`, JST); invalid stored values fall back to the default window as a whole.
+Reaching a time alone never counts as "in stock".
+
+**Hidden tabs.** Chrome slows timers of a hidden or fully covered tab down to one per minute (measured: after about
+60 s). During the window the background worker therefore sends the monitoring tab a `MONITOR_TICK` message every
+second; the tab uses it only while it is hidden. The limit of one request per page and second (on average) is unchanged:
+a poll may start up to 100 ms early, but the following one still counts from the planned time. The PC
+must stay awake.
+
+## Wake-up alarm on this PC
+The user may be asleep during the night-time window. A loud alarm plays on the PC through an offscreen
+document (`offscreen-alarm.html`, `chrome.offscreen` reason `AUDIO_PLAYBACK`) and loops until the user presses
+"I'm awake" (popup, Control room or the system notification), dismisses the notification, or the time limit
+(default 15 minutes, 1–60) ends. Settings live in the Control room under *Notifications* (`wakeAlarmSettings`):
+on by default, volume 10–100 %, and four triggers, all on by default:
+- **Priority product in stock:** a priority product is shown as available on the shop page by an exact match
+  (its own code or Variant ID; also in detection-only test mode), or the shop's product data lists the exact
+  Variant ID of a priority slot as available (stock check or cart add). A parent product card (e.g. "Z001" for
+  slot Z001-1) that reads "available" does not ring by itself, because any other variant may be the one in stock.
+- **A purchase starts:** rings immediately when the product data has confirmed the stock, right before the cart add is
+  sent (trigger "Priority product in stock"), at the latest with the checkout request (trigger "Checkout open"). Once
+  per purchase (key `purchase|<start time>`). The purchase never waits for the alarm.
+- **Checkout open:** checkout reached, and checkout ready to pay.
+- **Purchase stopped and needs you:** any automatic safety stop (not a failure the user records by hand).
+- **Monitoring failed:** the watchdog gave up, or monitoring was stopped because of the shop's responses.
+
+Each reason rings at most once per JST day, so an acknowledged alarm does not return for the same reason; a new
+reason (e.g. checkout after in-stock) rings again. The alarm only plays sound; it never buys, adds to the cart or
+changes the purchase flow. The test button rings for 20 s even when the alarm is off. State: `wakeAlarmState`.
+The PC must be awake, unmuted and have its speakers on; the extension cannot change the system volume.
+
+## Popup and Control room
+- `describeBoard` (`board-state-utils.js`) decides the state once for both pages: `word` is the stable key, `title` the text
+  shown, `look` the colour field, `mood` the mascot's face. Colour and mascot never carry information the text lacks.
+- Arm and disarm are available on both pages and send the same messages. Unlocking a purchase and recording an order
+  outcome stay in the popup, next to the products they are about.
+- The ready check (products, shop tab, alarm) is a hint. It never blocks arming.
+- Questions use `ui-dialog.js` instead of the browser's own dialogs. Escape and *Cancel* always mean "no".
+- Changing, clearing, reordering or filling a priority slot from the catalog disarms today's run, as before.
+- Exports only read, so they wait just for a running monitoring window or purchase. Restoring a backup also needs a
+  disarmed run, no open checkout and no unconfirmed cart add. A finished or stopped purchase blocks neither.
+- Product pictures are only loaded from the official image addresses.
+
+## Interface language
+
+- `uiLanguage` in `chrome.storage.local` is `en` or `ja`. If it is missing, the background sets it once: `ja` when the
+  browser's interface language is Japanese, otherwise `en`. An existing value is never overwritten, also not by
+  updates, restarts or another browser language. The user changes it at the bottom of the Control room's side bar.
+- English is the source language. Code, storage, run history, logs and exports contain English only; `extension/i18n.js`
+  translates a text when it is shown (pages, badge, notifications, Discord), so a translation never influences the
+  purchase and stored events follow a later change of the language. Shop data is not translated.
+- `extension/i18n-ja.js` maps English texts to Japanese (`{0}` any text, `{#0}` a number). A text without an entry is
+  shown in English. `scripts/test-i18n.mjs` and `scripts/test-i18n-e2e.mjs` report missing entries.
+- Deliberately English: the raw communication log under *Runs → Diagnostics*, and exported files.
+
+## Take over by hand
+The status badge on the shop page shows *Take over* during the monitoring window, during a purchase and while the
+alarm rings (`TAKE_OVER_PURCHASE`, only from the shop page's main frame and only for a real click).
+- The alarm stops and stays silent until the purchase is unlocked.
+- Before the checkout request: running product checks are aborted and the purchase is stopped, without automatic
+  re-checks. A cart add that was already sent cannot be taken back; its lock stays, so the user checks the cart.
+- From the checkout request on: nothing is cancelled. Checkout or queue keeps loading and is only watched.
+- Without a purchase: a stopped session (`mode: "take-over"`) keeps the bot from buying in parallel.
+- The watchdog does not reload that tab. The bot buys again only after *Unlock* in the extension.
+The button can only stop the bot. Starting and unlocking stay in the extension's own pages.
+
+**Animations.** Motion shows a change or real activity; it never delays a click or the wake-up alarm, and the system setting
+"reduce motion" turns all of it off. A click closes the badge to a round bubble and opens it again. The badge's pulse stands for a successful shop check and stops when checks stop. Apart from
+that click and a changed text, the badge moves only `transform` and `opacity`, which the browser animates beside the page's own work. `popup.js` rebuilds its
+lists on every storage change, so `extension/motion.js` compares old and new entries and animates only what changed.
 
 ## 処理優先順位・速度要件
 1. 購入処理を最優先とし、商品情報収集処理より先に実行する。事前照合の完了を待たず、希望商品を検知したら商品JSONを並列取得して確認する
@@ -87,10 +170,77 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 同一検知時点で候補化できた商品だけを1回の一括追加リクエストに含め、追加リクエスト後に別商品を自動追加しない
 - カート全体の照合後は追加確認画面を挟まず公式チェックアウトへ移動し、注文確定・決済はユーザーが公式画面で行う
 - 注文完了画面をユーザーが確認した後、任意の注文番号をローカルに記録できる
-- 注文完了を記録しても購入ロックは自動解除せず、二重投入を防ぐ
+- Recording an order result does not release the purchase lock on the same JST day, so nothing is bought twice.
+  Arming or starting a later day's run clears a session from an earlier day (at least 1 hour old). An unconfirmed
+  cart add (`cartAddAttemptLock`) is never cleared automatically, also not on later days.
+- Closing the shop tab during a purchase ends the session as "stopped" and asks the user to check the cart. A
+  session that is still "in progress" although its tab is gone, left the checkout or has been silent for 90 s can
+  be unlocked by the user. A product check that is silent for 90 s before any cart add is ended and repeated.
 - 購入ロック解除時には、ユーザーにカート状態の確認を促す
 
 ## 商品データの照合
+### Speed from detection to checkout
+- A product that is new on `/collections/all`, or no longer sold out there, is reported at once together with the latest home
+  page result. Every other change waits up to 650 ms so that both pages are combined into one batch.
+- The product data request started at detection is used for the purchase, also when the card showed only the parent code
+  (Z001) and the selected variant is Z001-1. The Handle must be identical and the Variant ID is checked as always.
+- After a confirmed cart add the cart is read back immediately, while the result is being saved. Checkout still opens only after
+  the whole cart was verified. After an unclear cart add response the cart is read later, as before.
+
+- **Restock burst:** during the first minute after the restock time the shop's product data list
+  (`/collections/all/products.json`) is requested every 0.5 s, the page `/collections/all` every 1.5 s and the home page every
+  5 s, each still one request at a time. That is about 2.9 requests per second instead of 2. In the user's browser the shop
+  answered 2.94 per second for 30 s and 2.19 per second for 60 s without a refusal (2026-12-27, evening). Before that, the shop
+  had answered a command-line client with HTTP 429 and `Retry-After: 60`; such a pause would cost more than the burst gains. A product shown only on
+  the home page may be found up to 5 s later in this minute.
+- **Product data list:** answers in about 0.21 s instead of 0.46 s. It is used only to notice stock earlier: a newly buyable product
+  goes through the same strict checks as one from the page. It never reports "sold out", so an outdated answer hides nothing.
+  Whether it shows a restock as early as the page is unknown; the log source `stock-race` records which list was first
+  (`firstPageType`, `behindFirstMs`). After two failed answers in a row it is left out until the page reloads, and the page is
+  requested every 0.5 s instead. HTTP 401, 403 and 430 stop monitoring as for the pages.
+- After an HTTP 429 the burst is over for that page load. The watchdog counts answers from both pages. In a hidden or covered tab, where Chrome runs timers only once per second, the
+  background worker does the waiting (`BURST_WAIT`), so the pace is the same.
+- The read-only cart pre-check starts at the detection, together with the product data. The purchase uses the answer only when it
+  is successful and newer than the detection; otherwise the cart is read again.
+- Log writes wait from the start of a purchase until checkout is requested or the purchase stops, at most 3 s. Entries that
+  arrive during a write are saved together. Every write rewrites the whole log, which slowed down the purchase's own writes.
+- `scripts/benchmark-restock-to-checkout.mjs` measures restock → checkout request in the fixture shop with the answer times of
+  2026-12-27. Mean of 8 rounds on 2026-12-27: 2550 ms (commit 0e54de3a), 1454 ms now, 548 ms with direct buy.
+  With a data list that shows the restock 5 s late (`DATA_LIST_LAG=5000`) it is 2497 ms, against 1701 ms before the data list was added.
+
+**HTTP 429 while monitoring.** All requests pause together for `Retry-After`, at least 5, 10, 20, 40, then 60 s. If the shop asks
+for more than 60 s, monitoring stops with a message. HTTP 401, 403, 404 and 430 still stop at once.
+
+### Direct buy (optional, off by default)
+Switch in Control room → Advanced (`directBuyEnabled`), requested by the user on 2026-12-27 as an explicit exception to
+"verified cart only".
+- Unchanged: product data, strict identity, stock, the empty-cart pre-check, the queue, and payment by the user.
+- Different: instead of `cart/add.js`, the cart read-back and `/checkout`, the tab opens Shopify's cart permalink
+  `/cart/<variant>:1[,<variant>:1]`. The contents of checkout are not verified; the alarm text says so.
+- The session goes to `checkout-opening` before the navigation and counts as sent, so it is never repeated automatically.
+- If the shop answers with `/cart`, the normal cart check runs once and only a matching cart continues to checkout.
+- Not known yet: whether this shop accepts the permalink during a restock, and how much time it saves there.
+
+### Parent product cards and sold-out re-checks
+- A listing card often shows only the parent code (e.g. `Z001`) and links to one default variant
+  (`?variant=…`, e.g. Z001-4). That link says nothing about the selected variant, so a parent-code match is no
+  longer rejected because of it. The card's Variant ID and variant name are never adopted for a parent match; the
+  product data pre-check decides by the registered Variant ID of the slot (strict matching is unchanged).
+- A card that shows the selected code itself with a *different* Variant ID is an identity conflict: never matched,
+  written once to the communication log ("Not matched").
+- If the pre-check finds every selected variant sold out and nothing was sent to the cart, the stop is quiet (no
+  browser notification, Discord message or wake alarm) and not final: the background re-checks the same variants
+  with fresh product data every 3 s (`SOLD_OUT_RECHECK_MS`) until the monitoring window ends, the run is disarmed,
+  or a cart-add lock exists. Re-checks do not use up the retry budget for other pre-check failures. The popup shows
+  "WATCHING". The 3 s pause is a choice, not measured against the shop's rate limits; one product data request per
+  selected sold-out product per pause.
+
+- Temporary failures before any cart add (product data or cart pre-check unavailable, stock unknown) are not final
+  either: they are re-checked after 6, 12, 24 and then every 30 s. The third failure in a row is reported once.
+  HTTP 429 and identity mismatches are never re-checked automatically.
+- A re-check covers every selected product that is still open in this run, including products that appeared while
+  another one was being checked, and it follows the monitoring to a new shop tab.
+
 - 複数のシリーズ・テクスチャで同じ商品名が使われる場合があるため、商品名だけで同一商品と判断しない
 - シリーズコードと子バリエーションコードを区別する
 - 商品コード、バリエーション名、テクスチャ、サイズの対応が事前に不明でも希望商品として検知する。ただしProduct JSONまたはHTML代替データ上で登録variant IDまたは公式URLのvariant IDを確認できなければカートへ進まない
@@ -220,3 +370,50 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 「購入候補を照合」は正式カタログの親シリーズ行を除いた候補を、保存済みProduct JSONと照合する。商品名・商品CD・登録Variant ID・完全一致SKU・単一Variantのみ採用する既存の厳格ルールを使い、曖昧な複数Variantは「要確認」とする。
 - 監査結果は「進行可能・要確認・停止」で保存し、JSON/CSVに出力する。収集が完了していない場合、Product JSONが見つからない候補は「停止」と断定せず「要確認」にする。「進行可能」は商品・Variantを一意に識別でき、選択Variant自身のavailable=trueを確認できた状態を示す。実際の購入成功・在庫確保を保証しない。
 - 実際の購入フローは従来どおり購入優先枠と当日のBot作動確定に従って別途動作する。全商品JSON収集が購入対象・優先枠・監視設定を変更することはない。
+
+## Slow checkout, queue pages and checkout recordings
+
+**Waiting for checkout.** 30 s after the checkout request the bot looks at the shop tab, and again every 30 s:
+- the page is still loading: wait, up to 3 minutes;
+- a page that is not a normal shop page is open (queue, checkout, another host): wait, up to 45 minutes;
+- nothing is loading, the shop went back to the cart, or the page failed to load: safety stop as before.
+The user was already woken up when the purchase started; the first wait only adds a notification.
+
+**The checkout tab is never reloaded.** From the checkout request until the purchase is unlocked, the watchdog and a
+new monitoring start leave that tab alone; monitoring continues in a second, background tab. Before 2026-12-23 the
+watchdog reloaded the tab right after the 30 s stop, which cancelled a checkout or queue that was still loading.
+
+**Queue address.** A queue is also recognised outside `/checkout`, on any path that is not a known shop page. There
+only the queue is reported, never an arrival at checkout. The shop's real queue address is not known yet; the
+recordings are meant to show it.
+
+**While waiting in the queue.** The queue page (`/checkouts/…/throttle`, seen 2026-12-27) shows an estimated wait and says
+that the cart is not reserved. The bot reads the estimate and whether the cart is available, partly sold out or sold out,
+and shows both in the popup and on the shop badge. Changes to sold out, or back to available, go to the run log,
+the notifications and Discord (category *queue*), without a wake alarm. The bot stays in the queue: a sold-out page can turn
+back into a waiting page. Only the Japanese wording is confirmed; the English one is a guess.
+
+**Checkout recorder** (`checkout-recorder*.js`, on by default, switch in Control room → Data).
+- Starts with a cart add, or by hand, for that shop tab and tabs it opens; ends after 90 minutes or when the tab closes.
+- Stores page HTML (including shadow DOM), forms, fields, buttons, frames, request addresses and timing, clicks,
+  navigations and the purchase session's states. The home page is recorded as events only.
+- Passive: sends nothing to the shop, clicks nothing, bypasses nothing. Payment providers' pages cannot be read; only
+  their address is noted.
+- Removed before saving: field values, e-mail, phone, postal code, address blocks, card endings, ids and tokens in
+  addresses, script contents (JSON keeps keys and types). On order and account pages only headings, labels and
+  buttons keep their text. A name in an unexpected place can slip through, so review an export before sharing it.
+- Kept in the extension's own IndexedDB on this PC: the last 8 recordings, 60 MB each. Not part of the full backup.
+
+**Sample checkout** (`checkout-sample*.js`, on by default, switch in Control room → Data). Records the way to checkout once
+with any available product, without waiting for a priority product.
+- Runs in a private (Incognito) window with its own cart and session, because the priority purchase stops when the normal
+  cart is not empty. It needs the user's "Allow in Incognito"; without it nothing starts. The user is not signed in there.
+- Only during an armed run's window, not in detection-only mode. Never uses a product with a priority slot, and waits while a
+  priority purchase is on its way to checkout. A sample already in progress keeps going beside it.
+- Product data, an empty private cart and the exact Variant ID in the cart are checked; one cart add, never repeated. Then the
+  cart and checkout open. It fills in, clicks and submits nothing there, and passes no queue or access check.
+- Shares no purchase session, cart-add lock or alarm with the priority purchase and has its own recording. Both use the same
+  internet connection, so the shop's rate limits count them together.
+- Done after reaching checkout, a queue or a sign-in page ("Record another sample" repeats it). At most 3 attempts a day;
+  HTTP 401, 403, 429 or 430 ends them for that day. Failed samples are deleted and their window is closed.
+- Private windows take no part in monitoring: the bot, the status badge and the checkout reporting stay off there.

@@ -16,6 +16,8 @@
     "checkout-reached": { kind: "checkout", label: "Checkout reached", count: "checkout" },
     "queue-started": { kind: "queue", label: "Queue started" },
     "queue-passed": { kind: "queue", label: "Queue passed" },
+    "queue-sold-out": { kind: "queue", label: "Sold out in the queue" },
+    "queue-available": { kind: "queue", label: "Available again" },
     "safety-stop": { kind: "stop", label: "Safety stop", count: "stopped" },
     "order-completed": { kind: "completed", label: "Order completed", count: "completed" },
     "purchase-failed": { kind: "stop", label: "Purchase stopped", count: "stopped" },

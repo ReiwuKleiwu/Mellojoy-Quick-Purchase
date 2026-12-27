@@ -60,12 +60,12 @@ assert.equal(messages[0].metrics.hasSku, true);
 assert.equal(messages[0].metrics.hasAvailability, true);
 
 assert.ok(source.includes("CHECK_MONITOR_OWNER") && source.includes("monitorControl.isOwner() && location.pathname === \"/\"") && source.includes("pollOfficialPage();") && source.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始する");
-assert.ok(source.includes("pollState.onSuccess(requestStartedAtEpoch)") && pollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
-assert.ok(source.includes("collectionPollState.onSuccess(startedAtEpoch)") && pollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("pollState.onSuccess(requestStartedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("collectionPollState.onSuccess(startedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("pollState.onFailure(error, Date.now(), pollingFailureDecision)"), "HTML取得失敗時に共通の再試行判定を使う");
 assert.ok(networkUtils.includes("failureCount >= 3"), "連続失敗が3回に達したら監視を停止する");
 assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");
-assert.ok(monitorControlUtils.includes('clock < "12:10:00"'), "商品一覧比較を12:10:00で終了する");
+assert.ok(monitorControlUtils.includes('clock < String(state.monitorEnd || "12:10")'), "The product list comparison ends at the configured end time (default 12:10)");
 assert.ok(source.includes("collectionPollState.onFailure(error, Date.now(), pollingFailureDecision)"), "商品一覧取得失敗時も共通の再試行判定を使う");
 assert.ok(source.includes("void probeAjaxProduct(items, request.generation)"), "JSON診断をHTML監視から切り離して実行する");
 assert.ok(!source.includes("collectionPage"), "商品一覧タブ専用の古い監視分岐を残さない");

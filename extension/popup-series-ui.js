@@ -21,7 +21,7 @@
       rename.type = "button";
       rename.textContent = "Rename";
       rename.addEventListener("click", async () => {
-        const name = dialogs.prompt("Enter the parent series name", entry.name);
+        const name = await dialogs.prompt("Enter the parent series name", entry.name);
         if (name === null) return;
         if (!name.trim()) {
           dialogs.alert("The series name cannot be empty.");
@@ -35,7 +35,7 @@
       remove.disabled = children.length > 0;
       remove.title = children.length ? "A series with child products cannot be deleted" : "Delete parent series";
       remove.addEventListener("click", async () => {
-        if (children.length || !dialogs.confirm(entry.code + " - delete this parent series information?")) return;
+        if (children.length || !await dialogs.confirm(entry.code + " - delete this parent series information?")) return;
         await onRemove(entry);
       });
       row.append(label, rename, remove);

@@ -53,5 +53,27 @@
     }
     return { update, getSessionKey };
   }
-  root.MellojoyPurchaseSessionQueueUtils = { createSerialQueue, createPurchaseSessionStore, getSessionKey };
+  // Lets log writes wait while a purchase is being sent: every write rewrites the whole log (up to several MB)
+  // and slows down the few writes the purchase needs. Opens by itself after maxMs, so logs are only delayed.
+  function createWriteGate({ setTimeoutFn = (...args) => setTimeout(...args), clearTimeoutFn = id => clearTimeout(id) } = {}) {
+    let held = null;
+    function release() {
+      if (!held) return false;
+      const current = held;
+      held = null;
+      clearTimeoutFn(current.timer);
+      current.open();
+      return true;
+    }
+    function hold(maxMs) {
+      if (held) clearTimeoutFn(held.timer);
+      else {
+        held = {};
+        held.promise = new Promise(resolve => { held.open = resolve; });
+      }
+      held.timer = setTimeoutFn(release, maxMs);
+    }
+    return { hold, release, wait: () => held ? held.promise : Promise.resolve(), isHeld: () => Boolean(held) };
+  }
+  root.MellojoyPurchaseSessionQueueUtils = { createSerialQueue, createPurchaseSessionStore, getSessionKey, createWriteGate };
 })(globalThis);

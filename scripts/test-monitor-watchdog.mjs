@@ -28,8 +28,10 @@ assert.equal(decideWatchdogAction({ ...base, heartbeatAt: 1, state: { ...state, 
 
 const background = fs.readFileSync("extension/background.js", "utf8");
 assert.ok(background.includes('"monitor-watchdog-utils.js"'), "background loads the watchdog");
-assert.ok(background.includes('if (metrics.source === "poll-html") recordMonitorHeartbeat(sender.tab?.id)'), "every poll report is a heartbeat");
+assert.ok(background.includes('if (["poll-html", "page-comparison-poll", "poll-paused"].includes(metrics.source)) recordMonitorHeartbeat(sender.tab?.id)'), "every poll report is a heartbeat");
 assert.ok(background.indexOf('"Monitoring stalled – " + silentText') < background.indexOf("outcome = await recoverMonitorTab()"),
   "the Discord warning is sent before the (possibly slow) restart");
 assert.ok(background.includes("isOwner: tab.id === ownerId && !reload"), "a tab about to be reloaded does not start polling first");
+assert.ok(START_GRACE_MS >= 15000,
+  "a freshly started shop tab gets at least 15 s for its first check (8 s caused a needless restart on 2026-12-20)");
 console.log("Monitor watchdog tests passed.");

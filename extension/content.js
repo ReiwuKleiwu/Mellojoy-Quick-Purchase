@@ -1,5 +1,6 @@
 (() => {
   if (window.__mellojoyQuickPurchaseLoaded) return;
+  if (chrome.extension?.inIncognitoContext === true) return; // Private windows are only used for the sample checkout recording.
   window.__mellojoyQuickPurchaseLoaded = true;
   const CODE_RE = /\b(?:A|B|D|Z)\d{3}(?:-\d{1,2})?\b/g;
   const SOLD_OUT = /売り切れ|在庫切れ|sold\s*out|out\s*of\s*stock/i;
@@ -9,7 +10,7 @@
   let activeBatchPurchase = null;
   const cartAddAttemptGuard = globalThis.MellojoyCartAddAttemptGuardUtils.createCartAddAttemptGuard();
   const monitorControl = globalThis.MellojoyMonitorControlUtils.createMonitorControl({
-    initialState: { enabled: false, monitorStart: "11:55", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
+    initialState: { enabled: false, monitorStart: "11:55", monitorEnd: "12:10", replenishTime: "12:00", detectionOnlyMode: false, purchaseSession: { status: "idle" } }
   });
   const monitorLoopDiagnostics = globalThis.MellojoyMonitorLoopDiagnosticsUtils.createMonitorLoopDiagnostics({
     sendMetric: metrics => chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {})
@@ -74,7 +75,7 @@
   // selected-candidate detection. It is separate from first-seen monitor snapshots.
   const postDetectionProductJsonByHandle = new Map();
   const monitorRequestGate = MellojoyMonitorNetwork.createRequestGate();
-  const { pollingResponsePolicy, pollingFailureDecision } = MellojoyMonitorNetwork;
+  const { pollingResponsePolicy, pollingFailureDecision, parseRetryAfterMs } = MellojoyMonitorNetwork;
   const pollingRecoveryTracker = globalThis.MellojoyPollingStateUtils.createRecoveryTracker({
     sendMetric: metrics => chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {})
   });
@@ -197,7 +198,10 @@
   let snapshotCaptureActive = 0, snapshotCaptureCount = 0;
   const SNAPSHOT_CAPTURE_CONCURRENCY = 2, SNAPSHOT_CAPTURE_LIMIT = 20;
   function queueProductJsonSnapshot(item, generation, firstSeenAt = null, priorityRank = null) {
-    if (monitorControl.getState().detectionOnlyMode || japanClock() < "12:00:00" || japanClock() >= "12:10:00" ||
+    // Product data is captured only between the restock time and the end of the window.
+    const windowState = monitorControl.getState();
+    if (windowState.detectionOnlyMode || japanClock() < String(windowState.replenishTime || "12:00") ||
+        japanClock() >= String(windowState.monitorEnd || "12:10") ||
         !monitorControl.isOwner() || snapshotCaptureCount >= SNAPSHOT_CAPTURE_LIMIT) return;
     const handle = parseOfficialProductHandle(item?.url, "https://www.mellojoyjapan.com");
     if (!handle || snapshotCaptureSaved.has(handle) || snapshotCaptureQueued.has(handle) || Date.now() - (snapshotCaptureFailedAt.get(handle) || 0) < 30000) return;
@@ -432,6 +436,23 @@
     );
   }
 
+  // The read-only cart pre-check starts together with the first product data request after a detection.
+  // The purchase uses the answer only when it is fresh and successful; otherwise it asks again.
+  let earlyCartCheck = null;
+  function startEarlyCartCheck() {
+    if (earlyCartCheck && Date.now() - earlyCartCheck.startedAt < 1000) return;
+    const check = { startedAt: Date.now() };
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    check.promise = fetch(shopifyAjaxPath("cart.js"), {
+      method: "GET", credentials: "same-origin", cache: "no-store",
+      headers: { Accept: "application/json" }, signal: controller.signal
+    }).then(async response => {
+      if (!response.ok || new URL(response.url).origin !== location.origin) return null;
+      return { cart: await response.json(), fetchedAt: Date.now() };
+    }).catch(() => null).finally(() => clearTimeout(timeoutId));
+    earlyCartCheck = check;
+  }
   function abortPostDetectionPurchasePreflight(entry) {
     try { entry?.controller?.abort(); } catch {}
   }
@@ -470,6 +491,7 @@
       snapshotCaptureQueued.delete(target.handle);
 
       if (existing) abortPostDetectionPurchasePreflight(existing);
+      startEarlyCartCheck();
       const controller = new AbortController();
       const entry = {
         purchasePreflight: true,
@@ -630,7 +652,7 @@
     "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes",
     "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "lastDetections",
     "discoveredProducts", "detectionTestRuns", "productJsonSnapshots", "productPageHtmlSnapshots",
-    "productPageHtmlComparison", "status", "runHistory", "uiTheme"
+    "productPageHtmlComparison", "status", "runHistory", "uiTheme", "uiLanguage"
   ]);
   let lastDomContentSignature = null;
   let lastDomContentChangedAt = 0;
@@ -732,7 +754,8 @@
   }
   const shopifyAjaxPath = path =>
     globalThis.MellojoyShopifyUrlUtils.shopifyAjaxPath(path, window.Shopify?.routes?.root);
-  async function readBackCartInCurrentTab(sessionStartedAt, sessionId) {
+  // Reads the shop's cart after a cart add. Never throws; the result carries the error text.
+  async function fetchCartForReadback() {
     const startedAt = performance.now();
     const readbackStartedAt = Date.now();
     const controller = new AbortController();
@@ -771,6 +794,16 @@
     } finally {
       clearTimeout(timeoutId);
     }
+    return {
+      cartData, cartFetchStatus, cartFetchMs: performance.now() - startedAt, cartError,
+      readbackStartedAt, cartReadbackFetchStartedAt, cartReadbackFetchCompletedAt
+    };
+  }
+  async function readBackCartInCurrentTab(sessionStartedAt, sessionId, startedReadback = null) {
+    const {
+      cartData, cartFetchStatus, cartFetchMs, cartError,
+      readbackStartedAt, cartReadbackFetchStartedAt, cartReadbackFetchCompletedAt
+    } = await (startedReadback || fetchCartForReadback());
     const cartReadbackCompletedAt = Date.now();
     const backgroundMessageSentAt = Date.now();
     const response = await chrome.runtime.sendMessage({
@@ -780,7 +813,7 @@
       sessionId: String(sessionId || ""),
       cartData,
       cartFetchStatus,
-      cartFetchMs: performance.now() - startedAt,
+      cartFetchMs,
       cartReadbackStartedAt: readbackStartedAt,
       cartReadbackFetchStartedAt,
       cartReadbackFetchCompletedAt,
@@ -789,7 +822,7 @@
       cartError
     });
     if (!response?.ok) throw new Error("The background did not accept the same-tab cart check");
-    return { cartFetchStatus, cartFetchMs: performance.now() - startedAt, cartError };
+    return { cartFetchStatus, cartFetchMs, cartError };
   }
   async function startBatchPurchase(candidates, detectionTiming = {}, sessionStartedAt = null, sessionId = null, postDetectionProductJsonHandoff = new Map()) {
     if (purchaseBusy) return;
@@ -859,7 +892,7 @@
       };
       const preflight = await globalThis.MellojoyBatchPurchasePreflight.prepare({
         candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-        assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
+        earlyCartCheck, assertPurchaseGeneration, phaseMetrics, recentProductJsonByHandle, inFlightProductJsonByHandle,
         postDetectionProductJsonByHandle: postDetectionProductJsonHandoff,
         INVENTORY_FRESHNESS_WINDOW_MS,
         purchaseSessionId: activeSessionId, purchaseSessionStartedAt: activeSessionStartedAt,
@@ -884,6 +917,44 @@
         error.name = "AbortError";
         error.code = "duplicate-cart-add-attempt";
         throw error;
+      }
+      // Direct buy (own switch, off by default): the checked variants go straight to checkout through the
+      // shop's cart link. No cart add and no cart read-back. The background decides whether it may start.
+      if (monitorControl.getState().directBuyEnabled === true) {
+        const directBuyUrl = globalThis.MellojoyProductIdentityUtils.buildDirectBuyUrl(addPayload);
+        const directBuy = await chrome.runtime.sendMessage({
+          type: "DIRECT_BUY_BEGIN", sessionId: activeSessionId, sessionStartedAt: activeSessionStartedAt,
+          batchCandidates: verifiedCandidates.map(item => item.candidate),
+          candidateResults: candidates.map(candidate => {
+            const code = String(candidate.code || "").trim().toUpperCase();
+            const verified = verifiedCandidates.find(item => String(item.sku || "").trim().toUpperCase() === code);
+            const rejected = rejectedCandidates.find(item => String(item.code || "").trim().toUpperCase() === code);
+            return verified ? {
+              code, name: verified.candidate.name || candidate.name,
+              variantName: verified.candidate.variantName || candidate.variantName || "",
+              variantId: verified.variantId, matchMode: verified.candidate.matchMode || "", available: true,
+              inventoryCheckedAt: verified.inventoryCheckedAt, inventorySource: verified.inventorySource || "",
+              status: "checkout-opening", stage: "checkout", reason: ""
+            } : {
+              code, name: candidate.name || code, variantName: candidate.variantName || "", status: "stopped", stage: "variant-check",
+              reason: rejected?.reason || "Stock and variant checks could not be completed",
+              reasonCode: rejected?.diagnostic?.reasonCode || ""
+            };
+          }),
+          metrics: { ...phaseMetrics, cartProcessMs: performance.now() - purchaseStartedAt }
+        });
+        if (!directBuy?.ok) throw new Error(directBuy?.reason || "Direct buy could not start");
+        assertPurchaseGeneration();
+        try {
+          sessionStorage.setItem("mellojoyPurchaseSessionIdentity", JSON.stringify({
+            startedAt: activeSessionStartedAt, sessionId: activeSessionId
+          }));
+        } catch {}
+        chrome.runtime.sendMessage({
+          type: "CHECKOUT_PROGRESS", state: "navigation-dispatched", observedAt: Date.now(), method: "direct-buy"
+        }).catch(() => {});
+        location.assign(directBuyUrl);
+        return;
       }
       // Background serializes this claim and persists it before any cart POST.
       // A missing response fails closed: no request is sent without the durable lock.
@@ -935,6 +1006,7 @@
         } catch {
           throw new Error("Could not read the cart add response");
         }
+        globalThis.MellojoyCheckoutRecorder?.cartResponse(response.status, result);
         if (!result || typeof result !== "object" || Array.isArray(result)) {
           throw new Error("Unexpected cart add response format");
         }
@@ -962,6 +1034,9 @@
         phaseMetrics.cartAddRequestCompletedAt = Date.now();
       }
 
+      // After a confirmed cart add the cart is read right away, while the background saves the result.
+      // After an unclear response it is read later, as the shop may still be processing the add.
+      const startedReadback = addError ? null : fetchCartForReadback();
       // A lost POST response is never resent, because the server may have added the products already;
       // go to the cart and check the real /cart.js before deciding.
       const candidateResults = candidates.map(candidate => {
@@ -1007,7 +1082,7 @@
       if (!purchaseResultResponse?.cartReadbackAllowed) {
         throw new Error("Stopped: the background could not confirm the start of the cart check");
       }
-      await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId);
+      await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId, startedReadback);
     } catch (error) {
       // A duplicate start of the same session never overwrites the first one; no POST resend, no failure notice.
       if (error?.code === "duplicate-cart-add-attempt") return;
@@ -1020,10 +1095,17 @@
       // preflight category before any Cart Add attempt. Capture abort state before cleanup.
       const preflightWasAlreadyAborted = preflightController?.signal.aborted === true;
       const retryableFailureKinds = new Set([
-        "product-data-unavailable", "availability-unknown", "sold-out"
+        "product-data-unavailable", "availability-unknown", "sold-out", "cart-check-unavailable"
       ]);
+      // A failed cart pre-check aborts the parallel product requests itself; that is no cancellation.
+      const cartCheckUnavailable = error?.cartCheckUnavailable === true && purchaseRequest?.isCurrent() === true;
+      if (cartCheckUnavailable) {
+        rejectedCandidates = candidates.map(candidate => ({
+          code: String(candidate?.code || ""), reason: String(error.message), diagnostic: null, failureKind: "cart-check-unavailable"
+        }));
+      }
       const preflightRetryEligible = !addAttempted && !manualCancelRequested &&
-        !preflightWasAlreadyAborted && error?.name !== "AbortError" &&
+        (cartCheckUnavailable || !preflightWasAlreadyAborted) && error?.name !== "AbortError" &&
         Array.isArray(candidates) && candidates.length > 0 &&
         rejectedCandidates.length === candidates.length &&
         rejectedCandidates.every(item => retryableFailureKinds.has(String(item.failureKind || "")));
@@ -1093,6 +1175,10 @@
     if (message?.type === "CANCEL_PURCHASE") {
       sendResponse?.({ ok: cancelActiveBatchPurchase(message) });
       return true;
+    }
+    if (message?.type === "MONITOR_TICK") {
+      if (document.hidden) monitorControl.tickNow();
+      return;
     }
     if (message?.type === "MONITOR_OWNER_CHANGED") {
       const nextOwner = message.isOwner === true;
@@ -1200,11 +1286,13 @@
           if (!response.ok) { results.push({ url, ok: false, reason: "HTTP " + response.status }); continue; }
           const product = await response.json();
           const variants = Array.isArray(product?.variants) ? product.variants : [];
-          const availableVariants = variants.filter(variant => variant?.available === true)
+          const inStockVariants = variants.filter(variant => variant?.available === true);
+          const availableVariants = inStockVariants
             .map(variant => String(variant.title || variant.public_title || variant.id || "").slice(0, 60));
           results.push({
             url, ok: true, available: product?.available === true || availableVariants.length > 0,
-            availableVariants: availableVariants.slice(0, 8), variantCount: variants.length
+            availableVariants: availableVariants.slice(0, 8), variantCount: variants.length,
+            availableVariantIds: inStockVariants.map(variant => Number(variant?.id)).filter(id => id > 0).slice(0, 50)
           });
         } catch (error) {
           results.push({ url, ok: false, reason: error?.name === "AbortError" ? "timeout" : "request failed" });
@@ -1235,13 +1323,14 @@
     if (areaName !== "local") return;
     let monitorConfigurationChanged = false;
     let purchaseSessionChanged = false;
-    for (const key of ["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]) {
+    for (const key of ["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "directBuyEnabled", "prioritySlots"]) {
       if (changes[key]) {
         monitorControl.updateState({ [key]: changes[key].newValue });
         if (key === "purchaseSession") {
           purchaseSessionChanged = true;
           if (changes[key].newValue?.status === "checking-cart") preArmCheckoutButton();
         } else if (key === "prioritySlots") pumpProductJsonSnapshotQueue();
+        else if (key === "directBuyEnabled") continue;
         else monitorConfigurationChanged = true;
       }
     }
@@ -1298,8 +1387,128 @@
 
 
   if (location.pathname === "/" || /^\/products\//.test(location.pathname)) {
-    const pollState = globalThis.MellojoyPollingStateUtils.createPollingState();
-    const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState();
+    let rateLimitSeen = false, pausedHeartbeatAt = 0, dataListStopped = false;
+    const paceInput = () => ({
+      clock: japanClock(), restockTime: monitorControl.getState().replenishTime || "12:00", rateLimited: rateLimitSeen, dataListWorks: !dataListStopped
+    });
+    const collectionIntervalMs = () => globalThis.MellojoyPollingStateUtils.collectionPollIntervalMs(paceInput());
+    // A product page has no product list request beside it, so only the home page slows down.
+    const pollState = globalThis.MellojoyPollingStateUtils.createPollingState({
+      getIntervalMs: () => location.pathname === "/" ? globalThis.MellojoyPollingStateUtils.homePollIntervalMs(paceInput()) : 0
+    });
+    const collectionPollState = globalThis.MellojoyPollingStateUtils.createPollingState({ getIntervalMs: collectionIntervalMs });
+    const dataListPollState = globalThis.MellojoyPollingStateUtils.createPollingState({ intervalMs: 500 });
+    // HTTP 429 counts for the whole shop: all requests pause together and the restock burst ends.
+    function pauseAfterRateLimit(error, decision) {
+      if (error?.rateLimited !== true || decision.stop) return;
+      rateLimitSeen = true;
+      pollState.pauseUntil(Date.now() + decision.delayMs);
+      collectionPollState.pauseUntil(Date.now() + decision.delayMs);
+      dataListPollState.pauseUntil(Date.now() + decision.delayMs);
+    }
+    // A pause is no stall: tell the watchdog, so that it does not reload the page meanwhile.
+    function reportPausedPolling() {
+      if (!monitorControl.isOwner() || !pollState.isPaused() || Date.now() - pausedHeartbeatAt < 4000) return;
+      pausedHeartbeatAt = Date.now();
+      chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+        source: "poll-paused", reason: "http-429", observedAt: pausedHeartbeatAt
+      }}).catch(() => {});
+    }
+    // In the restock burst the next request follows the last answer instead of the 1 s timer.
+    function continueBurst(pollState, poll) {
+      if (!globalThis.MellojoyPollingStateUtils.isRestockBurst(paceInput()) ||
+          purchaseBusy || collectionPollStopped || pollState.getFailureCount()) return;
+      const waitMs = pollState.getNextAt() - Date.now();
+      if (waitMs > 1500) return;
+      if (waitMs <= 150) queueMicrotask(poll);
+      // In a hidden or covered tab Chrome runs timers only once per second; the background worker's are not slowed down.
+      else if (document.hidden) chrome.runtime.sendMessage({ type: "BURST_WAIT", waitMs }).then(poll).catch(() => {});
+      else setTimeout(poll, waitMs);
+    }
+    // Which list showed a product as buyable first; the answer decides which one is worth asking more often.
+    let stockRace = null, buyableInDataList = new Set();
+    function recordStockRace(pageType, items, observedAt, requestStartedAt) {
+      const utils = globalThis.MellojoyCollectionJsonUtils;
+      if (!utils) return;
+      stockRace ||= utils.createStockRace();
+      for (const event of stockRace.record(pageType, items, observedAt, requestStartedAt)) {
+        chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: { source: "stock-race", ...event } }).catch(() => {});
+      }
+    }
+    // The product data list, only in the restock burst. It reports what is buyable and never that something is sold
+    // out, so an outdated answer cannot hide what the page shows.
+    async function pollDataList() {
+      const state = monitorControl.getState();
+      const session = state.purchaseSession || { status: "idle" };
+      const utils = globalThis.MellojoyCollectionJsonUtils;
+      if (!utils || dataListStopped || collectionPollStopped || !monitorControl.isOwner() || location.pathname !== "/" ||
+          !globalThis.MellojoyPollingStateUtils.isRestockBurst(paceInput()) ||
+          !globalThis.MellojoyMonitorControlUtils.isWithinMonitoringWindow(state, japanClock()) ||
+          ["adding-to-cart", "checking-cart", "checkout-opening"].includes(session.status) ||
+          !dataListPollState.tryStart(Date.now())) return;
+      const request = monitorRequestGate.begin();
+      const timeoutId = setTimeout(() => request.controller.abort(), 3000);
+      const startedAtEpoch = Date.now(), startedAt = performance.now();
+      const pageUrl = "https://www.mellojoyjapan.com" + utils.PATH;
+      let responseStatus = 0;
+      try {
+        const response = await fetch(pageUrl, {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+          headers: { Accept: "application/json" }, signal: request.controller.signal
+        });
+        if (!isMonitorRequestCurrent(request)) return;
+        responseStatus = response.status;
+        const policy = pollingResponsePolicy(response.status, response.url);
+        if (policy.rateLimited) {
+          throw Object.assign(new Error(policy.reason), {
+            rateLimited: true, retryAfterMs: parseRetryAfterMs(response.headers.get("Retry-After"))
+          });
+        }
+        // Refused: the same as for the pages. Any other error only ends the use of this list.
+        if ([401, 403, 430].includes(response.status)) throw Object.assign(new Error(policy.reason), { stopPolling: true });
+        if (policy.stop || !response.ok) throw new Error(policy.reason || "HTTP " + response.status);
+        const body = await response.text();
+        if (!isMonitorRequestCurrent(request)) return;
+        const items = utils.readProducts(JSON.parse(body), {
+          codeRegex: CODE_RE, isOfficialImageUrl: url => globalThis.MellojoyThumbnailUtils?.isOfficialImageUrl?.(url) === true
+        });
+        const observedAt = Date.now(), fetchMs = performance.now() - startedAt;
+        const buyable = items.filter(item => item.available);
+        dataListPollState.onSuccess(startedAtEpoch);
+        // Only news: the same products twice a second would keep the background worker busy for nothing.
+        const news = buyable.some(item => !buyableInDataList.has(item.url));
+        buyableInDataList = new Set(buyable.map(item => item.url));
+        if (news) dispatchDetections(buyable, { source: "collection-json", status: response.status, fetchMs, pageUrl, totalCount: items.length, observedAt });
+        recordStockRace("collection-json", buyable, observedAt, startedAtEpoch);
+        chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+          source: "data-list-poll", pageUrl, status: response.status, fetchMs, responseBytes: body.length,
+          totalCount: items.length, availableCount: buyable.length, observedAt
+        }}).catch(() => {});
+      } catch (error) {
+        if (request.isInvalidated()) return;
+        const decision = dataListPollState.onFailure(error, Date.now(), pollingFailureDecision);
+        pauseAfterRateLimit(error, decision);
+        // One slow or broken answer may happen; after the second one in a row the page takes over the fast pace.
+        if (error?.rateLimited !== true && dataListPollState.getFailureCount() >= 2) dataListStopped = true;
+        chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics: {
+          source: "data-list-poll", pageUrl, responseStatus, elapsedMs: performance.now() - startedAt, requestStartedAt: startedAtEpoch,
+          failedAt: Date.now(), failureCount: dataListPollState.getFailureCount(), dataListStopped, stopped: decision.stop,
+          errorName: String(error?.name || "Error"), error: String(error?.message || error)
+        }}).catch(() => {});
+        if (decision.stop && (error?.stopPolling === true || error?.rateLimited === true)) {
+          pollState.stop();
+          collectionPollState.stop();
+          monitorControl.setOwner(false);
+          invalidateMonitorRequests();
+          chrome.runtime.sendMessage({ type: "MONITOR_ACCESS_BLOCKED", reason: decision.reason, source: "collection-json" }).catch(() => {});
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        request.finish();
+        dataListPollState.finish();
+        continueBurst(dataListPollState, pollDataList);
+      }
+    }
     let collectionPollStopped = false;
     let collectionPollRequestController = null;
     stopProductInfoCollectionPolling = () => {
@@ -1411,6 +1620,11 @@
           policyError.stopPolling = true;
           throw policyError;
         }
+        if (responsePolicy.rateLimited) {
+          throw Object.assign(new Error(responsePolicy.reason), {
+            rateLimited: true, retryAfterMs: parseRetryAfterMs(response.headers.get("Retry-After"))
+          });
+        }
         if (response.status === 304) {
           const cachedItems = pollItemsByUrl.get(pollUrl);
           if (Array.isArray(cachedItems)) {
@@ -1474,6 +1688,7 @@
           )
         };
         dispatchDetections(items, metrics);
+        if (location.pathname === "/") recordStockRace("homepage", items, Date.now(), requestStartedAtEpoch);
         chrome.runtime.sendMessage({ type: "PERFORMANCE_METRICS", metrics }).catch(() => {});
         // JSON diagnostics never delay HTML monitoring; one known product from the list is checked separately.
         pollingRecoveryTracker.onSuccess("homepage", response.status);
@@ -1483,6 +1698,7 @@
         if (request.isInvalidated()) return;
         pollingRecoveryTracker.onFailure("homepage", error, Date.now());
         const decision = pollState.onFailure(error, Date.now(), pollingFailureDecision);
+        pauseAfterRateLimit(error, decision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -1557,6 +1773,11 @@
           policyError.stopPolling = true;
           throw policyError;
         }
+        if (responsePolicy.rateLimited) {
+          throw Object.assign(new Error(responsePolicy.reason), {
+            rateLimited: true, retryAfterMs: parseRetryAfterMs(response.headers.get("Retry-After"))
+          });
+        }
         if (response.status === 304) {
           const cachedItems = pollItemsByUrl.get(collectionUrl);
           const observedAt = Date.now();
@@ -1617,6 +1838,7 @@
           totalCount: items.length, pageUrl: collectionUrl,
           ...cacheMetrics
         }, observedAt);
+        recordStockRace("collection", items, observedAt, startedAtEpoch);
         if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
@@ -1635,6 +1857,7 @@
         if (collectionPollStopped || request.isInvalidated()) return;
         pollingRecoveryTracker.onFailure("collection", error, Date.now());
         const decision = collectionPollState.onFailure(error, Date.now(), pollingFailureDecision);
+        pauseAfterRateLimit(error, decision);
         chrome.runtime.sendMessage({
           type: "PERFORMANCE_METRICS",
           metrics: {
@@ -1668,9 +1891,10 @@
         if (collectionPollRequestController === controller) collectionPollRequestController = null;
         request.finish();
         collectionPollState.finish();
+        continueBurst(collectionPollState, pollComparisonCollection);
       }
     }
-    chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"]).then(state => {
+    chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "directBuyEnabled", "prioritySlots"]).then(state => {
       monitorControl.replaceState(state);
       chrome.runtime.sendMessage({ type: "CHECK_MONITOR_OWNER" }).then(result => {
         monitorLoopDiagnostics.setOwner(result?.isOwner === true, monitorDiagnosticContext());
@@ -1680,14 +1904,19 @@
         if (monitorControl.isOwner() && location.pathname === "/") {
           pollOfficialPage();
           pollComparisonCollection();
+          pollDataList();
         }
       }).catch(() => {});
     }).catch(() => {});
     // Only the owner tab polls, about once per second; other tabs neither request nor detect.
     monitorControl.startPolling(() => {
       monitorLoopDiagnostics.tick(monitorDiagnosticContext());
+      reportPausedPolling();
       pollOfficialPage();
-      if (location.pathname === "/") pollComparisonCollection();
+      if (location.pathname === "/") {
+        pollComparisonCollection();
+        pollDataList();
+      }
     });
   }
 })();

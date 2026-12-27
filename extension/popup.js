@@ -9,6 +9,7 @@ const {
   productGroupSearchText, buildProductGroups, normalizePrioritySlots, purchaseProgressState,
   syncPurchaseFlags, canResetPurchase, sessionLabel, buildProductSeriesEntries
 } = globalThis.MellojoyPopupStateUtils;
+const { alert, confirm, prompt } = globalThis.MellojoyDialog;
 const CODE_PATTERN = /^(?:A|B|D|Z)\d{3}(?:-\d{1,2})?$/i;
 
 // Remember the purchase session shown when a manual result starts, to detect a switch while the dialog is open.
@@ -97,7 +98,19 @@ async function fetchOfficialThumbnails() {
   });
 }
 
+async function savePrioritySlots(candidates, slots) {
+  await chrome.storage.local.set({
+    candidates: syncPurchaseFlags(candidates, slots),
+    prioritySlots: slots, enabled: false, dailyConfirmedDate: "",
+    status: "Start unconfirmed because product settings changed"
+  });
+  await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
+  refreshPopup();
+  return { ok: true };
+}
 function renderPrioritySlots(candidates, slots, productSeries = []) {
+  // A refresh must not throw away what the user is typing into a slot's search.
+  if (document.activeElement?.className === "priority-search" && document.activeElement.value) return;
   return globalThis.MellojoyPopupPrioritySlotsUI.renderPrioritySlots({
     document,
     host: $("#prioritySlots"),
@@ -115,14 +128,7 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
         return { ok: false, message: "Products with the same SKU code cannot be set in multiple priority slots." };
       }
       next[index] = { groupCode, variantCode: autoVariant };
-      await chrome.storage.local.set({
-        candidates: syncPurchaseFlags(latest.candidates || candidates, next),
-        prioritySlots: next, enabled: false, dailyConfirmedDate: "",
-        status: "Start unconfirmed because product settings changed"
-      });
-      await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
-      refreshPopup();
-      return { ok: true };
+      return savePrioritySlots(latest.candidates || candidates, next);
     },
     onVariantChange: async ({ index, groupCode, variantCode }) => {
       const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
@@ -131,14 +137,13 @@ function renderPrioritySlots(candidates, slots, productSeries = []) {
         return { ok: false, message: "Products with the same SKU code cannot be set in multiple priority slots." };
       }
       next[index] = { groupCode, variantCode };
-      await chrome.storage.local.set({
-        candidates: syncPurchaseFlags(latest.candidates || candidates, next),
-        prioritySlots: next, enabled: false, dailyConfirmedDate: "",
-        status: "Start unconfirmed because product settings changed"
-      });
-      await chrome.runtime.sendMessage({ type: "CANCEL_DAILY_RUN" });
-      refreshPopup();
-      return { ok: true };
+      return savePrioritySlots(latest.candidates || candidates, next);
+    },
+    onMoveUp: async index => {
+      const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
+      const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || candidates);
+      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      return savePrioritySlots(latest.candidates || candidates, next);
     }
   });
 }
@@ -206,6 +211,15 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
     row.classList.toggle("is-moving", state.tone === "working");
     row.classList.toggle("is-done", state.tone === "success");
     row.dataset.productCode = item.code;
+    const picture = document.createElement("span");
+    picture.className = "slot-picture";
+    const safeProgressImageUrl = MellojoyThumbnailUtils.isOfficialImageUrl(item.imageUrl) ? item.imageUrl : "";
+    if (safeProgressImageUrl) {
+      const image = document.createElement("img");
+      image.src = safeProgressImageUrl;
+      image.alt = "";
+      picture.append(image);
+    }
     const number = document.createElement("span");
     number.className = "slot-number";
     number.textContent = String(slot.priority);
@@ -238,14 +252,33 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
     status.className = "purchase-progress-status tone-" + state.tone;
     status.textContent = state.word || BOARD_STATUS_WORDS[result?.status] || BOARD_STATUS_WORDS[state.label] || state.label;
     status.title = state.label;
-    row.append(number, body, status);
+    picture.append(number);
+    row.append(picture, body, status);
+    if (result) row.append(renderPurchaseSteps(result.status));
     host.append(row);
   }
 }
 
-// Short status words for the departure board; the full label stays in the tooltip.
+// Stock confirmed, in the cart, at checkout: how far a product got in this run.
+const PURCHASE_STEPS_DONE = Object.freeze({ verified: 1, "checkout-opening": 1, "cart-added": 1, "cart-add-uncertain": 1, "cart-verification-failed": 1, "cart-verified": 2,
+  "checkout-arrived": 3, "queue-waiting": 3, "queue-passed": 3, "checkout-ready": 3, completed: 3 });
+function renderPurchaseSteps(status) {
+  const done = PURCHASE_STEPS_DONE[status] || 0;
+  const steps = document.createElement("div");
+  steps.className = "purchase-steps";
+  steps.setAttribute("role", "img");
+  steps.setAttribute("aria-label", done + " of 3 steps done: in stock, in cart, checkout");
+  for (let index = 0; index < 3; index++) {
+    const step = document.createElement("i");
+    step.className = index < done ? "done" : "";
+    steps.append(step);
+  }
+  return steps;
+}
+
+// Short status words for the rows; the full label stays in the tooltip.
 const BOARD_STATUS_WORDS = Object.freeze({
-  verifying: "Checking", verified: "In stock", "cart-added": "Adding", "cart-verified": "In cart",
+  verifying: "Checking", verified: "In stock", "checkout-opening": "Checkout", "cart-added": "Adding", "cart-verified": "In cart",
   "checkout-arrived": "Checkout", "queue-waiting": "In queue", "queue-passed": "Checkout",
   "checkout-ready": "Checkout", completed: "Ordered", stopped: "Stopped", "cart-add-uncertain": "Check cart",
   "cart-verification-failed": "Cart mismatch", error: "Needs review",
@@ -255,12 +288,18 @@ const BOARD_STATUS_WORDS = Object.freeze({
   "Needs review": "Needs review", "Stopped": "Stopped"
 });
 
+// "In progress" although its shop tab is gone or silent: the user may unlock it.
+async function isPurchaseAbandoned(session) {
+  if (!MellojoyPurchaseSessionRecoveryUtils.isActiveStatus(session?.status)) return false;
+  const tab = Number.isInteger(session.tabId) ? await chrome.tabs.get(session.tabId).catch(() => null) : null;
+  return MellojoyPurchaseSessionRecoveryUtils.isAbandoned(session, tab);
+}
 // Mirrors the Background's re-evaluation rule: a batch that stopped before any cart add, with
 // retry-safe failures only, is retried automatically for the other priority products.
 function isRetryableStop(session, cartAddLock) {
   return Boolean(session?.status === "stopped" && session.mode === "batch" &&
     session.preflightRetryEligible === true && session.cartAddAttempted !== true && !cartAddLock &&
-    Number(session.preflightRetryCount || 0) < 2);
+    (session.soldOutRecheck === true || session.dataRecheck === true || Number(session.preflightRetryCount || 0) < 2));
 }
 // Plain-words detail per purchase step, for friends who do not know "Product JSON".
 const PLAIN_DETAILS = Object.freeze({
@@ -295,12 +334,13 @@ function boardRowState(state, session, code = "") {
     return { ...state, detail: short || state.detail, longDetail: state.detail };
   }
   if (state.label !== "Not detected") {
-    return { ...state, longDetail: state.detail, detail: PLAIN_DETAILS[status] || state.detail };
+    const queue = status === "queue-waiting" ? globalThis.MellojoyCheckoutTimingUtils.describeQueue(session) : null;
+    return { ...state, longDetail: queue?.detail || state.detail, detail: queue?.title || PLAIN_DETAILS[status] || state.detail };
   }
   const byBoard = {
     "NOT ARMED": ["Not armed", "Arm today's run to watch for it"],
-    CLOSED: ["Not armed", "Next release tomorrow 12:00 JST"],
-    ARMED: ["Waiting", "Watched from 11:55 JST"],
+    CLOSED: ["Not armed", "Next release tomorrow " + currentMonitorWindow.release + " JST"],
+    ARMED: ["Waiting", "Watched from " + currentMonitorWindow.start + " JST"],
     LIVE: ["Waiting", "Not in stock yet"],
     BUYING: ["Waiting", "Not in stock yet"],
     DEPARTED: todayStockCodes.has(code) ? ["Not bought", "In stock, not bought"]
@@ -314,7 +354,7 @@ function renderRunTicker(runHistory) {
   const host = $("#runTicker");
   const today = MellojoyRunHistoryUtils.japanDate(Date.now());
   const run = MellojoyRunHistoryUtils.runForDate(runHistory, today);
-  const events = (run?.events || []).slice(IS_POPUP ? -4 : -5).reverse();
+  const events = (run?.events || []).slice(-3).reverse();
   host.replaceChildren();
   if (!events.length) {
     const empty = document.createElement("li");
@@ -341,31 +381,199 @@ function renderRunTicker(runHistory) {
   }
 }
 
-// Departure-board header: state word, next-departure time, detail and the primary action.
+// Daily monitoring window (JST), edited in the Control room's Schedule section.
+let currentMonitorWindow = MellojoyMonitorWindowUtils.normalizeWindow({});
+const monitorWindowInputs = { start: "#monitorWindowStart", release: "#monitorWindowRelease", end: "#monitorWindowEnd" };
+function readMonitorWindowInputs() {
+  return Object.fromEntries(Object.entries(monitorWindowInputs).map(([key, selector]) => [key, $(selector).value]));
+}
+function renderMonitorWindowLocalTimes() {
+  const entered = readMonitorWindowInputs();
+  for (const [key, selector] of Object.entries(monitorWindowInputs)) {
+    const value = entered[key];
+    $(selector + "Local").textContent = MellojoyMonitorWindowUtils.minutesOf(value) >= 0
+      ? MellojoyMonitorWindowUtils.localTimeOf(value) + " your time" : "—";
+  }
+  // The bar shows the entered window to scale: preparing until the restock (the mascot), then buying until the end.
+  const minutes = Object.fromEntries(Object.entries(entered).map(([key, value]) => [key, MellojoyMonitorWindowUtils.minutesOf(value)]));
+  const valid = MellojoyMonitorWindowUtils.validateWindow(entered).ok;
+  $("#windowTimeline").hidden = !valid;
+  if (!valid) return;
+  const before = minutes.release - minutes.start, after = minutes.end - minutes.release;
+  $("#windowBefore").style.flexGrow = String(before);
+  $("#windowBefore").hidden = before === 0;
+  $("#windowAfter").style.flexGrow = String(after);
+  $("#windowBeforeMinutes").textContent = before + " min";
+  $("#windowAfterMinutes").textContent = after + " min";
+  $("#windowStartTime").textContent = entered.start;
+  $("#windowRestockTime").textContent = entered.release;
+  $("#windowEndTime").textContent = entered.end;
+}
+function setMonitorWindowStatus(text, isError = false) {
+  const status = $("#monitorWindowStatus");
+  status.textContent = text;
+  status.classList.toggle("error", isError);
+}
+let monitorWindowEdited = false;
+let monitorWindowSavedAt = 0; // Keeps "Saved" readable instead of replacing it on the next refresh.
+function renderMonitorWindow(state) {
+  const win = currentMonitorWindow;
+  // Keep the user's unsaved input while they are editing.
+  if (!monitorWindowEdited) {
+    for (const [key, selector] of Object.entries(monitorWindowInputs)) $(selector).value = win[key];
+    if (Date.now() - monitorWindowSavedAt > 5000) setMonitorWindowStatus("Current window: " + MellojoyMonitorWindowUtils.describeWindow(win) + " · " +
+      MellojoyMonitorWindowUtils.localTimeOf(win.start) + "–" + MellojoyMonitorWindowUtils.localTimeOf(win.end) + " your time" +
+      (win.isDefault ? " (default)" : ""));
+  }
+  renderMonitorWindowLocalTimes();
+  $("#productJsonCollectionStart").textContent = win.start;
+  const session = state.purchaseSession || { status: "idle" };
+  const today = MellojoyMonitorWindowUtils.jstDateOf(Date.now());
+  const clock = MellojoyBoardStateUtils.japanParts(Date.now()).clock;
+  const live = state.enabled === true && state.dailyConfirmedDate === today && MellojoyMonitorWindowUtils.isInWindow(win, clock);
+  const busy = ["opening-product", "adding-to-cart", "checking-cart", "checkout-opening", "checkout-ready"].includes(session.status);
+  $("#saveMonitorWindow").disabled = live || busy;
+  $("#resetMonitorWindow").disabled = live || busy;
+  $("#saveMonitorWindow").title = live ? "Disarm today's run first" : busy ? "A purchase is in progress" : "";
+}
+for (const selector of Object.values(monitorWindowInputs)) {
+  $(selector).addEventListener("input", () => {
+    monitorWindowEdited = true;
+    renderMonitorWindowLocalTimes();
+    const checked = MellojoyMonitorWindowUtils.validateWindow(readMonitorWindowInputs());
+    setMonitorWindowStatus(checked.ok ? "Not saved yet: " + MellojoyMonitorWindowUtils.describeWindow(MellojoyMonitorWindowUtils.normalizeWindow(
+      MellojoyMonitorWindowUtils.toStorage(checked.window))) : checked.reason, !checked.ok);
+  });
+}
+async function saveMonitorWindow(win) {
+  const checked = MellojoyMonitorWindowUtils.validateWindow(win);
+  if (!checked.ok) { setMonitorWindowStatus(checked.reason, true); return; }
+  const result = await chrome.runtime.sendMessage({ type: "SET_MONITOR_WINDOW", window: checked.window }).catch(error => ({ ok: false, reason: String(error?.message || error) }));
+  if (!result?.ok) { setMonitorWindowStatus(result?.reason || "Could not save the window.", true); return; }
+  monitorWindowEdited = false;
+  monitorWindowSavedAt = Date.now();
+  await refreshPopup();
+  setMonitorWindowStatus("Saved: " + MellojoyMonitorWindowUtils.describeWindow(currentMonitorWindow) + " · " +
+    MellojoyMonitorWindowUtils.localTimeOf(currentMonitorWindow.start) + "–" + MellojoyMonitorWindowUtils.localTimeOf(currentMonitorWindow.end) + " your time");
+}
+$("#monitorWindowForm").addEventListener("submit", event => {
+  event.preventDefault();
+  saveMonitorWindow(readMonitorWindowInputs());
+});
+$("#resetMonitorWindow").addEventListener("click", () => saveMonitorWindow({ ...MellojoyMonitorWindowUtils.DEFAULT_WINDOW }));
+
+// Wake-up alarm: banner with "I'm awake" in the popup and the Control room, settings in Notifications.
+const wakeAlarmTriggerInputs = {
+  inStock: "#wakeAlarmTriggerInStock", checkout: "#wakeAlarmTriggerCheckout",
+  needsYou: "#wakeAlarmTriggerNeedsYou", monitor: "#wakeAlarmTriggerMonitor"
+};
+function renderWakeAlarm(state) {
+  const settings = MellojoyWakeAlarmUtils.normalizeSettings(state[MellojoyWakeAlarmUtils.SETTINGS_KEY]);
+  const alarm = state[MellojoyWakeAlarmUtils.STATE_KEY] || {};
+  const ringing = alarm.active === true && Number(alarm.stopAt) > Date.now();
+  for (const banner of document.querySelectorAll(".wake-alarm-banner")) {
+    banner.hidden = !ringing;
+    banner.querySelector(".wake-alarm-title").textContent = ringing ? (alarm.test ? "Alarm test" : "Wake up · " + (alarm.title || "")) : "";
+    banner.querySelector(".wake-alarm-detail").textContent = ringing
+      ? (alarm.detail || "") + (alarm.soundOk === false ? "\nThe sound could not play: " + alarm.soundError : "") : "";
+  }
+  $("#wakeAlarmEnabled").checked = settings.enabled;
+  for (const [key, selector] of Object.entries(wakeAlarmTriggerInputs)) {
+    $(selector).checked = settings.triggers[key];
+    $(selector).disabled = !settings.enabled;
+  }
+  if (document.activeElement !== $("#wakeAlarmVolume")) $("#wakeAlarmVolume").value = String(settings.volume);
+  $("#wakeAlarmVolumeValue").textContent = settings.volume + " %";
+  if (document.activeElement !== $("#wakeAlarmMaxMinutes")) $("#wakeAlarmMaxMinutes").value = String(settings.maxMinutes);
+  const status = $("#wakeAlarmStatus");
+  const time = at => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  status.classList.toggle("error", alarm.soundOk === false);
+  status.textContent = ringing
+    ? (alarm.test ? "Test ringing" : "Ringing since " + time(alarm.startedAt) + ": " + alarm.title) +
+      (alarm.soundOk === false ? " · sound failed: " + alarm.soundError : "")
+    : alarm.stoppedAt
+      ? "Last alarm " + (alarm.test ? "(test) " : "") + "stopped at " + time(alarm.stoppedAt) + " (" + (alarm.stopReason || "") + ")" +
+        (alarm.soundOk === false ? " · sound failed: " + alarm.soundError : "")
+      : settings.enabled ? "On. Not rung yet." : "Off. Nothing rings on this PC.";
+}
+async function saveWakeAlarmSettings() {
+  const triggers = Object.fromEntries(Object.entries(wakeAlarmTriggerInputs).map(([key, selector]) => [key, $(selector).checked]));
+  const settings = MellojoyWakeAlarmUtils.normalizeSettings({
+    enabled: $("#wakeAlarmEnabled").checked, triggers,
+    volume: $("#wakeAlarmVolume").value, maxMinutes: $("#wakeAlarmMaxMinutes").value
+  });
+  await chrome.storage.local.set({ [MellojoyWakeAlarmUtils.SETTINGS_KEY]: settings });
+}
+for (const selector of ["#wakeAlarmEnabled", "#wakeAlarmVolume", "#wakeAlarmMaxMinutes", ...Object.values(wakeAlarmTriggerInputs)]) {
+  $(selector).addEventListener("change", () => saveWakeAlarmSettings().catch(() => {}));
+}
+$("#wakeAlarmVolume").addEventListener("input", () => { $("#wakeAlarmVolumeValue").textContent = $("#wakeAlarmVolume").value + " %"; });
+for (const button of document.querySelectorAll(".wake-alarm-stop")) {
+  button.addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ type: "WAKE_ALARM_STOP" }).catch(() => {});
+  });
+}
+$("#testWakeAlarm").addEventListener("click", async () => {
+  await saveWakeAlarmSettings().catch(() => {});
+  const result = await chrome.runtime.sendMessage({ type: "WAKE_ALARM_TEST" }).catch(error => ({ ok: false, reason: String(error?.message || error) }));
+  if (!result?.ok) alert(result?.reason || "The alarm test could not start.");
+  else if (result.soundOk === false) alert("The alarm started, but the sound could not play. See the status line.");
+});
+
+// State field of both pages: state word, time, detail, colour, mascot and the primary action.
 let boardInput = null;
 function renderBoard() {
   if (!boardInput) return;
   const board = MellojoyBoardStateUtils.describeBoard({ ...boardInput, now: Date.now() });
-  $("#boardDate").textContent = board.dateLabel;
-  const word = $("#statusText");
-  const changed = currentBoardWord && currentBoardWord !== board.word;
   currentBoardWord = board.word;
-  word.textContent = board.word;
-  word.className = "state " + board.tone + (changed ? " flip" : "");
-  $("#boardTime").textContent = board.time;
-  $("#boardTimeLabel").textContent = board.timeLabel;
-  $("#statusDetail").textContent = board.detail;
+  document.body.dataset.look = board.look;
+  document.body.dataset.mood = board.mood;
+  const values = { title: board.title, time: board.time, label: board.timeLabel, detail: board.detail, alert: board.alert || "" };
+  $("#boardDate").textContent = board.dateLabel;
+  $("#statusText").textContent = values.title;
+  $("#boardTime").textContent = values.time;
+  $("#boardTimeLabel").textContent = values.label;
+  $("#statusDetail").textContent = values.detail;
   $("#testModeTag").hidden = !board.testMode;
-  const alertEl = $("#boardAlert");
-  alertEl.textContent = board.alert || "";
-  alertEl.hidden = !board.alert;
-  const action = $("#toggleMonitor");
-  action.dataset.action = board.action;
-  action.textContent = board.actionLabel || (board.word === "BUYING" ? "Buying…" : "No action now");
-  action.disabled = board.action === "none";
-  action.classList.toggle("primary", board.action !== "none");
+  $("#boardAlert").textContent = values.alert;
+  $("#boardAlert").hidden = !values.alert;
+  // The Control room shows the same state in its sidebar.
+  for (const element of document.querySelectorAll("[data-board]")) {
+    element.textContent = values[element.dataset.board];
+    element.hidden = !values[element.dataset.board];
+  }
+  for (const action of [$("#toggleMonitor"), $("#controlRoomAction")]) {
+    action.dataset.action = board.action;
+    action.textContent = board.actionLabel || (board.word === "BUYING" ? "Buying…" : "No action now");
+    action.disabled = board.action === "none";
+    // The unlock decision itself is only made in the popup, next to the products it is about.
+    if (!IS_POPUP && board.word === "NEEDS YOU" && board.action === "none") action.textContent = "Decide in the popup";
+    // Disarming is the exception while a run is armed, so it is not the loudest button.
+    action.classList.toggle("primary", !["none", "disarm"].includes(board.action));
+  }
 }
-if (IS_POPUP) setInterval(() => renderBoard(), 1000);
+
+// Ready check in the popup: what the next run depends on, each with a click to fix it.
+const SHOP_TOP_PAGE = "https://www.mellojoyjapan.com/";
+const findShopTab = async () => (await chrome.tabs.query({ url: SHOP_TOP_PAGE + "*" }).catch(() => []))
+  .find(tab => !tab.incognito) || null;
+async function renderReadyCheck(state) {
+  if (!IS_POPUP) return;
+  const chosen = normalizePrioritySlots(state.prioritySlots || [], state.candidates || []).filter(slot => slot.variantCode).length;
+  const alarm = MellojoyWakeAlarmUtils.normalizeSettings(state[MellojoyWakeAlarmUtils.SETTINGS_KEY]);
+  const checks = {
+    products: [chosen > 0, chosen ? chosen + " of 3" : "Choose"],
+    tab: await findShopTab() ? [true, "Open"] : [false, "Open it now"],
+    alarm: [alarm.enabled, alarm.enabled ? "On, " + alarm.volume + " %" : "Turn it on"]
+  };
+  for (const button of document.querySelectorAll("[data-ready]")) {
+    const [ok, text] = checks[button.dataset.ready];
+    button.classList.toggle("ok", ok);
+    button.classList.toggle("missing", !ok);
+    button.querySelector("span").textContent = text;
+  }
+}
+setInterval(() => renderBoard(), 1000);
 
 // Shows whether the extension's page script is loaded in the active tab and what it reports.
 async function refreshPageConnection() {
@@ -397,10 +605,30 @@ async function refreshPageConnection() {
   }
 }
 
+// Catalog search and filter work on the rendered rows, so typing stays instant.
+function filterCatalog() {
+  const words = $("#catalogSearch").value.trim().toLocaleLowerCase("ja").split(/\s+/).filter(Boolean);
+  const filter = $("#catalogFilter").value;
+  let shown = 0;
+  for (const row of $("#candidateList").children) {
+    row.hidden = !words.every(word => row.dataset.search.includes(word)) ||
+      (filter === "chosen" && row.dataset.chosen !== "true") || (filter === "no-image" && row.dataset.image === "true");
+    if (!row.hidden) shown++;
+  }
+  $("#catalogEmpty").hidden = shown > 0;
+}
+$("#catalogSearch").addEventListener("input", filterCatalog);
+$("#catalogFilter").addEventListener("change", filterCatalog);
+
 async function refreshPopup() {
   refreshPageConnection().catch(() => {});
   await ensureSeedCatalog();
-  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences", "cartAddAttemptLock", "lastAutoStartDate", "runHistory", "uiTheme"]);
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "status", "candidates", "discoveredProducts", "discoveryKeywords", "purchaseSession", "prioritySlots", "communicationLogs", "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion", "performanceMetricsDate", "imageLibrary", "productSeries", "detectionOnlyMode", "detectionTestRuns", "productJsonSnapshots", "productJsonCollectionStatus", "productJsonCatalogAudit", "productPageHtmlComparison", "productPageHtmlSnapshots", "discordWebhookUrl", "discordNotificationPreferences", "cartAddAttemptLock", "lastAutoStartDate", "runHistory", "uiTheme", ...Object.values(MellojoyMonitorWindowUtils.STORAGE_KEYS),
+    MellojoyWakeAlarmUtils.SETTINGS_KEY, MellojoyWakeAlarmUtils.STATE_KEY]);
+  renderWakeAlarm(state);
+  renderReadyCheck(state).catch(() => {});
+  currentMonitorWindow = MellojoyMonitorWindowUtils.normalizeWindow(state);
+  renderMonitorWindow(state);
   const metricDay = MellojoyDailyMetricResetUtils.ensureCurrentDay(state);
   if (metricDay.changed) await chrome.storage.local.set(metricDay.values);
   Object.assign(state, metricDay.values);
@@ -437,7 +665,7 @@ async function refreshPopup() {
   $("#productJsonSnapshotCount").textContent = snapshotSummary.products + " products / " + snapshotSummary.versions + " versions";
   const collectionStatus = state.productJsonCollectionStatus || {};
   const collectionLabels = {
-    scheduled: "Collection scheduled to start at 11:55 today",
+    scheduled: "Collection scheduled to start at " + currentMonitorWindow.start + " today",
     running: "Fetching Product JSON for all products",
     completed: "Product JSON for all products fetched",
     partial: "Ended with partial fetch (check responses / time limit)",
@@ -481,12 +709,18 @@ async function refreshPopup() {
   const confirmedToday = state.dailyConfirmedDate === today && Boolean(state.enabled);
   const todayRun = MellojoyRunHistoryUtils.runForDate(state.runHistory || [], today);
   todayStockCodes = collectStockCodes(todayRun);
+  // An earlier day's session is cleared by arming, so it must not hide the arm button.
+  const earlierSession = MellojoyPurchaseSessionRecoveryUtils.isFromEarlierRun(session, state.cartAddAttemptLock);
+  const sessionAbandoned = !earlierSession && await isPurchaseAbandoned(session);
   boardInput = {
+    sessionAbandoned,
     enabled: state.enabled === true, dailyConfirmedDate: state.dailyConfirmedDate,
     lastAutoStartDate: state.lastAutoStartDate, detectionOnlyMode: state.detectionOnlyMode === true,
-    purchaseStatus: session.status, watchdog: monitorWatchdog, cartAddLock: Boolean(state.cartAddAttemptLock),
+    purchaseStatus: earlierSession ? "idle" : session.status, watchdog: monitorWatchdog, cartAddLock: Boolean(state.cartAddAttemptLock),
     retryableStop: isRetryableStop(session, state.cartAddAttemptLock),
-    runSummaryText: todayRun ? MellojoyRunHistoryUtils.describeRun(todayRun).text : ""
+    soldOutRecheck: session.soldOutRecheck === true && isRetryableStop(session, state.cartAddAttemptLock),
+    runSummaryText: todayRun ? MellojoyRunHistoryUtils.describeRun(todayRun).text : "",
+    window: { start: currentMonitorWindow.start, release: currentMonitorWindow.release, end: currentMonitorWindow.end }
   };
   renderBoard();
   renderRunTicker(state.runHistory || []);
@@ -521,7 +755,7 @@ async function refreshPopup() {
   const canCancelBatch = session.mode === "batch" && session.status === "adding-to-cart";
   $("#cancelPurchase").hidden = !canCancelBatch;
   $("#cancelPurchase").disabled = !canCancelBatch;
-  $("#resetPurchase").disabled = !canResetPurchase(session.status) && !state.cartAddAttemptLock;
+  $("#resetPurchase").disabled = !canResetPurchase(session.status) && !state.cartAddAttemptLock && !sessionAbandoned;
   $("#markOrderComplete").disabled = session.status !== "checkout-ready";
   $("#markOrderFailed").disabled = session.status !== "checkout-ready";
   if (IS_POPUP) {
@@ -529,7 +763,9 @@ async function refreshPopup() {
     for (const id of ["#markOrderComplete", "#markOrderFailed", "#resetPurchase"]) $(id).hidden = $(id).disabled;
     // "Unlock" is only offered when purchases are actually stuck: an unconfirmed cart add, or a
     // stop the bot will not re-evaluate by itself.
-    $("#resetPurchase").hidden = !state.cartAddAttemptLock &&
+    // A finished purchase of today also blocks new ones; offer it once the user has armed again.
+    $("#resetPurchase").hidden = !state.cartAddAttemptLock && !sessionAbandoned &&
+      !(["completed", "failed"].includes(session.status) && confirmedToday && !earlierSession) &&
       !(["stopped", "error"].includes(session.status) && !isRetryableStop(session, state.cartAddAttemptLock));
     const anyButton = ["#markOrderComplete", "#markOrderFailed", "#resetPurchase", "#cancelPurchase"].some(id => !$(id).hidden);
     $("#purchaseActions").hidden = !anyButton && reasonEl.hidden;
@@ -544,6 +780,8 @@ async function refreshPopup() {
   updatePerformanceExportStatus(MellojoyPerformanceLogUtils.mergeForExport(state).length);
   $("#candidateCount").textContent = candidates.length;
   $("#candidateList").replaceChildren();
+  const catalogSlots = normalizePrioritySlots(state.prioritySlots || [], candidates);
+  const freeSlot = catalogSlots.findIndex(slot => !slot.variantCode);
 
   const ordered = [...candidates]
     .sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true, sensitivity: "base" }));
@@ -561,17 +799,36 @@ async function refreshPopup() {
     const info = document.createElement("div");
     info.className = "candidate-info";
     const title = document.createElement("strong");
-    title.textContent = item.code + " · " + (item.customName || item.name);
+    title.textContent = item.customName || item.name;
     const detail = document.createElement("small");
-    detail.textContent = item.texture + " / " + item.status + (item.variantName ? " / " + item.variantName : "") + (item.enabledForPurchase ? " / Purchase ON (registered as wish)" : " / Purchase OFF (not registered)");
+    detail.textContent = [item.code, item.variantName, item.texture].filter(Boolean).join(" · ");
+    const slotIndex = catalogSlots.findIndex(slot => slot.variantCode === item.code);
+    row.dataset.search = [item.code, item.customName, item.name, item.variantName, item.texture].filter(Boolean).join(" ").toLocaleLowerCase("ja");
+    row.dataset.chosen = String(slotIndex >= 0);
+    row.dataset.image = String(Boolean(safeCandidateImageUrl));
     info.append(title, detail);
     // The catalog is read-only here; no free-text fields such as variant names.
     const actions = document.createElement("div");
     actions.className = "candidate-actions";
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.className = "choose";
+    choose.textContent = slotIndex >= 0 ? "Choice " + (slotIndex + 1) : freeSlot >= 0 ? "Use as choice " + (freeSlot + 1) : "All 3 chosen";
+    choose.disabled = slotIndex >= 0 || freeSlot < 0;
+    // A parent series or a product whose code does not match cannot be bought, so it is not offered.
+    choose.hidden = item.status === "コード不一致" || candidates.some(other => other.code !== item.code && other.parentCode === item.code);
+    choose.addEventListener("click", async () => {
+      const latest = await chrome.storage.local.get(["prioritySlots", "candidates"]);
+      const next = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || []);
+      const free = next.findIndex(slot => !slot.variantCode);
+      if (free < 0 || next.some(slot => slot.variantCode === item.code)) { await refreshPopup(); return; }
+      next[free] = { groupCode: item.parentCode || item.code, variantCode: item.code };
+      await savePrioritySlots(latest.candidates || [], next);
+    });
     const rename = document.createElement("button");
     rename.type = "button"; rename.textContent = "Rename"; rename.title = "Change product name";
     rename.addEventListener("click", async () => {
-      const nextName = prompt("Enter the product name to display", item.customName || item.name || "");
+      const nextName = await prompt("Enter the product name to display", item.customName || item.name || "");
       if (nextName === null) return;
       const cleanName = nextName.trim();
       if (!cleanName) { alert("The product name cannot be empty."); return; }
@@ -583,7 +840,7 @@ async function refreshPopup() {
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "Delete"; remove.title = "Delete from product catalog"; remove.className = "remove";
     remove.addEventListener("click", async () => {
-      if (!confirm("Delete " + item.code + " \"" + (item.customName || item.name) + "\" from the product catalog? If it is set in a purchase priority slot, that slot will also be cleared.")) return;
+      if (!await confirm("Delete " + item.code + " \"" + (item.customName || item.name) + "\" from the product catalog? If it is set in a purchase priority slot, that slot will also be cleared.", "Delete product", true)) return;
       const latest = await chrome.storage.local.get(["candidates", "prioritySlots"]);
       const updated = (latest.candidates || []).filter(x => x.code !== item.code);
       const slots = normalizePrioritySlots(latest.prioritySlots || [], latest.candidates || []).map(slot =>
@@ -608,12 +865,12 @@ async function refreshPopup() {
       });
       actions.append(clearManual);
     }
-    actions.append(rename, remove);
+    actions.append(rename, remove, choose);
     row.append(thumb, info, actions);
     $("#candidateList").append(row);
   }
+  filterCatalog();
 
-  $("#discoveryCount").textContent = discoveries.length;
   $("#discoveryCount").textContent = discoveries.length;
   MellojoyPopupDiscoveryUI.renderDiscoveredProducts({
     document,
@@ -626,8 +883,8 @@ async function refreshPopup() {
     viewUtils: MellojoyPopupDiscoveryViewUtils,
     thumbnailUtils: MellojoyThumbnailUtils,
     dialogs: {
-      alert: (...args) => window.alert(...args),
-      confirm: (...args) => window.confirm(...args)
+      alert: (...args) => alert(...args),
+      confirm: (...args) => confirm(...args)
     },
     onHold: item => updateDiscoveryResolution(item, "hold"),
     onIgnore: item => updateDiscoveryResolution(item, "ignored"),
@@ -641,10 +898,10 @@ async function refreshPopup() {
     onLink: async ({ item, selectedTarget, applyImage }) => {
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "deletedDiscoveries", "imageLibrary"]);
       const selected = (latest.candidates || []).find(candidate => candidate.code === selectedTarget);
-      if (!selected) { window.alert("The product to merge into was not found."); return; }
+      if (!selected) { alert("The product to merge into was not found."); return; }
       const discoveredProductUrl = MellojoyDiscoveryUtils.normalizeProductUrl(item.url);
       if (!discoveredProductUrl) {
-        window.alert("Merge stopped: the official product page URL could not be verified.");
+        alert("Merge stopped: the official product page URL could not be verified.");
         return;
       }
       const updatedCandidates = (latest.candidates || []).map(candidate => {
@@ -668,10 +925,10 @@ async function refreshPopup() {
       await refreshPopup();
     },
     onRegister: async ({ item, code, name, parentName, kind, selectedParent }) => {
-      if (!CODE_PATTERN.test(code)) { window.alert("Enter the product code in the form A089 or A089-1."); return; }
-      if (!name) { window.alert("Enter a product name."); return; }
+      if (!CODE_PATTERN.test(code)) { alert("Enter the product code in the form A089 or A089-1."); return; }
+      if (!name) { alert("Enter a product name."); return; }
       if (!MellojoyDiscoveryUtils.normalizeProductUrl(item.url)) {
-        window.alert("The official Japanese product page URL could not be verified, so registration was stopped. Check the official product page and try again.");
+        alert("The official Japanese product page URL could not be verified, so registration was stopped. Check the official product page and try again.");
         return;
       }
       const latest = await chrome.storage.local.get(["candidates", "discoveredProducts", "productSeries", "imageLibrary"]);
@@ -679,17 +936,17 @@ async function refreshPopup() {
       const series = [...(latest.productSeries || [])];
       const assessment = MellojoyDiscoveryUtils.assessCatalogCandidate({ ...item, code }, current);
       if (assessment.codeConflicts.length || current.some(candidate => candidate.code === code)) {
-        window.alert("The same product code is already registered for a different product or URL. New registration is not possible until the code collision is resolved.");
+        alert("The same product code is already registered for a different product or URL. New registration is not possible until the code collision is resolved.");
         return;
       }
       if (assessment.nameMatches.length) {
         const matches = assessment.nameMatches.map(match => match.candidate.code + " · " + match.candidate.name).join("\n");
-        if (!window.confirm("The existing catalog has the same normalized product name, but the official URL differs. Confirm that you want to register it as a separate product?\n\n" + matches)) return;
+        if (!await confirm("The existing catalog has the same normalized product name, but the official URL differs. Confirm that you want to register it as a separate product?\n\n" + matches)) return;
       }
       if (kind === "series") {
-        if (code.includes("-")) { window.alert("Do not add a branch number to a parent series code."); return; }
+        if (code.includes("-")) { alert("Do not add a branch number to a parent series code."); return; }
         const seriesName = parentName || name;
-        if (!seriesName) { window.alert("The series name cannot be empty."); return; }
+        if (!seriesName) { alert("The series name cannot be empty."); return; }
         await chrome.storage.local.set({ productSeries: [...series.filter(entry => entry.code !== code), {code,name:seriesName,updatedAt:Date.now()}] });
         await markDiscoveryRegistered(item);
         await refreshPopup(); return;
@@ -698,9 +955,9 @@ async function refreshPopup() {
       if (kind === "variant") {
         parentCode = selectedParent || code.split("-")[0];
         const suffix = code.split("-")[1];
-        if (!parentCode || suffix === undefined || suffix === "" || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { window.alert("Choose the parent series and enter a branch number (0–99)."); return; }
-        if (!series.some(entry => entry.code === parentCode)) { window.alert("Register the parent series first."); return; }
-      } else if (code.includes("-")) { window.alert("For codes with a branch number, choose \"Add child product from parent series\"."); return; }
+        if (!parentCode || suffix === undefined || suffix === "" || code !== parentCode + "-" + suffix || !/^\d{1,2}$/.test(suffix)) { alert("Choose the parent series and enter a branch number (0–99)."); return; }
+        if (!series.some(entry => entry.code === parentCode)) { alert("Register the parent series first."); return; }
+      } else if (code.includes("-")) { alert("For codes with a branch number, choose \"Add child product from parent series\"."); return; }
       const newCandidate = MellojoyPopupDiscoveryUtils.buildNewCandidate({
         code, name, parentCode, item, priority: current.length,
         isOfficialImageUrl: url => MellojoyThumbnailUtils.isOfficialImageUrl(url),
@@ -730,9 +987,9 @@ function renderProductSeries(series, candidates) {
   MellojoyPopupSeriesUI.renderProductSeries({
     document,
     dialogs: {
-      prompt: (...args) => window.prompt(...args),
-      alert: (...args) => window.alert(...args),
-      confirm: (...args) => window.confirm(...args)
+      prompt: (...args) => prompt(...args),
+      alert: (...args) => alert(...args),
+      confirm: (...args) => confirm(...args)
     },
     series,
     candidates,
@@ -763,7 +1020,7 @@ function renderImageLibrary(images, candidates) {
   const unassignedImages = MellojoyThumbnailUtils.pruneAssignedImages(images, candidates);
   MellojoyPopupImageLibraryUI.renderImageLibrary({
     document,
-    dialogs: { alert: message => window.alert(message) },
+    dialogs: { alert: message => alert(message) },
     images: unassignedImages,
     candidates,
     isOfficialImageUrl: MellojoyThumbnailUtils.isOfficialImageUrl,
@@ -773,7 +1030,7 @@ function renderImageLibrary(images, candidates) {
         image,
         code,
         thumbnailUtils: MellojoyThumbnailUtils,
-        onMissingTarget: () => window.alert("The product to assign to was not found."),
+        onMissingTarget: () => alert("The product to assign to was not found."),
         refreshPopup
       });
     }
@@ -852,8 +1109,13 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(() => { refreshTimer = null; refreshPopup(); }, 250);
 }
 chrome.storage.onChanged.addListener((changes, area) => {
+  // The alarm banner must appear at once, without waiting for the full refresh.
+  if (area === "local" && (changes[MellojoyWakeAlarmUtils.STATE_KEY] || changes[MellojoyWakeAlarmUtils.SETTINGS_KEY])) {
+    chrome.storage.local.get([MellojoyWakeAlarmUtils.SETTINGS_KEY, MellojoyWakeAlarmUtils.STATE_KEY]).then(renderWakeAlarm).catch(() => {});
+  }
   if (area === "session" && changes.monitorWatchdog) scheduleRefresh();
-  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison || changes.prioritySlots || changes.candidates || changes.runHistory || changes.lastAutoStartDate || changes.dailyConfirmedDate)) scheduleRefresh();
+  if (area === "local" && (changes.communicationLogs || changes.status || changes.enabled || changes.purchaseSession || changes.detectionOnlyMode || changes.detectionTestRuns || changes.productJsonSnapshots || changes.productJsonCollectionStatus || changes.productJsonCatalogAudit || changes.productPageHtmlCollectionStatus || changes.productPageHtmlComparison || changes.prioritySlots || changes.candidates || changes.runHistory || changes.lastAutoStartDate || changes.dailyConfirmedDate ||
+    changes.monitorStart || changes.replenishTime || changes.monitorEnd)) scheduleRefresh();
 });
 
 // Navigation between the popup and the Control room.
@@ -873,7 +1135,7 @@ $("#toggleDetectionTest").addEventListener("click", async () => {
     return;
   }
   const next = !detectionOnlyMode;
-  if (next && !confirm("Turn detection-only mode ON? Detection candidates are recorded, but product JSON matching, adding to cart, and checkout are not performed. Enable it for tomorrow's detection integration test?")) return;
+  if (next && !await confirm("Turn detection-only mode ON? Detection candidates are recorded, but product JSON matching, adding to cart, and checkout are not performed. Enable it for tomorrow's detection integration test?")) return;
   await chrome.storage.local.set({
     detectionOnlyMode: next,
     ...(next ? { detectionTestRuns: [], status: "Waiting for detection integration test" } : {})
@@ -881,14 +1143,14 @@ $("#toggleDetectionTest").addEventListener("click", async () => {
   await refreshPopup();
 });
 
-$("#toggleMonitor").addEventListener("click", async () => {
-  const action = $("#toggleMonitor").dataset.action;
+async function runBoardAction(event) {
+  const action = event.currentTarget.dataset.action;
   if (action === "none") return;
   if (action === "open-checkout") {
     const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
     if (Number.isInteger(purchaseSession?.tabId)) {
       await chrome.tabs.update(purchaseSession.tabId, { active: true }).catch(() => {});
-      window.close();
+      if (IS_POPUP) window.close();
     }
     return;
   }
@@ -898,7 +1160,20 @@ $("#toggleMonitor").addEventListener("click", async () => {
   const result = await chrome.runtime.sendMessage({ type });
   if (!result?.ok) alert(result?.reason || "Could not change today's start setting.");
   await refreshPopup();
-});
+}
+$("#toggleMonitor").addEventListener("click", runBoardAction);
+$("#controlRoomAction").addEventListener("click", runBoardAction);
+for (const button of document.querySelectorAll("[data-ready]")) {
+  button.addEventListener("click", async () => {
+    if (button.dataset.ready !== "tab") { openControlRoom(button.dataset.ready === "alarm" ? "notifications" : "products"); return; }
+    const tab = await findShopTab();
+    if (tab) {
+      await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+      await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    } else await chrome.tabs.create({ url: SHOP_TOP_PAGE }).catch(() => {});
+    window.close();
+  });
+}
 
 $("#markOrderComplete").addEventListener("click", async () => {
   const expectedSession = displayedPurchaseSessionIdentity ? { ...displayedPurchaseSessionIdentity } : null;
@@ -907,8 +1182,8 @@ $("#markOrderComplete").addEventListener("click", async () => {
     await refreshPopup();
     return;
   }
-  if (!confirm("Did you confirm the order completion page on the official site? It will be recorded as completed and sent to Discord.")) return;
-  const orderNumber = prompt("Enter the order number (leave blank if unknown or not shown)", "") || "";
+  if (!await confirm("Did you confirm the order completion page on the official site? It will be recorded as completed and sent to Discord.", "Order completed")) return;
+  const orderNumber = await prompt("Enter the order number (leave blank if unknown or not shown)", "") || "";
   const result = await chrome.runtime.sendMessage({
     type: "RECORD_PURCHASE_OUTCOME", outcome: "completed", orderNumber: orderNumber.trim(),
     sessionId: expectedSession.sessionId, sessionStartedAt: expectedSession.startedAt, tabId: expectedSession.tabId
@@ -924,8 +1199,8 @@ $("#markOrderFailed").addEventListener("click", async () => {
     await refreshPopup();
     return;
   }
-  if (!confirm("Did you confirm on the official site that the order did not complete? It will be recorded as a purchase failure and sent to Discord.")) return;
-  const reason = prompt("Reason for failure (optional)", "") || "";
+  if (!await confirm("Did you confirm on the official site that the order did not complete? It will be recorded as a purchase failure and sent to Discord.", "Order failed")) return;
+  const reason = await prompt("Reason for failure (optional)", "") || "";
   const result = await chrome.runtime.sendMessage({
     type: "RECORD_PURCHASE_OUTCOME", outcome: "failed", reason: reason.trim(),
     sessionId: expectedSession.sessionId, sessionStartedAt: expectedSession.startedAt, tabId: expectedSession.tabId
@@ -941,7 +1216,7 @@ $("#cancelPurchase").addEventListener("click", async () => {
     await refreshPopup();
     return;
   }
-  if (!confirm("Cancel the running batch purchase? Cart add requests that have already been sent cannot be undone, so check the official cart afterwards.")) return;
+  if (!await confirm("Cancel the running batch purchase? Cart add requests that have already been sent cannot be undone, so check the official cart afterwards.", "Cancel batch", true)) return;
   $("#cancelPurchase").disabled = true;
   const result = await chrome.runtime.sendMessage({
     type: "CANCEL_PURCHASE",
@@ -956,7 +1231,10 @@ $("#cancelPurchase").addEventListener("click", async () => {
 $("#resetPurchase").addEventListener("click", async () => {
   const { enabled, purchaseSession, cartAddAttemptLock } =
     await chrome.storage.local.get(["enabled", "purchaseSession", "cartAddAttemptLock"]);
-  if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock) {
+  const abandoned = await isPurchaseAbandoned(purchaseSession);
+  if (abandoned) {
+    // The tab is gone or silent; the background checks this again before unlocking.
+  } else if (!canResetPurchase(purchaseSession?.status) && !cartAddAttemptLock) {
     alert("Cannot unlock while a purchase is running. Once the result is final, check the shop's cart.");
     await refreshPopup();
     return;
@@ -965,7 +1243,7 @@ $("#resetPurchase").addEventListener("click", async () => {
     (cartAddAttemptLock
       ? "\n\nThe previous cart add result is unknown. A sent request cannot be taken back and may still appear in the cart later. Reload the shop's cart and unlock only if, after waiting a moment, the variant and quantity have not been added. Unlock now?"
       : "");
-  const ok = confirm(confirmationText);
+  const ok = await confirm(confirmationText, "I checked, unlock");
   if (!ok) return;
   const result = await chrome.runtime.sendMessage({
     type: "RESET_PURCHASE_SESSION",
@@ -990,13 +1268,20 @@ function downloadLocalJson(filename, value) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-async function ensureDataToolsIdle() {
-  const { enabled, purchaseSession = { status: "idle" } } = await chrome.storage.local.get(["enabled", "purchaseSession"]);
-  if (enabled || purchaseSession.status !== "idle") {
-    alert("Data operations can only be run while monitoring is stopped and the purchase process is idle.");
-    return false;
-  }
-  return true;
+async function ensureDataToolsIdle({ restoring = false } = {}) {
+  const state = await chrome.storage.local.get(["enabled", "dailyConfirmedDate", "purchaseSession", "cartAddAttemptLock",
+    "monitorStart", "replenishTime", "monitorEnd"]);
+  const japan = MellojoyBoardStateUtils.japanParts(Date.now());
+  const reason = MellojoyPurchaseSessionRecoveryUtils.dataToolsBlockReason({
+    restoring,
+    armedToday: state.enabled === true && state.dailyConfirmedDate === MellojoyMonitorWindowUtils.jstDateOf(Date.now()),
+    inWindow: MellojoyMonitorWindowUtils.isInWindow(MellojoyMonitorWindowUtils.normalizeWindow(state), japan.clock),
+    session: state.purchaseSession,
+    abandoned: await isPurchaseAbandoned(state.purchaseSession),
+    cartAddLock: state.cartAddAttemptLock
+  });
+  if (reason) alert(reason);
+  return !reason;
 }
 $("#exportFullBackup").addEventListener("click", async () => {
   if (!await ensureDataToolsIdle()) return;
@@ -1021,7 +1306,7 @@ $("#importFullBackup").addEventListener("change", async event => {
   if (!file) return;
   const status = $("#backupStatus");
   try {
-    if (!await ensureDataToolsIdle()) return;
+    if (!await ensureDataToolsIdle({ restoring: true })) return;
     if (file.size > 8 * 1024 * 1024) throw new Error("The file exceeds 8 MB.");
     const envelope = JSON.parse(await file.text());
     const incoming = MellojoyBackupUtils.validateBackupEnvelope(envelope);
@@ -1029,7 +1314,7 @@ $("#importFullBackup").addEventListener("change", async event => {
     const confirmText = "The backup will be merged into the current data.\nCandidates: " + summary.candidates +
       " / newly discovered: " + summary.discoveredProducts + " / images: " + summary.imageLibrary +
       " / measurements: " + summary.performanceMetrics + ".\nProducts with the same code are restored from the backup; products that exist only on this PC are kept. Monitoring and purchasing will be stopped. Continue?";
-    if (!confirm(confirmText)) return;
+    if (!await confirm(confirmText)) return;
     const current = await chrome.storage.local.get(null);
     const merged = MellojoyBackupUtils.mergeBackupData(current, incoming);
     const estimatedBytes = new Blob([JSON.stringify(merged)]).size;
@@ -1086,7 +1371,7 @@ $("#exportCatalogMarkdown").addEventListener("click", () => exportCatalogProposa
 
 
 $("#scheduleProductJsonCollection").addEventListener("click", async () => {
-  const ok = confirm("Between 11:55 and 12:10 today, the list of public Product JSON on the official site will be fetched read-only. Purchasing, adding to cart, and checkout are not touched. Schedule it?");
+  const ok = await confirm("Between " + currentMonitorWindow.start + " and " + currentMonitorWindow.end + " JST today, the list of public Product JSON on the official site will be fetched read-only. Purchasing, adding to cart, and checkout are not touched. Schedule it?");
   if (!ok) return;
   const result = await chrome.runtime.sendMessage({ type: "SCHEDULE_PRODUCT_JSON_COLLECTION" });
   if (!result?.ok) alert(result?.reason || "Could not schedule the collection.");
@@ -1302,6 +1587,14 @@ function renderThemeChoice(value) {
 for (const input of document.querySelectorAll('input[name="uiTheme"]')) {
   input.addEventListener("change", () => { if (input.checked) globalThis.MellojoyTheme?.save(input.value); });
 }
+function renderLanguageChoice() {
+  for (const input of document.querySelectorAll('input[name="uiLanguage"]')) input.checked = input.value === MellojoyI18n.current();
+}
+for (const input of document.querySelectorAll('input[name="uiLanguage"]')) {
+  input.addEventListener("change", () => { if (input.checked) MellojoyI18n.save(input.value); });
+}
+MellojoyI18n.onChange(renderLanguageChoice);
+renderLanguageChoice();
 function showSection() {
   const sections = [...document.querySelectorAll("[data-section]")];
   if (!sections.length) return;

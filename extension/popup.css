@@ -1,66 +1,86 @@
-/* Popup: today's departure board (400 px wide, Chrome caps popups at 600 px high). */
+/* Popup: today's run at a glance (400 px wide; browsers cap popups at 600 px height). */
 body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 .board { display: flex; flex-direction: column; min-height: 100%; }
 
-/* Board header: date, tool name, state word and the next-departure time (signature). */
-.board-head { padding: var(--space-3) var(--space-4) var(--space-3); border-bottom: 1px solid var(--rule); background: var(--sunken); }
-.board-meta { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2);
-  font: 500 var(--step--1)/1 var(--font-data); letter-spacing: .06em; color: var(--text-2); }
-.board-name { font: 600 var(--step-0)/1 var(--font-board); letter-spacing: .05em; text-transform: uppercase; color: var(--text); }
-.departure { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
-.departure .state { font-size: var(--step-3); letter-spacing: .05em; display: block; }
-.departure-time { text-align: right; display: grid; justify-items: end; gap: 2px; }
-.departure-time time { font: 600 var(--step-4)/.95 var(--font-data); letter-spacing: -.02em; color: var(--amber); }
-.departure-time span { font-size: var(--step--1); letter-spacing: .04em; }
-.board-detail { margin-top: var(--space-2); font-size: var(--step-0); color: var(--text-2); min-height: 1.45em; }
-.test-tag { display: inline-block; margin-top: var(--space-1); font: 600 var(--step--1)/1.4 var(--font-data);
-  letter-spacing: .04em; color: var(--amber); background: var(--amber-tint); padding: 2px 6px; border-radius: var(--radius); }
+.hero { padding: 12px 16px 14px; }
+.hero-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.hero-bar span { flex: 1; }
+.icon-button { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; padding: 6px 12px; min-height: 32px; font-size: 13px; }
+.icon-button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 24%, transparent); }
+.hero .mascot { position: absolute; right: 12px; top: 62px; width: 128px; }
+.hero-main { padding-right: 140px; }
+.hero-time { margin-top: 2px; }
+.hero-label { display: block; }
+.hero-detail { margin-top: 10px; }
+.test-tag { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: var(--r-full); font-size: 12px; font-weight: 600; background: #fff; color: #3A1420; }
+.board-alert { padding: 10px 16px; background: var(--look-stop); color: #fff; font-weight: 600; }
 
-.board-alert { margin: 0; padding: var(--space-2) var(--space-4); background: var(--red-tint); color: var(--red);
-  font: 600 var(--step-1)/1.3 var(--font-board); letter-spacing: .02em; border-bottom: 1px solid var(--rule); }
-
-.page-connection { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-2) var(--space-4);
-  font-size: var(--step--1); color: var(--text-2); border-bottom: 1px solid var(--rule); }
-.page-connection .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; background: var(--text-2); }
-.page-connection.ok .dot { background: var(--green); }
-.page-connection.busy .dot, .page-connection.warn .dot { background: var(--amber); }
-.page-connection.error { color: var(--red); }
-.page-connection.error .dot { background: var(--red); }
-
-/* Departure rows: one per priority slot. */
-.rows-head { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-3) var(--space-4) var(--space-1); }
-.rows-head h2, .ticker h2 { font: 600 var(--step-0)/1 var(--font-board); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
-.purchase-progress-list { display: grid; }
-.purchase-progress-empty { padding: var(--space-3) var(--space-4); color: var(--text-2); font-size: var(--step-0); }
-.purchase-progress-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px var(--space-3); align-items: start;
-  padding: 7px var(--space-4); border-top: 1px solid var(--rule); }
-.purchase-progress-item.is-moving { background: var(--raised); }
-.purchase-progress-item.is-done { background: var(--green-tint); }
-.slot-number { font: 600 var(--step-2)/1.15 var(--font-data); color: var(--text-2); }
-.purchase-progress-body { min-width: 0; display: grid; gap: 1px; }
-.purchase-progress-body strong { font: 600 var(--step-2)/1.15 var(--font-board); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.purchase-progress-body small { font: 500 var(--step--1)/1.35 var(--font-data); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.purchase-progress-meta .data { font-weight: 600; color: var(--text); }
-.purchase-progress-body .purchase-progress-detail { font-family: var(--font-body); color: var(--text-2); }
-.purchase-progress-status { font: 700 var(--step-1)/1.15 var(--font-board); letter-spacing: .05em; text-transform: uppercase; text-align: right; max-width: 8.5em; }
-.purchase-progress-thumb { display: none; }
-.checkout-timing { padding: var(--space-1) var(--space-4) var(--space-2); }
-
-/* Needs-you strip: only when a purchase needs a manual decision. */
-.needs-you { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--rule); background: var(--raised); display: grid; gap: var(--space-2); }
+/* Needs you: directly under the state, before everything else. */
+.needs-you { display: grid; gap: 10px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--rule); }
 .needs-you > p:first-child { display: none; }
-.needs-you-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.purchase-reason { color: var(--text-2); font-size: var(--step--1); }
+.needs-you-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.needs-you-actions button { flex: 1 1 auto; }
+#resetPurchase, #markOrderComplete { background: var(--accent); color: var(--on-accent); }
 
-/* Event ticker: timestamped lines from today's run. */
-.ticker { border-top: 1px solid var(--rule); padding-bottom: var(--space-2); }
-.ticker-list { list-style: none; margin: 0; padding: 0 var(--space-4); display: grid; gap: 3px; }
-.ticker-list li { display: grid; grid-template-columns: 64px 1fr; gap: var(--space-2); font-size: var(--step--1); line-height: 1.4; }
-.ticker-list time { color: var(--amber); }
-.ticker-list .ticker-text { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticker-list .ticker-text b { font-weight: 600; }
-.ticker-empty { color: var(--text-2); display: block !important; }
+/* Ready check: what tonight's run depends on. */
+.ready { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 16px 0; }
+.ready button { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 6px; align-items: center; justify-items: start; padding: 8px 10px;
+  border-radius: 14px; font-size: 13px; line-height: 1.35; text-align: left; }
+.ready button b { grid-column: 1 / -1; font-weight: 700; white-space: nowrap; }
+.ready button svg { width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: var(--field-rule); color: var(--card);
+  fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: background-color .15s; }
+.ready button span { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.ready button.ok svg { background: var(--look-ready); color: var(--on-ready); }
+.ready button.missing { background: var(--look-buy); color: var(--on-buy); }
+.ready button.missing svg { background: var(--on-buy); color: var(--look-buy); }
+.ready button.missing span { font-weight: 650; color: inherit; }
+.ready button.missing:hover:not(:disabled) { background: color-mix(in srgb, var(--look-buy), var(--on-buy) 10%); }
+.page-connection { padding: 10px 16px 0; font-size: 13px; }
+.page-connection:not(.error, .warn) { display: none; }
+.page-connection.warn { color: var(--amber); }
 
-.board-foot { margin-top: auto; position: sticky; bottom: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2);
-  padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule); background: var(--ground); }
-.board-foot .primary { font-size: var(--step-2); padding: 10px 14px; }
+.rows-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 6px; }
+.rows-head h2 { font-size: 15px; }
+.rows-head .text-button { font-size: 13px; }
+
+.purchase-progress-list { display: grid; gap: 6px; padding: 0 16px; }
+.purchase-progress-empty { padding: 14px; border-radius: var(--r-m); background: var(--card); color: var(--text-2); }
+.purchase-progress-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 6px 12px 6px 6px;
+  border-radius: var(--r-m); background: var(--card); }
+.purchase-progress-item.is-moving { box-shadow: inset 0 0 0 2px var(--look-buy); }
+.purchase-progress-item.is-done { box-shadow: inset 0 0 0 2px var(--green); }
+.slot-picture { position: relative; width: 44px; height: 44px; border-radius: 12px; background: var(--sunken); display: grid; place-items: center; }
+.slot-picture img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.slot-number { position: absolute; left: -3px; top: -3px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; background: var(--text); color: var(--bg); }
+.purchase-progress-body { display: grid; }
+.purchase-progress-body strong, .purchase-progress-body small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.purchase-progress-body strong { font-weight: 650; }
+.purchase-progress-body small { font-size: 12px; color: var(--text-2); }
+.purchase-progress-status { font-size: 13px; font-weight: 700; text-align: right; max-width: 8em; line-height: 1.2; }
+.purchase-steps { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 5px 0 2px; }
+.purchase-steps i { height: 4px; border-radius: 4px; background: var(--sunken); }
+.purchase-steps i.done { background: var(--green); transform-origin: 0 50%; }
+/* The step the bot is working on right now. */
+.is-moving .purchase-steps i:not(.done):first-child, .is-moving .purchase-steps i.done + i:not(.done) { background: var(--look-buy); animation: working 1s ease-in-out infinite; }
+@keyframes working { 50% { opacity: .35; } }
+.checkout-timing { padding: 6px 16px 0; font-size: 12px; }
+
+.ticker-list { list-style: none; margin: 0; padding: 0 16px 10px; display: grid; gap: 3px; font-size: 13px; }
+.ticker-list li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+.ticker-list time { color: var(--text-2); }
+.ticker-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticker-list .ticker-empty { display: block; color: var(--text-2); }
+
+.board-foot { margin-top: auto; position: sticky; bottom: 0; padding: 10px 16px 12px; background: var(--bg); }
+.board-foot button { width: 100%; min-height: 48px; font-size: 16px; }
+
+/* While something happens or needs a decision, the products come first; the ready check is for before the run. */
+:is([data-look="live"], [data-look="buy"], [data-look="stop"]) .ready { display: none; }
+[data-look="buy"][data-mood="awake"] .ready { display: grid; } /* The window is open but nothing is armed yet. */
+
+/* Opening the popup: the parts follow the state field one after the other, all within a third of a second. */
+.board > section:not(.wake-alarm-banner) { animation: rise .26s cubic-bezier(.2, .8, .3, 1) backwards; }
+.board > .ready { animation-delay: .03s; }
+.board > .ready ~ section { animation-delay: .06s; }
+.board > .ready ~ section ~ section { animation-delay: .09s; }

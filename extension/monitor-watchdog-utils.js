@@ -3,9 +3,13 @@
 (() => {
   "use strict";
   const STALL_MS = 7000;          // normal cadence ~1 s; one hung request + retry delay stays below this
-  const START_GRACE_MS = 8000;    // time for a (re)loaded shop tab to start polling
+  // Time for a (re)loaded shop tab to start polling. 8 s was too short on 2026-12-20: the first
+  // check of the day took longer and triggered a needless restart.
+  const START_GRACE_MS = 15000;
   const MAX_RECOVERY_ATTEMPTS = 3;
-  const PURCHASE_ACTIVE = new Set(["opening-product", "adding-to-cart", "checking-cart", "checkout-opening"]);
+  const PURCHASE_ACTIVE = new Set(["opening-product", "adding-to-cart", "checking-cart", "checkout-opening",
+    // The monitoring tab itself is at checkout: it does not poll, and no other tab may cover it.
+    "checkout-arrived", "queue-waiting", "checkout-ready"]);
 
   function decideWatchdogAction(input = {}) {
     const state = input.state || {};
@@ -13,7 +17,7 @@
     const clock = String(input.clock || "");
     const active = state.enabled === true && state.dailyConfirmedDate === input.today &&
       state.lastAutoStartDate === input.today &&
-      clock >= String(state.monitorStart || "11:55") && clock < "12:10:00";
+      clock >= String(state.monitorStart || "11:55") && clock < String(state.monitorEnd || "12:10");
     if (!active) return { action: "reset", reason: "outside-monitoring" };
     if (PURCHASE_ACTIVE.has(String(state.purchaseSession?.status || "idle"))) {
       return { action: "none", reason: "purchase-in-progress" };

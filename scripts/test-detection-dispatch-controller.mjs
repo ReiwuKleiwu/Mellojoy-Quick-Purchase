@@ -58,6 +58,37 @@ controller.dispatch([base], { source: "homepage", observedAt: 10_000 });
 assert.equal(messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 3,
   "reset後は新しい監視世代として同一商品を再dispatchできる");
 
+// A product that newly appears on the collection page is reported at once, without the settle time.
+{
+  const sent = [], pending = new Map();
+  let id = 0;
+  const fast = createController({
+    now: () => 10_000,
+    setTimeoutFn: callback => { pending.set(++id, callback); return id; },
+    clearTimeoutFn: timer => pending.delete(timer),
+    sendMessage: async message => { if (message.type === "PRODUCT_DETECTIONS") sent.push(message); return { ok: false }; },
+    hasFreshDetectionSourcePair: snapshots => new Set(snapshots.map(item => item.source)).size === 2,
+    mergeDetectionSnapshots: snapshots => snapshots.flatMap(snapshot => snapshot.items)
+  });
+  const collection = { source: "collection-html", observedAt: 10_000 };
+  const soldOut = { ...base, state: "sold-out" };
+  fast.dispatch([soldOut], { source: "homepage", observedAt: 10_000 });
+  fast.dispatch([soldOut], collection);
+  assert.equal(sent.length, 1, "the first pair of pages is reported as before");
+  fast.dispatch([soldOut], collection);
+  assert.equal(pending.size, 1, "an unchanged collection page keeps the settle time");
+  const restocked = { ...base, code: "Z001", state: "unknown", url: "https://www.mellojoyjapan.com/products/z001" };
+  fast.dispatch([soldOut, restocked], collection);
+  assert.equal(sent.length, 2, "a new product on the collection page is sent immediately");
+  assert.ok(sent[1].items.some(item => item.code === "Z001"));
+  assert.equal(sent[1].metrics.mergeWindowMs, 0);
+  assert.equal(pending.size, 0, "the waiting timer is replaced, so nothing is sent twice");
+  fast.dispatch([base, restocked], collection);
+  assert.equal(sent.length, 3, "sold out to available on the collection page is sent immediately");
+  fast.dispatch([restocked, { ...base, code: "A035" }], { source: "homepage", observedAt: 10_000 });
+  assert.equal(sent.length, 3, "a home page change still waits for the more complete collection page");
+}
+
 console.log("Detection dispatch controller tests: PASS");
 console.log("UI-only text suppression / stock-state change dispatch / duplicate metrics / reset verified offline.");
 console.log("実ショップ通信・カート・Checkout・注文・決済なし。")

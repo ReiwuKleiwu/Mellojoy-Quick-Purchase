@@ -270,12 +270,12 @@
     const ignore = document.createElement("button");
     ignore.type = "button"; ignore.textContent = "Exclude";
     ignore.addEventListener("click", async () => {
-      if (dialogs.confirm("Exclude this detected product?")) await onIgnore(item);
+      if (await dialogs.confirm("Exclude this detected product?")) await onIgnore(item);
     });
     const deleteDiscovery = document.createElement("button");
     deleteDiscovery.type = "button"; deleteDiscovery.textContent = "Delete from history";
     deleteDiscovery.addEventListener("click", async () => {
-      if (!dialogs.confirm("Delete this detection history? Even if the same product is detected again, it will not be put back on the list automatically.")) return;
+      if (!await dialogs.confirm("Delete this detection history? Even if the same product is detected again, it will not be put back on the list automatically.")) return;
       await onDelete(item);
     });
     linkButton.addEventListener("click", async () => {
@@ -306,15 +306,20 @@
     };
     const productInfoGroup = group("Detected product information", "Check the code and product name. You can correct them if needed.");
     productInfoGroup.append(codeField, nameField);
-    const matchGroup = group("① Merge into existing product", "If the same product is already registered, select it here.");
+    const matchGroup = group("Merge into existing product", "If the same product is already registered, select it here.");
     matchGroup.append(matchField, targetField, linkButton);
-    const registerGroup = group("② Register as a new product", "Register as new only if it is not an existing product.");
+    const registerGroup = group("Or register as a new product", "Register as new only if it is not an existing product.");
     registerGroup.append(kindField, parentField, parentNameField, branchField, applyImageLabel, register);
-    const actionGroup = group("Other");
-    actionGroup.classList.add("discovery-secondary-actions");
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "discovery-secondary-actions";
     actionGroup.append(hold, ignore, deleteDiscovery);
-    controls.append(productInfoGroup, matchGroup, registerGroup, actionGroup);
-    row.append(thumb, body, controls);
+    controls.append(productInfoGroup, matchGroup, registerGroup);
+    // Closed by default, so a list of finds stays scannable.
+    const workflow = document.createElement("details");
+    const workflowTitle = document.createElement("summary");
+    workflowTitle.textContent = "Add to the catalog";
+    workflow.append(workflowTitle, controls);
+    row.append(thumb, body, actionGroup, workflow);
     host.append(row);
     refreshMatches();
   }

@@ -303,7 +303,7 @@ assert.ok(popupDiscoveryUI.includes("renderDiscoveredProducts") && popupScript.i
 assert.ok(!popupDiscoveryUI.includes("chrome.storage") && !popupDiscoveryUI.includes("chrome.runtime"),
   "発見候補UI moduleがStorage / Runtimeへ直接アクセスしないこと");
 assert.ok(background.includes("MellojoyDiscoveryUtils.findCatalogDuplicate") && background.includes("removeCatalogDuplicates"), "新規発見商品の登録前に既存商品との重複を除外すること");
-assert.ok(popupDiscoveryUI.includes("① Merge into existing product") && popupDiscoveryUI.includes("② Register as a new product"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
+assert.ok(popupDiscoveryUI.includes("Merge into existing product") && popupDiscoveryUI.includes("Or register as a new product"), "新規発見商品の操作を既存統合・新規登録に分けて表示すること");
 assert.ok(discoveryUtils.includes("normalizeProductUrl") && discoveryUtils.includes("normalizeName"), "商品URLと商品名の正規化による重複判定を持つこと");
 assert.ok(discoveryUtils.includes("assessCatalogCandidate") && discoveryUtils.includes("codeConflicts") && discoveryUtils.includes("nameMatches"), "カタログ未登録候補のURL・コード・名称一致を分類できること");
 assert.ok(discoveryUtils.includes("Only an exact URL match counts as an existing product"), "名称一致だけで新商品候補を自動除外しないこと");
@@ -323,7 +323,7 @@ assert.ok(background.includes("function mergePurchaseCandidateResults") && backg
 assert.ok(popupStateUtils.includes("session?.candidateResults") && popupScript.includes("inventoryCheckedAt") &&
   popupScript.includes("Variant ID "), "商品別の状態・Variant ID・在庫確認時刻を購入状況欄に表示すること");
 assert.ok(popupScript.includes("MellojoyBackupUtils.createBackupEnvelope") && popupScript.includes("MellojoyBackupUtils.mergeBackupData"), "バックアップの検証・統合処理を専用ユーティリティへ分離すること");
-assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("purchaseSession.status !== \"idle\""), "監視中・購入処理中のデータ操作を拒否すること");
+assert.ok(popupScript.includes("ensureDataToolsIdle") && popupScript.includes("ensureDataToolsIdle({ restoring: true })") && popupScript.includes("MellojoyPurchaseSessionRecoveryUtils.dataToolsBlockReason"), "監視中・購入処理中のデータ操作を拒否すること");
 assert.ok(backupUtils.includes('data.enabled = false') && backupUtils.includes('data.purchaseSession = { status: "idle" }'), "復元用データでは監視と購入セッションを待機状態にすること");
 assert.ok(popupScript.includes("const { purchaseSession: ignoredPurchaseSession, ...restoredState } = merged") &&
   popupScript.includes("chrome.storage.local.set(restoredState)") &&
@@ -508,7 +508,7 @@ assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-jso
 assert.ok(manifest.content_scripts.some(script => script.js.indexOf("product-identity-utils.js") < script.js.indexOf("content.js")), "商品識別ユーティリティをContent Scriptより先に読み込むこと");
 assert.ok(background.includes('"purchase-session-queue-utils.js"') && background.includes('"product-json-snapshot-utils.js"') && background.includes('"discord-webhook-utils.js"'), "Service Workerで購入セッション・Product JSON保存・Discord通知ユーティリティを読み込むこと");
 assert.ok(contentScript.includes("queueProductJsonSnapshot(item, monitorRequestGate.getGeneration(), event.firstSeenAt, event.priorityRank)"), "初回検知した商品を希望順位・初回検知時刻付きでProduct JSON保存キューへ送ること");
-assert.ok(contentScript.includes('japanClock() < "12:00:00"') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON収集を正午以降・同時2件・最大20商品に制限すること");
+assert.ok(contentScript.includes('japanClock() < String(windowState.replenishTime || "12:00")') && contentScript.includes("SNAPSHOT_CAPTURE_CONCURRENCY = 2") && contentScript.includes("SNAPSHOT_CAPTURE_LIMIT = 20"), "Product JSON capture starts at the configured restock time, runs at most 2 at a time and covers at most 20 products");
 assert.ok(background.includes('message?.type === "PRODUCT_JSON_SNAPSHOT"') && background.includes("MellojoyProductJsonSnapshotUtils.mergeSnapshotRecords"), "Service Worker側で送信元を検証してProduct JSONを保存すること");
 assert.ok(productJsonSnapshotUtils.includes("MAX_PRODUCTS = 250") && productJsonSnapshotUtils.includes("MAX_TOTAL_BYTES = 3 * 1024 * 1024") && productJsonSnapshotUtils.includes("MAX_SNAPSHOT_BYTES = 32 * 1024"), "商品JSON保存容量に上限を設けること");
 assert.ok(popupHtml.includes('id="exportProductJsonSnapshots"') && popupScript.includes("MellojoyProductJsonSnapshotUtils.summarize"), "保存済みProduct JSONの件数表示とエクスポートUIを持つこと");
@@ -636,8 +636,8 @@ assert.deepEqual(
   "希望枠に登録した有効な個別商品だけを購入ONにし、親シリーズ・不一致・未希望商品はOFFにすること"
 );
 assert.ok(popupScript.includes("candidates: syncedCandidates"), "起動時のカタログ同期で希望枠に基づく購入ON/OFFを反映すること");
-assert.ok(popupScript.includes("syncPurchaseFlags(latest.candidates || candidates, next)"), "希望枠変更時に購入ON/OFFを同時更新すること");
-assert.ok(popupScript.includes("Purchase OFF (not registered)"), "商品一覧に希望登録に基づく購入状態を表示すること");
+assert.ok(popupScript.includes("candidates: syncPurchaseFlags(candidates, slots),\n    prioritySlots: slots, enabled: false, dailyConfirmedDate: \"\""), "希望枠変更時に購入ON/OFFを同時更新すること");
+assert.ok(popupScript.includes('slotIndex >= 0 ? "Choice " + (slotIndex + 1)'), "The catalog shows which products are chosen for purchase");
 
 assert.ok(!background.includes("enabledForPurchase === true"), "旧購入ONフラグで希望商品の検知を止めないこと");
 assert.ok(background.includes('status: "adding-to-cart"'), "カート投入状態があること");
@@ -657,7 +657,7 @@ assert.ok(domMutationObserverScript.includes("function isRelevantMutation(record
 assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript.includes("pollOfficialPage();") &&
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "所有タブ限定の1秒タイマーからトップページHTMLの定期確認を行うこと");
-assert.ok(popupHtml.includes("11:55 to 12:10 JST") && fs.readFileSync("extension/board-state-utils.js", "utf8").includes("Monitoring starts 11:55 JST"), "ポップアップの監視・検知説明が実装と一致すること");
+assert.ok(popupHtml.includes("11:55 to 12:10 JST") && fs.readFileSync("extension/board-state-utils.js", "utf8").includes('"Monitoring starts " + win.start + " JST'), "The popup describes the default window and the board shows the configured start time");
 assert.ok(!popupScript.includes("5秒間隔で再確認"), "古い5秒間隔の説明が残っていないこと");
 assert.ok(monitorControlUtils.includes("function isMonitorablePage(pathname, sessionStatus)") &&
   contentScript.includes("MellojoyMonitorControlUtils.isMonitorablePage"),
@@ -668,15 +668,22 @@ assert.ok(background.includes('url: "https://www.mellojoyjapan.com/"'), "監視�
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(cartValidationUtils.includes("function validateCartSnapshot(cart, candidates)"), "Shopifyカート内容の構造化検証関数が独立ユーティリティにあること");
-assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
+assert.ok(background.includes('const cartCheckStatuses = directBuyFallback ? ["checkout-opening"] : ["adding-to-cart", "checking-cart"];') &&
+  background.includes("!cartCheckStatuses.includes(purchaseSession.status)") &&
+  background.includes('purchaseSession?.directBuy === true && purchaseSession.status === "checkout-opening" &&') &&
+  background.includes("!purchaseSession.checkoutPageArrivedAt && !purchaseSession.directBuyFallbackAt &&"),
+  "The cart check only runs while a cart is being checked, or once when direct buy landed on the cart page");
+assert.ok(background.includes("directBuyEnabled: false") && background.includes("if (directBuyEnabled !== true || detectionOnlyMode === true)"),
+  "Direct buy is off by default and the background checks the switch itself");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "旧経路の安全なカートページ照合fallbackを維持すること");
 assert.ok(contentScript.includes('cartReadbackMode: "same-tab"') &&
-  contentScript.includes("await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId)") &&
+  contentScript.includes("await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId, startedReadback)") &&
+  contentScript.includes("const startedReadback = addError ? null : fetchCartForReadback();") &&
   background.includes('purchaseSession.cartReadbackMode === "same-tab"') &&
   background.includes('message.cartReadbackMode !== "same-tab"') &&
   background.includes("forceDirectNavigation: sameTabReadback"),
-  "batch購入は同一タブでcart.js全体をread-backし、照合後に/cart documentを経由せずCheckoutへ進むこと");
+  "A batch purchase reads back the whole cart.js in the same tab and goes to checkout only after it matches, without opening /cart");
 assert.ok(contentScript.includes("cartAddRequestStartedAt") &&
   contentScript.includes("cartAddRequestCompletedAt") &&
   contentScript.includes("cartReadbackFetchStartedAt") &&
@@ -844,7 +851,9 @@ assert.equal(resolverBundle.resolveProductVariantWithLearnedId(dynamicCandidate,
 assert.ok(contentScript.includes('message?.type === "START_BATCH_PURCHASE"'), "一括購入メッセージを受け取ること");
 assert.ok(contentScript.includes("Not resent to avoid duplicates"), "一括追加の応答不明時に再送しないこと");
 
-assert.ok(backgroundDetectionDecisionUtils.includes("if (page.code) return page.code === candidate.code || page.code === parentOf(candidate);"), "SKUが表示された場合は別SKUを商品名で誤一致させないこと");
+assert.ok(backgroundDetectionDecisionUtils.includes('if (page.code) return "";') &&
+  backgroundDetectionDecisionUtils.includes('return detectedVariantId && registeredVariantId ? "" : "code";'),
+  "a page that shows a code is never matched by name, and the same code with a different Variant ID never matches");
 assert.ok(background.includes("let detectionQueue = Promise.resolve();"), "同時の商品検知を直列化して二重開始を防ぐこと");
 assert.ok(background.includes("if (!result.ok || message.cartError)"), "カート内容が不一致ならチェックアウトへ進まないこと");
 assert.ok(background.includes('message?.status === "cart-added" && purchaseSession.status !== "adding-to-cart"') && background.includes('message?.status === "stopped" && purchaseSession.status === "stopped"'), "重複したカート追加結果と停止後の遅延結果を無視すること");
@@ -863,7 +872,7 @@ assert.ok(cartValidationUtils.includes("expectedByVariantId.get(actualVariantId)
   cartValidationUtils.includes("expectedNames.some"), "Cart全体read-backでVariant ID・数量・商品名を照合すること");
 assert.ok(productIdentityUtils.includes("variantCodeMatches") && productIdentityUtils.includes("variant-evidence-conflict"),
   "購入前のProduct JSONでVariant子コードと登録商品コードの衝突を検出すること");
-assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "日本時間11:55の毎日開始アラームを使うこと");
+assert.ok(background.includes("nextJapanStartEpoch") && background.includes("mellojoy-daily-start"), "A daily start alarm fires at the configured start time (default 11:55 JST)");
 assert.ok(background.includes("CONFIRM_DAILY_RUN") && background.includes("CANCEL_DAILY_RUN"), "日次起動の確定・キャンセル処理があること");
 assert.ok(background.includes('state.dailyConfirmedDate !== japanDate()'), "前日の起動確定では当日の商品検知を許可しないこと");
 assert.ok(background.includes('dailyConfirmedDate !== japanDate()'), "日付が変わったら起動確定を失効させること");
@@ -879,9 +888,12 @@ assert.ok(contentScript.includes("fetchMs"), "公式HTML取得時間を計測す
 assert.ok(contentScript.includes("responseBytes"), "取得したHTMLの応答サイズを計測すること");
 assert.ok(contentScript.includes("cartProcessMs: performance.now() - purchaseStartedAt"), "商品ページからカート確認までの処理時間を計測すること");
 assert.ok(background.includes("detectionToCartMs"), "商品検知からカート確認までの経過時間を計測すること");
-assert.ok(background.includes('japanClock() >= "12:10:00"'), "背景処理を12:10:00で終了すること");
-assert.ok(monitorControlUtils.includes('clock < "12:10:00"') && contentScript.includes("MellojoyMonitorControlUtils.isWithinMonitoringWindow"),
-  "ページ監視を12:10:00未満に限定すること");
+assert.ok(background.includes("monitorWindowUtils.isAfterWindow(win, japanClock())") && background.includes('"monitor-window-utils.js"'),
+  "Background work ends at the configured window end (default 12:10:00)");
+assert.ok(monitorControlUtils.includes('clock < String(state.monitorEnd || "12:10")') && contentScript.includes("MellojoyMonitorControlUtils.isWithinMonitoringWindow"),
+  "Page monitoring is limited to before the configured window end (default 12:10:00)");
+assert.ok(background.includes('message?.type === "SET_MONITOR_WINDOW"') && background.includes("monitorWindowUtils.validateWindow(message.window || {})"),
+  "The monitoring window is changed only through the validating background handler");
 assert.ok(contentScript.includes('second: "2-digit"'), "監視時間判定に秒を含めること");
 assert.ok(background.includes("message.metrics?.cartProcessMs"), "商品ページ内のカート処理時間を受け取ること");
 assert.ok(preflightScript.includes("cartBaselineMs"), "購入前カート確認の時間を個別計測すること");
@@ -899,8 +911,9 @@ assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
 assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") &&
-  monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"),
-  "商品一覧の比較取得を従来どおり約1秒間隔に統一すること");
+  monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()") &&
+  monitorPollingStateUtils.includes("RESTOCK_BURST_MS = 60 * 1000, BURST_INTERVAL_MS = 500, BURST_PAGE_INTERVAL_MS = 1500, BURST_HOME_INTERVAL_MS = 5000, NORMAL_INTERVAL_MS = 1000"),
+  "The product list is requested about once per second, and in the first minute after the restock time every 1.5 s beside the data list, or every 0.5 s without it");
 assert.ok(contentScript.includes("collectionPollState.onFailure(error, Date.now(), pollingFailureDecision)") &&
   monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]"),
   "商品一覧の取得失敗時は既存network policyで段階的にバックオフすること");
@@ -918,9 +931,11 @@ assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "毎秒監視間隔を維持すること");
 assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
-assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
-assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt = Number(startedAt) + intervalMs"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
+assert.ok(contentScript.includes('else if (document.hidden) chrome.runtime.sendMessage({ type: "BURST_WAIT", waitMs })') &&
+  background.includes('if (message?.type === "BURST_WAIT")'), "The restock burst keeps its pace in a hidden tab, where Chrome runs timers once per second");
 assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の古い監視分岐を残さないこと");
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
@@ -1256,5 +1271,6 @@ execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio:
 execFileSync(process.execPath, ["scripts/test-cart-add-uncertainty-lock.mjs"], { stdio: "inherit" });
 
 execFileSync(process.execPath, ["scripts/test-monitor-polling-state.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-collection-json.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-popup-export-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-monitor-recovery-catchup.mjs"], { stdio: "inherit" });

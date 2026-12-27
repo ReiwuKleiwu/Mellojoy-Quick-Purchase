@@ -103,6 +103,10 @@ try {
   await shop.bringToFront();
   const documentsBeforeStart = requests.document;
 
+  // The first install writes the default settings (disarmed); arming before that would be overwritten.
+  for (let i = 0; i < 100 && !await worker.evaluate(async () => (await chrome.storage.local.get("candidatesSeeded")).candidatesSeeded === true); i += 1) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   // Same storage state as a confirmed night run; then trigger the in-window start path.
   const started = await worker.evaluate(async () => {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

@@ -121,5 +121,29 @@ await inQueue.queue.enqueue(async () => {
 });
 assert.equal(inQueue.state.purchaseSession.status, "completed");
 
+// Log writes wait while a purchase is being sent, and never longer than the limit.
+{
+  const timers = [];
+  const gate = utils.createWriteGate({ setTimeoutFn: fn => timers.push(fn) - 1, clearTimeoutFn: id => { timers[id] = null; } });
+  const order = [];
+  const writeAfterGate = name => gate.wait().then(() => order.push(name));
+  await writeAfterGate("open");
+  gate.hold(3000);
+  const held = writeAfterGate("held");
+  gate.hold(3000);
+  await Promise.resolve();
+  assert.deepEqual(order, ["open"]);
+  assert.equal(timers[0], null, "a second hold replaces the timer");
+  assert.equal(gate.release(), true);
+  await held;
+  assert.deepEqual(order, ["open", "held"]);
+  assert.equal(gate.release(), false);
+  gate.hold(3000);
+  const late = writeAfterGate("time limit");
+  timers.at(-1)();
+  await late;
+  assert.equal(gate.isHeld(), false, "the gate opens by itself");
+}
+
 console.log("Purchase session single-writer queue tests: PASS");
 console.log("検証: 直列更新・最新状態保持・古いセッション拒否・状態遷移ガード・Checkout到達/タイムアウト競合・手動結果記録の世代ガード・キュー内更新");

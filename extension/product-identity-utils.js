@@ -29,6 +29,17 @@ function buildBatchCartPayload(verifiedCandidates, now = Date.now()) {
     return { items: ids.map(id => ({ id, quantity: 1 })) };
   }
 
+// Shopify's cart permalink: opens checkout for exactly these variants, without a separate cart add.
+// Takes the payload of buildBatchCartPayload, so the same stock and Variant ID checks have passed.
+function buildDirectBuyUrl(payload) {
+    const items = Array.isArray(payload?.items) ? payload.items : [];
+    if (!items.length || items.length > 3 ||
+        items.some(item => !Number.isSafeInteger(item?.id) || item.id <= 0 || item.quantity !== 1)) {
+      throw new Error("Invalid products for direct buy");
+    }
+    return "https://www.mellojoyjapan.com/cart/" + items.map(item => item.id + ":1").join(",");
+  }
+
 function normalizeBatchText(value) {
     return String(value || "").normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s　·・‐‑–—]+/g, "");
   }
@@ -246,6 +257,8 @@ function normalizeBatchText(value) {
       "variant-availability-unknown", "product-availability-unknown"
     ].includes(reasonCode);
     const failureKind = error?.name === "AbortError" ? "aborted" :
+      // Rate limited: never re-checked automatically.
+      Number(error?.httpStatus) === 429 ? "rate-limited" :
       error?.productDataUnavailable === true ? "product-data-unavailable" :
       (availabilityReason && !freshAvailability) ? "inventory-snapshot-stale" :
       ["variant-sold-out", "product-availability-conflict"].includes(reasonCode) ? "sold-out" :
@@ -301,6 +314,7 @@ function normalizeBatchText(value) {
     INVENTORY_FRESHNESS_WINDOW_MS,
     isInventorySnapshotAfterDetection,
     buildBatchCartPayload,
+    buildDirectBuyUrl,
     normalizeBatchText,
     extractOfficialProductIdentity,
     resolveProductVariant,

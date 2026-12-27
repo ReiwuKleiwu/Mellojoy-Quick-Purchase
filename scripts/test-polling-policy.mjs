@@ -12,7 +12,7 @@ const policy = context.MellojoyMonitorNetwork.pollingResponsePolicy;
 const decide = context.MellojoyMonitorNetwork.pollingFailureDecision;
 assert.equal(typeof policy, "function", "HTTP応答ポリシーを監視通信ユーティリティから取得できる");
 assert.equal(typeof decide, "function", "再試行判定を監視通信ユーティリティから取得できる");
-for (const status of [400, 401, 403, 404, 429, 430]) assert.equal(policy(status, "https://www.mellojoyjapan.com/").stop, true, "HTTP " + status + " 即時停止");
+for (const status of [400, 401, 403, 404, 430]) assert.equal(policy(status, "https://www.mellojoyjapan.com/").stop, true, "HTTP " + status + " 即時停止");
 for (const status of [500, 502, 503, 504, 599]) assert.equal(policy(status, "https://www.mellojoyjapan.com/").stop, false, "HTTP " + status + " 再試行");
 assert.equal(policy(408, "https://www.mellojoyjapan.com/").stop, false, "HTTP 408 再試行");
 assert.equal(policy(200, "https://example.com/").stop, true, "外部転送 即時停止");
@@ -26,8 +26,20 @@ for (const [count, delay] of [[1, 1000], [2, 2000], [3, 4000], [4, 8000], [5, 15
   assert.equal(retry.stop, false, "HTTP 5xxは" + count + "回目も停止せず再試行");
   assert.equal(retry.delayMs, delay, "HTTP 5xxの段階的バックオフ " + count);
 }
-const blocked = new Error("HTTP 429"); blocked.stopPolling = true;
-assert.equal(decide(blocked, 1).stop, true, "429は即時停止");
+const blocked = new Error("HTTP 403"); blocked.stopPolling = true;
+assert.equal(decide(blocked, 1).stop, true, "a blocked answer stops at once");
+// HTTP 429: back off, honour Retry-After, and stop only when the shop asks for more than a minute.
+const limited = policy(429, "https://www.mellojoyjapan.com/");
+assert.equal(limited.stop + "|" + limited.rateLimited, "false|true");
+const rateLimit = retryAfterMs => Object.assign(new Error("HTTP 429"), { rateLimited: true, retryAfterMs });
+assert.deepEqual([1, 2, 3, 4, 5, 9].map(count => decide(rateLimit(0), count).delayMs), [5000, 10000, 20000, 40000, 60000, 60000]);
+assert.equal(decide(rateLimit(30000), 1).delayMs, 30000, "a longer Retry-After wins");
+assert.equal(decide(rateLimit(1000), 1).delayMs, 5000, "never shorter than 5 s");
+assert.equal(decide(rateLimit(120000), 1).stop, true, "a pause of more than a minute stops monitoring");
+const parseRetryAfter = context.MellojoyMonitorNetwork.parseRetryAfterMs;
+assert.equal(parseRetryAfter("12"), 12000);
+assert.equal(parseRetryAfter("Sun, 27 Dec 2026 03:00:30 GMT", Date.UTC(2026, 11, 27, 3, 0, 0)), 30000);
+assert.equal(parseRetryAfter("") + parseRetryAfter("soon") + parseRetryAfter(null), 0);
 
 // Retry timing is verified against the real polling state machine, not only the policy helper.
 const pollingState = createPollingState({ intervalMs: 1000 });
@@ -50,10 +62,10 @@ pollingState.finish();
 const blockedState = createPollingState();
 assert.equal(blockedState.tryStart(50000), true);
 const blockedDecision = blockedState.onFailure(blocked, 50000, decide);
-assert.equal(blockedDecision.stop, true, "429は監視停止");
-assert.equal(blockedState.getNextAt(), Number.MAX_SAFE_INTEGER, "429停止後は再試行しない");
+assert.equal(blockedDecision.stop, true, "a blocked answer stops monitoring");
+assert.equal(blockedState.getNextAt(), Number.MAX_SAFE_INTEGER, "no retry after a stop");
 blockedState.finish();
-assert.equal((source.match(/type: "MONITOR_ACCESS_BLOCKED"/g) || []).length, 2, "両監視経路で停止を通知");
+assert.equal((source.match(/type: "MONITOR_ACCESS_BLOCKED"/g) || []).length, 3, "all three polls report a stop");
 console.log("通信再試行ポリシー: PASS（4xx/不正URL即時停止、HTTP 5xxは最大30秒間隔で継続再試行、一般通信障害は3回連続で停止）");
 console.log("オフライン実行: 実ショップ・カート・注文・決済には接続していません。");
 

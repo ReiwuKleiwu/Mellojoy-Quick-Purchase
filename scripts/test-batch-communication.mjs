@@ -18,7 +18,7 @@ assert.ok(parserStart >= 0 && parserEnd > parserStart, "商品ハンドルURL ut
 const start = source.indexOf("const shopifyAjaxPath =");
 const end = source.indexOf("\n  chrome.runtime.onMessage.addListener", start);
 assert.ok(start >= 0 && end > start, "Shopify通信・一括購入関数群を本番コードから抽出できる");
-const identityBindings = "const { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;\nconst { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;";
+const identityBindings = "let earlyCartCheck = null;\nconst { buildBatchCartPayload, INVENTORY_FRESHNESS_WINDOW_MS, normalizeBatchText, extractOfficialProductIdentity, resolveProductVariant, buildVariantFailureDiagnostic, buildRejectedCandidateRecord, resolveProductVariantWithLearnedId, resolvePurchasableProductVariantWithLearnedId } = globalThis.MellojoyProductIdentityUtils;\nconst { selectPriorityCandidates } = globalThis.MellojoyPurchaseDecisionUtils;";
 const cancelStart = source.indexOf("  function cancelActiveBatchPurchase(message)");
 const cancelEnd = source.indexOf("\n  const shopifyAjaxPath", cancelStart);
 assert.ok(cancelStart >= 0 && cancelEnd > cancelStart, "手動キャンセル関数を本番コードから抽出できる");

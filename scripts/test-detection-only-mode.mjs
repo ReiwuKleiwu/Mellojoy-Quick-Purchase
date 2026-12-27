@@ -19,7 +19,7 @@ assert.ok(detectionDecisionSource.includes("message.preflightRetryEligible !== t
   source.includes("canReevaluatePreflightSession") &&
   source.includes("uncertaintyState[globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY]"),
   "Background uses shared guards to validate every candidate failure and the absence of a Cart Add attempt lock");
-assert.ok(source.includes("const canReevaluatePreflight = globalThis.MellojoyBackgroundDetectionDecisionUtils") &&
+assert.ok(source.includes("const canReevaluatePreflight = soldOutRecheck || globalThis.MellojoyBackgroundDetectionDecisionUtils") &&
   source.includes("canReevaluatePreflightSession(purchaseSession, sender.tab.id, cartAddAttemptLock, 2)") &&
   detectionDecisionSource.includes("!cartAddAttemptLock") &&
   detectionDecisionSource.includes("Number(purchaseSession.preflightRetryCount || 0) < Math.max(0, Number(maxRetries) || 0)") &&
@@ -27,8 +27,8 @@ assert.ok(source.includes("const canReevaluatePreflight = globalThis.MellojoyBac
   "late candidate retry requires stopped same-tab session, no uncertainty lock, and bounded retry count");
 assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
   "検知のみモードでは診断用Product JSON取得も抑止する");
-assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "purchaseSession", "detectionOnlyMode", "prioritySlots"])'),
-  "content scriptが検知のみモード設定を読み込む");
+assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "directBuyEnabled", "prioritySlots"])'),
+  "The content script reads the detection-only setting");
 assert.ok(!contentSource.includes('message?.type === "START_PURCHASE"') &&
   !contentSource.includes("async function startPurchase(") &&
   !source.includes('decision.kind === "legacy-start"'),
@@ -95,6 +95,9 @@ function harness(detectionOnlyMode, purchaseSession = { status: "idle" }, extraS
   vm.runInNewContext(discoveryUtilsSource, context, { filename: "discovery-utils.js" });
   vm.runInNewContext(thumbnailUtilsSource, context, { filename: "thumbnail-utils.js" });
   vm.runInNewContext(detectionDecisionSource, context, { filename: "background-detection-decision-utils.js" });
+  vm.runInNewContext(fs.readFileSync("extension/monitor-window-utils.js", "utf8"), context, { filename: "monitor-window-utils.js" });
+  context.monitorWindowUtils = context.MellojoyMonitorWindowUtils;
+  context.loadMonitorWindow = async () => context.monitorWindowUtils.normalizeWindow(state);
   vm.runInNewContext(handlerSource, context);
   return { state, sent, logs, metrics, run: context.handleDetections,
     decisionUtils: context.MellojoyBackgroundDetectionDecisionUtils };
