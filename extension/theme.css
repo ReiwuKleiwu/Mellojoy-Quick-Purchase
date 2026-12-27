@@ -6,17 +6,17 @@
   --font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
   --ease: cubic-bezier(.2, .9, .3, 1.2);
-  /* State fields are the same in both themes, so the colour always means the same. */
-  --look-idle: light-dark(#FFC2CD, #6A3143); --on-idle: light-dark(#4A1526, #FFE9ED);
-  --look-armed: light-dark(#3C50D4, #3142B4); --look-live: light-dark(#11784F, #0F6644);
-  --look-buy: light-dark(#FFCB45, #F0B72E); --on-buy: #3B2300;
-  --look-stop: light-dark(#CF1D40, #B71A39);
-  --bg: light-dark(#FFF4F5, #1D1015); --card: light-dark(#FFFFFF, #2A1A20); --sunken: light-dark(#FFE8EC, #35222A);
-  --rule: light-dark(#F3D3DA, #46303A); --field-rule: light-dark(#C58C9A, #87606D);
-  --text: light-dark(#3A1420, #FFF0F2); --text-2: light-dark(#7B4A58, #D0AEB8);
-  --accent: light-dark(#C2214A, #FF9DB2); --on-accent: light-dark(#FFFFFF, #3A0F1C);
-  --green: light-dark(#0D6B45, #6FDCAB); --amber: light-dark(#875000, #FFCF66); --red: light-dark(#BB1737, #FF8F9F); --blue: light-dark(#3143BE, #A9B5FF);
-  --green-tint: light-dark(#DDF5E8, #17392B); --amber-tint: light-dark(#FFF0C9, #43320F); --red-tint: light-dark(#FFE0E4, #4D1B27); --blue-tint: light-dark(#E6E9FF, #272E5E);
+  /* State fields keep their hue in both themes, so the colour always means the same. Dark is neutral black: only state and action are coloured. */
+  --look-idle: light-dark(#FFC2CD, #FF7AA2); --on-idle: light-dark(#4A1526, #3A0017);
+  --look-armed: light-dark(#3C50D4, #4A5CF0); --look-live: light-dark(#11784F, #0B7F54);
+  --look-buy: light-dark(#FFCB45, #FFCB45); --on-buy: #3B2300;
+  --look-stop: light-dark(#CF1D40, #D81E4A);
+  --bg: light-dark(#FFF4F5, #000000); --card: light-dark(#FFFFFF, #17171A); --sunken: light-dark(#FFE8EC, #28282D);
+  --rule: light-dark(#F3D3DA, #35353B); --field-rule: light-dark(#C58C9A, #77777F);
+  --text: light-dark(#3A1420, #FFFFFF); --text-2: light-dark(#7B4A58, #B6B6C0);
+  --accent: light-dark(#C2214A, #FF7AA2); --on-accent: light-dark(#FFFFFF, #3A0017);
+  --green: light-dark(#0D6B45, #4FE8A4); --amber: light-dark(#875000, #FFD04F); --red: light-dark(#BB1737, #FF8FA3); --blue: light-dark(#3143BE, #AEB9FF);
+  --green-tint: light-dark(#DDF5E8, #0A3524); --amber-tint: light-dark(#FFF0C9, #3D2F08); --red-tint: light-dark(#FFE0E4, #4A1020); --blue-tint: light-dark(#E6E9FF, #20275C);
   color-scheme: light dark;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -129,7 +129,7 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Questions and messages (ui-dialog.js). */
 dialog.ask { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; border: 0; border-radius: var(--r-l); background: var(--card); color: var(--text); }
-dialog.ask::backdrop { background: rgb(40 10 20 / .55); }
+dialog.ask::backdrop { background: light-dark(rgb(40 10 20 / .55), rgb(0 0 0 / .72)); }
 dialog.ask form { display: grid; gap: 12px; }
 .ask-text { font-size: 16px; font-weight: 650; line-height: 1.4; }
 .ask-detail { white-space: pre-line; color: var(--text-2); }

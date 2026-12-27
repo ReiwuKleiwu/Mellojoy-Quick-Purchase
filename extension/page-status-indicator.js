@@ -117,7 +117,7 @@
     // Same state colours and mascot as the popup. The button stays at the bottom left of the card,
     // where it is quick to hit.
     style.textContent = `
-      .pill{--bg:#2A1A20;--text:#FFF0F2;--text-2:#D0AEB8;--field:#6A3143;--on:#FFE9ED;
+      .pill{--bg:#17171A;--text:#fff;--text-2:#B6B6C0;--field:#FF7AA2;--on:#3A0017;
         font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);
         border-radius:20px;overflow:hidden;width:264px;cursor:pointer;user-select:none;box-shadow:0 8px 28px rgb(40 10 20/.32);
         --out:cubic-bezier(.2,.8,.3,1);--spring:cubic-bezier(.3,1.45,.45,1);
@@ -127,6 +127,8 @@
         transition:background-color .4s,color .3s}
       .ok{--field:#11784F;--on:#fff}.busy{--field:#FFCB45;--on:#3B2300}.wait{--field:#3C50D4;--on:#fff}
       .warn{--field:#FFC2CD;--on:#4A1526}.error{--field:#CF1D40;--on:#fff}
+      .pill:not(.light).ok{--field:#0B7F54}.pill:not(.light).wait{--field:#4A5CF0}
+      .pill:not(.light).warn{--field:#FF7AA2;--on:#3A0017}.pill:not(.light).error{--field:#D81E4A}
       .mark{flex:none;width:36px;position:relative}.face{width:100%;height:auto;display:block;position:relative}
       .beat{position:absolute;inset:-4px 0;border-radius:50%;background:currentColor;opacity:0}
       .ok .face,.busy .face{animation:squish 1.4s ease-in-out infinite;transform-origin:50% 100%}
