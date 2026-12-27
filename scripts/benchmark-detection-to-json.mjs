@@ -15,7 +15,10 @@ const batchSource = content.slice(batchStart, batchEnd);
 assert.ok(batchSource.includes('location.pathname !== "/"'), "一括購入はトップページ起点に限定される");
 assert.ok(preflight.includes('shopifyAjaxPath("products/" + encodeURIComponent(handle) + ".js")'), "分離した事前確認モジュールからProduct JSONを取得する");
 assert.ok(preflight.includes("loadProductJson(handle, code, inventoryDetectedAt)"), "候補照合からProduct JSON取得処理を呼び出す");
-assert.ok(!batchSource.includes('tabs.update') && !batchSource.includes('location.assign'), "メイン一括ルートは商品ページへ遷移しない");
+// The only navigation allowed here is direct buy's: straight to the shop's cart link, never to a product page.
+const batchNavigations = batchSource.match(/location\.(?:assign|replace)\([^)]*\)|location\.href\s*=[^=][^;]*/g) || [];
+assert.ok(!batchSource.includes("tabs.update"), "the batch route does not move the tab itself");
+assert.deepEqual(batchNavigations, ["location.assign(directBuyUrl)"], "the batch route must not open a product page");
 assert.ok(communicationTest.includes("商品ページ本体へのGETを行わない"), "通信モック回帰テストで商品ページHTMLを除外する");
 
 // 回帰条件: 観測時刻→マージ送信→バックグラウンド→JSON開始の計測情報が連結される。
