@@ -9,6 +9,7 @@ Details and rationale: [`docs/ai-collaboration-protocol.md`](docs/ai-collaborati
   (Discord, browser), logs, documentation and test expectations.
 - The interface is also available in Japanese. English stays the source: write the English text in the
   code and add its translation to `extension/i18n-ja.js`, the only file with Japanese interface text.
+- `README.ja.md` is the Japanese translation of `README.md`. Change both together.
 - Legacy Japanese text is translated when it is touched. Shop data (product names, page text
   matched by detection rules such as `売り切れ`) stays as the shop publishes it.
 

@@ -1,5 +1,5 @@
 // Usage: node scripts/capture-ui-screenshots.mjs <out-dir> [<UTC time, e.g. 2026-12-17T03:00:04Z>] [idle|armed|live] [control]
-// UI_LANGUAGE=ja shows the Japanese interface; SECTIONS=runs,schedule,… and THEMES=dark,light choose what is captured; FULL=1 captures whole pages.
+// UI_LANGUAGE=ja shows the Japanese interface; SHOP_TAB=1 adds an open shop tab; TZ=Asia/Tokyo sets the local time zone; SECTIONS=runs,schedule,… and THEMES=dark,light choose what is captured; FULL=1 captures whole pages.
 // Screenshots of the popup and Control room with seeded demo data (fresh profile, no network; product pictures are placeholders).
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { chromium } from "playwright";
@@ -21,6 +21,8 @@ await ctx.route("**/*", r => {
     const hue = [...url].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7);
     return r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="hsl(${hue} 60% 92%)" d="M0 0h100v100H0z"/><circle cx="50" cy="54" r="30" fill="hsl(${hue} 65% 74%)"/></svg>` });
   }
+  // SHOP_TAB=1: an empty stand-in for the shop's top page, so the ready check finds an open shop tab. Nothing reaches the shop.
+  if (process.env.SHOP_TAB === "1" && url === "https://www.mellojoyjapan.com/" && r.request().resourceType() === "document") return r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Shop</title>" });
   return r.abort();
 });
 const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker");
@@ -79,6 +81,7 @@ await sw.evaluate(async ({ today, base, scenario, language }) => {
   await chrome.storage.local.set(state);
   await chrome.storage.session.set({ monitorWatchdog: { heartbeatAt: Date.now() - 800, attempts: 0, alerted: false } });
 }, { today, base, scenario: process.argv[4] || "idle", language: process.env.UI_LANGUAGE || "" });
+if (process.env.SHOP_TAB === "1") await (await ctx.newPage()).goto("https://www.mellojoyjapan.com/");
 for (const theme of (process.env.THEMES || "dark,light").split(",")) {
   await sw.evaluate(t => chrome.storage.local.set({ uiTheme: t }), theme);
   const popup = await ctx.newPage(); await popup.setViewportSize({ width: 400, height: 600 });

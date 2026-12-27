@@ -1,8 +1,27 @@
 # Mellojoy Quick Purchase
 
+**English** · [日本語](README.ja.md)
+
 A Manifest V3 browser extension for Google Chrome and Microsoft Edge (Chromium) that watches the
 official Mellojoy Japan shop for products, verifies them strictly, and takes the selected products
 through the cart to checkout.
+
+## Screenshots
+
+| Popup, dark theme | Popup, light theme |
+| --- | --- |
+| <img src="docs/images/popup-dark-en.png" width="320" alt="Popup in the dark theme: armed, 39:59 until the restock, ready check and three priority products"> | <img src="docs/images/popup-light-en.png" width="320" alt="The same popup in the light theme"> |
+
+**Control room → Schedule:** the daily monitoring window to scale, with the mascot on the restock time.
+
+![Schedule: start 11:55, restock 12:00 and end 12:10, with 5 minutes before and 10 minutes after the restock](docs/images/schedule-en.png)
+
+**Control room → Runs:** what happened on each day.
+
+![Runs: a table of three days with their result, and the events of the selected run](docs/images/runs-en.png)
+
+The screenshots show demo data; the product pictures are placeholders. How to take them again is described at the top of
+[`scripts/capture-ui-screenshots.mjs`](scripts/capture-ui-screenshots.mjs).
 
 ## Scope
 - Shop: https://www.mellojoyjapan.com/
@@ -34,6 +53,9 @@ through the cart to checkout.
   of stock, unknown or failed are skipped; independent in-stock candidates continue.
 - **Cart.** Verified products are added with one Shopify Cart API request. The cart is then read
   back and every product, Variant ID and quantity is compared before continuing to checkout.
+- **Direct buy (optional, off by default).** *Control room → Advanced* has a faster mode that skips the cart add and the
+  cart check and opens checkout directly. Product, variant and stock are still checked, but not what ends up in checkout:
+  compare products and quantities before you pay. It has not been proven in a real restock yet.
 - **Checkout.** Today the automation ends on the official checkout page; the user reviews and
   places the order. Automated order placement and payment are planned as an opt-in feature with a
   spending cap and dry-run mode (see [`AGENTS.md`](AGENTS.md)).
@@ -78,9 +100,11 @@ through the cart to checkout.
   a poll at least every 7 seconds. If it goes silent, it sends a Discord warning, reloads (or
   reopens) the shop tab, and reports when monitoring has recovered. After three failed restarts it
   sends a final alert.
+- **Theme.** System, light or dark: *Control room → bottom of the side bar*.
 - **Popup and Control room.** One colour field shows the state of today's run: pink = resting, blue = armed,
   green = watching, yellow = buying, red = needs you. The word next to it always says the same. The popup's ready
   check shows whether products are chosen, a shop tab is open and the alarm is on; a click opens the right place.
+  What is missing turns yellow.
 - **Status badge.** On every shop page a small badge (bottom left) shows whether the extension is
   connected, armed, monitoring this tab (with the time of the last check) or stalled. The popup
   shows whether the active tab is connected and tells you when the extension must be reloaded.
@@ -103,14 +127,21 @@ through the cart to checkout.
 - The HTML fallback is used only when the Product JSON request fails. If no Variant ID can be found
   in the HTML, the product does not go to the cart.
 
-## Current status (2026-12-17)
+## Current status (2026-12-27)
 
 Extension version **v0.1.18**: Manifest V3, product detection and merging, strict Product JSON /
 HTML identity and Variant matching, stock checks, cart read-back verification, navigation to
 checkout, backup and restore, product image management, performance logs, Discord notifications,
 in-stock alerts with Product JSON verification, a monitoring watchdog and an on-page status badge.
 
-### Recent changes and checks (upstream, up to v0.1.18)
+### Recent changes (2026-12-27)
+- Redesigned popup, Control room and shop page badge, with a light and a dark theme.
+- Japanese interface with a language switch.
+- Shorter way from the restock to checkout, and the optional direct buy mode. Measured in the local fixture shop only; see the
+  [specification](docs/specification.md).
+- Wake-up alarm, *Take over*, checkout recordings and the sample checkout.
+
+### Earlier changes and checks (upstream, up to v0.1.18)
 - The old single-product DOM purchase path (`START_PURCHASE` / `startPurchase`) was removed; purchases
   always use the strict batch path. Sessions left in `opening-product` by older versions stop safely.
 - The unused `activeTab` permission was removed.
@@ -183,7 +214,7 @@ On Linux CI the headed Chromium E2E runs under `xvfb-run`; newer tests use headl
 2. Open the extensions page: Chrome `chrome://extensions`, Edge `edge://extensions`.
 3. Turn on *Developer mode*.
 4. Choose *Load unpacked* and select the `extension` folder.
-5. Configure the priority slots and press *Confirm today's bot run* on the day you want to monitor.
+5. Configure the priority slots and press *Arm today* on the day you want to monitor.
 
 After pulling a new version, reload the extension on the extensions page **and** reload any open
 shop tab — content scripts only update after the extension itself is reloaded.
@@ -199,7 +230,8 @@ use mocks and fixtures and never touch the real cart, checkout, order or payment
 
 ## Safety rules for the extension
 - Product identity is matched strictly; ambiguity or mismatch stops the purchase.
-- Checkout (and, once implemented, payment) continues only after the cart read-back matches.
+- Checkout (and, once implemented, payment) continues only after the cart read-back matches. The only
+  exception is the direct buy mode, which you have to switch on yourself.
 - Payment automation, when implemented, is opt-in, off by default, with a spending cap and a dry-run
   mode.
 - The bot does not bypass CAPTCHAs, the waiting queue, purchase limits or bot protection.
