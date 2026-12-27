@@ -8,7 +8,7 @@
   const store = globalThis.MellojoyCheckoutRecorderStore;
   const utils = globalThis.MellojoyCheckoutRecorderUtils;
   const SESSION_FIELDS = ["status", "reason", "cartReadbackMode", "checkoutPageRoute", "checkoutUiBlockingReason", "checkoutWaitState",
-    "queueIndicator", "queueEstimateText", "accessChallengeIndicator", "checkoutErrorCode", "checkoutNavigationFailureCode",
+    "queueIndicator", "queueEstimateText", "queueStockState", "accessChallengeIndicator", "checkoutErrorCode", "checkoutNavigationFailureCode",
     "checkoutNavigationMethod", "checkoutRequestToArrivalMs", "navigationResponseStatus"];
   let queue = Promise.resolve();
   const enqueue = task => { const next = queue.then(task); queue = next.catch(error => { console.warn("Mellojoy checkout recorder", error); }); return next; };
@@ -57,6 +57,10 @@
     // A purchase the user continues by hand is recorded too.
     if (after?.userTookOverAt && !before?.userTookOverAt && Number.isInteger(after.tabId)) {
       enqueue(() => start(after.tabId, "take-over", String(after.sessionId || ""))).catch(() => {});
+    }
+    // Direct buy has no cart add, so the recording starts with the checkout request.
+    if (after?.directBuy === true && before?.directBuy !== true && Number.isInteger(after.tabId)) {
+      enqueue(() => start(after.tabId, "direct-buy", String(after.sessionId || ""))).catch(() => {});
     }
     if (after && SESSION_FIELDS.some(field => before?.[field] !== after[field])) {
       enqueue(async () => {

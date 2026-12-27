@@ -229,6 +229,23 @@ for (const status of ["adding-to-cart", "checking-cart", "checkout-opening", "ch
   const filled = await preflight(200, { item_count: 1, items: [{}] });
   assert.notEqual(filled.cartCheckUnavailable, true);
   assert.match(filled.message, /already contains products/);
+  // The answer of the cart check that started at the detection is used only when it is fresh and successful.
+  const withEarly = async (early, cart) => {
+    let requests = 0;
+    context.fetch = async () => { requests += 1; return { ok: true, status: 200, url: HOME + "cart.js", json: async () => cart }; };
+    const error = await context.MellojoyBatchPurchasePreflight.prepare({
+      candidates: [], detectionTiming: { detectionObservedAt: Date.now() - 300 }, preflightController: new AbortController(), phaseMetrics: {},
+      shopifyAjaxPath: path => "/" + path, assertPurchaseGeneration() {}, earlyCartCheck: early,
+      selectPriorityCandidates: () => ({ status: "none", selected: [] })
+    }).then(() => null, reason => reason);
+    return { requests, message: String(error?.message || "") };
+  };
+  const empty = { item_count: 0, items: [] }, full = { item_count: 1, items: [{}] };
+  const early = (cart, ageMs) => ({ startedAt: Date.now() - ageMs, promise: Promise.resolve(cart && { cart, fetchedAt: Date.now() }) });
+  assert.equal((await withEarly(early(empty, 200), full)).requests, 0, "a fresh early answer saves the request");
+  assert.match((await withEarly(early(full, 200), empty)).message, /already contains products/);
+  assert.equal((await withEarly(early(null, 200), empty)).requests, 1, "a failed early check is repeated");
+  assert.match((await withEarly(early(empty, 400), full)).message, /already contains products/, "older than the detection: asked again");
   const kind = httpStatus => context.MellojoyProductIdentityUtils.buildRejectedCandidateRecord({ code: "A001" },
     { reason: Object.assign(new Error("x"), { productDataUnavailable: true, httpStatus }) }).failureKind;
   assert.equal(kind(429), "rate-limited");

@@ -144,10 +144,22 @@
       }, flushForce);
     }
 
+    // The collection page lists every product of a restock, the home page only some of them. A product
+    // (page or product data) that newly appears there, or changes there to "not sold out", is reported without the settle time.
+    function hasNewCollectionStock(previousSnapshot, items) {
+      const known = new Set((previousSnapshot?.items || [])
+        .filter(item => item?.state !== "sold-out").map(item => item?.code || item?.url));
+      return (Array.isArray(items) ? items : []).some(item =>
+        item && item.state !== "sold-out" && !known.has(item.code || item.url));
+    }
+
     function dispatch(items, metrics = {}, force = false) {
       const source = metrics.source === "collection-html" ? "collection" :
+        metrics.source === "collection-json" ? "collection-json" :
         metrics.source === "page-state" ? "page-state" : "homepage";
       const observedAt = Number(metrics.observedAt) || now();
+      const newCollectionStock = ["collection", "collection-json"].includes(source) &&
+        hasNewCollectionStock(latestDetectionSnapshots.get(source), items);
       latestDetectionSnapshots.set(source, {
         source, items: Array.isArray(items) ? items : [], observedAt, metrics: { ...metrics }
       });
@@ -168,6 +180,10 @@
         return;
       }
 
+      if (newCollectionStock) {
+        flushMergedSnapshot(false, 0);
+        return;
+      }
       if (detectionMergeTimer === null) {
         detectionMergeTimer = setTimeoutFn(
           () => flushMergedSnapshot(false, batchSettleMs),

@@ -60,8 +60,8 @@ assert.equal(messages[0].metrics.hasSku, true);
 assert.equal(messages[0].metrics.hasAvailability, true);
 
 assert.ok(source.includes("CHECK_MONITOR_OWNER") && source.includes("monitorControl.isOwner() && location.pathname === \"/\"") && source.includes("pollOfficialPage();") && source.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始する");
-assert.ok(source.includes("pollState.onSuccess(requestStartedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + intervalMs"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
-assert.ok(source.includes("collectionPollState.onSuccess(startedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + intervalMs"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("pollState.onSuccess(requestStartedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "トップページHTMLの次回取得時刻をリクエスト開始基準にする");
+assert.ok(source.includes("collectionPollState.onSuccess(startedAtEpoch)") && pollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "商品一覧HTMLの次回取得時刻をリクエスト開始基準にする");
 assert.ok(source.includes("pollState.onFailure(error, Date.now(), pollingFailureDecision)"), "HTML取得失敗時に共通の再試行判定を使う");
 assert.ok(networkUtils.includes("failureCount >= 3"), "連続失敗が3回に達したら監視を停止する");
 assert.ok(source.includes('second: "2-digit"'), "監視時間を秒単位で判定する");

@@ -41,7 +41,7 @@ img:not([src]), img[src=""] { visibility: hidden; }
 /* Buttons: one filled primary per view, soft secondary, text buttons for links inside the extension. */
 button, .button { font: 600 14px/1.2 var(--font); color: var(--text); background: var(--sunken); border: 0; border-radius: var(--r-full);
   min-height: 36px; padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  transition: transform .18s var(--ease), background-color .15s; }
+  transition: transform .18s var(--ease), background-color .15s, color .15s, opacity .15s; }
 button:hover:not(:disabled), .button:hover { background: color-mix(in srgb, var(--sunken), var(--text) 9%); }
 button:active:not(:disabled), .button:active { transform: scale(.96, .92); }
 button:disabled { opacity: .5; cursor: not-allowed; }
@@ -61,7 +61,9 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 input[type="checkbox"] { appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: var(--r-full); cursor: pointer;
   background: var(--field-rule); position: relative; transition: background-color .15s; }
 input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
-  transition: transform .2s var(--ease); }
+  transition: transform .2s var(--ease), width .15s; }
+input[type="checkbox"]:active:not(:disabled)::after { width: 24px; }
+input[type="checkbox"]:checked:active:not(:disabled)::after { transform: translateX(14px); }
 input[type="checkbox"]:checked { background: light-dark(#11784F, #2FA574); }
 input[type="checkbox"]:checked::after { transform: translateX(18px); }
 input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
@@ -74,7 +76,10 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .state.idle, .tone-idle, .tone-muted, .tone-neutral { color: var(--text-2); }
 
 /* The state field: colour, state word, time and the mascot. */
-.hero { background: var(--look-idle); color: var(--on-idle); transition: background-color .3s; }
+.hero { background: var(--look-idle); color: var(--on-idle); transition: background-color .45s, color .3s; position: relative; overflow: hidden; isolation: isolate; }
+/* The wave of light behind the mascot when the state changes; motion.js plays it. */
+.hero::before { content: ""; position: absolute; z-index: -1; right: -224px; top: -174px; width: 600px; height: 600px; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 45%, transparent); opacity: 0; pointer-events: none; }
 [data-look="armed"] .hero { background: var(--look-armed); color: #fff; }
 [data-look="live"] .hero { background: var(--look-live); color: #fff; }
 [data-look="buy"] .hero { background: var(--look-buy); color: var(--on-buy); }
@@ -93,6 +98,9 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 [data-mood="happy"] .mascot [data-face~="happy"], [data-mood="worried"] .mascot [data-face~="worried"] { display: inline; }
 [data-mood="happy"] .mascot .body { animation: squish .7s ease-in-out infinite; }
 [data-mood="awake"] .mascot .body { animation-duration: 2.2s; }
+/* A blink every few seconds, only for the faces with open eyes. */
+.mascot [data-face="calm awake worried"] { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 5.2s linear infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.08); } }
 @keyframes breathe { 50% { transform: scale(1.015, .97); } }
 @keyframes squish { 50% { transform: scale(1.07, .88); } }
 
@@ -104,6 +112,16 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .wake-alarm-banner button.primary:hover { background: #FFE8EC; }
 .wake-alarm-banner :focus-visible { outline-color: #fff; }
 @keyframes ring { 50% { background: #A91332; } }
+
+/* Sections, dialogs and menus arrive softly. No delay before anything can be clicked, and the alarm banner never waits. */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ask[open] { animation: pop .26s var(--ease); }
+  dialog.ask[open]::backdrop { animation: appear .2s ease-out; }
+  details[open]::details-content { animation: appear .25s ease-out; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }

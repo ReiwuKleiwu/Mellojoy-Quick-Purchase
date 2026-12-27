@@ -26,7 +26,7 @@
     "product-detected": "productDetection", "variant-in-stock": "inventoryConfirmed",
     "cart-added": "cartAdded", "cart-verified": "cartVerified",
     "checkout-reached": "checkout", "queue-started": "queue",
-    "queue-passed": "queue", "safety-stop": "errors",
+    "queue-passed": "queue", "queue-sold-out": "queue", "queue-available": "queue", "safety-stop": "errors",
     "order-completed": "purchaseCompleted", "purchase-failed": "purchaseFailed",
     "stock-available": "stockAvailable",
     "monitor-alert": "errors", "monitor-recovered": "errors"
@@ -119,7 +119,7 @@
     "product-detected": "Product detected", "variant-in-stock": "In-stock variant confirmed",
     "cart-added": "Added to cart", "cart-verified": "Cart verified",
     "checkout-reached": "Checkout reached", "queue-started": "Queue started",
-    "queue-passed": "Queue passed", "safety-stop": "Safety stop",
+    "queue-passed": "Queue passed", "queue-sold-out": "Sold out in the queue", "queue-available": "Available again", "safety-stop": "Safety stop",
     "order-completed": "Order completed", "purchase-failed": "Purchase failed",
     "stock-available": "In stock",
     "monitor-alert": "Monitoring alert", "monitor-recovered": "Monitoring recovered"

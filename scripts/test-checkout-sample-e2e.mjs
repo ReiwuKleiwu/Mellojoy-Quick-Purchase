@@ -186,7 +186,8 @@ try {
   const failed = await read("checkoutSample");
   assert.match(failed.reason, /429/);
   assert.equal(failed.attempts, 3, "no further attempt today");
-  assert.deepEqual(await windows(), []);
+  // The window closes right after the result is stored.
+  await until(async () => (await windows()).length === 0, "the private window closes");
   const left = await worker.evaluate(async () => (await MellojoyCheckoutRecorderStore.list()).map(item => item.trigger));
   assert.deepEqual(left.sort(), ["cart-add", "sample"], "the earlier recordings stay");
   console.log("Sample checkout E2E passed (local fixture shop only): " + sample.pages.length + " pages, " + sample.events.length + " events.");

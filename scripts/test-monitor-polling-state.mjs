@@ -59,6 +59,29 @@ assert.equal(stopped.tryStart(Number.MAX_SAFE_INTEGER - 1), false, "停止状態
 const custom = create({ intervalMs: 250 }); custom.onSuccess(1000);
 assert.equal(custom.getNextAt(), 1250, "明示したintervalを適用");
 
+// Restock burst: the product list is asked twice as often in the first minute, never after an HTTP 429.
+const pace = context.MellojoyPollingStateUtils.collectionPollIntervalMs;
+assert.deepEqual([["11:59:59"], ["12:00:00"], ["12:00:59"], ["12:01:00"], ["12:00:10", true], ["bad"]]
+  .map(([clock, rateLimited]) => pace({ clock, restockTime: "12:00", rateLimited })), [1000, 500, 500, 1000, 1000, 1000]);
+assert.equal(pace({ clock: "12:00:10", restockTime: "12:00", dataListWorks: true }), 1500, "the page steps back while the data list works");
+assert.equal(pace({ clock: "12:01:00", restockTime: "12:00", dataListWorks: true }), 1000);
+const homePace = context.MellojoyPollingStateUtils.homePollIntervalMs;
+assert.deepEqual([["11:59:59"], ["12:00:00"], ["12:00:59"], ["12:01:00"], ["12:00:10", true]]
+  .map(([clock, rateLimited]) => homePace({ clock, restockTime: "12:00", rateLimited })), [1000, 5000, 5000, 1000, 1000]);
+let interval = 500;
+const burst = create({ getIntervalMs: () => interval });
+const burstStarts = startsFor(Array.from({ length: 6000 }, (_, i) => 10000 + i * 10), burst);
+assert.ok(burstStarts.length >= 119 && burstStarts.length <= 121, "two requests per second on average: " + burstStarts.length + " in 60 s");
+interval = 1000;
+const calmStarts = startsFor(Array.from({ length: 6000 }, (_, i) => 80000 + i * 10), burst);
+assert.ok(calmStarts.length <= 61, "back to one request per second: " + calmStarts.length);
+const paused = create();
+assert.equal(paused.tryStart(1000), true);
+paused.pauseUntil(9000);
+paused.onSuccess(1000); paused.finish();
+assert.equal(paused.tryStart(8999) || !paused.isPaused(8999), false, "a request that succeeds later does not end the pause");
+assert.equal(paused.tryStart(9000), true);
+
 let recoveryNow = 5000;
 const recoveryMetrics = [];
 const recoveryTracker = context.MellojoyPollingStateUtils.createRecoveryTracker({

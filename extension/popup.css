@@ -2,7 +2,7 @@
 body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 .board { display: flex; flex-direction: column; min-height: 100%; }
 
-.hero { position: relative; overflow: hidden; padding: 12px 16px 14px; }
+.hero { padding: 12px 16px 14px; }
 .hero-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 .hero-bar span { flex: 1; }
 .icon-button { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; padding: 6px 12px; min-height: 32px; font-size: 13px; }
@@ -55,7 +55,10 @@ body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 .purchase-progress-status { font-size: 13px; font-weight: 700; text-align: right; max-width: 8em; line-height: 1.2; }
 .purchase-steps { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 5px 0 2px; }
 .purchase-steps i { height: 4px; border-radius: 4px; background: var(--sunken); }
-.purchase-steps i.done { background: var(--green); }
+.purchase-steps i.done { background: var(--green); transform-origin: 0 50%; }
+/* The step the bot is working on right now. */
+.is-moving .purchase-steps i:not(.done):first-child, .is-moving .purchase-steps i.done + i:not(.done) { background: var(--look-buy); animation: working 1s ease-in-out infinite; }
+@keyframes working { 50% { opacity: .35; } }
 .checkout-timing { padding: 6px 16px 0; font-size: 12px; }
 
 .ticker-list { list-style: none; margin: 0; padding: 0 16px 10px; display: grid; gap: 3px; font-size: 13px; }
@@ -70,3 +73,9 @@ body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 /* While something happens or needs a decision, the products come first; the ready check is for before the run. */
 :is([data-look="live"], [data-look="buy"], [data-look="stop"]) .ready { display: none; }
 [data-look="buy"][data-mood="awake"] .ready { display: grid; } /* The window is open but nothing is armed yet. */
+
+/* Opening the popup: the parts follow the state field one after the other, all within a third of a second. */
+.board > section:not(.wake-alarm-banner) { animation: rise .26s cubic-bezier(.2, .8, .3, 1) backwards; }
+.board > .ready { animation-delay: .03s; }
+.board > .ready ~ section { animation-delay: .06s; }
+.board > .ready ~ section ~ section { animation-delay: .09s; }

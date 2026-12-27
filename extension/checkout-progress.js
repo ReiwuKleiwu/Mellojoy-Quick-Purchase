@@ -26,6 +26,8 @@
     const raw = String(value || "").normalize("NFKC");
     const lower = raw.toLocaleLowerCase("ja");
     const estimatePatterns = [
+      // The shop's queue page (seen 2026-12-27) says "92分程お待ちください".
+      /((?:\d{1,2}\s*時間\s*)?\d{1,3}\s*(?:秒|分|時間))\s*(?:程度?|ほど)?\s*お待ち/,
       /(?:推定|予想|目安|待ち時間|およそ|約|estimated wait|wait time|approximately|about)\s*[:：]?\s*(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))/i,
       /(\d{1,3}\s*(?:秒|分|時間|seconds?|minutes?|mins?|hours?))\s*(?:待ち|程度|remaining|left)/i
     ];
@@ -147,7 +149,7 @@
   let progressEventSequence = 0;
   const sendProgress = (state, indicator = "", errorCode = "", diagnostics = {}) => {
     const signature = [state, indicator, errorCode, diagnostics.queueEstimateText || "",
-      diagnostics.accessChallengeIndicator || "", diagnostics.checkoutStructureSignature || ""].join("|");
+      diagnostics.queueStockState || "", diagnostics.accessChallengeIndicator || "", diagnostics.checkoutStructureSignature || ""].join("|");
     if (lastProgressSignature === signature) return progressSendQueue;
     lastProgressSignature = signature;
     const message = {
@@ -278,7 +280,10 @@
       if (checkoutReadySent) checkoutReadySent = false;
       if (!queueObserved) queueStartedMonotonicAt = readMonotonicNow();
       queueObserved = true;
-      sendProgress("queue-waiting", indicator, "", withObserverMetrics());
+      sendProgress("queue-waiting", indicator, "", {
+        ...withObserverMetrics(),
+        queueStockState: globalThis.MellojoyCheckoutTimingUtils?.detectQueueStock?.(pageText) || ""
+      });
       return;
     }
     if (queueObserved) {

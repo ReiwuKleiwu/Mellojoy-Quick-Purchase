@@ -79,8 +79,8 @@ assert.ok(content.includes("productJsonPrefetchQueueWaitMs") &&
   content.includes("productJsonPrefetchFirstSeenToStartMs") &&
   content.includes("productJsonPrefetchPriorityRank"), "先読み待ち時間・初回検知から開始まで・優先順位を記録する");
 
-assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "prioritySlots"])') &&
-  content.includes('"detectionOnlyMode", "prioritySlots"'),
+assert.ok(content.includes('chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "directBuyEnabled", "prioritySlots"])') &&
+  content.includes('"detectionOnlyMode", "directBuyEnabled", "prioritySlots"'),
   "Priority slots are refreshed from both the initial storage read and storage change events");
 assert.ok(content.includes('else if (key === "prioritySlots") pumpProductJsonSnapshotQueue()') &&
   content.includes("else monitorConfigurationChanged = true"),

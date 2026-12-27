@@ -150,16 +150,30 @@ cycleHarness.dispatch([homepage[0]], { source: "poll-html" });
 cycleHarness.dispatch([collection[0]], { source: "collection-html" });
 assert.equal(cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
   "初回の両ページスナップショットを統合する");
-cycleHarness.dispatch([collection[0], { code: "A033", name: "一覧だけの新商品", url: "https://www.mellojoyjapan.com/products/new-collection", state: "available" }], { source: "collection-html" });
-cycleHarness.dispatch([homepage[0], { code: "A034", name: "トップだけの新商品", url: "https://www.mellojoyjapan.com/products/new-home", state: "available" }], { source: "poll-html" });
-assert.equal(cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS").length, 1,
-  "通常監視中の集約窓が終わるまでは候補を送信しない");
+const newOn = (page, code) => ({ code, name: "New on the " + page, url: "https://www.mellojoyjapan.com/products/new-" + page, state: "available" });
+const cycleDetections = () => cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS");
+cycleHarness.dispatch([homepage[0], newOn("home", "A034")], { source: "poll-html" });
+assert.equal(cycleDetections().length, 1, "a product only on the home page waits for the collection page");
+cycleHarness.dispatch([collection[0], newOn("collection", "A033")], { source: "collection-html" });
+assert.equal(cycleDetections().length, 2, "a new product on the collection page ends the wait");
+assert.deepEqual(Array.from(cycleDetections()[1].items, item => item.code).sort(), ["A033", "A034"],
+  "products found on different pages still form one candidate set");
+assert.equal(cycleDetections()[1].metrics.mergeWindowMs, 0);
+cycleHarness.dispatch([homepage[0], newOn("home", "A034"), newOn("later", "A036")], { source: "poll-html" });
+assert.equal(cycleDetections().length, 2, "without the collection page the settle time still applies");
 cycleHarness.runNextTimer();
-const cycleMessages = cycleHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS");
-assert.equal(cycleMessages.length, 2, "650msの集約窓後に次の候補セットを1回送信する");
-assert.deepEqual(Array.from(cycleMessages[1].items, item => item.code).sort(), ["A033", "A034"],
-  "通常監視中に別々のページで見つかった新商品を同じ候補セットへまとめる");
-assert.equal(cycleMessages[1].metrics.mergeWindowMs, 650, "通常監視の集約時間をログに残す");
+assert.equal(cycleDetections().length, 3);
+assert.equal(cycleDetections()[2].metrics.mergeWindowMs, 650, "the settle time is logged");
+
+// The product data list reports at once, too, and only adds products: the page's own list stays as it is.
+const dataHarness = createDispatchHarness();
+const dataDetections = () => dataHarness.messages.filter(message => message.type === "PRODUCT_DETECTIONS");
+dataHarness.dispatch([homepage[0]], { source: "poll-html" });
+dataHarness.dispatch([collection[0]], { source: "collection-html" });
+dataHarness.dispatch([newOn("data", "A035")], { source: "collection-json" });
+assert.equal(dataDetections().length, 2, "no settle time for a product in the data list");
+assert.deepEqual(Array.from(dataDetections()[1].items, item => item.code), ["A035"]);
+assert.ok(dataDetections()[1].metrics.sourcePages.includes("collection-json"));
 
 console.log("複数ページ検知統合テスト: PASS");
 console.log("検証: 初回両ページ待機・片ページ遅延・TTL・SKU重複・URL重複・最新情報優先・在庫表示競合");

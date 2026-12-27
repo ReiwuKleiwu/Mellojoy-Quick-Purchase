@@ -2,7 +2,7 @@
   "use strict";
   async function prepare({
     candidates, detectionTiming, preflightController, purchaseRequest, purchaseGeneration, monitorRequestGate,
-    assertPurchaseGeneration, phaseMetrics, postDetectionProductJsonByHandle = new Map(),
+    assertPurchaseGeneration, phaseMetrics, earlyCartCheck = null, postDetectionProductJsonByHandle = new Map(),
     INVENTORY_FRESHNESS_WINDOW_MS = 5000,
     purchaseSessionId, purchaseSessionStartedAt, MellojoyPurchaseNetwork, MellojoyProductJsonDiagnostics,
     MellojoyProductPageHtmlUtils, parseOfficialProductHandle, parseOfficialVariantId,
@@ -19,15 +19,24 @@ const baselinePromise = (async () => {
   const baselineTimeout = setTimeout(() => { timedOut = true; preflightController.abort(); }, 5000);
   let baseline;
   try {
-    const response = await fetch(shopifyAjaxPath("cart.js"), {
-      method: "GET", credentials: "same-origin", cache: "no-store",
-      headers: { Accept: "application/json" }, signal: preflightController.signal
-    });
-    status = Number(response.status) || 0;
-    if (!response.ok || new URL(response.url).origin !== location.origin) {
-      throw new Error("Cannot check the cart before buying");
+    // Started at the detection, before the background answered. Must be newer than the detection.
+    const early = earlyCartCheck && Number(detectionTiming.detectionObservedAt) > 0 &&
+      earlyCartCheck.startedAt >= Number(detectionTiming.detectionObservedAt) &&
+      Date.now() - earlyCartCheck.startedAt <= INVENTORY_FRESHNESS_WINDOW_MS ? await earlyCartCheck.promise : null;
+    if (preflightController.signal.aborted) throw Object.assign(new Error("Cart pre-check cancelled"), { name: "AbortError" });
+    phaseMetrics.cartBaselinePrefetched = Boolean(early?.cart);
+    if (early?.cart) baseline = early.cart;
+    else {
+      const response = await fetch(shopifyAjaxPath("cart.js"), {
+        method: "GET", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json" }, signal: preflightController.signal
+      });
+      status = Number(response.status) || 0;
+      if (!response.ok || new URL(response.url).origin !== location.origin) {
+        throw new Error("Cannot check the cart before buying");
+      }
+      baseline = await response.json();
     }
-    baseline = await response.json();
   } catch (error) {
     // A timeout, network error or 5xx passes by itself; nothing was sent to the cart yet.
     if (!timedOut && error?.name !== "TypeError" && status < 500) throw error;

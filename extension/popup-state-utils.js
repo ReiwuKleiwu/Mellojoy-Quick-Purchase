@@ -104,6 +104,7 @@ function purchaseProgressState(session, code, testRun) {
       verified: ["Stock confirmed", "Uniquely confirmed an in-stock Variant", "success"],
       "cart-added": ["Cart add done", "Waiting for cart contents to be matched", "working"],
       "cart-verified": ["Cart matched", "Confirmed product ID, name, and quantity", "success"],
+      "checkout-opening": ["Moving to Checkout", "Opening checkout directly, without a cart check", "working"],
       "checkout-arrived": ["Reached Checkout", "Checking for a waiting screen", "working"],
       "queue-waiting": ["In queue", "Detected the official site's waiting screen", "working"],
       "queue-passed": ["Queue passed", "Checking that the Checkout page is ready", "working"],

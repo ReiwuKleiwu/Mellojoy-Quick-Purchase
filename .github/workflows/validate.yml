@@ -265,6 +265,12 @@ jobs:
         run: xvfb-run -a node scripts/test-control-room-usability-e2e.mjs
       - name: Run immediate alarm and take-over E2E
         run: xvfb-run -a node scripts/test-take-over-e2e.mjs
+      - name: Run direct buy E2E
+        run: xvfb-run -a node scripts/test-direct-buy-e2e.mjs
+      - name: Run restock burst and rate limit E2E
+        run: xvfb-run -a node scripts/test-restock-burst-e2e.mjs
+      - name: Run UI motion E2E
+        run: xvfb-run -a node scripts/test-ui-motion-e2e.mjs
       - name: Run checkout wait and recorder E2E
         run: xvfb-run -a node scripts/test-checkout-recorder-e2e.mjs
       - name: Test sample checkout decisions

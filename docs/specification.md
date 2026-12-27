@@ -39,7 +39,7 @@ Mellojoy日本公式ショップで希望商品の出現検知と購入フロー
 - 監視状態は初回読み込み後にstorage変更イベントでキャッシュを更新し、DOMスキャンごとのstorage読み込みを行わない
 - MutationObserverで商品カード・商品フォームのDOM変化を即時検知し、変化時だけ現在のDOMを走査する
 - 監視開始時刻は日本時間11:55:00、終了時刻は12:10:00（終了時刻を含まない）とし、公式トップページを開き、トップページHTMLと `/collections/all` の商品一覧HTMLをトップページのcontent scriptからそれぞれリクエスト開始時刻基準で約1秒間隔で取得して掲載タイミングを比較する。商品一覧の別タブでは独立した監視・購入検知を行わない。各ページの取得は同時に1件までとし、応答が1秒を超える場合は重複取得せず実際の間隔を延ばす
-- 通信は1件ずつ直列化し、タイムアウト・429・サーバーエラー時は最大30秒まで段階的に間隔を延ばす
+- Requests to one page never overlap. Timeouts and server errors slow the retries down to at most 30 s; for HTTP 429 see "HTTP 429 while monitoring"
 - 商品一覧HTMLの比較用Ajax Product JSON診断は1商品だけ非同期で行い、HTML監視を待たせない。購入候補の照合はこれとは独立し、検知した各希望商品のProduct JSONを並列取得する
 - カート投入・カート確認・チェックアウト処理中は監視用の定期通信を停止し、購入処理を優先する
 - 監視のための定期的なページ全面再読み込みは行わない
@@ -118,6 +118,11 @@ alarm rings (`TAKE_OVER_PURCHASE`, only from the shop page's main frame and only
 - The watchdog does not reload that tab. The bot buys again only after *Unlock* in the extension.
 The button can only stop the bot. Starting and unlocking stay in the extension's own pages.
 
+**Animations.** Motion shows a change or real activity; it never delays a click or the wake-up alarm, and the system setting
+"reduce motion" turns all of it off. A click closes the badge to a round bubble and opens it again. The badge's pulse stands for a successful shop check and stops when checks stop. Apart from
+that click and a changed text, the badge moves only `transform` and `opacity`, which the browser animates beside the page's own work. `popup.js` rebuilds its
+lists on every storage change, so `extension/motion.js` compares old and new entries and animates only what changed.
+
 ## 処理優先順位・速度要件
 1. 購入処理を最優先とし、商品情報収集処理より先に実行する。事前照合の完了を待たず、希望商品を検知したら商品JSONを並列取得して確認する
 2. 購入処理中は、商品情報の追加調査・画像取得・説明文取得・台帳の重い再構築を行わない
@@ -162,6 +167,48 @@ The button can only stop the bot. Starting and unlocking stay in the extension's
 - 購入ロック解除時には、ユーザーにカート状態の確認を促す
 
 ## 商品データの照合
+### Speed from detection to checkout
+- A product that is new on `/collections/all`, or no longer sold out there, is reported at once together with the latest home
+  page result. Every other change waits up to 650 ms so that both pages are combined into one batch.
+- The product data request started at detection is used for the purchase, also when the card showed only the parent code
+  (Z001) and the selected variant is Z001-1. The Handle must be identical and the Variant ID is checked as always.
+- After a confirmed cart add the cart is read back immediately, while the result is being saved. Checkout still opens only after
+  the whole cart was verified. After an unclear cart add response the cart is read later, as before.
+
+- **Restock burst:** during the first minute after the restock time the shop's product data list
+  (`/collections/all/products.json`) is requested every 0.5 s, the page `/collections/all` every 1.5 s and the home page every
+  5 s, each still one request at a time. That is about 2.9 requests per second instead of 2. In the user's browser the shop
+  answered 2.94 per second for 30 s and 2.19 per second for 60 s without a refusal (2026-12-27, evening). Before that, the shop
+  had answered a command-line client with HTTP 429 and `Retry-After: 60`; such a pause would cost more than the burst gains. A product shown only on
+  the home page may be found up to 5 s later in this minute.
+- **Product data list:** answers in about 0.21 s instead of 0.46 s. It is used only to notice stock earlier: a newly buyable product
+  goes through the same strict checks as one from the page. It never reports "sold out", so an outdated answer hides nothing.
+  Whether it shows a restock as early as the page is unknown; the log source `stock-race` records which list was first
+  (`firstPageType`, `behindFirstMs`). After two failed answers in a row it is left out until the page reloads, and the page is
+  requested every 0.5 s instead. HTTP 401, 403 and 430 stop monitoring as for the pages.
+- After an HTTP 429 the burst is over for that page load. The watchdog counts answers from both pages. In a hidden or covered tab, where Chrome runs timers only once per second, the
+  background worker does the waiting (`BURST_WAIT`), so the pace is the same.
+- The read-only cart pre-check starts at the detection, together with the product data. The purchase uses the answer only when it
+  is successful and newer than the detection; otherwise the cart is read again.
+- Log writes wait from the start of a purchase until checkout is requested or the purchase stops, at most 3 s. Entries that
+  arrive during a write are saved together. Every write rewrites the whole log, which slowed down the purchase's own writes.
+- `scripts/benchmark-restock-to-checkout.mjs` measures restock → checkout request in the fixture shop with the answer times of
+  2026-12-27. Mean of 8 rounds on 2026-12-27: 2550 ms (commit 0e54de3a), 1454 ms now, 548 ms with direct buy.
+  With a data list that shows the restock 5 s late (`DATA_LIST_LAG=5000`) it is 2497 ms, against 1701 ms before the data list was added.
+
+**HTTP 429 while monitoring.** All requests pause together for `Retry-After`, at least 5, 10, 20, 40, then 60 s. If the shop asks
+for more than 60 s, monitoring stops with a message. HTTP 401, 403, 404 and 430 still stop at once.
+
+### Direct buy (optional, off by default)
+Switch in Control room → Advanced (`directBuyEnabled`), requested by the user on 2026-12-27 as an explicit exception to
+"verified cart only".
+- Unchanged: product data, strict identity, stock, the empty-cart pre-check, the queue, and payment by the user.
+- Different: instead of `cart/add.js`, the cart read-back and `/checkout`, the tab opens Shopify's cart permalink
+  `/cart/<variant>:1[,<variant>:1]`. The contents of checkout are not verified; the alarm text says so.
+- The session goes to `checkout-opening` before the navigation and counts as sent, so it is never repeated automatically.
+- If the shop answers with `/cart`, the normal cart check runs once and only a matching cart continues to checkout.
+- Not known yet: whether this shop accepts the permalink during a restock, and how much time it saves there.
+
 ### Parent product cards and sold-out re-checks
 - A listing card often shows only the parent code (e.g. `Z001`) and links to one default variant
   (`?variant=…`, e.g. Z001-4). That link says nothing about the selected variant, so a parent-code match is no
@@ -327,6 +374,12 @@ watchdog reloaded the tab right after the 30 s stop, which cancelled a checkout 
 **Queue address.** A queue is also recognised outside `/checkout`, on any path that is not a known shop page. There
 only the queue is reported, never an arrival at checkout. The shop's real queue address is not known yet; the
 recordings are meant to show it.
+
+**While waiting in the queue.** The queue page (`/checkouts/…/throttle`, seen 2026-12-27) shows an estimated wait and says
+that the cart is not reserved. The bot reads the estimate and whether the cart is available, partly sold out or sold out,
+and shows both in the popup and on the shop badge. Changes to sold out, or back to available, go to the run log,
+the notifications and Discord (category *queue*), without a wake alarm. The bot stays in the queue: a sold-out page can turn
+back into a waiting page. Only the Japanese wording is confirmed; the English one is a guess.
 
 **Checkout recorder** (`checkout-recorder*.js`, on by default, switch in Control room → Data).
 - Starts with a cart add, or by hand, for that shop tab and tabs it opens; ends after 90 minutes or when the tab closes.

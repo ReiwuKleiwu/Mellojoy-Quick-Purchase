@@ -76,6 +76,19 @@ assert.equal(handoff.matchesBatchPurchaseSession({
   ...transitionSession, batchCandidates: [{ code: "A041", url: "https://www.mellojoyjapan.com/products/a040" }]
 }, transitionEntry, parseOfficialHandle), false,
   "product code mismatch cannot authorize the transition");
+// 2026-12-27: the card showed Z001, the selected variant was Z001-1, and the running request was thrown away.
+{
+  const url = "https://www.mellojoyjapan.com/products/a040";
+  const session = candidate => ({ ...transitionSession, batchCandidates: [{ code: "A040-1", url, ...candidate }] });
+  const matches = candidate => handoff.matchesBatchPurchaseSession(session(candidate), transitionEntry, parseOfficialHandle);
+  assert.equal(matches({ detectionMatchMode: "parent-code", detectedProductCode: "A040" }), true,
+    "a request started from the parent card belongs to the variant matched through that card");
+  assert.equal(matches({}), false, "a variant without a recorded parent-card match is refused");
+  assert.equal(matches({ detectionMatchMode: "parent-code", detectedProductCode: "A041" }), false, "another parent code is refused");
+  assert.equal(matches({ detectionMatchMode: "name", detectedProductCode: "A040" }), false, "only a parent-code match counts");
+  assert.equal(matches({ detectionMatchMode: "parent-code", detectedProductCode: "A040", url: url + "-other" }), false,
+    "the Handle must still be identical");
+}
 
 
 const stoppedRetrySession = {

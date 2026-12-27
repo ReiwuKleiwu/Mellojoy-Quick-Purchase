@@ -24,7 +24,7 @@ through the cart to checkout.
   purchase and while the alarm rings. It stops the alarm and the bot; a checkout or queue already open keeps going.
   The bot buys nothing more until you unlock it in the extension.
 - **Detection.** The shop's top page is monitored with a DOM `MutationObserver` and an HTML poll
-  about once per second (top page and `/collections/all`). Product cards are read from the shop's
+  about once per second (top page and `/collections/all`; in the first minute after the restock time the shop's product data list twice per second, `/collections/all` every 1.5 seconds and the top page every 5 seconds). Product cards are read from the shop's
   current theme (`a.mj-card`); a card counts as sold out when it carries the `売り切れ` tag.
   Detection data is a hint only.
 - **Verification.** For candidates, the public Shopify Product JSON (`/products/<handle>.js`) is

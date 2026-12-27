@@ -668,15 +668,22 @@ assert.ok(background.includes('url: "https://www.mellojoyjapan.com/"'), "監視�
 assert.ok(contentScript.includes('status: "cart-added"'), "カート追加結果の確認があること");
 assert.ok(contentScript.includes("www.mellojoyjapan.com/checkout"), "チェックアウト遷移先があること");
 assert.ok(cartValidationUtils.includes("function validateCartSnapshot(cart, candidates)"), "Shopifyカート内容の構造化検証関数が独立ユーティリティにあること");
-assert.ok(background.includes('["adding-to-cart", "checking-cart"].includes(purchaseSession.status)'), "カート照合中の状態以外から検証を進めないこと");
+assert.ok(background.includes('const cartCheckStatuses = directBuyFallback ? ["checkout-opening"] : ["adding-to-cart", "checking-cart"];') &&
+  background.includes("!cartCheckStatuses.includes(purchaseSession.status)") &&
+  background.includes('purchaseSession?.directBuy === true && purchaseSession.status === "checkout-opening" &&') &&
+  background.includes("!purchaseSession.checkoutPageArrivedAt && !purchaseSession.directBuyFallbackAt &&"),
+  "The cart check only runs while a cart is being checked, or once when direct buy landed on the cart page");
+assert.ok(background.includes("directBuyEnabled: false") && background.includes("if (directBuyEnabled !== true || detectionOnlyMode === true)"),
+  "Direct buy is off by default and the background checks the switch itself");
 assert.ok(background.includes('message.status === "cart-added" ? "checking-cart"'), "カート追加後に全体照合状態へ移行すること");
 assert.ok(background.includes('url: "https://www.mellojoyjapan.com/cart"'), "旧経路の安全なカートページ照合fallbackを維持すること");
 assert.ok(contentScript.includes('cartReadbackMode: "same-tab"') &&
-  contentScript.includes("await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId)") &&
+  contentScript.includes("await readBackCartInCurrentTab(activeSessionStartedAt, activeSessionId, startedReadback)") &&
+  contentScript.includes("const startedReadback = addError ? null : fetchCartForReadback();") &&
   background.includes('purchaseSession.cartReadbackMode === "same-tab"') &&
   background.includes('message.cartReadbackMode !== "same-tab"') &&
   background.includes("forceDirectNavigation: sameTabReadback"),
-  "batch購入は同一タブでcart.js全体をread-backし、照合後に/cart documentを経由せずCheckoutへ進むこと");
+  "A batch purchase reads back the whole cart.js in the same tab and goes to checkout only after it matches, without opening /cart");
 assert.ok(contentScript.includes("cartAddRequestStartedAt") &&
   contentScript.includes("cartAddRequestCompletedAt") &&
   contentScript.includes("cartReadbackFetchStartedAt") &&
@@ -904,8 +911,9 @@ assert.ok(contentScript.includes('source: "poll-html"'), "HTML方式の計測を
 assert.ok(contentScript.includes('source: "page-comparison"'), "ページ別の初回検知時刻を記録すること");
 assert.ok(contentScript.includes('source: "page-comparison-poll"'), "商品一覧ページを比較用に定期取得すること");
 assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") &&
-  monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + intervalMs"),
-  "商品一覧の比較取得を従来どおり約1秒間隔に統一すること");
+  monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()") &&
+  monitorPollingStateUtils.includes("RESTOCK_BURST_MS = 60 * 1000, BURST_INTERVAL_MS = 500, BURST_PAGE_INTERVAL_MS = 1500, BURST_HOME_INTERVAL_MS = 5000, NORMAL_INTERVAL_MS = 1000"),
+  "The product list is requested about once per second, and in the first minute after the restock time every 1.5 s beside the data list, or every 0.5 s without it");
 assert.ok(contentScript.includes("collectionPollState.onFailure(error, Date.now(), pollingFailureDecision)") &&
   monitorNetworkUtils.includes("const delays = [1000, 2000, 4000, 8000, 15000, 30000]"),
   "商品一覧の取得失敗時は既存network policyで段階的にバックオフすること");
@@ -923,9 +931,11 @@ assert.ok(contentScript.includes("monitorControl.startPolling") && contentScript
   monitorControlUtils.includes("if (owner) tick();") && monitorControlUtils.includes(": 1000;"),
   "毎秒監視間隔を維持すること");
 assert.ok(contentScript.includes("CHECK_MONITOR_OWNER") && contentScript.includes("monitorControl.isOwner() && location.pathname === \"/\"") && contentScript.includes("pollOfficialPage();") && contentScript.includes("pollComparisonCollection();"), "所有者確認後にトップページの初回HTML確認を開始すること");
-assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + intervalMs"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
-assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + intervalMs"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("pollState.onSuccess(requestStartedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "トップページHTMLの取得間隔をリクエスト開始時刻基準にすること");
+assert.ok(contentScript.includes("collectionPollState.onSuccess(startedAtEpoch)") && monitorPollingStateUtils.includes("nextAt : Number(startedAt)) + interval()"), "商品一覧HTMLの取得間隔をリクエスト開始時刻基準にすること");
 assert.ok(contentScript.includes("async function probeAjaxProduct(items, generation)"), "Ajax診断を独立した非同期処理に分離すること");
+assert.ok(contentScript.includes('else if (document.hidden) chrome.runtime.sendMessage({ type: "BURST_WAIT", waitMs })') &&
+  background.includes('if (message?.type === "BURST_WAIT")'), "The restock burst keeps its pace in a hidden tab, where Chrome runs timers once per second");
 assert.ok(!contentScript.includes("collectionPage"), "商品一覧タブ用の古い監視分岐を残さないこと");
 assert.ok(contentScript.includes("void probeAjaxProduct(items, request.generation)"), "Ajax診断をHTML監視の完了待ちにしないこと");
 assert.ok(!contentScript.includes("await probeAjaxProduct(items)"), "Ajax診断の応答待ちでHTML監視を止めないこと");
@@ -1261,5 +1271,6 @@ execFileSync(process.execPath, ["scripts/test-daily-metric-reset.mjs"], { stdio:
 execFileSync(process.execPath, ["scripts/test-cart-add-uncertainty-lock.mjs"], { stdio: "inherit" });
 
 execFileSync(process.execPath, ["scripts/test-monitor-polling-state.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["scripts/test-collection-json.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-popup-export-utils.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["scripts/test-monitor-recovery-catchup.mjs"], { stdio: "inherit" });

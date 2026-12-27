@@ -92,7 +92,7 @@ async function detect({ candidates, prioritySlots, items, discoveryKeywords = []
     }
   }
   const context = {
-    chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise,
+    chrome, console, Date, URL, Map, Set, Object, Array, String, Number, Promise, setTimeout, clearTimeout,
     crypto: { randomUUID: () => "test-purchase-session-id" },
     Intl: { DateTimeFormat: FakeDateTimeFormat }
   };

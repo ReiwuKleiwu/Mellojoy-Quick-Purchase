@@ -103,6 +103,24 @@ try {
   await shop.goto(SHOP + "/throttle/queue?token=" + TOKEN, { waitUntil: "load" });
   await until(async () => (await session()).status === "queue-waiting", "a queue outside /checkout must be recognised");
   assert.equal((await session()).queueEstimateText, "5分");
+  // The real page's wording (2026-12-27): waiting, sold out, and back to waiting.
+  const queueText = text => shop.evaluate(value => { document.title = "キュー - Shop";
+    (document.querySelector("#queue-text") || document.body.appendChild(Object.assign(document.createElement("p"), { id: "queue-text" }))).textContent = value; }, text);
+  const shot = name => process.env.SCREENSHOT_DIR && shop.screenshot({ path: process.env.SCREENSHOT_DIR + "/" + name + ".png" });
+  const queueEvents = () => worker.evaluate(async () => (await chrome.storage.local.get("runHistory")).runHistory
+    .flatMap(run => run.events).filter(event => event.kind === "queue").map(event => event.title));
+  await queueText("まもなくチェックアウトです 92分程お待ちください 数量 1 販売可能");
+  await until(async () => (await session()).queueStockState === "available", "the available cart is read");
+  assert.equal((await session()).queueEstimateText, "92分");
+  await shot("queue-waiting");
+  assert.ok(!(await queueEvents()).some(title => /vailable again/.test(title)), "available from the start is no news");
+  await queueText("カートの商品は売り切れました ストアに戻る 数量 1 売り切れ");
+  await until(async () => (await queueEvents()).some(title => title === "Sold out while in the queue"), "sold out is reported");
+  assert.equal((await session()).status, "queue-waiting", "the bot stays in the queue");
+  await shot("queue-sold-out");
+  await queueText("まもなくチェックアウトです 87分程お待ちください 数量 1 販売可能");
+  await until(async () => (await queueEvents()).some(title => title === "Available again in the queue"), "available again is reported");
+  assert.equal((await session()).queueStockState, "available");
   await shop.waitForTimeout(1500);
 
   // The queue leads to checkout; the user types, clicks and finishes by hand.

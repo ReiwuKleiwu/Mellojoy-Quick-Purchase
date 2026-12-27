@@ -130,7 +130,7 @@ registerCheckoutTraceListener(chrome.webNavigation, "onErrorOccurred", details =
 const { validateCartSnapshot, buildVerifiedVariantMappings } = globalThis.MellojoyCartValidationUtils;
 const CHECKOUT_NAVIGATION_TIMEOUT_ALARM = "mellojoy-checkout-navigation-timeout";
 const DEFAULTS = {
-  enabled: false, detectionOnlyMode: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00", monitorEnd: "12:10",
+  enabled: false, detectionOnlyMode: false, directBuyEnabled: false, detectionTestRuns: [], monitorStart: "11:55", replenishTime: "12:00", monitorEnd: "12:10",
   lastDetections: {}, discoveredProducts: [], discoveryKeywords: [], variantMappings: {}, purchaseSession: { status: "idle" }, prioritySlots: ["", "", ""], communicationLogs: [], lastAutoStartDate: "", dailyConfirmedDate: "", status: "Stopped"
 };
 async function markCartAddAttemptUncertainForSession(session, reason) {
@@ -913,6 +913,9 @@ chrome.runtime.onStartup.addListener(async () => {
   await reconcileProductJsonCollectionAlarm("browser-startup");
 });
 let communicationLogQueue = Promise.resolve();
+// Held from the start of a purchase until checkout is requested or the purchase stops, at most this long.
+const LOG_HOLD_MAX_MS = 3000;
+globalThis.MellojoyLogWriteGate = globalThis.MellojoyPurchaseSessionQueueUtils.createWriteGate();
 let pageComparisonMetricQueue = Promise.resolve();
 let productJsonSnapshotQueue = Promise.resolve();
 let productPageHtmlSnapshotQueue = Promise.resolve();
@@ -961,14 +964,19 @@ async function runSoldOutRecheck() {
   return true;
 }
 function addCommunicationLog(entry) {
+  // Entries that arrive while a write is running or held are saved together with the next one.
+  pendingCommunicationLogs.push({ ...MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(entry), at: Date.now() });
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
+    await globalThis.MellojoyLogWriteGate?.wait();
+    if (!pendingCommunicationLogs.length) return;
+    const entries = pendingCommunicationLogs.splice(0);
     const { communicationLogs = [] } = await chrome.storage.local.get("communicationLogs");
-    const safeEntry = MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(entry);
-    communicationLogs.push({ ...safeEntry, at: Date.now() });
+    communicationLogs.push(...entries);
     await chrome.storage.local.set({ communicationLogs: communicationLogs.slice(-100) });
   });
   return communicationLogQueue;
 }
+const pendingCommunicationLogs = [];
 async function ensurePerformanceMetricDay() {
   const keys = [MellojoyDailyMetricResetUtils.DATE_KEY, "performanceMetrics", "criticalPerformanceMetrics", "performanceMetricsBytes", "criticalPerformanceMetricsBytes", "performanceMetricsSchemaVersion"];
   const storage = await chrome.storage.local.get(keys);
@@ -977,15 +985,18 @@ async function ensurePerformanceMetricDay() {
   return { ...storage, ...result.values };
 }
 function addPerformanceMetric(metrics) {
+  pendingPerformanceMetrics.push({ at: Date.now(), metrics: MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(metrics) });
   communicationLogQueue = communicationLogQueue.catch(() => {}).then(async () => {
-    const storage = await ensurePerformanceMetricDay();
-    const next = MellojoyPerformanceLogUtils.appendMetric(storage, {
-      at: Date.now(), metrics: MellojoyPerformanceLogUtils.sanitizeDiagnosticValue(metrics)
-    });
+    await globalThis.MellojoyLogWriteGate?.wait();
+    if (!pendingPerformanceMetrics.length) return;
+    const entries = pendingPerformanceMetrics.splice(0);
+    let next = await ensurePerformanceMetricDay();
+    for (const entry of entries) next = MellojoyPerformanceLogUtils.appendMetric(next, entry);
     await chrome.storage.local.set(next);
   });
   return communicationLogQueue;
 }
+const pendingPerformanceMetrics = [];
 async function stopCheckoutNavigation(reason, failureCode, options = {}) {
   const result = await purchaseSessionStore.update(current => {
     if (current.checkoutPageArrivedAt) return null;
@@ -1220,6 +1231,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       initialMergeFallback: testRun.initialMergeFallback
     }).catch(() => {});
   } else if (decision.kind === "batch-start") {
+    globalThis.MellojoyLogWriteGate?.hold(LOG_HOLD_MAX_MS);
     const batchCandidates = decision.batchCandidates;
     const uniqueMatches = decision.matches;
     const candidateMatchingMs = decision.candidateMatchingMs;
@@ -1265,7 +1277,7 @@ async function handleDetections(message, sender, backgroundReceivedAt = Date.now
       expectedStatuses: canReevaluatePreflight ? ["stopped"] : ["idle"],
       extraState: { status: "Checking several products at once" }
     });
-    if (!sessionSaved.ok) return;
+    if (!sessionSaved.ok) { globalThis.MellojoyLogWriteGate?.release(); return; }
     if (soldOutRecheck) {
       if (session.soldOutRecheckCount === 1 || session.soldOutRecheckCount % 20 === 0) {
         addCommunicationLog({
@@ -1470,6 +1482,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "PRODUCT_JSON_SNAPSHOT") {
     const messageReceivedAt = performance.now();
     const task = productJsonSnapshotQueue.then(async () => {
+      await globalThis.MellojoyLogWriteGate?.wait();
       const backgroundStartedAt = performance.now();
       const productJsonSnapshotQueueWaitMs = Math.max(0, backgroundStartedAt - messageReceivedAt);
       const storageReadStartedAt = performance.now();
@@ -1568,6 +1581,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     })().then(sendResponse).catch(() => sendResponse({ ok: false }));
     return true;
   }
+  // Waits for the monitoring tab while it is hidden (restock burst); at most 1.5 seconds.
+  if (message?.type === "BURST_WAIT") {
+    setTimeout(() => sendResponse({ ok: true }), Math.min(1500, Math.max(0, Number(message.waitMs) || 0)));
+    return true;
+  }
   if (message?.type === "CHECK_MONITOR_OWNER") {
     chrome.storage.local.get("monitorOwnerTabId").then(({ monitorOwnerTabId }) => {
       sendResponse({ isOwner: Number.isInteger(sender.tab?.id) && sender.tab.id === monitorOwnerTabId });
@@ -1660,7 +1678,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "PERFORMANCE_METRICS") {
     const metrics = message.metrics || {};
-    if (metrics.source === "poll-html") recordMonitorHeartbeat(sender.tab?.id).catch(() => {});
+    if (["poll-html", "page-comparison-poll", "poll-paused"].includes(metrics.source)) recordMonitorHeartbeat(sender.tab?.id).catch(() => {});
     if (metrics.source === "page-comparison" && metrics.event === "first-seen") {
       const task = pageComparisonMetricQueue.then(async () => {
         const shouldRecord = await shouldRecordPageComparisonMetric(metrics);
@@ -1772,6 +1790,64 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message?.type === "DIRECT_BUY_BEGIN") {
+    const logGate = globalThis.MellojoyLogWriteGate;
+    const task = purchaseQueue.enqueue(async () => {
+      const lockKey = globalThis.MellojoyCartAddUncertaintyUtils.STORAGE_KEY;
+      const { purchaseSession: session, directBuyEnabled, detectionOnlyMode, [lockKey]: lock } =
+        await chrome.storage.local.get(["purchaseSession", "directBuyEnabled", "detectionOnlyMode", lockKey]);
+      if (directBuyEnabled !== true || detectionOnlyMode === true) return { ok: false, reason: "Direct buy is switched off." };
+      if (!/^https:\/\/www\.mellojoyjapan\.com\/(?:[?#]|$)/.test(sender.url || sender.tab?.url || "") ||
+          !session || session.status !== "adding-to-cart" || session.mode !== "batch" || session.tabId !== sender.tab?.id ||
+          String(session.sessionId || "") !== String(message.sessionId || "") ||
+          Number(session.startedAt) !== Number(message.sessionStartedAt)) {
+        return { ok: false, reason: "Direct buy refused: the purchase session does not match." };
+      }
+      if (lock) return { ok: false, reason: "The previous cart add result is unconfirmed. Check the shop's cart, then unlock the purchase." };
+      const batchCandidates = Array.isArray(message.batchCandidates) ? message.batchCandidates.slice(0, 3) : [];
+      if (!batchCandidates.length || batchCandidates.some(item => !item?.code || !(Number(item.variantId) > 0))) {
+        return { ok: false, reason: "Direct buy refused: the products are not identified." };
+      }
+      const requestedAt = Date.now(), metrics = message.metrics || {};
+      const [saved] = await Promise.all([
+        purchaseSessionStore.update(current => ({
+          ...current, status: "checkout-opening", directBuy: true, batchCandidates, batchSize: batchCandidates.length,
+          candidateResults: mergePurchaseCandidateResults(current.candidateResults, message.candidateResults),
+          // Counts as sent: this purchase is never repeated automatically.
+          cartAddAttempted: true, preflightRetryEligible: false,
+          checkoutNavigationRequestedAt: requestedAt, updatedAt: requestedAt
+        }), {
+          inQueue: true, expectedSessionKey: purchaseSessionStore.getSessionKey(session), expectedTabId: sender.tab.id,
+          expectedStatuses: ["adding-to-cart"], extraState: { status: "Direct buy · opening checkout" }
+        }),
+        chrome.alarms.create(CHECKOUT_NAVIGATION_TIMEOUT_ALARM, { delayInMinutes: 0.5 })
+      ]);
+      if (!saved.ok) return { ok: false, reason: "Direct buy refused: the purchase state changed." };
+      const products = batchCandidates.map(item => [item.code, item.name, item.variantName].filter(Boolean).join(" ")).join("\n");
+      wakeAlarmForPurchase("inStock", session, "In stock – buying now", products +
+        "\nPress \"Take over\" on the shop page to continue by hand.");
+      wakeAlarmForPurchase("checkout", session, "Direct buy – opening checkout",
+        "The cart was not checked. Compare products and quantities at checkout before you pay.");
+      const detectionToRequestMs = checkoutTimingUtils.elapsedMs(session.detectionObservedAt, requestedAt);
+      addCommunicationLog({ direction: "Direct buy", message: "Checkout requested without a cart check: " +
+        batchCandidates.map(item => item.code + " / Variant ID " + item.variantId).join(", ") +
+        (detectionToRequestMs === null ? "" : " / detection → request " + detectionToRequestMs.toFixed(0) + "ms") }).catch(() => {});
+      addPerformanceMetric({
+        source: "purchase-flow", phase: "direct-buy", batchCount: batchCandidates.length,
+        purchaseSessionStartedAt: checkoutTimingUtils.toFiniteOrNull(session.startedAt),
+        productJsonWallMs: checkoutTimingUtils.toNonNegativeOrNull(metrics.productJsonWallMs),
+        cartBaselineMs: checkoutTimingUtils.toNonNegativeOrNull(metrics.cartBaselineMs),
+        cartProcessMs: checkoutTimingUtils.toNonNegativeOrNull(metrics.cartProcessMs), detectionToRequestMs
+      }).catch(() => {});
+      return { ok: true };
+    });
+    // Answer first: the tab opens checkout with this answer, the logs follow.
+    task.then(sendResponse).finally(() => setTimeout(() => logGate?.release(), 100)).catch(error => {
+      console.error("Mellojoy direct buy failed", error);
+      sendResponse({ ok: false, reason: "Direct buy stopped: the purchase state could not be saved." });
+    });
+    return true;
+  }
   if (message?.type === "CART_ADD_ATTEMPT_UNCERTAIN") {
     const task = purchaseQueue.enqueue(async () => {
       const utils = globalThis.MellojoyCartAddUncertaintyUtils;
@@ -1803,7 +1879,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { purchaseSession, candidates = [], variantMappings = {} } =
         await chrome.storage.local.get(["purchaseSession", "candidates", "variantMappings", lockKey]);
       const sessionStorageReadCompletedAt = Date.now();
-      if (!purchaseSession || !["adding-to-cart", "checking-cart"].includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
+      // Direct buy landed on the cart page instead of checkout: continue once with the normal cart check.
+      const directBuyFallback = purchaseSession?.directBuy === true && purchaseSession.status === "checkout-opening" &&
+        !purchaseSession.checkoutPageArrivedAt && !purchaseSession.directBuyFallbackAt &&
+        /^https:\/\/www\.mellojoyjapan\.com\/cart\/?(?:[?#]|$)/.test(String(sender.url || sender.tab?.url || ""));
+      const cartCheckStatuses = directBuyFallback ? ["checkout-opening"] : ["adding-to-cart", "checking-cart"];
+      if (!purchaseSession || !cartCheckStatuses.includes(purchaseSession.status) || purchaseSession.tabId !== sender.tab?.id) return;
       const sessionKey = purchaseSessionStore.getSessionKey(purchaseSession);
       if ((purchaseSession.sessionId && message.sessionId !== purchaseSession.sessionId) ||
           (Number(purchaseSession.startedAt) > 0 && Number(message.sessionStartedAt) !== Number(purchaseSession.startedAt))) return;
@@ -1826,7 +1907,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             () => true, { status: "cart-verification-failed", stage: "cart-validation", reason })
         }), {
           inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
-          expectedStatuses: ["adding-to-cart", "checking-cart"], extraState: { status: "Purchase needs review" }
+          expectedStatuses: cartCheckStatuses, extraState: { status: "Purchase needs review" }
         });
         if (!saved.ok) return;
         await notify("Cart check stopped", "The priority products could not be confirmed.");
@@ -1887,7 +1968,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           ...current, status: "stopped", reason, candidateResults, updatedAt: Date.now()
         }), {
           inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
-          expectedStatuses: ["adding-to-cart", "checking-cart"], extraState: { status: "Stopped at cart verification" }
+          expectedStatuses: cartCheckStatuses, extraState: { status: "Stopped at cart verification" }
         });
         if (!saved.ok) return;
         await notify("Cannot verify the cart", reason + ". Stopped without going to checkout.");
@@ -1926,6 +2007,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...purchaseSession, status: "checkout-opening", candidateResults, cartVerifiedAt,
         checkoutPreparationStartedAt, checkoutPreparationMs: checkoutTimingUtils.elapsedMs(checkoutPreparationStartedAt, checkoutNavigationRequestedAt),
         checkoutNavigationRequestedAt,
+        ...(directBuyFallback ? { directBuyFallbackAt: checkoutNavigationRequestedAt } : {}),
         cartFetchMs: checkoutTimingUtils.toNonNegativeOrNull(message.cartFetchMs),
         cartSku: result.sku, cartQuantity: result.quantity, updatedAt: checkoutNavigationRequestedAt
       };
@@ -1934,7 +2016,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const [checkoutSessionSaved] = await Promise.all([
         purchaseSessionStore.update(() => checkoutSession, {
           inQueue: true, expectedSessionKey: sessionKey, expectedTabId: sender.tab.id,
-          expectedStatuses: ["adding-to-cart", "checking-cart"],
+          expectedStatuses: cartCheckStatuses,
           extraState: { status: "Cart verified · opening checkout" },
           measureStorageWrite: true
         }),
@@ -1978,6 +2060,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
       }
+      globalThis.MellojoyLogWriteGate?.release();
       addPerformanceMetric({
         source: "purchase-flow",
         phase: "cart-readback-to-checkout-dispatch",
@@ -2085,6 +2168,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return await recordDiagnostic("rejected", "sender-route-not-cart-or-same-tab-home");
       }
       const next = { ...purchaseSession };
+      let queueStockNews = null;
       // Only the page title, the wait-time text and the challenge type are stored; never checkout content or input values.
       if (message.pageTitle) next.checkoutPageTitle = String(message.pageTitle).slice(0, 120);
       if (typeof message.checkoutUiReady === "boolean") next.checkoutUiReady = message.checkoutUiReady;
@@ -2181,6 +2265,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         next.queueLastObservedAt = observedAt;
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.queueIndicator = String(message.indicator || "");
+        // An empty state means the page did not say; the last known state is kept.
+        if (["available", "partly-sold-out", "sold-out"].includes(message.queueStockState) &&
+            message.queueStockState !== purchaseSession.queueStockState) {
+          next.queueStockState = message.queueStockState;
+          const wasSoldOut = purchaseSession.queueStockState === "sold-out";
+          const news = message.queueStockState === "sold-out"
+            ? ["queue-sold-out", "Sold out while in the queue", "The shop says the products in the cart are sold out. They may come back, so leave the shop tab open."]
+            : message.queueStockState === "partly-sold-out"
+              ? ["queue-sold-out", "Part of the cart is sold out", "The shop marks some products in the cart as sold out. The queue goes on; leave the shop tab open."]
+              : wasSoldOut ? ["queue-available", "Available again in the queue", "The shop shows the products in the cart as available again. Leave the shop tab open."] : null;
+          if (news) queueStockNews = news;
+          if (news) next.queueStockChangeCount = Number(purchaseSession.queueStockChangeCount || 0) + 1;
+        }
         next.status = "queue-waiting";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
           item => ["cart-verified", "checkout-arrived", "checkout-opening"].includes(item.status),
@@ -2207,7 +2304,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         Object.assign(next, checkoutTimingUtils.deriveCheckoutIntervals(next));
         next.status = "checkout-ready";
         next.candidateResults = updatePurchaseCandidateResults(next.candidateResults,
-          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          item => ["cart-verified", "cart-added", "checkout-opening", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
           { status: "checkout-ready", stage: "checkout", reason: "" });
       }
       const purchaseFlowTiming = purchaseFlowTimingUtils.derivePurchaseFlowTiming(next, next.checkoutPageArrivedAt);
@@ -2231,6 +2328,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       if (!saved.ok) return await recordDiagnostic("rejected", saved.reason);
       await recordDiagnostic("saved");
+      if (queueStockNews) {
+        const [event, title, detail] = queueStockNews;
+        addCommunicationLog({ direction: "Queue", message: title + ". " + detail }).catch(() => {});
+        notifyDiscordEvent(event, title, detail, "queue-stock|" + next.queueStockChangeCount + "|" +
+          String(purchaseSession.startedAt || purchaseSession.tabId || "session")).catch(() => {});
+        notify(title, detail).catch(() => {});
+      }
       addPerformanceMetric({
         source: "checkout-progress", stage: state, observedAt,
         ...purchaseFlowTiming,
@@ -2316,6 +2420,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return handleManualBatchPurchaseCancellation(message, sendResponse);
   }
   if (message?.type === "PURCHASE_RESULT") {
+    if (message.status === "stopped") globalThis.MellojoyLogWriteGate?.release();
     const task = purchaseQueue.enqueue(async () => {
       const { purchaseSession } = await chrome.storage.local.get("purchaseSession");
       if (!isPurchaseResultApplicable(purchaseSession, message, sender.tab?.id, sender.tab?.url || "")) {
@@ -2419,7 +2524,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let candidateResults = mergePurchaseCandidateResults(purchaseSession.candidateResults, message.candidateResults);
       if (message.status === "checkout-ready") {
         candidateResults = updatePurchaseCandidateResults(candidateResults,
-          item => ["cart-verified", "cart-added", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
+          item => ["cart-verified", "cart-added", "checkout-opening", "checkout-arrived", "queue-waiting", "queue-passed"].includes(item.status),
           { status: "checkout-ready", stage: "checkout", reason: "" });
       } else if (message.status === "stopped" && purchaseSession.mode === "batch" &&
           !Array.isArray(message.candidateResults)) {

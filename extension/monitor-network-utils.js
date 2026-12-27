@@ -45,12 +45,29 @@
     try { responseOrigin = new URL(responseUrl).origin; } catch {}
     if (!responseOrigin || responseOrigin !== expectedOrigin) return { stop: true, reason: "Redirect away from the shop or an unexpected response URL" };
     const code = Number(status) || 0;
-    if ([401, 403, 404, 429, 430].includes(code) || (code >= 400 && code < 500 && ![408, 425].includes(code))) {
+    if (code === 429) return { stop: false, rateLimited: true, reason: "HTTP 429: the shop asked for a pause" };
+    if ([401, 403, 404, 430].includes(code) || (code >= 400 && code < 500 && ![408, 425].includes(code))) {
       return { stop: true, reason: "HTTP " + code + ": monitoring stopped" };
     }
     return { stop: false };
   }
+  // Retry-After is a number of seconds or an HTTP date. 0 when it is missing or unreadable.
+  function parseRetryAfterMs(value, now = Date.now()) {
+    const text = String(value || "").trim();
+    if (/^\d+$/.test(text)) return Number(text) * 1000;
+    const at = text ? Date.parse(text) : NaN;
+    return Number.isFinite(at) ? Math.max(0, at - now) : 0;
+  }
+  const MAX_RATE_LIMIT_PAUSE_MS = 60 * 1000;
   function pollingFailureDecision(error, failureCount) {
+    if (error?.rateLimited === true) {
+      const steps = [5000, 10000, 20000, 40000, 60000];
+      const delayMs = Math.max(Number(error.retryAfterMs) || 0, steps[Math.min(Math.max(failureCount - 1, 0), steps.length - 1)]);
+      if (delayMs > MAX_RATE_LIMIT_PAUSE_MS) {
+        return { stop: true, delayMs: null, reason: "HTTP 429: the shop asked to wait " + Math.ceil(delayMs / 60000) + " minutes, monitoring stopped" };
+      }
+      return { stop: false, delayMs, reason: "HTTP 429: pausing for " + Math.round(delayMs / 1000) + " s" };
+    }
     if (error?.stopPolling) return { stop: true, delayMs: null, reason: String(error.message || "Stopped because of the shop's responses") };
     const delays = [1000, 2000, 4000, 8000, 15000, 30000];
     const delayMs = delays[Math.min(Math.max(failureCount - 1, 0), delays.length - 1)];
@@ -62,5 +79,5 @@
     if (failureCount >= 3) return { stop: true, delayMs: null, reason: "Monitoring stopped after 3 connection errors in a row" };
     return { stop: false, delayMs, reason: "" };
   }
-  globalThis.MellojoyMonitorNetwork = Object.freeze({ createRequestGate, pollingResponsePolicy, pollingFailureDecision });
+  globalThis.MellojoyMonitorNetwork = Object.freeze({ createRequestGate, pollingResponsePolicy, pollingFailureDecision, parseRetryAfterMs });
 })();

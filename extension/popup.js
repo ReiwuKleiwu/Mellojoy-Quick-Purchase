@@ -260,7 +260,7 @@ function renderPurchaseProgress(candidates, slots, session, testRun) {
 }
 
 // Stock confirmed, in the cart, at checkout: how far a product got in this run.
-const PURCHASE_STEPS_DONE = Object.freeze({ verified: 1, "cart-added": 1, "cart-add-uncertain": 1, "cart-verification-failed": 1, "cart-verified": 2,
+const PURCHASE_STEPS_DONE = Object.freeze({ verified: 1, "checkout-opening": 1, "cart-added": 1, "cart-add-uncertain": 1, "cart-verification-failed": 1, "cart-verified": 2,
   "checkout-arrived": 3, "queue-waiting": 3, "queue-passed": 3, "checkout-ready": 3, completed: 3 });
 function renderPurchaseSteps(status) {
   const done = PURCHASE_STEPS_DONE[status] || 0;
@@ -278,7 +278,7 @@ function renderPurchaseSteps(status) {
 
 // Short status words for the rows; the full label stays in the tooltip.
 const BOARD_STATUS_WORDS = Object.freeze({
-  verifying: "Checking", verified: "In stock", "cart-added": "Adding", "cart-verified": "In cart",
+  verifying: "Checking", verified: "In stock", "checkout-opening": "Checkout", "cart-added": "Adding", "cart-verified": "In cart",
   "checkout-arrived": "Checkout", "queue-waiting": "In queue", "queue-passed": "Checkout",
   "checkout-ready": "Checkout", completed: "Ordered", stopped: "Stopped", "cart-add-uncertain": "Check cart",
   "cart-verification-failed": "Cart mismatch", error: "Needs review",
@@ -334,7 +334,8 @@ function boardRowState(state, session, code = "") {
     return { ...state, detail: short || state.detail, longDetail: state.detail };
   }
   if (state.label !== "Not detected") {
-    return { ...state, longDetail: state.detail, detail: PLAIN_DETAILS[status] || state.detail };
+    const queue = status === "queue-waiting" ? globalThis.MellojoyCheckoutTimingUtils.describeQueue(session) : null;
+    return { ...state, longDetail: queue?.detail || state.detail, detail: queue?.title || PLAIN_DETAILS[status] || state.detail };
   }
   const byBoard = {
     "NOT ARMED": ["Not armed", "Arm today's run to watch for it"],

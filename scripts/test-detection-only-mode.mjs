@@ -27,7 +27,7 @@ assert.ok(source.includes("const canReevaluatePreflight = soldOutRecheck || glob
   "late candidate retry requires stopped same-tab session, no uncertainty lock, and bounded retry count");
 assert.ok(contentSource.includes("if (!monitorControl.getState().detectionOnlyMode) void probeAjaxProduct(items, request.generation);"),
   "検知のみモードでは診断用Product JSON取得も抑止する");
-assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "prioritySlots"])'),
+assert.ok(contentSource.includes('chrome.storage.local.get(["enabled", "monitorStart", "monitorEnd", "replenishTime", "purchaseSession", "detectionOnlyMode", "directBuyEnabled", "prioritySlots"])'),
   "The content script reads the detection-only setting");
 assert.ok(!contentSource.includes('message?.type === "START_PURCHASE"') &&
   !contentSource.includes("async function startPurchase(") &&

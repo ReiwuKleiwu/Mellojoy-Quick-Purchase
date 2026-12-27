@@ -37,6 +37,27 @@ assert.equal(estimateJa.pageTitle, "Checkout — Mellojoy");
 const estimateEn = diagnostics("Estimated wait time: about 14 minutes.");
 assert.equal(estimateEn.queueEstimateText, "14 minutes", "英語の待ち時間表記を抽出する");
 
+// Texts of the shop's real queue page, recorded on 2026-12-27.
+const WAITING = "まもなくチェックアウトです 92分程お待ちください あなたのカート 数量 1 【Z001-1】贅沢スフレ 販売可能 カート内のアイテムは、チェックアウトが完了するまで予約されません。";
+const SOLD_OUT = "カートの商品は売り切れました ストアに戻り買い物を続ける あなたのカート 数量 1 【Z001-1】贅沢スフレ 売り切れ";
+assert.equal(diagnostics(WAITING).queueEstimateText, "92分");
+assert.equal(diagnostics("1時間30分程お待ちください").queueEstimateText, "1時間30分");
+assert.equal(diagnostics("予想待ち時間を計算中").queueEstimateText, "");
+assert.equal(diagnostics(SOLD_OUT).queueEstimateText, "");
+const timingContext = vm.createContext({});
+vm.runInContext(fs.readFileSync("extension/checkout-timing-utils.js", "utf8"), timingContext);
+const timing = timingContext.MellojoyCheckoutTimingUtils;
+assert.equal(timing.detectQueueStock(WAITING), "available");
+assert.equal(timing.detectQueueStock(SOLD_OUT), "sold-out");
+assert.equal(timing.detectQueueStock("まもなくチェックアウトです A 販売可能 B 売り切れ"), "partly-sold-out");
+assert.equal(timing.detectQueueStock("予想待ち時間を計算中"), "", "unknown while the page is still calculating");
+assert.equal(timing.formatQueueEstimate("92分"), "92 min");
+assert.equal(timing.formatQueueEstimate("1時間30分"), "1 h 30 min");
+assert.equal(timing.formatQueueEstimate("14 minutes"), "14 min");
+assert.equal(timing.describeQueue({ queueEstimateText: "92分", queueStockState: "available" }).title, "In queue, about 92 min");
+assert.equal(timing.describeQueue({ queueEstimateText: "88分", queueStockState: "sold-out" }).title, "Sold out while in queue");
+assert.equal(timing.describeQueue({}).title, "In queue");
+
 assert.equal(diagnostics("Please verify that you are human.").accessChallengeIndicator,
   "human-verification", "人間確認チャレンジを識別する");
 assert.equal(diagnostics("Unusual traffic detected.").accessChallengeIndicator,

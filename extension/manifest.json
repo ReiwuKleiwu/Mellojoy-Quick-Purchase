@@ -78,6 +78,7 @@
         "purchase-network-utils.js",
         "monitor-network-utils.js",
         "monitor-polling-state-utils.js",
+        "collection-json-utils.js",
         "page-state-utils.js",
         "product-json-diagnostics.js",
         "product-json-snapshot-utils.js",

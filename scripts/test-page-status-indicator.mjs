@@ -26,6 +26,14 @@ assert.match(stale.title, /20 s/);
 assert.equal(describeStatus({ ...base, purchaseStatus: "adding-to-cart", enabled: false }).tone, "busy", "purchase state wins over arming state");
 assert.match(describeStatus({ ...base, detectionOnlyMode: true, lastScanAt: 99000 }).detail, /Detection-only/);
 
+// The queue shows the shop's estimate, and warns when the cart sold out while waiting.
+const queueBase = { ...base, clock: "12:30:00", purchaseStatus: "queue-waiting" };
+const waiting = describeStatus({ ...queueBase, queue: { soldOut: false, title: "In queue, about 92 min", detail: "Leave this tab open." } });
+assert.equal(waiting.title, "In queue, about 92 min");
+assert.equal(waiting.tone, "busy");
+assert.equal(describeStatus({ ...queueBase, queue: { soldOut: true, title: "Sold out while in queue", detail: "" } }).tone, "warn");
+assert.equal(describeStatus({ ...queueBase, takenOver: true, queue: waiting }).title, "You have control");
+
 // "Take over": offered while the bot may act or the alarm rings, not hours before the window.
 assert.equal(canTakeOver(base), true, "during the window");
 assert.equal(canTakeOver({ ...base, clock: "10:00:00" }), false, "an accidental click before the window must not skip the run");

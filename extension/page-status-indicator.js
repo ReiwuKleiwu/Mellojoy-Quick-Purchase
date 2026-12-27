@@ -41,6 +41,9 @@
       return { tone: "warn", title: "You have control",
         detail: "The bot buys nothing until you unlock it in the extension." };
     }
+    if (purchaseStatus === "queue-waiting" && input.queue) {
+      return { tone: input.queue.soldOut ? "warn" : "busy", title: input.queue.title, detail: input.queue.detail + suffix };
+    }
     if (PURCHASE_IN_PROGRESS.has(purchaseStatus)) {
       return { tone: "busy", title: "Purchase in progress", detail: PURCHASE_STEPS[purchaseStatus] + suffix };
     }
@@ -90,7 +93,7 @@
   const model = {
     backgroundOk: false, backgroundCheckedAt: 0, isOwner: false, enabled: false, dailyConfirmedDate: "",
     monitorStart: "11:55", monitorEnd: "12:10", purchaseStatus: "idle", detectionOnlyMode: false, lastScanAt: 0,
-    takenOver: false, alarmActive: false
+    takenOver: false, alarmActive: false, queue: null
   };
   let takeOverPending = false, takeOverError = "";
   let collapsed = /^\/checkouts?\//.test(location.pathname);
@@ -116,31 +119,54 @@
     style.textContent = `
       .pill{--bg:#2A1A20;--text:#FFF0F2;--text-2:#D0AEB8;--field:#6A3143;--on:#FFE9ED;
         font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);
-        border-radius:18px;overflow:hidden;width:264px;cursor:pointer;user-select:none;box-shadow:0 8px 28px rgb(40 10 20/.32)}
+        border-radius:20px;overflow:hidden;width:264px;cursor:pointer;user-select:none;box-shadow:0 8px 28px rgb(40 10 20/.32);
+        --out:cubic-bezier(.2,.8,.3,1);--spring:cubic-bezier(.3,1.45,.45,1);
+        transition:width .48s var(--spring),border-radius .4s var(--out),box-shadow .2s;animation:arrive .4s cubic-bezier(.2,.9,.3,1.2);transform-origin:0 100%}
       .pill.light{--bg:#fff;--text:#3A1420;--text-2:#7B4A58}
-      .row{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;background:var(--field);color:var(--on)}
+      .row{display:flex;align-items:center;gap:10px;box-sizing:border-box;min-height:56px;padding:8px 14px 8px 10px;background:var(--field);color:var(--on);position:relative;
+        transition:background-color .4s,color .3s}
       .ok{--field:#11784F;--on:#fff}.busy{--field:#FFCB45;--on:#3B2300}.wait{--field:#3C50D4;--on:#fff}
       .warn{--field:#FFC2CD;--on:#4A1526}.error{--field:#CF1D40;--on:#fff}
-      .face{flex:none;width:36px;height:auto;display:block}
+      .mark{flex:none;width:36px;position:relative}.face{width:100%;height:auto;display:block;position:relative}
+      .beat{position:absolute;inset:-4px 0;border-radius:50%;background:currentColor;opacity:0}
       .ok .face,.busy .face{animation:squish 1.4s ease-in-out infinite;transform-origin:50% 100%}
-      .title{font-weight:700;font-size:14px;line-height:1.25}
+      .working .face{animation-duration:.7s}
+      .bar{position:absolute;inset:auto 0 0;height:3px;overflow:hidden;opacity:0;transition:opacity .2s}
+      .bar::after{content:"";display:block;width:40%;height:100%;border-radius:3px;background:currentColor;transform:translateX(-100%)}
+      .working .bar{opacity:.55}.working .bar::after{animation:run 1.1s ease-in-out infinite}
+      .title{flex:none;width:194px;transition:opacity .28s .12s,transform .42s .08s var(--spring),visibility 0s;font-weight:700;font-size:14px;line-height:1.25}
       .detail{color:var(--text-2);padding:10px 14px;font-variant-numeric:tabular-nums}
-      .collapsed:not(.asks){width:56px}.collapsed .detail,.collapsed:not(.asks) .title{display:none}
+      .fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .42s var(--out),opacity .3s .16s,visibility 0s}
+      .detail{transition:transform .45s .12s var(--spring)}.fold>div{min-height:0;overflow:hidden}
+      /* Closed: a round bubble with the mascot. The words leave first, then the card shrinks; opening springs back. */
+      .collapsed:not(.asks){width:56px;border-radius:28px}
+      .collapsed{transition:width .3s .05s var(--out),border-radius .3s .05s var(--out),box-shadow .2s}
+      .collapsed .fold{grid-template-rows:0fr;transition:grid-template-rows .28s var(--out),opacity .12s,visibility 0s .28s}
+      .collapsed:not(.asks) .title{transform:translateX(-14px);transition:opacity .12s,transform .2s,visibility 0s .2s}
+      .collapsed .detail{transform:translateY(12px);transition:transform .2s}
+      .collapsed .fold,.collapsed:not(.asks) .title{opacity:0;visibility:hidden}
+      .pill:hover{box-shadow:0 12px 34px rgb(40 10 20/.42)}.mark{transition:transform .3s var(--spring)}
+      .pill:hover .mark{transform:scale(1.1) rotate(-5deg)}.pill:active .mark{transform:scale(.88)}
       .take-over{display:block;width:calc(100% - 20px);margin:0 10px 10px;min-height:40px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;
-        color:#fff;background:#C2214A;border:0;border-radius:99px}
+        color:#fff;background:#C2214A;border:0;border-radius:99px;
+        transition:transform .18s cubic-bezier(.2,.9,.3,1.2),background-color .15s,opacity .15s;animation:pop .28s cubic-bezier(.2,.9,.3,1.2)}
+      .take-over:active{transform:scale(.97,.93)}
       .collapsed .take-over{margin-top:10px}
       .take-over:hover{background:#A3183B}
       .take-over[hidden]{display:none}.take-over:disabled{opacity:.6;cursor:default}
       .take-over:focus-visible,.pill:focus-visible{outline:3px solid var(--text);outline-offset:2px}
       @keyframes squish{50%{transform:scale(1.05,.92)}}
-      @media (prefers-reduced-motion:reduce){.face{animation:none!important}}`;
+      @keyframes arrive{from{opacity:0;transform:translateY(16px) scale(.94)}}
+      @keyframes pop{from{opacity:0;transform:scale(.94)}}
+      @keyframes run{to{transform:translateX(250%)}}
+      @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:0s!important;transition-delay:0s!important}}`;
     const make = (tag, className, text = "") => {
       const node = document.createElement(tag);
       node.className = className;
       if (text) node.textContent = text;
       return node;
     };
-    const pill = make("div", "pill");
+    const pill = make("div", "pill" + (collapsed ? " collapsed" : "") + (isLightTheme() ? " light" : ""));
     pill.setAttribute("role", "status");
     pill.setAttribute("aria-live", "polite");
     pill.title = "Quick Purchase (unofficial) · click to collapse or expand";
@@ -158,15 +184,20 @@
       draw("path", { d: "M70 96q10 9 20 0", fill: "none", stroke: "#3A1420", "stroke-width": "6", "stroke-linecap": "round" }),
       draw("ellipse", { cx: "52", cy: "84", rx: "7", ry: "9", fill: "#3A1420" }), draw("ellipse", { cx: "108", cy: "84", rx: "7", ry: "9", fill: "#3A1420" })
     );
-    row.append(face, make("span", "title", "Connecting…"));
+    const mark = make("span", "mark"), beat = make("span", "beat");
+    mark.append(beat, face);
+    row.append(mark, make("span", "title", "Connecting…"), make("span", "bar"));
+    const fold = make("div", "fold"), foldInner = make("div", "");
+    foldInner.append(make("div", "detail"));
+    fold.append(foldInner);
     const takeOver = make("button", "take-over", "Take over");
     takeOver.type = "button";
     takeOver.title = "Stop the alarm and the bot; you continue by hand in this tab";
     takeOver.hidden = true;
-    pill.append(row, make("div", "detail"), takeOver);
+    pill.append(row, fold, takeOver);
     root.append(style, pill);
-    elements = { pill: root.querySelector(".pill"), title: root.querySelector(".title"), detail: root.querySelector(".detail"), takeOver };
-    elements.pill.addEventListener("click", () => { collapsed = !collapsed; render(); });
+    elements = { pill: root.querySelector(".pill"), title: root.querySelector(".title"), detail: root.querySelector(".detail"), takeOver, mark, face, beat };
+    elements.pill.addEventListener("click", () => { collapsed = !collapsed; render(); animateToggle(); });
     takeOver.addEventListener("click", event => {
       event.stopPropagation();
       // Only a real click by the user, never one sent by a script on the page.
@@ -197,15 +228,49 @@
     if (uiTheme === "dark") return false;
     return globalThis.matchMedia?.("(prefers-color-scheme: light)").matches === true;
   }
+  // Only transform and opacity move, so the browser animates them beside the page's own work.
+  const animate = (element, keyframes, options) => {
+    return element.animate && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? element.animate(keyframes, options) : null;
+  };
+  // Opening and closing by hand: the size is a CSS transition; the hop of the mascot and the bubble's landing are played here.
+  let toggleAnimations = [];
+  function animateToggle() {
+    for (const animation of toggleAnimations) animation?.cancel();
+    toggleAnimations = collapsed ? [
+      animate(elements.pill, [{ transform: "none" }, { transform: "scale(1.14,.84)" }, { transform: "scale(.93,1.09)" }, { transform: "scale(1.03,.98)" }, { transform: "none" }],
+        { duration: 460, delay: 230, easing: "ease-in-out" }),
+      animate(elements.face, [{ transform: "none" }, { transform: "rotate(-14deg)" }, { transform: "none" }], { duration: 380, easing: "ease-in-out" })
+    ] : [
+      animate(elements.pill, [{ transform: "scale(.9)" }, { transform: "scale(1.025)" }, { transform: "none" }], { duration: 420, easing: "ease-out" }),
+      animate(elements.face, [{ transform: "none" }, { transform: "scale(1.12,.84)" }, { transform: "translateY(-12px) rotate(10deg) scale(.95,1.08)" },
+        { transform: "scale(1.1,.9)" }, { transform: "none" }], { duration: 620, easing: "ease-in-out" })
+    ];
+  }
+  let shownTone = "", shownScanAt = 0;
+  function animateChanges(tone) {
+    if (shownTone && shownTone !== tone) {
+      animate(elements.title, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "ease-out" });
+      if (tone === "error") animate(elements.pill, [0, -6, 6, -3, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 380 });
+      else animate(elements.mark, [{ transform: "none" }, { transform: "translateY(-6px) scale(.95,1.06)" }, { transform: "scale(1.06,.92)" }, { transform: "none" }], { duration: 480, easing: "ease-in-out" });
+    }
+    shownTone = tone;
+    // The heartbeat shows real checks: it stops when no check succeeds any more.
+    if (tone === "ok" && model.lastScanAt !== shownScanAt) {
+      animate(elements.beat, [{ opacity: .45, transform: "scale(.8)" }, { opacity: 0, transform: "scale(1.5)" }], { duration: 800, easing: "ease-out" });
+    }
+    shownScanAt = model.lastScanAt;
+  }
   function render() {
     if (!elements) return;
     const input = currentInput();
     const status = describeStatus(input);
-    elements.pill.className = "pill " + status.tone + (collapsed ? " collapsed" : "") + (isLightTheme() ? " light" : "") + (canTakeOver(input) ? " asks" : "");
+    elements.pill.className = "pill " + status.tone + (collapsed ? " collapsed" : "") + (isLightTheme() ? " light" : "") + (canTakeOver(input) ? " asks" : "") +
+      (PURCHASE_IN_PROGRESS.has(input.purchaseStatus) && status.tone === "busy" ? " working" : "");
     elements.title.textContent = status.title;
     elements.detail.textContent = takeOverError || status.detail;
     elements.takeOver.hidden = !canTakeOver(input);
     elements.takeOver.disabled = takeOverPending;
+    animateChanges(status.tone);
   }
 
   async function ping() {
@@ -229,6 +294,7 @@
     if ("monitorEnd" in state) model.monitorEnd = String(state.monitorEnd || "12:10");
     if ("purchaseSession" in state) {
       model.purchaseStatus = String(state.purchaseSession?.status || "idle");
+      model.queue = globalThis.MellojoyCheckoutTimingUtils?.describeQueue?.(state.purchaseSession) || null;
       model.takenOver = model.purchaseStatus !== "idle" && Number(state.purchaseSession?.userTookOverAt) > 0;
     }
     if ("wakeAlarmState" in state) model.alarmActive = state.wakeAlarmState?.active === true;

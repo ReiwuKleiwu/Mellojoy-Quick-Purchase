@@ -306,11 +306,18 @@
           </div>
           <p id="detectionTestSummary" class="hint">No test results yet.</p>
         </div>
+        <div class="panel">
+          <h2>Direct buy</h2>
+          <label class="switch"><span>Skip the cart and open checkout directly</span><input id="directBuyEnabled" type="checkbox"></label>
+          <p class="hint">Saves the cart add and the cart check. Product, variant and stock are still checked, but nobody checks what ends up in checkout: compare products and quantities before you pay. If the shop shows the cart instead, the bot checks it and goes on as usual. It does not skip the waiting queue, and you still pay yourself.</p>
+          <p id="directBuyStatus" class="hint" aria-live="polite"></p>
+        </div>
         <p class="hint footnote">Today's run must be armed every day; it never carries over to the next day. Orders and payment follow the shop's normal checkout.</p>
       </section>
     </main>
   </div>
   <script src="mascot.js"></script>
+  <script src="motion.js"></script>
   <script src="ui-dialog.js"></script>
   <script src="thumbnail-utils.js"></script>
   <script src="official-thumbnail-collector.js"></script>
@@ -344,6 +351,7 @@
   <script src="purchase-session-recovery-utils.js"></script>
   <script src="checkout-recorder-store.js"></script>
   <script src="checkout-recorder-ui.js"></script>
+  <script src="direct-buy-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
