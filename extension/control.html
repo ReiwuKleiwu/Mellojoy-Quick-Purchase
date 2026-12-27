@@ -121,7 +121,20 @@
               <button id="resetMonitorWindow" type="button">Default (11:55–12:10)</button>
             </div>
           </form>
-          <div id="windowTimeline" class="window-timeline" hidden><span id="windowBefore"></span><span id="windowAfter"></span></div>
+          <div id="windowTimeline" class="window-timeline" hidden>
+            <div id="windowBefore" class="window-part">
+              <div class="window-bar"><b id="windowBeforeMinutes"></b><span>before the restock</span></div>
+              <div class="window-time"><time id="windowStartTime"></time><span>Start</span></div>
+            </div>
+            <div id="windowRestock" class="window-restock">
+              <div class="mascot"></div>
+              <div class="window-time"><time id="windowRestockTime"></time><span>Restock</span></div>
+            </div>
+            <div id="windowAfter" class="window-part">
+              <div class="window-bar"><b id="windowAfterMinutes"></b><span>after the restock</span></div>
+              <div class="window-time"><time id="windowEndTime"></time><span>End</span></div>
+            </div>
+          </div>
           <p id="monitorWindowStatus" class="hint" aria-live="polite">Loading…</p>
           <p class="hint">At most 60 minutes, within one Japanese day. An armed run follows a change right away. While monitoring runs, disarm first.</p>
         </div>

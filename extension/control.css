@@ -36,7 +36,7 @@
 .content { padding: 32px clamp(16px, 4vw, 48px) 64px; }
 .content > section:not(.wake-alarm-banner) { max-width: 1080px; }
 .content > .wake-alarm-banner { max-width: 1080px; margin-bottom: 24px; border-radius: var(--r-l); grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.board-alert { max-width: 1080px; margin-bottom: 16px; padding: 12px 16px; border-radius: var(--r-m); background: var(--red-tint); color: var(--red); font-weight: 600; }
+.board-alert { max-width: 1080px; margin-bottom: 16px; padding: 12px 16px; border-radius: var(--r-m); background: var(--look-stop); color: #fff; font-weight: 600; }
 .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 h1 { font-size: 34px; letter-spacing: -.03em; }
 h2 { font-size: 19px; }
@@ -80,9 +80,25 @@ details.panel::details-content { display: grid; gap: 14px; }
 .window-field input { font-size: 26px; font-weight: 700; min-height: 60px; letter-spacing: -.02em; }
 .window-field span { font-size: 13px; }
 .window-actions { grid-column: 1 / -1; }
-.window-timeline { display: flex; gap: 4px; }
-.window-timeline span { flex: 1 1 0; min-width: 84px; padding: 12px; font-size: 13px; font-weight: 600; background: var(--blue-tint); color: var(--blue); border-radius: var(--r-s); }
-.window-timeline #windowAfter { background: var(--green-tint); color: var(--green); }
+/* The window to scale: blue until the restock, mint after it, the mascot exactly on the restock time. */
+.window-timeline { --mark: 100px; display: flex; margin-top: 8px; }
+.window-part { flex: 1 1 0; min-width: 164px; }
+.window-bar { height: 84px; padding: 0 calc(var(--mark) / 2 + 10px) 0 22px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  font-size: 13px; font-weight: 600; line-height: 1.25; background: var(--look-armed); color: #fff; border-radius: var(--r-l) 0 0 var(--r-l); }
+.window-bar b { white-space: nowrap; font-size: 26px; line-height: 1.05; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+#windowAfter .window-bar { padding: 0 16px 0 calc(var(--mark) / 2 + 12px); background: var(--look-ready); color: var(--on-ready); border-radius: 0 var(--r-l) var(--r-l) 0; }
+.window-restock { flex: none; width: var(--mark); margin: 0 calc(var(--mark) / -2); position: relative; display: grid; align-content: start; text-align: center; }
+.window-restock .mascot { width: var(--mark); height: var(--mark); margin: calc((84px - var(--mark)) / 2) 0; padding: 0 11px; display: grid; place-items: center;
+  border: 6px solid var(--card); border-radius: 50%; background: var(--look-idle); }
+/* Here it stands for the restock, not for the state of the run, so it is always happy. */
+#windowTimeline .mascot [data-face] { display: none; }
+#windowTimeline .mascot [data-face~="happy"] { display: inline; }
+/* Restock at the start of the window: no blue part, the mascot opens the bar. */
+#windowBefore[hidden] + .window-restock { margin-left: 0; }
+.window-time { margin-top: 10px; display: grid; font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.window-time time { font-size: 15px; font-weight: 700; color: var(--text); }
+.window-restock .window-time time { color: var(--accent); }
+#windowAfter .window-time { text-align: right; }
 
 /* Products */
 .priority-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -116,7 +132,7 @@ details.panel::details-content { display: grid; gap: 14px; }
 .priority-picture img { transition: transform .5s cubic-bezier(.2, .8, .3, 1); }
 .priority-slot:hover .priority-picture img { transform: scale(1.04); }
 .candidate-actions .choose { min-width: 142px; }
-.candidate[data-chosen="true"] .choose { background: var(--green-tint); color: var(--green); opacity: 1; }
+.candidate[data-chosen="true"] .choose { background: var(--look-ready); color: var(--on-ready); opacity: 1; }
 .series-row { padding: 6px 0; border-top: 1px solid var(--rule); }
 .series-row span { flex: 1; }
 .image-library-item { display: grid; grid-template-columns: 52px minmax(0, 1fr) 220px auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
@@ -150,7 +166,7 @@ fieldset.wake-alarm-triggers legend { font-weight: 600; padding: 0; }
 .wake-alarm-levels input[type="number"] { width: 96px; }
 .discord-notification-preferences { gap: 0; }
 .discord-notification-preferences h2 { margin-bottom: 8px; }
-.test-mode-on { background: var(--amber-tint); color: var(--amber); }
+.test-mode-on, .test-mode-on:hover:not(:disabled) { background: var(--look-buy); color: var(--on-buy); }
 
 @media (max-width: 1080px) { .runs-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
@@ -175,6 +191,12 @@ fieldset.wake-alarm-triggers legend { font-weight: 600; padding: 0; }
   .runs-grid .panel { overflow-x: auto; }
   .section-head { flex-wrap: wrap; }
   .panel { padding: 18px 16px; }
+  .window-timeline { --mark: 60px; }
+  .window-part { min-width: 128px; }
+  .window-bar b { font-size: 22px; }
+  .window-restock .mascot { padding: 0 5px; border-width: 4px; }
+  .window-bar { padding-left: 14px; }
+  #windowAfter .window-bar { padding-right: 8px; }
   .content > .wake-alarm-banner { grid-template-columns: minmax(0, 1fr); }
   .wake-alarm-levels, .image-library-item, .communication-entry { grid-template-columns: minmax(0, 1fr); }
   .candidate-actions { grid-column: 1 / -1; }

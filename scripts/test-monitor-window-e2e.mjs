@@ -40,8 +40,26 @@ try {
   assert.match(await page.textContent("#monitorWindowStartLocal"), /^\d\d:\d\d your time$/);
   if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, "schedule-default.png"), fullPage: true });
 
+  // The bar shows the window to scale, with the mascot on the restock time.
+  const bar = () => page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const mark = box("#windowRestock"), before = box("#windowBefore"), after = box("#windowAfter");
+    return { text: document.querySelector("#windowTimeline").innerText.replace(/\s+/g, " ").trim(), before: before.width, after: after.width,
+      offset: Math.abs(mark.left + mark.width / 2 - after.left), faces: [...document.querySelectorAll("#windowTimeline [data-face]")]
+        .filter(face => getComputedStyle(face).display !== "none").map(face => face.dataset.face) };
+  });
+  const shown = await bar();
+  assert.equal(shown.text, "5 min before the restock 11:55 Start 12:00 Restock 10 min after the restock 12:10 End");
+  assert.ok(Math.abs(shown.after / shown.before - 2) < 0.02, "10 minutes are twice as wide as 5");
+  assert.ok(shown.offset < 1, "The mascot stands on the restock time");
+  assert.deepEqual(shown.faces, ["happy"], "The mascot on the bar has one face, whatever the run does");
+  await page.fill("#monitorWindowStart", "12:00");
+  assert.equal(await page.isVisible("#windowBefore"), false, "Restock at the start: no part before it");
+  await page.fill("#monitorWindowStart", "11:55");
+
   // An invalid window is refused and nothing is stored.
   await page.fill("#monitorWindowEnd", "11:58");
+  assert.equal(await page.isVisible("#windowTimeline"), false, "An invalid window has no bar");
   assert.match(await page.textContent("#monitorWindowStatus"), /end time must be at least 1 minute after the restock/i);
   await page.click("#saveMonitorWindow");
   assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get("monitorEnd")).monitorEnd ?? "12:10"), "12:10");

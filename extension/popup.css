@@ -13,7 +13,7 @@ body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 .hero-label { display: block; }
 .hero-detail { margin-top: 10px; }
 .test-tag { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: var(--r-full); font-size: 12px; font-weight: 600; background: #fff; color: #3A1420; }
-.board-alert { padding: 10px 16px; background: var(--red-tint); color: var(--red); font-weight: 600; }
+.board-alert { padding: 10px 16px; background: var(--look-stop); color: #fff; font-weight: 600; }
 
 /* Needs you: directly under the state, before everything else. */
 .needs-you { display: grid; gap: 10px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--rule); }
@@ -24,12 +24,17 @@ body { width: 400px; min-height: 480px; max-height: 600px; overflow-y: auto; }
 
 /* Ready check: what tonight's run depends on. */
 .ready { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 16px 0; }
-.ready button { flex-direction: column; align-items: flex-start; gap: 0; padding: 7px 10px; border-radius: var(--r-s); font-size: 13px; text-align: left;
-  background: var(--green-tint); color: var(--green); min-height: 48px; }
-.ready button span { font-size: 12px; font-weight: 500; }
-.ready button.missing { background: var(--amber-tint); color: var(--amber); }
-.ready button:hover:not(:disabled) { background: color-mix(in srgb, var(--green-tint), var(--green) 14%); }
-.ready button.missing:hover:not(:disabled) { background: color-mix(in srgb, var(--amber-tint), var(--amber) 14%); }
+.ready button { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 6px; align-items: center; justify-items: start; padding: 8px 10px;
+  border-radius: 14px; font-size: 13px; line-height: 1.35; text-align: left; }
+.ready button b { grid-column: 1 / -1; font-weight: 700; white-space: nowrap; }
+.ready button svg { width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: var(--field-rule); color: var(--card);
+  fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: background-color .15s; }
+.ready button span { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.ready button.ok svg { background: var(--look-ready); color: var(--on-ready); }
+.ready button.missing { background: var(--look-buy); color: var(--on-buy); }
+.ready button.missing svg { background: var(--on-buy); color: var(--look-buy); }
+.ready button.missing span { font-weight: 650; color: inherit; }
+.ready button.missing:hover:not(:disabled) { background: color-mix(in srgb, var(--look-buy), var(--on-buy) 10%); }
 .page-connection { padding: 10px 16px 0; font-size: 13px; }
 .page-connection:not(.error, .warn) { display: none; }
 .page-connection.warn { color: var(--amber); }

@@ -394,7 +394,7 @@ function renderMonitorWindowLocalTimes() {
     $(selector + "Local").textContent = MellojoyMonitorWindowUtils.minutesOf(value) >= 0
       ? MellojoyMonitorWindowUtils.localTimeOf(value) + " your time" : "—";
   }
-  // The bar shows the entered window: preparing until the restock, then buying until the end.
+  // The bar shows the entered window to scale: preparing until the restock (the mascot), then buying until the end.
   const minutes = Object.fromEntries(Object.entries(entered).map(([key, value]) => [key, MellojoyMonitorWindowUtils.minutesOf(value)]));
   const valid = MellojoyMonitorWindowUtils.validateWindow(entered).ok;
   $("#windowTimeline").hidden = !valid;
@@ -403,8 +403,11 @@ function renderMonitorWindowLocalTimes() {
   $("#windowBefore").style.flexGrow = String(before);
   $("#windowBefore").hidden = before === 0;
   $("#windowAfter").style.flexGrow = String(after);
-  $("#windowBefore").textContent = before + " min before the restock";
-  $("#windowAfter").textContent = after + " min after the restock";
+  $("#windowBeforeMinutes").textContent = before + " min";
+  $("#windowAfterMinutes").textContent = after + " min";
+  $("#windowStartTime").textContent = entered.start;
+  $("#windowRestockTime").textContent = entered.release;
+  $("#windowEndTime").textContent = entered.end;
 }
 function setMonitorWindowStatus(text, isError = false) {
   const status = $("#monitorWindowStatus");
@@ -559,12 +562,13 @@ async function renderReadyCheck(state) {
   const chosen = normalizePrioritySlots(state.prioritySlots || [], state.candidates || []).filter(slot => slot.variantCode).length;
   const alarm = MellojoyWakeAlarmUtils.normalizeSettings(state[MellojoyWakeAlarmUtils.SETTINGS_KEY]);
   const checks = {
-    products: [chosen > 0, chosen ? chosen + " of 3 chosen" : "Choose now"],
+    products: [chosen > 0, chosen ? chosen + " of 3" : "Choose"],
     tab: await findShopTab() ? [true, "Open"] : [false, "Open it now"],
     alarm: [alarm.enabled, alarm.enabled ? "On, " + alarm.volume + " %" : "Turn it on"]
   };
   for (const button of document.querySelectorAll("[data-ready]")) {
     const [ok, text] = checks[button.dataset.ready];
+    button.classList.toggle("ok", ok);
     button.classList.toggle("missing", !ok);
     button.querySelector("span").textContent = text;
   }

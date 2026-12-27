@@ -10,13 +10,13 @@
   --look-idle: light-dark(#FFC2CD, #FF7AA2); --on-idle: light-dark(#4A1526, #3A0017);
   --look-armed: light-dark(#3C50D4, #4A5CF0); --look-live: light-dark(#11784F, #0B7F54);
   --look-buy: light-dark(#FFCB45, #FFCB45); --on-buy: #3B2300;
+  --look-ready: #4FE8A4; --on-ready: #00301C;
   --look-stop: light-dark(#CF1D40, #D81E4A);
   --bg: light-dark(#FFF4F5, #000000); --card: light-dark(#FFFFFF, #17171A); --sunken: light-dark(#FFE8EC, #28282D);
   --rule: light-dark(#F3D3DA, #35353B); --field-rule: light-dark(#C58C9A, #77777F);
   --text: light-dark(#3A1420, #FFFFFF); --text-2: light-dark(#7B4A58, #B6B6C0);
   --accent: light-dark(#C2214A, #FF7AA2); --on-accent: light-dark(#FFFFFF, #3A0017);
   --green: light-dark(#0D6B45, #4FE8A4); --amber: light-dark(#875000, #FFD04F); --red: light-dark(#BB1737, #FF8FA3); --blue: light-dark(#3143BE, #AEB9FF);
-  --green-tint: light-dark(#DDF5E8, #0A3524); --amber-tint: light-dark(#FFF0C9, #3D2F08); --red-tint: light-dark(#FFE0E4, #4A1020); --blue-tint: light-dark(#E6E9FF, #20275C);
   color-scheme: light dark;
 }
 :root[data-theme="light"] { color-scheme: light; }

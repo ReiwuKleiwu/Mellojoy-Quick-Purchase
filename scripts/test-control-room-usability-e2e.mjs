@@ -88,7 +88,8 @@ try {
   await popup.setViewportSize({ width: 400, height: 600 });
   await popup.goto(base + "popup.html");
   await popup.waitForFunction(() => /2 of 3/.test(document.querySelector('[data-ready="products"]').textContent));
-  assert.equal(await popup.locator('[data-ready="tab"]').evaluate(node => node.classList.contains("missing")), true);
+  assert.equal(await popup.locator('[data-ready="products"]').evaluate(node => node.className), "ok");
+  assert.equal(await popup.locator('[data-ready="tab"]').evaluate(node => node.className), "missing");
   for (const width of [420, 760]) {
     await page.setViewportSize({ width, height: 860 });
     for (const section of ["runs", "schedule", "products", "notifications", "data", "advanced"]) {
